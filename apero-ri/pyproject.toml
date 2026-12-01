@@ -1,6 +1,6 @@
 [build-system]
 requires = [
-    "setuptools",
+    "setuptools>=77",
     "setuptools_scm[toml]>=3.4",
     "wheel"]
 build-backend = "setuptools.build_meta"
@@ -13,7 +13,7 @@ authors = [
 ]
 description = 'APERO RI is the reduction interface (flask web app) for APERO.'
 readme = {file = "README.md", content-type = "text/markdown"}
-license = {file = 'LICENSE'}
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "astropy==7.2.0",

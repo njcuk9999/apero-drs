@@ -11,7 +11,8 @@ import sys
 import os
 from pathlib import Path
 
-from setuptools import setup, find_packages
+from setuptools import find_namespace_packages
+from setuptools import setup
 
 # =============================================================================
 # Define variables
@@ -81,8 +82,9 @@ def load_scripts() -> list:
 # Main code here
 if __name__ == "__main__":
     # ----------------------------------------------------------------------
+    package_names = find_namespace_packages(include=['apero', 'apero.*'])
     setup(name='apero-drs',
-          packages=find_packages(),
+          packages=package_names,
           # version=get_version(),
           scripts=load_scripts(),
           include_package_data=True)

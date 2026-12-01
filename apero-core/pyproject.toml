@@ -1,6 +1,6 @@
 [build-system]
 requires = [
-    "setuptools",
+    "setuptools>=77",
     "setuptools_scm[toml]>=3.4",
     "wheel",
     "numpy==2.3.3"]
@@ -14,7 +14,7 @@ authors = [
 ]
 description = 'APERO core keeps all the core drs independent functions in one module for easy use internally and externally'
 readme = {file = "README.md", content-type = "text/markdown"}
-license = {file = 'LICENSE'}
+license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "astropy==7.2.0",
