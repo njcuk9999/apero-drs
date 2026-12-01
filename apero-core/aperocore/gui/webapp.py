@@ -816,6 +816,7 @@ class GuiApp:
         self.add_get('/api/fits/info', self.api_fits_info)
         self.add_get('/api/fits/image', self.api_fits_image)
         self.add_get('/api/fits/table', self.api_fits_table)
+        self.add_post('/api/fits/plot', self.api_fits_plot)
         # interactive matplotlib figures (matplotlib's own toolbar)
         self.add_post('/api/figure/open', self.api_figure_open)
         self.add_post('/api/figure/send', self.api_figure_send)
@@ -1192,6 +1193,37 @@ class GuiApp:
         try:
             data = fits_view.table_rows(real, **fkwargs)
         except fits_view.FitsViewError as error:
+            return Response.error(str(error))
+        return Response.json(data)
+
+    def api_fits_plot(self, request: Request) -> Response:
+        """
+        POST /api/fits/plot {path, hdu, mode, x, y, axis, index, plane,
+        style}: open an interactive plot of a FITS extension (table: column
+        y against column x; image: the cut at axis=index) in matplotlib's
+        browser backend (see fits_view.plot_figure / mpl_view)
+
+        :param request: Request, the request
+
+        :return: Response, json dict(id, title, warning) - the figure
+                 session (as api/figure/open)
+        """
+        try:
+            real = gui_files.check_path(str(request.arg('path', '')),
+                                        self.file_roots())
+        except gui_files.FileAccessError as error:
+            return Response.error(str(error), 403)
+        fkwargs = dict(hdu=request.int_arg('hdu', 0),
+                       mode=str(request.arg('mode', 'table')),
+                       xname=request.arg('x'), yname=request.arg('y'),
+                       axis=str(request.arg('axis', 'x')),
+                       index=request.int_arg('index', 0),
+                       plane=request.int_arg('plane', 0),
+                       style=str(request.arg('style', 'points')))
+        try:
+            figure = fits_view.plot_figure(real, **fkwargs)
+            data = mpl_view.open_figure_object(figure)
+        except (fits_view.FitsViewError, mpl_view.FigureViewError) as error:
             return Response.error(str(error))
         return Response.json(data)
 

@@ -50,6 +50,7 @@ get_files = DrsRecipe(__INSTRUMENT__)
 go_recipe = DrsRecipe(__INSTRUMENT__)
 database_mgr = DrsRecipe(__INSTRUMENT__)
 db_push = DrsRecipe(__INSTRUMENT__)
+dataset = DrsRecipe(__INSTRUMENT__)
 langdb = DrsRecipe(__INSTRUMENT__)
 listing = DrsRecipe(__INSTRUMENT__)
 stats = DrsRecipe(__INSTRUMENT__)
@@ -68,8 +69,8 @@ validate = DrsRecipe(__INSTRUMENT__)
 visulise = DrsRecipe(__INSTRUMENT__)
 
 # push into a list
-recipes = [ari, ari_task, astrometric, changelog, database_mgr, db_push,
-           explorer,
+recipes = [ari, ari_task, astrometric, changelog, database_mgr, dataset,
+           db_push, explorer,
            get_files, go_recipe, langdb, listing,
            precheck, processing, queue_recipe, remake_doc, req_check,
            reject, remove, reset, run_ini,
@@ -642,6 +643,41 @@ req_check.instrument = __INSTRUMENT__
 req_check.description = textentry('DEPENDENCIES_DESCRIPTION')
 req_check.recipe_type = 'nolog-tool'
 req_check.recipe_kind = 'admin'
+
+# -----------------------------------------------------------------------------
+# apero_dataset.py
+# -----------------------------------------------------------------------------
+dataset.name = 'apero_dataset.py'
+dataset.path = 'apero.tools.recipes.dev'
+dataset.shortname = 'DATASET'
+dataset.instrument = __INSTRUMENT__
+dataset.description = textentry('DATASET_DESCRIPTION')
+dataset.recipe_type = 'nolog-tool'
+dataset.recipe_kind = 'admin'
+dataset.set_kwarg(name='--ndir', dtype=int, default=10, minimum=1,
+                  helpstr=textentry('DATASET_NDIR_HELP'))
+dataset.set_kwarg(name='--objnames', dtype='List[str]', default='None',
+                  helpstr=textentry('DATASET_OBJNAMES_HELP'))
+dataset.set_kwarg(name='--bervcov', dtype=float, default=10.0, minimum=0,
+                  helpstr=textentry('DATASET_BERVCOV_HELP'))
+dataset.set_kwarg(name='--minsci', dtype=int, default=10, minimum=1,
+                  helpstr=textentry('DATASET_MINSCI_HELP'))
+dataset.set_kwarg(name='--minhot', dtype=int, default=10, minimum=1,
+                  helpstr=textentry('DATASET_MINHOT_HELP'))
+dataset.set_kwarg(name='--uniquehot', dtype=int, default=3, minimum=1,
+                  helpstr=textentry('DATASET_UNIQUEHOT_HELP'))
+dataset.set_kwarg(name='--start', dtype=str, default='None',
+                  helpstr=textentry('DATASET_START_HELP'))
+dataset.set_kwarg(name='--end', dtype=str, default='None',
+                  helpstr=textentry('DATASET_END_HELP'))
+dataset.set_kwarg(name='--copy', dtype='options', default='None',
+                  options=['True', 'False', 'None'],
+                  helpstr=textentry('DATASET_COPY_HELP'))
+dataset.set_kwarg(name='--copymode', dtype='options', default='None',
+                  options=['copy', 'symlink', 'None'],
+                  helpstr=textentry('DATASET_COPYMODE_HELP'))
+dataset.set_kwarg(name='--outdir', dtype=str, default='None',
+                  helpstr=textentry('DATASET_OUTDIR_HELP'))
 
 # -----------------------------------------------------------------------------
 # apero_reject.py

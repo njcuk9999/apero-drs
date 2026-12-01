@@ -23,6 +23,7 @@ import os
 import socket
 import subprocess
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, List, Tuple
 from urllib.parse import urlparse
@@ -35,6 +36,10 @@ __NAME__ = 'aperocore.gui.server.py'
 WORKER_PORT_ENV = 'APEROCORE_GUI_WORKER_PORT'
 # seconds to wait for a proxied worker response
 REQUEST_TIMEOUT = 30
+# seconds a freshly started worker may take to start listening (imports)
+WORKER_START_TIMEOUT = 120
+# seconds between checks that a starting worker is listening
+WORKER_START_POLL = 0.1
 # seconds to wait for a worker to stop before killing it
 WORKER_STOP_TIMEOUT = 5
 # default recovery page texts (applications should pass their own)
@@ -83,6 +88,8 @@ class SupervisorServer(ThreadingHTTPServer):
         self.worker_lock = threading.Lock()
         self.restarting = False
         self.closing = threading.Event()
+        # set once the current worker has accepted a connection
+        self.worker_ready = threading.Event()
 
     def start_worker(self) -> None:
         """Start a fresh dashboard on a private loopback port.
@@ -94,12 +101,47 @@ class SupervisorServer(ThreadingHTTPServer):
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', 0))
             self.backend_port = probe.getsockname()[1]
+        # a new worker is not listening until it has finished importing
+        self.worker_ready.clear()
         environment = os.environ.copy()
         environment[self.worker_env] = str(self.backend_port)
         worker_kwargs = dict(env=environment, start_new_session=True)
         self.worker = subprocess.Popen(self.command, **worker_kwargs)
         if self.closing.is_set():
             self.stop_worker()
+
+    def wait_worker_ready(self,
+                          timeout: float = WORKER_START_TIMEOUT) -> bool:
+        """Wait for a starting worker to listen on its private port.
+
+        Only waits while the worker process is alive: a crashed worker
+        returns at once (the recovery page is shown), and a worker that
+        was listening before is never waited for again (a hung worker
+        still times out in the proxy).
+
+        :param timeout: Maximum seconds to wait for the worker to listen.
+        :return: True if the worker is listening, False otherwise.
+        """
+        deadline = time.monotonic() + timeout
+        while not self.worker_ready.is_set():
+            worker = self.worker
+            # no worker, worker exited, or giving up (closing / too slow)
+            if worker is None or worker.poll() is not None:
+                return False
+            if self.closing.is_set() or time.monotonic() > deadline:
+                return False
+            # try to connect to the private port (refused until it binds)
+            try:
+                address = ('127.0.0.1', self.backend_port)
+                with socket.create_connection(address, timeout=1):
+                    pass
+            except OSError:
+                time.sleep(WORKER_START_POLL)
+                continue
+            # only mark ready if this is still the worker we probed
+            if worker is self.worker:
+                self.worker_ready.set()
+        return True
 
     def restart_worker(self) -> None:
         """Replace only the dashboard process, not its task process group.
@@ -262,6 +304,10 @@ class RecoveryHandler(BaseHTTPRequestHandler):
             '127.0.0.1', self.server.backend_port, timeout=REQUEST_TIMEOUT)
         try:
             if self.server.restarting:
+                raise ConnectionError()
+            # the browser opens before the worker has finished starting:
+            #   wait for it rather than showing the recovery page
+            if not self.server.wait_worker_ready():
                 raise ConnectionError()
             headers = dict()
             headers['Content-Type'] = 'application/json'

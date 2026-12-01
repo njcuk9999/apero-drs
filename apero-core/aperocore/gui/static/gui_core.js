@@ -354,6 +354,95 @@ GUI.confirmTyped = function (opts) {
     });
 };
 
+GUI.combo = function (input, options, onpick) {
+    // turn a text input into a filterable dropdown: typing filters the
+    //   options (substring of value or label, any case), arrow keys move,
+    //   Enter / click picks. options = [{value, label}]; onpick(value) is
+    //   called when an option is picked (also fires the input's change)
+    var MAX_SHOWN = 300;
+    var wrap = document.createElement('span');
+    wrap.className = 'combo-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('spellcheck', 'false');
+    var list = document.createElement('div');
+    list.className = 'combo-list';
+    wrap.appendChild(list);
+    var shown = [];
+    var active = -1;
+    var hide = function () { list.style.display = 'none'; active = -1; };
+    var highlight = function () {
+        list.querySelectorAll('.combo-item').forEach(function (el, it) {
+            el.classList.toggle('active', it === active);
+            if (it === active) { el.scrollIntoView({block: 'nearest'}); }
+        });
+    };
+    var pick = function (value) {
+        input.value = value;
+        hide();
+        input.dispatchEvent(new Event('change'));
+        if (onpick) { onpick(value); }
+    };
+    var show = function (all) {
+        // all: list every option (the input still holds a picked value)
+        var text = all ? '' : input.value.toLowerCase();
+        shown = options.filter(function (opt) {
+            return !text || (opt.value + ' ' + (opt.label || ''))
+                .toLowerCase().indexOf(text) >= 0;
+        });
+        var extra = shown.length - MAX_SHOWN;
+        shown = shown.slice(0, MAX_SHOWN);
+        active = -1;
+        list.innerHTML = shown.map(function (opt, it) {
+            return '<div class="combo-item" data-it="' + it + '">' +
+                '<span class="mono">' + GUI.esc(opt.value) + '</span>' +
+                (opt.label ? ' <span class="muted small">' +
+                 GUI.esc(opt.label) + '</span>' : '') + '</div>';
+        }).join('') + (extra > 0 ? '<div class="muted small combo-more">' +
+            '+' + extra + ' more - type to filter</div>' : '') +
+            (shown.length ? '' : '<div class="muted small combo-more">' +
+             'no match</div>');
+        list.querySelectorAll('.combo-item').forEach(function (el) {
+            // mousedown (not click): runs before the input loses focus
+            el.onmousedown = function (ev) {
+                ev.preventDefault();
+                pick(shown[Number(el.getAttribute('data-it'))].value);
+            };
+        });
+        list.style.display = 'block';
+    };
+    input.addEventListener('focus', function () {
+        input.select();
+        show(true);
+    });
+    input.addEventListener('input', function () { show(false); });
+    input.addEventListener('blur', hide);
+    input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+            if (list.style.display !== 'block') { show(true); }
+            var step = ev.key === 'ArrowDown' ? 1 : -1;
+            active = Math.max(0, Math.min(shown.length - 1, active + step));
+            highlight();
+            ev.preventDefault();
+        } else if (ev.key === 'Enter') {
+            // the highlighted option, else the only / exact match
+            var text = input.value.toLowerCase();
+            var exact = shown.filter(function (opt) {
+                return opt.value.toLowerCase() === text; })[0];
+            var chosen = shown[active] || exact ||
+                (shown.length === 1 ? shown[0] : null);
+            if (chosen) { pick(chosen.value); ev.preventDefault(); }
+        } else if (ev.key === 'Escape') {
+            if (list.style.display === 'block') {
+                hide();
+                ev.stopPropagation();
+            }
+        }
+    });
+    return {input: input, setOptions: function (opts) { options = opts; }};
+};
+
 GUI.confirm = function (title, html, label) {
     // a simple yes/no confirmation dialog; resolves true/false
     return new Promise(function (resolve) {

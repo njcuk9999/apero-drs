@@ -367,6 +367,22 @@ tr.act-critical td { background: rgba(211, 60, 60, 0.05); }
 .fv-hdu .hdu-name { font-weight: 600; font-family: monospace; }
 .fv-hdu .hdu-meta { font-size: 11px; color: var(--muted); }
 .fv-main { overflow: auto; min-width: 0; }
+.fv-plot { background: #fff; color: #333; border-radius: 4px;
+    padding: 4px; margin-top: 8px; overflow: auto; }
+.fv-plot:empty { display: none; }
+.fv-plot .ui-dialog-titlebar { display: none; }
+.fv-plot .mpl-message { font-family: ui-monospace, monospace;
+    font-size: 12px; float: right; padding: 6px; }
+/* filterable dropdown (GUI.combo) */
+.combo-wrap { position: relative; display: inline-block; }
+.combo-list { display: none; position: absolute; left: 0; top: 100%;
+    z-index: 50; min-width: 100%; max-width: 480px; max-height: 300px;
+    overflow: auto; background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    box-shadow: 0 4px 14px var(--shadow); white-space: nowrap; }
+.combo-item { padding: 3px 8px; cursor: pointer; }
+.combo-item:hover, .combo-item.active { background: var(--diff-mod); }
+.combo-more { padding: 3px 8px; }
 .fv-header { font-family: ui-monospace, monospace; font-size: 12px; }
 .fv-header td { padding: 2px 8px; white-space: nowrap; }
 .fv-header td.k { color: var(--accent); font-weight: 600; }

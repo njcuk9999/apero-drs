@@ -77,7 +77,12 @@ def _wait_worker(server: queue_server.QueueServer, old_pid: int = 0) -> int:
     """
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
-        status, _, _, body = _request(server, '/api/state')
+        # the supervisor holds requests while a worker starts: on a busy
+        #   machine that can outlast the short client timeout, so retry
+        try:
+            status, _, _, body = _request(server, '/api/state')
+        except TimeoutError:
+            continue
         if status == 200 and json.loads(body)['pid'] != old_pid:
             return json.loads(body)['pid']
         threading.Event().wait(0.02)
@@ -273,3 +278,32 @@ def test_restart_does_not_stop_independent_task(
     finally:
         task.terminate()
         task.wait(timeout=2)
+
+def test_first_request_waits_for_slow_worker_start() -> None:
+    """The first page load waits for a worker that is still importing.
+
+    The browser is opened as soon as the worker process starts, before it
+    listens on its private port; this must not show the recovery page.
+
+    :return: None.
+    """
+    dev.get_base_params('SPIROU')
+    # simulate slow imports before the worker binds its port
+    slow_code = 'import time; time.sleep(1)\n' + WORKER_CODE
+    command = [sys.executable, '-u', '-c', slow_code]
+    instance = queue_server.QueueServer(('127.0.0.1', 0), command)
+    instance.start_worker()
+    thread = threading.Thread(target=instance.serve_forever, daemon=True)
+    thread.start()
+    try:
+        # first request is sent while the worker is not yet listening
+        status, _, _, body = _request(instance, '/api/state')
+        assert status == 200
+        assert json.loads(body)['pid'] == instance.worker.pid
+        assert instance.worker_ready.is_set()
+    finally:
+        instance.shutdown()
+        instance.server_close()
+        with instance.worker_lock:
+            instance.stop_worker()
+        thread.join(timeout=2)

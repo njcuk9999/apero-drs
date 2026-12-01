@@ -431,6 +431,16 @@ def test_batch_templates_and_script(tmp_path: Path) -> None:
     assert '--partition' not in text
 
 
+def test_procs_kind_with_underscore(tmp_path: Path) -> None:
+    """Job kinds such as apero_validate get a stored record."""
+    proc_dir = procs.get_proc_dir(str(tmp_path), 'reg')
+    proc_id = procs.register(proc_dir, 'apero_validate', 'label')
+    # the record is saved in the registry (not as None.tmp<pid> in cwd)
+    assert procs.load(proc_dir, proc_id)['kind'] == 'apero_validate'
+    # ids still refuse path separators and dots
+    assert procs.load(proc_dir, '../x-20260101-000000-abcdef') is None
+
+
 def test_procs_job_dir_and_remove(tmp_path: Path) -> None:
     """Removing a record deletes its logs only inside the job directory."""
     proc_dir = procs.get_proc_dir(str(tmp_path), 'reg')
@@ -636,3 +646,123 @@ def test_mpl_view_session_toolbar_and_roots(tmp_path: Path) -> None:
     assert 'mpl.figure' in mpl_view.javascript()
     assert mpl_view.toolbar_image('home.png')
     assert mpl_view.toolbar_image('../x.png') is None
+
+
+def _plot_fits(path: Path) -> None:
+    """
+    Write a FITS file with a 2D image, a cube, a 1D array and a table
+
+    :param path: Path, the file to write
+
+    :return: None
+    """
+    import numpy as np
+    from astropy.io import fits
+    # image[y, x] = 100 * y + x (so a cut is easy to check)
+    image = np.add.outer(100.0 * np.arange(4), np.arange(6))
+    cube = np.stack([image, image + 1000.0])
+    spectrum = np.arange(5, dtype=float) ** 2
+    columns = [fits.Column(name='WAVE', format='D', unit='nm',
+                           array=np.array([1.0, 2.0, 3.0])),
+               fits.Column(name='FLUX', format='D',
+                           array=np.array([10.0, 20.0, 30.0])),
+               fits.Column(name='ORDERS', format='2D',
+                           array=np.array([[1.0, 2.0], [3.0, 4.0],
+                                           [5.0, 6.0]])),
+               fits.Column(name='NAME', format='5A',
+                           array=np.array(['a', 'b', 'c']))]
+    hdus = [fits.PrimaryHDU(image), fits.ImageHDU(cube, name='CUBE'),
+            fits.ImageHDU(spectrum, name='SPEC'),
+            fits.BinTableHDU.from_columns(columns, name='TABLE')]
+    fits.HDUList(hdus).writeto(str(path))
+
+
+def _line(figure: object) -> tuple:
+    """
+    Get the x / y data of the first line of a figure
+
+    :param figure: matplotlib Figure, the figure
+
+    :return: tuple(list, list), x and y
+    """
+    line = figure.axes[0].get_lines()[0]
+    return list(line.get_xdata()), list(line.get_ydata())
+
+
+def test_fits_plot_image_cuts(tmp_path: Path) -> None:
+    """x=N plots every y at that x, y=N every x at that y."""
+    from aperocore.gui import fits_view
+    path = tmp_path / 'p.fits'
+    _plot_fits(path)
+    # x = 2: the column image[:, 2]
+    xvals, yvals = _line(fits_view.plot_figure(str(path), 0, 'image',
+                                               axis='x', index=2))
+    assert xvals == [0, 1, 2, 3] and yvals == [2, 102, 202, 302]
+    # y = 1: the row image[1, :]
+    _, yvals = _line(fits_view.plot_figure(str(path), 0, 'image',
+                                           axis='y', index=1))
+    assert yvals == [100, 101, 102, 103, 104, 105]
+    # a cube uses the chosen plane
+    _, yvals = _line(fits_view.plot_figure(str(path), 1, 'image',
+                                           axis='x', index=0, plane=1))
+    assert yvals == [1000, 1100, 1200, 1300]
+    # 1D data is plotted as it is
+    _, yvals = _line(fits_view.plot_figure(str(path), 2, 'image'))
+    assert yvals == [0, 1, 4, 9, 16]
+    # outside the image / bad axis / a table as an image
+    for kwargs in [dict(axis='x', index=6), dict(axis='y', index=-1),
+                   dict(axis='z')]:
+        with pytest.raises(fits_view.FitsViewError):
+            fits_view.plot_figure(str(path), 0, 'image', **kwargs)
+    with pytest.raises(fits_view.FitsViewError):
+        fits_view.plot_figure(str(path), 3, 'image')
+
+
+def test_fits_plot_table_columns(tmp_path: Path) -> None:
+    """Table plots: column vs column, row number, array cells, errors."""
+    from aperocore.gui import fits_view
+    path = tmp_path / 'p.fits'
+    _plot_fits(path)
+    figure = fits_view.plot_figure(str(path), 3, 'table', xname='wave',
+                                   yname='FLUX')
+    assert _line(figure) == ([1, 2, 3], [10, 20, 30])
+    # the unit is in the axis label
+    assert figure.axes[0].get_xlabel() == 'WAVE [nm]'
+    # the row number against an array column (repeated per cell)
+    xvals, yvals = _line(fits_view.plot_figure(
+        str(path), 3, 'table', xname=fits_view.ROW_COLUMN, yname='ORDERS'))
+    assert xvals == [0, 0, 1, 1, 2, 2] and yvals == [1, 2, 3, 4, 5, 6]
+    # unknown / not numeric column, missing column, not a table
+    for xname, yname in [('WAVE', 'NOPE'), ('WAVE', 'NAME'), ('WAVE', '')]:
+        with pytest.raises(fits_view.FitsViewError):
+            fits_view.plot_figure(str(path), 3, 'table', xname=xname,
+                                  yname=yname)
+    with pytest.raises(fits_view.FitsViewError):
+        fits_view.plot_figure(str(path), 0, 'table', xname='a', yname='b')
+
+
+def test_fits_plot_route_opens_figure(tmp_path: Path) -> None:
+    """api/fits/plot opens an interactive session (inside the roots)."""
+    from aperocore.gui import mpl_view
+    path = tmp_path / 'p.fits'
+    _plot_fits(path)
+    app = _App(str(tmp_path))
+    body = dict(path=str(path), hdu=0, mode='image', axis='x', index=2)
+    response = app.handle(webapp.Request('POST', '/api/fits/plot', body,
+                                         '127.0.0.1'))
+    assert response.code == 200
+    data = json.loads(response.body)
+    session = mpl_view.get_session(data['id'])
+    # matplotlib's browser backend is driving the figure
+    first = [json.loads(m)['type'] for m in session.poll(0)]
+    assert 'resize' in first
+    mpl_view.close_figure(data['id'])
+    # errors: bad cut, file outside the roots
+    body['index'] = 99
+    response = app.handle(webapp.Request('POST', '/api/fits/plot', body,
+                                         '127.0.0.1'))
+    assert 'outside the image' in json.loads(response.body)['error']
+    body = dict(path='/etc/hosts', hdu=0, mode='image')
+    response = app.handle(webapp.Request('POST', '/api/fits/plot', body,
+                                         '127.0.0.1'))
+    assert response.code == 403
