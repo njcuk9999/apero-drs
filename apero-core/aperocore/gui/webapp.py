@@ -62,10 +62,13 @@ __NAME__ = 'aperocore.gui.webapp.py'
 # the directory holding the shared (core) static assets
 CORE_STATIC_DIR = os.path.join(os.path.dirname(__file__), 'static')
 # the shared css/js assets every page loads (in this order)
-CORE_CSS = ['gui_base.css']
+CORE_CSS = ['gui_base.css', 'gui_summary.css']
 CORE_JS = ['gui_core.js', 'gui_console.js', 'gui_logviewer.js',
            'gui_processes.js', 'gui_files.js', 'gui_diff.js',
-           'gui_params.js']
+           'gui_params.js', 'gui_summary.js']
+# the standalone assets pages with their own css/js may load on their own
+#   (e.g. apero_queue): the state summary buttons
+STANDALONE_ASSETS = ['gui_summary.css', 'gui_summary.js']
 # default host (localhost only for safety) and port of the gui server
 DEFAULT_HOST = '127.0.0.1'
 DEFAULT_PORT = 8095

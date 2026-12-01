@@ -10,6 +10,7 @@ import os
 import pickle
 
 import pytest
+import requests
 from astropy.table import Table
 
 from aperocore.constants import custom_const_classes as ccc
@@ -81,10 +82,12 @@ class FakeObservations:
 
     def download_products(self, products, download_dir=None, flat=False):
         status, paths = [], []
-        for name in products['productFilename']:
+        for name, size in zip(products['productFilename'],
+                              products['size']):
             path = os.path.join(download_dir, str(name))
-            with open(path, 'w') as handle:
-                handle.write('data')
+            # sparse file of the reported size (cheap to create)
+            with open(path, 'wb') as handle:
+                handle.truncate(int(size))
             self.downloaded.append(str(name))
             status.append('COMPLETE')
             paths.append(path)
@@ -473,6 +476,125 @@ def test_mast_uses_cache(tmp_path, monkeypatch):
     assert meta['source'] == 'mast'
     assert set(meta['links'].values()) == {'GENERAL.FILES'}
     assert len(meta['links']) == 2
+
+
+class FlakyObservations(FakeObservations):
+    """Fake MAST whose first `fails` downloads break part way through."""
+
+    def __init__(self, filenames, fails=1, error=None):
+        super().__init__(filenames)
+        self.fails = fails
+        self.error = error
+        self.attempts = 0
+
+    def download_products(self, products, download_dir=None, flat=False):
+        self.attempts += 1
+        if self.attempts <= self.fails:
+            # leave a truncated file behind, like astroquery does
+            name = str(products['productFilename'][0])
+            with open(os.path.join(download_dir, name), 'wb') as handle:
+                handle.truncate(100)
+            if self.error is not None:
+                raise self.error
+            status = ['COMPLETE']
+            return Table({'Local Path': [name], 'Status': status})
+        return super().download_products(products, download_dir, flat)
+
+
+def mast_raw_text(raw):
+    """Yaml text for a MAST list constant."""
+    return ('PATHS:\n'
+            f'  RAWPATH: {raw}\n'
+            'GENERAL:\n'
+            '  FILES:\n'
+            '    filelist:\n'
+            '    source: mast\n'
+            '    pid: 1366\n'
+            '    obsnumber: 1\n')
+
+
+@pytest.mark.parametrize('error', [
+    requests.exceptions.ChunkedEncodingError('Connection broken'),
+    None])
+def test_mast_broken_download_is_retried(tmp_path, monkeypatch, error):
+    """Broken connections / short files are retried, never cached."""
+    monkeypatch.setattr(file_sources, 'MAST_RETRY_WAIT', 0)
+    downloads = tmp_path / 'downloads'
+    fake = FlakyObservations(['a-seg001_rateints.fits'], fails=1,
+                             error=error)
+    monkeypatch.setattr(file_sources, '_get_mast_observations', lambda: fake)
+    _, params, _ = load_yaml_text(tmp_path, mast_raw_text(tmp_path / 'raw'))
+    file_sources.resolve_files(params, download_dir=str(downloads))
+    assert fake.attempts == 2
+    cached = downloads / 'mast' / 'jw01366' / 'o001'
+    assert os.path.getsize(cached / 'a-seg001_rateints.fits') == 5e6
+    assert os.listdir(cached / file_sources.PARTIAL_DIR) == []
+
+
+def test_mast_download_gives_up_and_keeps_good_files(tmp_path,
+                                                     monkeypatch):
+    """After MAST_ATTEMPTS failures the error lists the failed file only."""
+    monkeypatch.setattr(file_sources, 'MAST_RETRY_WAIT', 0)
+    downloads = tmp_path / 'downloads'
+    error = requests.exceptions.ConnectionError('Connection broken')
+    fake = FlakyObservations(['a-seg001_rateints.fits',
+                              'a-seg002_rateints.fits'],
+                             fails=file_sources.MAST_ATTEMPTS, error=error)
+    monkeypatch.setattr(file_sources, '_get_mast_observations', lambda: fake)
+    _, params, _ = load_yaml_text(tmp_path, mast_raw_text(tmp_path / 'raw'))
+    with pytest.raises(file_sources.FileSourceError,
+                       match='1 of 2 file') as info:
+        file_sources.resolve_files(params, download_dir=str(downloads))
+    assert 'a-seg001_rateints.fits' in str(info.value)
+    cached = downloads / 'mast' / 'jw01366' / 'o001'
+    assert not (cached / 'a-seg001_rateints.fits').exists()
+    assert (cached / 'a-seg002_rateints.fits').is_file()
+    assert os.listdir(cached / file_sources.PARTIAL_DIR) == []
+
+
+def test_mast_truncated_cache_file_is_downloaded_again(tmp_path,
+                                                       monkeypatch):
+    """A cached file of the wrong size is replaced, not linked."""
+    downloads = tmp_path / 'downloads'
+    cached = downloads / 'mast' / 'jw01366' / 'o001'
+    cached.mkdir(parents=True)
+    with open(cached / 'a-seg001_rateints.fits', 'wb') as handle:
+        handle.truncate(100)
+    fake = FakeObservations(['a-seg001_rateints.fits'])
+    monkeypatch.setattr(file_sources, '_get_mast_observations', lambda: fake)
+    _, params, _ = load_yaml_text(tmp_path, mast_raw_text(tmp_path / 'raw'))
+    file_sources.resolve_files(params, download_dir=str(downloads))
+    assert fake.downloaded == ['a-seg001_rateints.fits']
+    assert os.path.getsize(cached / 'a-seg001_rateints.fits') == 5e6
+
+
+def test_mast_size_check_accepts_stale_larger_size(tmp_path):
+    """MAST sizes can be stale: larger FITS files (whole blocks) pass."""
+    block = file_sources.FITS_BLOCK
+    expected = 1000 * block
+    path = str(tmp_path / 'a-seg001_rateints.fits')
+
+    def make(nbytes):
+        # sparse file of the given size (cheap to create)
+        with open(path, 'wb') as handle:
+            handle.truncate(nbytes)
+
+    # exact size passes
+    make(expected)
+    assert file_sources._size_ok(path, expected)
+    # one extra FITS block (e.g. reprocessed product, extra header) passes
+    make(expected + block)
+    assert file_sources._size_ok(path, expected)
+    # short file is an incomplete download
+    make(expected - 20)
+    assert not file_sources._size_ok(path, expected)
+    # larger, but not a whole number of FITS blocks: broken
+    make(expected + 20)
+    assert not file_sources._size_ok(path, expected)
+    # unknown size always passes, missing file always fails
+    assert file_sources._size_ok(path, 0)
+    assert not file_sources._size_ok(str(tmp_path / 'missing.fits'),
+                                     expected)
 
 
 def test_single_file_constant_rejects_many_mast_files(tmp_path, monkeypatch):

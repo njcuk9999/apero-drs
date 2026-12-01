@@ -130,6 +130,10 @@ GUI_INFO_PATH = os.path.join(GUI_DIR, 'queue_info.md')
 GUI_ICON_PATH = os.path.join(GUI_DIR, 'static', 'apero_icon.ico')
 # define the route the icon is served at
 GUI_ICON_ROUTE = '/static/apero_icon.ico'
+# shared aperocore gui assets this page loads (served at /static/core/)
+CORE_ASSET_ROUTE = '/static/core/'
+# content types of the shared assets (by file extension)
+CORE_ASSET_TYPES = {'.css': 'text/css', '.js': 'application/javascript'}
 # queue id -> detail columns (priority/recipe/runstring) read from yaml
 _DETAIL_CACHE: Dict[str, Dict[str, Any]] = dict()
 _DETAIL_LOCK = threading.Lock()
@@ -1968,6 +1972,21 @@ def _make_handler(
                 with open(GUI_ICON_PATH, 'rb') as ifile:
                     self._send_bytes(ifile.read(),
                                      'image/vnd.microsoft.icon')
+                return
+            # shared aperocore assets (only the standalone ones)
+            if route.startswith(CORE_ASSET_ROUTE):
+                # the requested asset file name
+                name = route[len(CORE_ASSET_ROUTE):]
+                # refuse anything not on the shared standalone list
+                if name not in gui_webapp.STANDALONE_ASSETS:
+                    self._send('not found', ctype='text/plain', code=404)
+                    return
+                # the asset path inside aperocore's static directory
+                asset_path = os.path.join(gui_webapp.CORE_STATIC_DIR, name)
+                # its content type from the file extension
+                ctype = CORE_ASSET_TYPES[os.path.splitext(name)[1]]
+                with open(asset_path, 'rb') as afile:
+                    self._send_bytes(afile.read(), ctype)
                 return
             # the dashboard page
             if route in ['/', '/index.html']:
