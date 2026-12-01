@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>APERO Queue</title>
+<!-- shared aperocore state summary buttons (also used by pogos_gui) -->
+<link rel="stylesheet" href="static/core/gui_summary.css">
+<script src="static/core/gui_summary.js"></script>
 <script>
 // apply the saved theme before first paint (dark is the default)
 (function () {
@@ -58,18 +61,6 @@ html[data-theme="dark"] .reset-block-notice { background: #2d2410;
                   border: 1px solid #d5deeb; border-radius: 10px;
                   padding: 16px;
                   box-shadow: 0 2px 8px rgba(25, 40, 70, 0.07); }
-.summary { margin: 0; }
-.summary .summary-btn { border: none; border-radius: 4px;
-                       padding: 4px 12px; font-weight: bold;
-                       color: #fff; cursor: pointer;
-                       margin-right: 8px; }
-.summary .summary-btn:hover { filter: brightness(0.95); }
-.summary .s-pending { background: #e6a817; color: #fff; }
-.summary .s-all { background: #52657a; color: #fff; }
-.summary .task-btn.s-all { color: #52657a; border-color: #52657a; }
-.summary .s-running { background: #2a7de1; color: #fff; }
-.summary .s-complete { background: #2e9e4f; color: #fff; }
-.summary .s-failed { background: #d33c3c; color: #fff; }
 .section-card { background: #fff; border: 1px solid #dbe3ef;
                 border-radius: 8px; padding: 10px 12px;
                 box-shadow: 0 1px 3px rgba(26, 36, 54, 0.04); }
@@ -167,18 +158,6 @@ tr.failed { background: #fadddd; }
 #gbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .summary-card { display: flex; align-items: center; gap: 10px;
                 flex-wrap: wrap; }
-.summary { display: grid; align-items: center;
-           grid-template-columns: auto repeat(5, max-content);
-           column-gap: 8px; row-gap: 6px; }
-.summary .summary-btn { margin-right: 0; text-align: left; }
-.summary-label { font-size: 12px; font-weight: bold;
-                 color: #44536b; text-transform: uppercase; }
-.summary .summary-btn.task-btn { background: #fff; border: 2px solid;
-                                 padding: 2px 10px; }
-.summary .task-btn.s-pending { color: #b5830f; border-color: #e6a817; }
-.summary .task-btn.s-running { color: #1f63b5; border-color: #2a7de1; }
-.summary .task-btn.s-complete { color: #23793c; border-color: #2e9e4f; }
-.summary .task-btn.s-failed { color: #b02f2f; border-color: #d33c3c; }
 #group-bar { display: none; align-items: center; gap: 10px;
              margin-bottom: 10px; }
 #group-bar.show { display: flex; }
@@ -624,7 +603,6 @@ html[data-theme="dark"] #pos,
 html[data-theme="dark"] .panel label.inline,
 html[data-theme="dark"] label.inline { color: #e6edf3; }
 html[data-theme="dark"] .panel label,
-html[data-theme="dark"] .summary-label,
 html[data-theme="dark"] .controltabbar button,
 html[data-theme="dark"] .segmented button { color: #8b949e; }
 html[data-theme="dark"] .muted,
@@ -683,8 +661,6 @@ html[data-theme="dark"] #action-table tbody tr:hover td { background:
                                                           #1c2128; }
 html[data-theme="dark"] #action-table tr.act-critical td { background:
                                                            #2a1517; }
-html[data-theme="dark"] .summary .summary-btn.task-btn { background:
-                                                         #0d1117; }
 html[data-theme="dark"] .statefilter-btn { background: #21262d;
                                            color: #c9d1d9;
                                            border-color: #30363d; }
@@ -1924,19 +1900,6 @@ function nextPage() {
     }
 }
 
-function summaryRow(label, kind, counts, unit, btnClass, total) {
-    var html = '<span class="summary-label">' + label + '</span>';
-    ['all', 'pending', 'running', 'complete', 'failed']
-    .forEach(function (state) {
-        var count = state === 'all' ? total : (counts[state] || 0);
-        html += '<button type="button" class="summary-btn ' + btnClass +
-                ' s-' + state + '" onclick="gotoStatusFilter(\'' + state +
-                '\', \'' + kind + '\')">' + state.toUpperCase() + ': ' +
-                count + ' ' + unit + (count === 1 ? '' : 's') + '</button>';
-    });
-    return html;
-}
-
 function renderSummary() {
     // groups count once for every state they hold tasks in
     var groupCounts = {pending: 0, running: 0, complete: 0, failed: 0};
@@ -1945,12 +1908,18 @@ function renderSummary() {
             if (grp[state] > 0) { groupCounts[state] += 1; }
         });
     });
-    var html = summaryRow('Groups', 'group', groupCounts, 'group',
-                          'group-btn', groupData.length) +
-               summaryRow('Tasks', 'individual', statusCounts, 'task',
-                          'task-btn', allData.length);
-    document.getElementById('summary-control').innerHTML = html;
-    document.getElementById('summary-status').innerHTML = html;
+    // shared aperocore summary buttons (gui_summary.js)
+    var states = ['all', 'pending', 'running', 'complete', 'failed'];
+    var rows = [{label: 'Groups', kind: 'group', states: states,
+                 counts: groupCounts, total: groupData.length,
+                 unit: 'group'},
+                {label: 'Tasks', kind: 'individual', states: states,
+                 counts: statusCounts, total: allData.length,
+                 unit: 'task', outline: true}];
+    var pick = {onPick: function (state, row) {
+        gotoStatusFilter(state, row.kind); }};
+    GUI.summary('summary-control', rows, pick);
+    GUI.summary('summary-status', rows, pick);
 }
 
 function buildTemplatePreviewText(name, data, modeName) {

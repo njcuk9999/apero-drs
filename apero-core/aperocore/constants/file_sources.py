@@ -63,6 +63,16 @@ WLOG = drs_log.wlog
 MAST_TOKEN_ENV = 'MAST_API_TOKEN'
 # download chunk size in bytes
 CHUNK_SIZE = 1024 * 1024
+# number of attempts per MAST file (broken connections are retried)
+MAST_ATTEMPTS = 3
+# seconds to wait before the second attempt (doubled for each further one)
+MAST_RETRY_WAIT = 10
+# sub directory of a download directory holding unfinished MAST downloads
+#   (hidden, so never listed as a cached file)
+PARTIAL_DIR = '.partial'
+# FITS files are always a whole number of these blocks (bytes); used to
+#   sanity check downloads larger than the (sometimes stale) MAST size
+FITS_BLOCK = 2880
 # sub-directories of the download cache (one per online source)
 CACHE_SOURCE_DIRS = dict(pogos='pogos', mast='mast')
 # hidden directory of the download cache holding one json record per
@@ -736,11 +746,17 @@ def fetch_mast(params: Any, fileobj: ccc.FileObject, directory: str,
     # only download files we do not have (unless always_download)
     if not fileobj.always_download:
         mask = []
-        for name in products['productFilename']:
+        for name, size in zip(products['productFilename'],
+                              products['size']):
             localpath = os.path.join(directory, str(name))
             cachepath = _cache_path(cache_dir, str(name))
+            # a cached file of the wrong size is a broken download
+            if cachepath is not None and os.path.isfile(cachepath):
+                if not _size_ok(cachepath, size):
+                    os.remove(cachepath)
             # already in directory, or already in the cache
             have = _present(localpath, cachepath, download_dir)
+            have &= _size_ok(localpath, size)
             have |= cachepath is not None and os.path.isfile(cachepath)
             mask.append(not have)
         products = products[mask]
@@ -749,19 +765,29 @@ def fetch_mast(params: Any, fileobj: ccc.FileObject, directory: str,
     WLOG(params, '', msg.format(len(products), target_dir))
     gprogress.advance(detail='{0}: downloading {1} file(s) from MAST'.format(
         fileobj.name, len(products)), force=True)
-    if len(products) > 0:
-        dkwargs = dict(download_dir=target_dir, flat=True)
-        manifest = observations_module.download_products(products, **dkwargs)
-        # check the manifest for failures
-        _check_manifest(fileobj, manifest)
-        # record where / when the cached files came from
+    # download one product at a time (retrying broken connections) so one
+    #   failed file does not lose the others
+    failed = []
+    for row in range(len(products)):
+        product = products[row:row + 1]
+        name = str(product['productFilename'][0])
+        try:
+            _download_mast_product(params, fileobj, observations_module,
+                                   product, target_dir)
+        except FileSourceError as error:
+            WLOG(params, 'warning', str(error))
+            failed.append(name)
+            continue
+        # record where / when the cached file came from
         if cache_dir is not None:
-            for name in products['productFilename']:
-                cachepath = os.path.join(cache_dir, str(name))
-                if os.path.isfile(cachepath):
-                    rkwargs = dict(source='mast', origin=_mast_label(fileobj))
-                    record_download(download_dir, cachepath, fileobj,
-                                    **rkwargs)
+            cachepath = os.path.join(cache_dir, name)
+            rkwargs = dict(source='mast', origin=_mast_label(fileobj))
+            record_download(download_dir, cachepath, fileobj, **rkwargs)
+    if len(failed) > 0:
+        emsg = ('{0}: MAST download failed for {1} of {2} file(s): {3}. '
+                'Files that downloaded are kept - re-run to retry the rest.')
+        raise FileSourceError(emsg.format(fileobj.name, len(failed),
+                                          len(products), failed))
     # link cached files into directory
     for filename in filenames:
         localpath = os.path.join(directory, filename)
@@ -1048,6 +1074,107 @@ def _check_manifest(fileobj: ccc.FileObject, manifest: Any) -> None:
         emsg = ('{0}: MAST download failed for {1}. For proprietary data '
                 'set the environment variable {2} to your MAST token.')
         raise FileSourceError(emsg.format(fileobj.name, bad, MAST_TOKEN_ENV))
+
+
+def _size_ok(path: str, size: Any) -> bool:
+    """
+    Whether a file is at least the size MAST reports (unknown sizes pass)
+
+    A dropped connection always leaves a file that is too short. A file
+    that is larger than the product table size is accepted: the MAST size
+    column can be stale (e.g. a reprocessed product that gained a header
+    block). FITS files that are larger must still be a whole number of
+    2880 byte FITS blocks.
+
+    :param path: str, the file (missing files fail)
+    :param size: the product table size in bytes (may be masked / 0)
+
+    :return: bool, True if the size is complete or unknown
+    """
+    if not os.path.isfile(path):
+        return False
+    expected = _as_float(size)
+    if expected <= 0:
+        return True
+    got = os.path.getsize(path)
+    if got == int(expected):
+        return True
+    if got < int(expected):
+        return False
+    # larger than MAST reports: stale metadata (sanity check FITS blocks)
+    if path.lower().endswith('.fits'):
+        return got % FITS_BLOCK == 0
+    return True
+
+
+def _download_mast_product(params: Any, fileobj: ccc.FileObject,
+                           observations_module: Any, product: Any,
+                           target_dir: str) -> None:
+    """
+    Download one MAST product into target_dir, retrying broken connections
+
+    The file is downloaded into the hidden PARTIAL_DIR sub directory and only
+    moved into target_dir once complete (its size matches the product
+    table), so an interrupted download never looks like a cached file.
+
+    :param params: ParamDict, used for logging
+    :param fileobj: FileObject, for messages
+    :param observations_module: astroquery.mast.Observations (or a fake)
+    :param product: astropy Table, a single row of the product table
+    :param target_dir: str, the directory the file belongs in
+
+    :return: None
+    :raises FileSourceError: if every attempt fails
+    """
+    name = str(product['productFilename'][0])
+    size = product['size'][0]
+    # unfinished downloads live here until complete
+    partial_dir = os.path.join(target_dir, PARTIAL_DIR)
+    os.makedirs(partial_dir, exist_ok=True)
+    partial_path = os.path.join(partial_dir, name)
+    final_path = os.path.join(target_dir, name)
+    last_error = None
+    for attempt in range(1, MAST_ATTEMPTS + 1):
+        # wait a little before retrying (the server may need a moment)
+        if attempt > 1:
+            wait = MAST_RETRY_WAIT * 2 ** (attempt - 2)
+            msg = '\t\tRetrying {0} in {1} s (attempt {2}/{3})'
+            WLOG(params, '', msg.format(name, wait, attempt, MAST_ATTEMPTS))
+            time.sleep(wait)
+        # always start from scratch (astroquery cannot resume)
+        if os.path.lexists(partial_path):
+            os.remove(partial_path)
+        try:
+            dkwargs = dict(download_dir=partial_dir, flat=True)
+            manifest = observations_module.download_products(product,
+                                                             **dkwargs)
+        except (requests.RequestException, ConnectionError,
+                TimeoutError) as error:
+            # broken connection / incomplete read: retry
+            last_error = error
+            msg = '\t\tDownload of {0} failed: {1}'
+            WLOG(params, 'warning', msg.format(name, error))
+            continue
+        # failures astroquery reports itself (e.g. no permission) are final
+        _check_manifest(fileobj, manifest)
+        # a short file means the connection dropped silently: retry
+        if not _size_ok(partial_path, size):
+            got = (os.path.getsize(partial_path)
+                   if os.path.isfile(partial_path) else 0)
+            last_error = 'incomplete file ({0} of {1} bytes)'.format(
+                got, int(_as_float(size)))
+            msg = '\t\tDownload of {0} failed: {1}'
+            WLOG(params, 'warning', msg.format(name, last_error))
+            continue
+        # complete: move into place
+        os.replace(partial_path, final_path)
+        return
+    # every attempt failed - leave nothing half downloaded behind
+    if os.path.lexists(partial_path):
+        os.remove(partial_path)
+    emsg = '{0}: could not download {1} from MAST after {2} attempts: {3}'
+    raise FileSourceError(emsg.format(fileobj.name, name, MAST_ATTEMPTS,
+                                      last_error))
 
 
 def _get_mast_observations() -> Any:

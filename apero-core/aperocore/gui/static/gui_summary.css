@@ -1,0 +1,44 @@
+/* ==========================================================================
+   aperocore gui - state summary buttons
+
+   One row of "STATE: count" buttons per thing counted (e.g. groups and
+   tasks in apero_queue, runs in pogos_gui); a click filters the page to
+   that state (see gui_summary.js). Self-contained (no gui_base.css
+   needed) so pages with their own styles can load it on its own.
+   ========================================================================== */
+/* (justify-content: start keeps the label column from stretching) */
+.gui-summary { display: grid; align-items: center; justify-content: start;
+               column-gap: 8px; row-gap: 6px; }
+.gui-summary-label { font-size: 12px; font-weight: bold; color: #44536b;
+                     text-transform: uppercase; }
+.gui-summary-btn { border: none; border-radius: 4px; padding: 4px 12px;
+                   font-weight: bold; color: #fff; cursor: pointer;
+                   text-align: left; background: #6e7681; }
+.gui-summary-btn:hover { filter: brightness(0.95); }
+.gui-summary-btn.active { box-shadow: 0 0 0 2px #253045; }
+/* solid buttons (one colour per state) */
+.gui-summary-btn.s-all { background: #52657a; }
+.gui-summary-btn.s-pending { background: #e6a817; }
+.gui-summary-btn.s-running { background: #2a7de1; }
+.gui-summary-btn.s-complete { background: #2e9e4f; }
+.gui-summary-btn.s-failed, .gui-summary-btn.s-lost { background: #d33c3c; }
+.gui-summary-btn.s-stopped { background: #8a5cd1; }
+.gui-summary-btn.s-not-run, .gui-summary-btn.s-unknown {
+    background: #6e7681; }
+/* outlined buttons (a second row, e.g. tasks under groups) */
+.gui-summary-btn.outline { background: #fff; border: 2px solid;
+                           padding: 2px 10px; color: #6e7681;
+                           border-color: #6e7681; }
+.gui-summary-btn.outline.s-all { color: #52657a; border-color: #52657a; }
+.gui-summary-btn.outline.s-pending { color: #b5830f; border-color: #e6a817; }
+.gui-summary-btn.outline.s-running { color: #1f63b5; border-color: #2a7de1; }
+.gui-summary-btn.outline.s-complete { color: #23793c;
+                                      border-color: #2e9e4f; }
+.gui-summary-btn.outline.s-failed, .gui-summary-btn.outline.s-lost {
+    color: #b02f2f; border-color: #d33c3c; }
+.gui-summary-btn.outline.s-stopped { color: #6b40b0; border-color: #8a5cd1; }
+/* dark theme */
+html[data-theme="dark"] .gui-summary-label { color: #8b949e; }
+html[data-theme="dark"] .gui-summary-btn.outline { background: #0d1117; }
+html[data-theme="dark"] .gui-summary-btn.active {
+    box-shadow: 0 0 0 2px #c9d1d9; }
