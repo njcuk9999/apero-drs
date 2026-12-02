@@ -580,7 +580,8 @@ def __main__(recipe: Any, params: Any) -> Any:
                     import subprocess
                     subprocess.run(['git', 'tag', '-d', new_tag],
                                  stderr=subprocess.DEVNULL)
-            elif retagged_tag is not None:
+            elif (retagged_tag is not None and
+                  original_tag_reference is not None):
                 restore_tag_reference(retagged_tag,
                                       original_tag_reference)
             # log: Changes cancelled, tags removed.

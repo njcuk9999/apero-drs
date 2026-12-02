@@ -38,22 +38,39 @@ def test_move_tag_to_head_can_be_restored(tmp_path: Path) -> None:
     """The current tag can be moved to HEAD and restored exactly."""
     repository = tmp_path / 'repository'
     repository.mkdir()
-    git_kwargs = dict(cwd=repository, check=True, capture_output=True)
-    subprocess.run(['git', 'init'], **git_kwargs)
-    subprocess.run(['git', 'config', 'user.email', 'test@example.com'],
-                   **git_kwargs)
-    subprocess.run(['git', 'config', 'user.name', 'Test User'], **git_kwargs)
+    subprocess.run(
+        ['git', 'init'], cwd=repository, check=True, capture_output=True
+    )
+    subprocess.run(
+        ['git', 'config', 'user.email', 'test@example.com'],
+        cwd=repository, check=True, capture_output=True
+    )
+    subprocess.run(
+        ['git', 'config', 'user.name', 'Test User'],
+        cwd=repository, check=True, capture_output=True
+    )
     tracked_file = repository / 'tracked.txt'
     tracked_file.write_text('first\n')
-    subprocess.run(['git', 'add', 'tracked.txt'], **git_kwargs)
-    subprocess.run(['git', 'commit', '-m', 'First'], **git_kwargs)
-    subprocess.run(['git', 'tag', '-a', '0.8.342', '-m', 'Version 0.8.342'],
-                   **git_kwargs)
+    subprocess.run(
+        ['git', 'add', 'tracked.txt'], cwd=repository, check=True,
+        capture_output=True
+    )
+    subprocess.run(
+        ['git', 'commit', '-m', 'First'], cwd=repository, check=True,
+        capture_output=True
+    )
+    subprocess.run(
+        ['git', 'tag', '-a', '0.8.342', '-m', 'Version 0.8.342'],
+        cwd=repository, check=True, capture_output=True
+    )
     original_reference = subprocess.check_output(
         ['git', 'rev-parse', '0.8.342'], cwd=repository, text=True
     ).strip()
     tracked_file.write_text('second\n')
-    subprocess.run(['git', 'commit', '-am', 'Second'], **git_kwargs)
+    subprocess.run(
+        ['git', 'commit', '-am', 'Second'], cwd=repository, check=True,
+        capture_output=True
+    )
     head = subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=repository, text=True
     ).strip()
