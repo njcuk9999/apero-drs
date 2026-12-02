@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ share.slug }} - {{ share_text.PUBLIC_BROWSER }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261202a') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/large_data_share.css', v='20261202a') }}">
+</head>
+<body>
+<main class="share-browser">
+    <header class="share-browser__header">
+        <div>
+            <p class="share-browser__eyebrow">{{ share_text.PUBLIC_BROWSER }}</p>
+            <h1>{{ share.slug }}</h1>
+        </div>
+        <a class="share-button" href="{{ archive_url }}">&#8595; {{ share_text.DOWNLOAD_DIRECTORY }}</a>
+    </header>
+    <div class="share-browser__warning">{{ share_text.WARNING }}</div>
+    <nav class="share-breadcrumbs" aria-label="breadcrumb">
+        {% for crumb in breadcrumbs %}<a href="{{ crumb.url }}">{{ crumb.name }}</a>{% if not loop.last %}<span>/</span>{% endif %}{% endfor %}
+    </nav>
+    <div class="share-summary">
+        <span><strong>{{ summary.file_count }}</strong> {{ share_text.FILES }}</span>
+        <span><strong>{{ summary.directory_count }}</strong> {{ share_text.DIRECTORIES }}</span>
+        <span><strong data-bytes="{{ summary.size_bytes }}"></strong> {{ share_text.SIZE }}</span>
+    </div>
+    <div class="share-table-wrap">
+        <table class="share-table">
+            <thead><tr><th>{{ share_text.NAME }}</th><th>{{ share_text.SIZE }}</th><th><span class="share-sr-only">{{ share_text.DOWNLOAD }}</span></th></tr></thead>
+            <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td><a href="{{ row.url }}"{% if not row.is_directory %} target="_blank"{% endif %}><span class="share-kind">{% if row.is_directory %}&#128193;{% else %}&#128196;{% endif %}</span>{{ row.name }}{% if row.is_directory %}/{% endif %}</a></td>
+                    <td>{% if row.is_directory %}-{% else %}<span data-bytes="{{ row.size_bytes }}"></span>{% endif %}</td>
+                    <td>{% if row.is_directory %}<a class="share-download" href="{{ row.archive_url }}" title="{{ share_text.DOWNLOAD_DIRECTORY }}">&#8595;</a>{% else %}<a class="share-download" href="{{ row.download_url }}" title="{{ share_text.DOWNLOAD }}">&#8595;</a>{% endif %}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="3" class="share-empty">{{ share_text.DIRECTORY_EMPTY }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="share-wget">{{ share_text.WGET }} <code>wget --recursive --no-parent {{ request.url }}</code></p>
+</main>
+<script src="{{ url_for('static', filename='js/large_data_share.js', v='20261202a') }}"></script>
+</body>
+</html>

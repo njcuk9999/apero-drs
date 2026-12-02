@@ -1,0 +1,106 @@
+.lds-intro { max-width: 760px; }
+
+.lds-warning {
+    display: flex;
+    gap: .65rem;
+    align-items: flex-start;
+    max-width: 920px;
+    margin: 1rem 0 1.5rem;
+    padding: .85rem 1rem;
+    border: 1px solid var(--ari-warning);
+    background: var(--ari-card-bg);
+    color: var(--ari-text);
+    border-radius: 6px;
+}
+
+.lds-warning i { color: var(--ari-warning); margin-top: .15rem; }
+.lds-status { min-height: 1.4rem; max-width: 920px; color: var(--ari-success); }
+.lds-status--error { color: var(--ari-danger); }
+
+.lds-list {
+    display: grid;
+    gap: .75rem;
+    width: min(100%, 920px);
+}
+
+.lds-add-card,
+.lds-card {
+    width: 100%;
+    border: 1px solid var(--ari-border);
+    border-radius: 7px;
+    background: var(--ari-card-bg);
+    color: var(--ari-text);
+}
+
+.lds-add-card {
+    min-height: 88px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    cursor: pointer;
+    border-style: dashed;
+}
+
+.lds-add-card:hover { border-color: var(--ari-primary); }
+.lds-add-card__icon { font-size: 1.25rem; color: var(--ari-primary); }
+
+.lds-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 1rem;
+    gap: 1rem;
+}
+
+.lds-card__body { min-width: 0; }
+.lds-card__title { display: flex; align-items: center; gap: .65rem; }
+.lds-card__title a { font-size: 1.08rem; font-weight: 700; }
+.lds-card__path { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .4rem; color: var(--ari-text-muted); }
+.lds-card__summary { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .7rem; color: var(--ari-text-muted); font-size: .86rem; }
+.lds-card__url { display: flex; gap: .4rem; margin-top: .75rem; }
+.lds-card__url input { min-width: 0; flex: 1; color: var(--ari-text-muted); background: var(--ari-bg); border: 1px solid var(--ari-border); padding: .45rem .55rem; border-radius: 4px; }
+.lds-card__actions { display: flex; align-items: flex-start; gap: .35rem; }
+.lds-icon-button { min-width: 44px; width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.lds-unavailable { color: var(--ari-danger); font-size: .75rem; font-weight: 700; }
+.lds-empty { text-align: center; color: var(--ari-text-muted); padding: 1rem; }
+.lds-loading { padding: 2rem; text-align: center; color: var(--ari-text-muted); }
+
+.lds-dialog {
+    width: min(720px, calc(100vw - 2rem));
+    max-height: 90vh;
+    padding: 0;
+    color: var(--ari-text);
+    background: var(--ari-card-bg);
+    border: 1px solid var(--ari-border);
+    border-radius: 7px;
+}
+
+.lds-dialog::backdrop { background: var(--ari-bg); opacity: .82; }
+.lds-dialog form, .lds-dialog--picker { padding: 1.1rem; }
+.lds-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.lds-dialog__head h2 { margin: 0; font-size: 1.2rem; }
+.lds-field { display: grid; gap: .35rem; margin: 1rem 0; font-weight: 600; }
+.lds-field small { color: var(--ari-text-muted); font-weight: 400; }
+.lds-field input { min-width: 0; width: 100%; padding: .65rem; border: 1px solid var(--ari-border); border-radius: 4px; color: var(--ari-text); background: var(--ari-bg); }
+.lds-path-row, .lds-link-row { display: flex; min-width: 0; align-items: stretch; }
+.lds-path-row input { flex: 1; border-radius: 4px 0 0 4px; }
+.lds-path-row button { border-radius: 0 4px 4px 0; white-space: nowrap; }
+.lds-link-row { border: 1px solid var(--ari-border); border-radius: 4px; overflow: hidden; }
+.lds-link-row > span { display: flex; align-items: center; padding: 0 .65rem; background: var(--ari-bg); color: var(--ari-text-muted); white-space: nowrap; }
+.lds-link-row input { border: 0; border-left: 1px solid var(--ari-border); border-radius: 0; }
+.lds-dialog__actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.2rem; }
+.lds-picker-toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .55rem; align-items: center; margin-bottom: .75rem; }
+.lds-picker-toolbar code { overflow: hidden; text-overflow: ellipsis; }
+.lds-directories { max-height: 46vh; overflow-y: auto; border: 1px solid var(--ari-border); border-radius: 5px; }
+.lds-directory { width: 100%; min-height: 44px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .65rem; align-items: center; padding: .65rem .75rem; border: 0; border-bottom: 1px solid var(--ari-border); background: var(--ari-card-bg); color: var(--ari-text); text-align: left; }
+.lds-directory:last-child { border-bottom: 0; }
+.lds-directory:hover { background: var(--ari-bg); }
+
+@media (max-width: 768px) {
+    .lds-card { grid-template-columns: 1fr; }
+    .lds-card__actions { border-top: 1px solid var(--ari-border); padding-top: .75rem; justify-content: flex-end; }
+    .lds-path-row, .lds-link-row { display: grid; }
+    .lds-path-row input, .lds-path-row button, .lds-link-row input, .lds-link-row > span { border-radius: 0; width: 100%; }
+    .lds-link-row input { border: 0; border-top: 1px solid var(--ari-border); }
+    .lds-dialog__actions { flex-wrap: wrap; }
+}

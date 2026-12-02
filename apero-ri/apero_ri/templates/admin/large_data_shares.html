@@ -1,0 +1,68 @@
+{% extends "general/sidebar_base.html" %}
+{% block title %}APERO RI - {{ page_label | tl }}{% endblock %}
+{% block extra_head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_large_data_shares.css', v='20261202a') }}">
+{% endblock %}
+{% block doc_content %}
+<div class="ari-page-header">
+    <h1><i class="{{ page_icon }}" aria-hidden="true"></i> {{ page_label | tl }}</h1>
+</div>
+<p class="lds-intro">{{ share_text.INTRO }}</p>
+<div class="lds-warning" role="note">
+    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+    <strong>{{ share_text.WARNING }}</strong>
+</div>
+<p id="lds-status" class="lds-status" role="status" aria-live="polite"></p>
+<div id="lds-shares" class="lds-list" data-api-base="{{ url_for('api_large_data_shares', action='overview').rsplit('/', 1)[0] }}">
+    <div class="lds-loading"><i class="fa-solid fa-spinner fa-spin"></i></div>
+</div>
+
+<dialog id="lds-editor" class="lds-dialog">
+    <form id="lds-editor-form" method="dialog">
+        <div class="lds-dialog__head">
+            <h2 id="lds-editor-title">{{ share_text.ADD }}</h2>
+            <button class="ari-btn ari-btn--ghost lds-icon-button" value="cancel" aria-label="{{ share_text.CANCEL }}" type="submit"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <input id="lds-share-id" type="hidden">
+        <label class="lds-field">
+            <span>{{ share_text.PATH }}</span>
+            <span class="lds-path-row">
+                <input id="lds-path" type="text" required autocomplete="off" spellcheck="false">
+                <button id="lds-browse" class="ari-btn ari-btn--secondary" type="button" title="{{ share_text.BROWSE }}"><i class="fa-solid fa-folder-open"></i><span>{{ share_text.BROWSE }}</span></button>
+            </span>
+            <small>{{ share_text.PATH_HELP }}</small>
+        </label>
+        <label class="lds-field">
+            <span>{{ share_text.SLUG }}</span>
+            <span class="lds-link-row"><span>{{ request.url_root }}share/</span><input id="lds-slug" type="text" pattern="[a-z0-9]+" required autocapitalize="none" autocomplete="off" spellcheck="false"></span>
+            <small>{{ share_text.SLUG_HELP }}</small>
+        </label>
+        <div class="lds-dialog__actions">
+            <button class="ari-btn ari-btn--secondary" value="cancel" type="submit">{{ share_text.CANCEL }}</button>
+            <button class="ari-btn" value="default" type="submit"><i class="fa-solid fa-floppy-disk"></i> {{ share_text.SAVE }}</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="lds-picker" class="lds-dialog lds-dialog--picker">
+    <div class="lds-dialog__head">
+        <h2>{{ share_text.CHOOSE }}</h2>
+        <button id="lds-picker-close" class="ari-btn ari-btn--ghost lds-icon-button" type="button" aria-label="{{ share_text.CANCEL }}"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="lds-picker-toolbar">
+        <button id="lds-picker-parent" class="ari-btn ari-btn--secondary" type="button" title="{{ share_text.PARENT }}"><i class="fa-solid fa-arrow-up"></i></button>
+        <code id="lds-picker-path"></code>
+    </div>
+    <div id="lds-directories" class="lds-directories"></div>
+    <div class="lds-dialog__actions">
+        <button id="lds-picker-cancel" class="ari-btn ari-btn--secondary" type="button">{{ share_text.CANCEL }}</button>
+        <button id="lds-picker-select" class="ari-btn" type="button"><i class="fa-solid fa-check"></i> {{ share_text.SELECT }}</button>
+    </div>
+</dialog>
+{% endblock %}
+{% block extra_scripts %}
+{{ super() }}
+<script>window.ARI_LARGE_DATA_SHARE_TEXT = {{ share_text | tojson }};</script>
+<script src="{{ url_for('static', filename='js/admin_large_data_shares.js', v='20261202a') }}"></script>
+{% endblock %}
