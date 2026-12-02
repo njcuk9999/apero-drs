@@ -520,9 +520,13 @@ def __main__(recipe: Any, params: Any) -> Any:
     # if not in preview mode modify the changelog directly
     if not params['INPUTS']['PREVIEW']:
         drs_changelog.git_change_log(filename)
+        if new_tag is None:
+            drs_changelog.merge_unreleased_into_latest(filename)
     # else save to a tmp file
     else:
         drs_changelog.git_change_log('tmp.txt')
+        if new_tag is None:
+            drs_changelog.merge_unreleased_into_latest('tmp.txt')
         drs_changelog.preview_log('tmp.txt')
 
     # ----------------------------------------------------------------------

@@ -4,11 +4,1121 @@ Changelog
 
 (unreleased)
 ------------
-- [APERO.LOC+EXTRACT] Align NIRPS localisation with SPIROU by fitting the
-  NaN-filled order profile rather than the calibrated image. Preserve
-  instrument-specific fiber geometry and calibration steps.
-- [APERO.EXTRACT] Fix NIRPS-HA short-dark exposure diagnostics to pass the
-  numeric threshold directly, matching SPIROU and NIRPS-HE.
+- Merge branch 'v0.8.running' into v0.8.live. [Neil Cook]
+- [APERO.CORE+POGOS+SOSSISSE] feat: retry MAST downloads per-file, add
+  pogos run controls, shorten sossisse stage hashes. [Neil Cook]
+
+  - apero-core/constants/file_sources.py: download MAST products one at a
+    time instead of as one batch, retrying broken connections up to
+    MAST_ATTEMPTS times with exponential backoff; partial downloads land
+    in a hidden .partial sub directory and are only promoted once their
+    size matches the MAST product table (_size_ok), so interrupted
+    downloads never masquerade as cached files and one failed product no
+    longer loses the rest of the batch. Cached files that fail the size
+    check are now evicted and re-downloaded.
+  - apero-core/gui/webapp.py: load the new gui_summary.css/js assets on
+    every core page and expose them as standalone assets for pages (e.g.
+    apero_queue) that assemble their own asset list.
+  - apero-core/tests/test_file_objects.py: cover the new retry/size-check
+    behaviour with a FlakyObservations fake that truncates early
+    downloads, and make FakeObservations write sparse files matching the
+    reported product size.
+  - pogos/core/file_download.py: catch FileSourceError from
+    resolve_files and report it as a normal POGOS error instead of
+    propagating the network traceback.
+  - pogos/gui/app.py: add a run_action endpoint to stop/restart/remove a
+    single Status record (mapping runs to their owning gui process via
+    _run_process), track which runs are controllable in api_runs, mark
+    runs stopped when "stop all" matches them, cache the (slow)
+    pogos_run_demos task list, tag streams with their project for the
+    Plots tab, support batch_only retries, and add a gui_reset endpoint.
+  - sossisse/general/datacube.py: stop accumulating every prior stage
+    name in product filenames - carry the per-block base name through a
+    new PRODBASE header instead, and shorten the identity hash
+    (_NAME_HASH_LEN=8) since full provenance is already verified via the
+    PRODUCT header on reuse.
+  - tests/test_datacube_lowpass.py: update the filename assertion to
+    match the new naming (only the current stage name appears).
+- [APERO.CORE] feat: add dataset selector strings and FITS plot support.
+  [Neil Cook]
+
+  - Add language entries (help + text) for apero_dataset.py /
+    drs_data_set.py covering CLI options (ndir, objects, berv,
+    minsci, minhot, uniquehot, start/end, copy/copymode, outdir)
+    and runtime messages (filtering, errors, prompts, summaries)
+    in default_help.py and default_text.py, across ENG/FR/ES
+  - Extend aperocore/gui/fits_view.py with a plot_figure helper
+    to render matplotlib figures for table column-vs-column plots
+    and image cuts along x/y, including new constants for plot
+    modes, cut axes, line styles, and a row-number pseudo column
+    helper (_table_column)
+- [APERO.CORE] feat: add dataset selector strings and FITS plot support.
+  [Neil Cook]
+
+  - Add language entries (help + text) for apero_dataset.py /
+    drs_data_set.py covering CLI options (ndir, objects, berv,
+    minsci, minhot, uniquehot, start/end, copy/copymode, outdir)
+    and runtime messages (filtering, errors, prompts, summaries)
+    in default_help.py and default_text.py, across ENG/FR/ES
+  - Extend aperocore/gui/fits_view.py with a plot_figure helper
+    to render matplotlib figures for table column-vs-column plots
+    and image cuts along x/y, including new constants for plot
+    modes, cut axes, line styles, and a row-number pseudo column
+    helper (_table_column)
+
+
+0.8.342 (2026-11-27)
+--------------------
+- Merge remote-tracking branch 'origin/v0.8.running' into v0.8.running.
+  [Neil Cook]
+- [APERO.RI] fix: key object-plot cache on actual input signature. [Neil
+  Cook]
+
+  - Add object_plot_signature() in plot_cache.py to hash the ARI
+    version, object JSON table size/mtime, object_table.json, and the
+    loaded instrument preset, so cache keys reflect real inputs instead
+    of run-id tags alone.
+  - Rework api_object_plots (data_portal_api_helpers.py) to build cache
+    keys from this signature (key_prefix/key_current), also folding in
+    the astrometric YAML entry for target_info/SED/HR plots so a
+    changed astrometrics file invalidates the cache too.
+  - Skip caching a response when any plot builder raised (build_failures
+    list) and prune superseded cache entries for the same object via
+    plot_cache.prune_cached() when a fresh signature is written.
+  - Change mark_object_group_warm/is_object_warm to store and compare
+    the signature instead of relying on database-update fingerprints,
+    so "warm" markers expire correctly when inputs change (e.g. after a
+    manifest restore).
+  - Update ri_object_page_view (data_portal_view_helpers.py) to compute
+    the same object_plot_signature before checking is_object_warm, so
+    the first-view loading screen decision matches the cache's actual
+    state.
+- Merge branch 'v0.8.running' into v0.8.live. [Neil Cook]
+- [APERO.CORE+POGOS] feat: add queued work items and alldemos developer
+  tool. [Neil Cook]
+
+  - aperocore/gui/procs.py: support "queued_by" on process records so a
+    work item can be registered before it has a pid. Its status is
+    "pending" while the queuing process (by pid) is alive, "lost" if
+    that process dies first, and stopping it now marks it as cancelled
+    via a new branch in stop_process instead of refusing (no pid yet).
+  - pogos/gui/app.py: add a "developer" console channel and two routes,
+    api_alldemos_list and api_alldemos, wrapping the new
+    pogos_run_demos tool to list or run every demo (with cores/only/
+    exclude/setup_only/reset/all options), guarded by a typed
+    "alldemos" confirmation and started through the existing process
+    registry/Run tab machinery.
+  - pogos_gui.html/.js: add the Actions > Developer section (form,
+    List/Run buttons, cli preview) driving the new endpoints.
+- [APERO.CORE+POGOS] feat: track preamble stage progress in pogos_gui
+  Status tab. [Neil Cook]
+
+  Add a dedicated "Preamble" progress stage covering the checks,
+  downloads and planning pogos_run does before the reduction steps,
+  so the Status tab shows live progress instead of a silent pause
+  at startup.
+
+  - pogos/core/progress.py: add PREAMBLE_STAGE/PREAMBLE_STEPS/
+    PREAMBLE_DESCS constants, preamble_plan() to describe the
+    preamble's own steps, and set_plans() to backfill flavour
+    stage plans once the preamble has worked them out
+  - pogos/recipes/pogos_run.py: extract CRDS/red-step/instrument
+    checks, input-file downloads and plan computation into a new
+    run_preamble() wrapped in progress.stage(); open the run record
+    before the preamble so the run and all flavour stages appear as
+    pending immediately, with their steps filled in once planned
+  - pogos/gui/status.py: handle the new "plans" event kind to fill
+    in pending stages' children, and exclude the Preamble stage from
+    the flavours filter list (PREAMBLE_LEVEL)
+  - pogos/gui/static/pogos_gui.js: render a detail-only progress bar
+    for running steps with no leaf count, and clarify the "pending"
+    message for flavours whose steps aren't planned yet
+  - apero-core/aperocore/constants/file_sources.py: report per-key
+    and per-file progress (via aperocore.progress) during
+    resolve_files, fetch_pogos and fetch_mast so downloads/fetches
+    show up in the gui progress feed
+  - apero-core/aperocore/gui/webapp.py: fix markdown rendering to
+    correctly close list blocks and support lazy continuation lines
+    within list items
+  - pogos/gui/static/pogos_info.md: minor wording cleanup
+
+
+0.8.341 (2026-11-27)
+--------------------
+- Refactor[APERO.CORE+RI]: split async task runtime state from settings
+  file. [Neil Cook]
+
+  - Add `auth.ASYNC_TASK_RUNTIME_KEYS`, `load_task_state`/`save_task_state`,
+    and per-task JSON files under `task_state/<task_id>.json` so a
+    finished run no longer rewrites `async_tasks.yaml`.
+  - Rework `load_async_tasks` to read settings via `_read_async_settings`
+    (now using the faster CSafeLoader when available) and overlay each
+    row with its latest runtime state; add `_settings_only` so writers
+    strip runtime fields before saving settings.
+  - Add `_async_tasks_lock` (flock-based) to serialize read-merge-write
+    updates to task state across threads and processes.
+  - Update `async_tasks_api_helpers.api_async_tasks_run_now`/`run_all` to
+    record failures via `save_task_state` instead of mutating the task
+    config and calling `save_async_tasks`, which previously caused the
+    settings file to grow unbounded (e.g. nested `last_run_params`).
+  - Add `ARI_ASYNC_TASKS_MIGRATED` translation strings (EN/FR/ES) for the
+    one-time startup migration that moves runtime state out of
+    `async_tasks.yaml` into the new per-task files, keeping a backup.
+  - Document the new storage model and its invariants in
+    `apero-ri/AGENTS.md` (settings vs. runtime split, locking, test
+    stubbing of `task_runner.start_background_services`).
+- Merge branch 'v0.8.running' into v0.8.live. [Neil Cook]
+- Feat[APERO.CORE+POGOS+SOSSISSE]: add shared download cache for online
+  files. [Neil Cook]
+
+  Online input files (POGOS/MAST) were downloaded independently per run
+  directory, so the same file was fetched and stored repeatedly across
+  projects and reruns. Introduce a shared download cache keyed by where
+  a file came from, and symlink it into each consumer directory instead
+  of re-fetching.
+
+  - apero-core/constants/file_sources.py: add cache_directory() to map a
+    FileObject to {download_dir}/pogos/{host}/{path} or
+    {download_dir}/mast/jw{pid}/o{obsnumber}; add link_cached()/
+    link_file() to symlink cached files into a directory; extend
+    needs_download() and resolve_files() with download_dir/link_only
+    support; claim files per directory to catch name clashes between
+    sources; write a json record per cached file (cache_meta_path) with
+    provenance and every symlink made to it.
+  - pogos/core/file_download.py: add download_directory() ({GLOBAL.
+    DATA_PATH}/downloads) and link_downloaded() to relink cached files
+    before checking what still needs downloading; wire download_dir
+    through online_summary()/download_files()/setup_downloads().
+  - pogos/core/reset.py: use os.lstat instead of os.path.getsize when
+    computing directory size, so symlinks into the download cache are
+    not double-counted as local disk usage.
+  - pogos/constants/constants.py: clarify demolocal/demosymlink help
+    text now that the local mirror flows through the download cache.
+  - pogos/gui/app.py: add file_status() to classify a probed file entry
+    (ok/cached/download/pending/missing/chained/unset/error) and surface
+    it via a new /api/pogos/yaml_files route and app-level caches; add
+    background demo preloading at startup.
+  - sossisse/core/const_funcs.py: add download_directory() ({SOSSIOPATH}
+    /downloads) and pass it to resolve_files() calls so SOSSISSE shares
+    the same cache as POGOS when run standalone.
+- [APERO.RI] feat(diagnostics): add wget download option for shared
+  reports. [Neil Cook]
+
+  - Add `download=1` query param to the shared-report API endpoint,
+    returning the bare report JSON as a file attachment with a safe
+    filename derived from instrument/profile (diagnostics_api_helpers.py)
+  - Surface a copyable wget command (with the share secret passed via
+    Authorization header, kept out of server access logs) next to the
+    existing share URL in the diagnostics admin UI (admin_diagnostics.js,
+    diagnostics.html template, bump static JS cache-busting version)
+  - Add French/Spanish translations for the new UI strings (ari_lang.yaml)
+  - Add test coverage for the download mode, including filename,
+    headers, and owner/permission checks (test_diagnostics.py)
+  - Document the new wget download workflow and its security
+    implications in both the developer AGENTS.md and the user-facing
+    diagnostics guide
+
+
+0.8.340 (2026-11-27)
+--------------------
+- [APERO.RI] feat(diagnostics): add wget download option for shared
+  reports. [Neil Cook]
+
+  - Add `download=1` query param to the shared-report API endpoint,
+    returning the bare report JSON as a file attachment with a safe
+    filename derived from instrument/profile (diagnostics_api_helpers.py)
+  - Surface a copyable wget command (with the share secret passed via
+    Authorization header, kept out of server access logs) next to the
+    existing share URL in the diagnostics admin UI (admin_diagnostics.js,
+    diagnostics.html template, bump static JS cache-busting version)
+  - Add French/Spanish translations for the new UI strings (ari_lang.yaml)
+  - Add test coverage for the download mode, including filename,
+    headers, and owner/permission checks (test_diagnostics.py)
+  - Document the new wget download workflow and its security
+    implications in both the developer AGENTS.md and the user-facing
+    diagnostics guide
+- [APERO.CORE+POGOS] feat: add yaml param add/remove UI and demo counts.
+  [Neil Cook]
+
+  - apero-core: add `yaml_outline.add_entries`/`remove_entries` plus
+    `/api/yaml/add` and `/api/yaml/remove` endpoints in webapp.py so
+    the GUI can insert or delete yaml keys (with description/default
+    comments, using ruamel to match existing indentation) without
+    touching the rest of the file; ship the new `gui_params.js` script
+    and matching `add-table`/`yf-remove` styles in gui_base.css
+  - apero-core: add SETUP_GUI_NOT_SETUP / SETUP_GUI_PROTECTED language
+    strings (en/fr/es) for setup and raw-data-protection GUI messages
+  - pogos: expose `probe_demo_counts` (probe.py) and wire it through
+    `GET /api/pogos/demo_counts` (app.py) to count demos per
+    instrument mode for the setup mode cards; `_const_info` now also
+    returns the yaml-formatted default (`yaml_value`) so the new "add
+    parameters" dialog can write correct values
+  - pogos: wire the "+ Add parameters" / remove-key actions into the
+    edit tab (pogos_gui.html/js/css) and render "Supported flavours /
+    demos" counts on the setup mode cards, fetched asynchronously from
+    the new demo_counts probe
+- Feat: [APERO.CORE+POGOS] add setup gui, interactive plots, run
+  controls. [Neil Cook]
+
+  - apero-core/drs_lang: add help/text strings for apero_validate
+    --report/--reportfile and apero_setup --gui (host, port, no-browser,
+    report path codes 40-510-00057..61), plus SETUP_GUI_* text for the
+    setup gui's form validation and server messages (default_help.py,
+    default_text.py)
+  - apero-core/gui/mpl_stream: pickle each streamed figure (.mplfig) next
+    to its png so the gui can redraw it with new axis limits via
+    mpl_view, gated by APEROCORE_PLOT_STREAM_MAX_MB (default 50MB, 0 =
+    off); tag entries with the current progress step; document the new
+    mpl_stream/mpl_view modules in gui/__init__.py
+  - pogos/constants: add GLOBAL.SHOW_PLOTS (pogos_run --showplots) to
+    force every flavour's PLOTS.SHOW on or off, overriding each
+    flavour's own setting
+  - pogos/core/recipe_helpers: add apply_show_plots() to apply
+    GLOBAL.SHOW_PLOTS to the relevant flavour keys and clear SOSSISSE's
+    user-show list when plots are forced off
+  - pogos/core/progress: avoid clashing run-record filenames for runs
+    started in the same second/process, and tag progress steps with the
+    stage level/flavour so the gui can filter plots by step
+  - pogos/gui/app: add figure_roots() for loading interactive figure
+    pickles, and new Actions-tab endpoints to reset finished run/process
+    records, stop all running jobs, and retry failed runs
+- Merge remote-tracking branch 'origin/v0.8.running' into v0.8.running.
+  [Neil Cook]
+- Feat(APERO.CORE+POGOS+SOSSISSE): add FileObjectConst mapping consts
+  and non-interactive demo/download presets. [Neil Cook]
+
+  - aperocore: constant_functions/load_functions gain generic support
+    for custom consts with their own yaml form (`yaml_value`) and a
+    `custom_const_classes.is_mapping_const` helper replacing hardcoded
+    `dtype is dict` checks, so file-object constants can serialize as
+    a mapping (filelist/source) instead of a plain list.
+  - aperocore/load_functions: `starting_point` accepts a `demo_select`
+    pre-answer (demo key, list number, or "none") to skip the
+    interactive demo filter/selection prompts; filter menu rebuilt as a
+    numbered, groupable prompt (`_collect_filter_choices`,
+    `_print_filter_menu`, `_demo_matches_choices`, `_preset_demo_key`).
+  - pogos: rename `pogos_copy` recipe/docs references to `pogos_edit`
+    (README, instructions.md), add `DEMO_SELECT`/`DOWNLOAD_MODE`
+    constants to pre-answer setup prompts, switch `miriam.FILES` and
+    `sorbet.INPUT_FILE` to `FileObjectConst` via `addc`, document the
+    POGOS GUI in README, and ship GUI static assets via MANIFEST.in.
+  - sossisse: adopt shared `FileObjectConst`/`MathMemoryConst` from
+    aperocore (dropping local `custom_const_classes`), convert
+    FILES/BKGFILE/FLATFILE/POS_FILE/WAVE_FILE to `addc` with file
+    sources and product/path metadata, and wire `file_sources`
+    resolution into `get_parameters`/`run_time_params` so online
+    inputs can be downloaded now or deferred to first run.
+
+  These changes let users pre-answer setup/demo/download prompts
+  non-interactively (for GUI and scripted runs) and unify how input
+  file constants describe their source/location across projects.
+
+
+0.8.339 (2026-11-26)
+--------------------
+- [APERO.RI+CORE] feat: add public share links for diagnostic reports.
+  [Neil Cook]
+
+  - Add shareable, revocable public links for saved diagnostic
+    reports, with a capability-based viewer and API endpoint that
+    re-validate the owner's profile access and permissions on every
+    access (diagnostics_api_helpers.py, application.py, routes.py)
+  - Split admin diagnostics endpoint into separate read (GET, 120/min)
+    and write (POST, 20/min) routes with distinct rate limits, and add
+    share/revoke-share/delete actions with audit logging
+  - Harden shared-report responses with no-store caching, no-referrer
+    policy, noindex/nofollow, and a restrictive CSP
+  - Add scheduled Diagnostics Cleanup task language entries to remove
+    expired reports and share links (default_text.py)
+  - Document the 24-hour report retention, public link sharing model,
+    and cleanup behavior in apero-ri README.md and AGENTS.md
+- Merge branch 'v0.8.running' into v0.8.live. [Neil Cook]
+- Merge remote-tracking branch 'origin/v0.8.running' into v0.8.running.
+  [Neil Cook]
+- Fix(core,pogos,sossisse): preserve dict consts and use shared WLOG
+  logger. [Neil Cook]
+
+  [APERO.CORE+POGOS+SOSSISSE]
+
+  - apero-core/load_functions.py: add `_dictionary_const_paths` so YAML
+    flattening leaves dict-typed Const values intact instead of
+    recursively flattening them into dotted keys; wire this into both
+    `load_from_yaml` and `validate_yaml_config`.
+  - sossisse/core/const_funcs.py: drop the SOSSISSE-specific VALID_DQ
+    special-casing in `_load_yaml_parameters` now that the shared
+    loader preserves dict consts correctly; revert VALID_DQ back to a
+    plain int list validated via DQ_THRESHOLD instead of the removed
+    ValidDQConst/DQThresholdConst custom classes.
+  - sossisse/core/constants.py: remove the custom VALID_DQ/DQ_THRESHOLD
+    const classes and the standalone LOG_LEVEL setting; SOSSISSE now
+    relies on APERO's shared WLOG logger instead of its own log-level
+    handling.
+  - sossisse/core/const_funcs.py, pogos/sossisse_wrap/core/core.py:
+    replace `misc.printc`/`log_level` plumbing with `WLOG(params, ...)`
+    calls and drop the `log_level='setup'` argument from
+    `get_parameters`.
+  - pogos/resources/yamls/sossisse_test.yaml: remove obsolete LOG_LEVEL
+    key and update VALID_DQ sample to the list format.
+  - README.md: document the removed INPUTS.LOG_LEVEL setting, describe
+    the Linear Recon/Spectral timeseries detector+chunk banners, and
+    explain WLC.INPUTS.JUMP_INTS chunk splitting behavior.
+
+  BREAKING CHANGE: `INPUTS.LOG_LEVEL` is no longer a valid SOSSISSE
+  YAML setting; remove it from existing configuration files. VALID_DQ
+  reverts from a dict-of-fractions mapping to a plain list of accepted
+  DQ values paired with DQ_THRESHOLD.
+- [APERO.RI] feat: add diagnostics job queue, HR backdrop status, and
+  request timing. [Neil Cook]
+
+  - apero_ri/application/diagnostics_api_helpers.py and
+    apero_ri/core/diagnostics.py: introduce an asynchronous diagnostics
+    job model (start/latest/get/result) backed by a new
+    diagnostic_jobs module, with progress callbacks surfaced from
+    _manifests() via an on_task hook so clients can poll long-running
+    profile report collection instead of blocking on a single request.
+  - apero_ri/application/data_portal_api_helpers.py and
+    apero_ri/plots/plot_obj_targetinfo.py: add a neighborhood_status
+    helper to report HR backdrop readiness/fetch-in-progress without
+    forcing a Gaia query, expose hr_backdrop_ready/expected flags in
+    the object plots payload, and bump the target_info/all cache key
+    (hrbackdrop_v2) so stale cached responses are invalidated.
+  - apero_ri/application/ariapp_impls.py: record per-request start
+    time in before_request and emit a Server-Timing response header
+    for basic latency observability in production.
+- [APERO.RI] feat: replace shimmering status line with per-section
+  checklist in object first-load screen. [Neil Cook]
+
+  - Rework object_first_load.css/.js to render a list of named
+    sections (opfl-sections/opfl-section) that tick from a
+    spinning icon to a check/warning icon as each real request
+    completes, instead of cycling through shimmering phrases
+    (opfl-step removed).
+  - Progress bar and count now share one row (opfl-status) and
+    the count shows a percentage instead of "n / total".
+  - loader.done(key, ok) now accepts a success flag so failed
+    sections can be flagged with a warning icon/color.
+  - object_page.js passes the fetch success state (data.success
+    or false on error/catch) into firstLoadStep, which forwards
+    it to the loader.
+  - Add slowAfterMs/closeAfterMs/slowHint config so the overlay
+    shows a hint and force-closes instead of blocking the user
+    indefinitely on slow sections.
+  - object_page.html updates the loading screen markup/config
+    accordingly and bumps the CSS cache-busting version.
+
+
+0.8.338 (2026-11-26)
+--------------------
+- [APERO.RI] perf: warm object-page and docs caches at startup. [Neil
+  Cook]
+
+  - Add ARIApp._start_cache_warmers (application.py,
+    ariapp_impls.py), invoked during ariapp_init, to prebuild the
+    docs snapshot and spawn a daemon thread that pre-imports heavy
+    object-page modules (drs_rejection, drs_astrometrics,
+    target_info_sections, plot_objects) and prefetches the shared
+    20-pc Gaia HR neighborhood cache, keeping this cost off the
+    first docs/object request.
+  - Introduce neighborhood_cache_path() helper and make
+    load_or_query_20pc_neighborhood() support allow_query=False so
+    astrometrics_api_helpers.py, data_portal_api_helpers.py, and
+    data_portal_view_helpers.py read the shared cache without
+    blocking a request on a Vizier query; results are only
+    persisted when the backdrop is actually present (cacheable
+    flag) to avoid caching incomplete HR diagrams.
+  - Track per-object "warm" state via plot_cache.mark_object_group_warm
+    / is_object_warm (data_portal_api_helpers.py,
+    data_portal_view_helpers.py) and expose object_first_view to the
+    object page so only genuinely cold objects show the loading
+    screen; pre-existing cached plots are retroactively marked warm.
+  - Switch doc_search_index_view to serve the prebuilt, pre-serialised
+    search index JSON with an ETag instead of walking the sidebar
+    tree per request (doc_views_helpers.py).
+- [APERO.RI] feat(diagnostics): stream report collection progress. [Neil
+  Cook]
+
+  - Add `_stream_report` helper and `/stream` admin API route that
+    runs diagnostics.collect in a background thread and streams
+    newline-delimited JSON progress/heartbeat/report events back to
+    the admin UI (diagnostics_api_helpers.py)
+  - Extend diagnostics.collect with an optional `progress` callback
+    invoked at each collection stage (runtime, queues, paths, caches,
+    manifests, schedules, database, log tails, product paths,
+    redaction, finalize) so long-running collections can report
+    incremental status instead of blocking silently (core/diagnostics.py)
+  - Add FR/ES translations for new progress-stage labels and report
+    readiness/staleness messages shown during streamed collection
+    (resources/ari_lang.yaml)
+
+  Motivation: diagnostic report collection can take a while on large
+  profiles; streaming stage-by-stage progress gives admins feedback
+  instead of an unresponsive wait, while keeping the existing
+  synchronous report/export endpoints unchanged.
+- [APERO.RI+DRS] feat: add remote diagnostics API and admin portal.
+  [Neil Cook]
+
+  - Add ARI admin diagnostics page, API routes, and helpers to issue
+    scoped, expiring read-only diagnostic keys per profile
+    (apero_ri/application/application.py, routes.py,
+    diagnostics_api_helpers, groups.yaml permissions)
+  - Add apero_ri_debug CLI workflow for downloading diagnostic reports
+    locally using a Bearer key, documented in apero-ri/README.md and
+    linked from CLAUDE.md via AGENTS.md remote diagnostics workflow
+  - Add drs_queue_diagnostics module and wire a loopback-only
+    /api/diagnostics endpoint into the queue GUI server so queue hosts
+    can be queried for status, logs, and LogDatabase records through
+    existing SSH forwards (drs_queue_gui.py)
+  - Add shared language strings (ARI_DIAGNOSTICS_ERROR,
+    ARI_DIAGNOSTICS_CLI_DESCRIPTION, ARI_DIAGNOSTICS_KEY_PROMPT,
+    ARI_DIAGNOSTICS_DOWNLOADED) in apero-core default_text.py for the
+    new CLI and API error handling
+  - Reports are read-only, redact credentials, and recheck issuer
+    permissions/profile access at access time; all grant and report
+    activity is audited
+- Merge remote-tracking branch 'origin/v0.8.live' into v0.8.live. [Neil
+  Cook]
+- [APERO.RI+DRS] feat: add remote diagnostics API and admin portal.
+  [Neil Cook]
+
+  - Add ARI admin diagnostics page, API routes, and helpers to issue
+    scoped, expiring read-only diagnostic keys per profile
+    (apero_ri/application/application.py, routes.py,
+    diagnostics_api_helpers, groups.yaml permissions)
+  - Add apero_ri_debug CLI workflow for downloading diagnostic reports
+    locally using a Bearer key, documented in apero-ri/README.md and
+    linked from CLAUDE.md via AGENTS.md remote diagnostics workflow
+  - Add drs_queue_diagnostics module and wire a loopback-only
+    /api/diagnostics endpoint into the queue GUI server so queue hosts
+    can be queried for status, logs, and LogDatabase records through
+    existing SSH forwards (drs_queue_gui.py)
+  - Add shared language strings (ARI_DIAGNOSTICS_ERROR,
+    ARI_DIAGNOSTICS_CLI_DESCRIPTION, ARI_DIAGNOSTICS_KEY_PROMPT,
+    ARI_DIAGNOSTICS_DOWNLOADED) in apero-core default_text.py for the
+    new CLI and API error handling
+  - Reports are read-only, redact credentials, and recheck issuer
+    permissions/profile access at access time; all grant and report
+    activity is audited
+
+
+0.8.337 (2026-11-24)
+--------------------
+- Merge remote-tracking branch 'origin/v0.8.live' into v0.8.live. [Neil
+  Cook]
+
+  # Conflicts:
+  #	documentation/ari/all/home/docs/monitor/checks/eng_backend_error_state.md
+- [APERO.CORE+DRS] fix(drs_queue): serialize chain submission with run
+  queue. [Neil Cook]
+
+  - Add `_chain_is_active` check so `_queue_run_once` and `batch_queue`
+    pause task claiming while a chain is submitting or has live Slurm
+    jobs, preventing double-claiming of the same tasks
+  - Add new warning code 10-513-00013 (EN/FR/ES) surfaced when queue
+    processing is blocked by an active chain, in
+    apero-core/aperocore/drs_lang/tables/default_text.py
+  - Rework `_write_chain_chunk_script` so each task claims itself via
+    `apero_queue.py ... --qresult=running` before running, instead of
+    precomputing remaining task ids for failure handling, and simplify
+    the stop-on-failure branch to just exit on nonzero task status
+  - Extract chain group submission into new `_submit_chain_workers`
+    helper: submits each group's sbatch job with `afterok` dependency
+    on the previous group, tracks pid/host/submitting state and
+    slurm_jobs on the process record, honors user-triggered stops
+    mid-submission, and reports partial/failed/successful submission
+    results
+  - Update `stop_process` to kill the local sbatch-submitting process
+    (via pid/host match) before cancelling Slurm jobs, and to cancel a
+    chain cleanly if stopped before any sbatch job exists
+  - Add minor FILE_BROWSER_UI_TEXT "DEFAULT" preset entry (EN/FR/ES)
+    for ARI object file-browser labels
+- [APERO.CORE+DRS] feat(queue): add slurm-only mode for queue runs.
+  [Neil Cook]
+
+  - Add per-queue settings file (queue_settings.yaml) storing
+    slurm_only flag and slurm_template, with load/save helpers in
+    drs_queue.py (load_queue_settings, save_queue_settings)
+  - Add local_runs_blocked() to detect when a queue is configured to
+    run exclusively via Slurm and the current process is not already
+    inside a Slurm job (checks SLURM_JOB_ID env var)
+  - Guard queue_run() in drs_queue.py so it refuses to execute locally
+    when slurm_only is set, instead emitting new warning code
+    10-513-00012 and returning an empty run summary
+  - Guard action_run() in drs_queue_gui.py with the same check so the
+    GUI also refuses local runs and surfaces the warning message
+  - Add write_single_job_script() to generate an sbatch script that
+    runs a single shell command (e.g. apero_reset/apero_processing)
+    and records its exit code, for slurm-only job submission
+  - Add GUI settings action (action_settings) and get_settings_data()
+    to let users view/update slurm_only and slurm_template from the
+    queue GUI, plus helpers (_job_pythonpath, _wait_slurm_job) to
+    submit and poll slurm-only generate/reset jobs
+  - Add new warning text 10-513-00012 (EN/FR/ES) in
+    apero-core/aperocore/drs_lang/tables/default_text.py explaining
+    that the queue only runs tasks through Slurm
+
+  This lets sites restrict a queue to Slurm-managed execution (e.g.
+  to prevent heavy jobs from running on login nodes) while keeping
+  batch/chain submission and in-job execution working as before.
+- Add docs [auto] [Neil Cook]
+
+
+0.8.336 (2026-11-22)
+--------------------
+- [APERO.CORE+DRS] fix: propagate recipe failures as exit codes in queue
+  runs. [Neil Cook]
+
+  - apero_execute.py: capture run_recipe() return value and treat a
+    non-success 'success' flag as failure; run() now calls sys.exit(1)
+    on failure so Slurm/queue schedulers can detect failed recipes
+    instead of always exiting 0.
+  - drs_execute.py: run_recipe() now returns the recipe's main() output
+    dict (or None when just listing/debugging) instead of discarding it.
+  - drs_queue.py: shell-logged commands now re-check the log for the
+    queue failure signature and force task_status=1 when found, mirroring
+    the local _run_task failure rule so remote/queued runs are flagged
+    consistently.
+  - drs_queue_gui.py: add parsing helpers (_parse_job_out,
+    _parse_job_err, _cached_job_file, _job_seconds) and get_process_jobs()
+    to summarize Slurm .out/.err files per job (start/end time, task
+    results, problem lines) for the queue GUI, replacing the removed
+    GUI_STALE_INTERVAL polling constant.
+  - default_text.py: add the underlying import error message to the
+    "cannot find module" error code (00-000-00001) in EN/FR/ES and
+    document the new {1} argument, to help diagnose recipe import
+    failures surfaced by the above exit-code changes.
+- Feat(APERO.CORE+DRS): add runtime info panel and chain array sizing to
+  queue GUI. [Neil Cook]
+
+  - Add language strings 40-513-00051..54 (apero-core) for runtime
+    info errors and the new "queue runs per Slurm array task" field,
+    including its help text and worked example, in EN/FR/ES.
+  - Add get_runtime_info() in drs_queue_gui.py to capture dashboard
+    worker version, user, host, pid, start time, Python env, config
+    path and Git branch/commit/dirty-state of the queue source, only
+    when the installed module is tracked by an accessible checkout.
+  - Expose this via a new /api/runtime_info route and wire the new
+    language strings into render_dashboard() for the chain-per-task
+    label, help text and example.
+  - Add CSS for a runtime info panel in queue_template.html.
+  - Document the chain array task sizing behaviour and the new Info
+    button in queue_info.md, including caveats about Git commit date
+    vs. checkout update time and already-running jobs.
+- [APERO.DRS] fix: wrap queued recipe runstrings with apero_execute.py.
+  [Neil Cook]
+
+  - _write_batch_script now builds the task command via the new
+    _build_task_command helper instead of using run_dict['runstring']
+    directly, ensuring batch jobs invoke recipes through
+    apero_execute.py so execution is properly monitored/logged.
+  - Add test_batch_script_wraps_recipe_with_executor in
+    test_queue_processes.py to verify generated batch scripts wrap
+    the recipe runstring with apero_execute.py and never emit the
+    raw, unwrapped command.
+- [APERO.RI] feat: add inline documentation help links to admin setup
+  forms. [Neil Cook]
+
+  - Add initDocumentationHelp() in app.js to fetch the relevant guide
+    page, scan field groups/anchors, inject a small info icon link next
+    to labels/headings, and populate its tooltip from the matched doc
+    section text
+  - Add .ari-doc-step-help styling in style.css for the new inline help
+    icon, including hover/focus states
+  - Wire up ARI_DOC_STEP_HELP config (url, groups, fieldAnchors) in the
+    queue setup, database setup, and sshfs management admin templates
+    so each form field links to its corresponding ari_guide section
+  - Bump static asset cache-busting versions for style.css and app.js
+    in base.html to ensure clients pick up the new behavior
+
+  Helps admins discover contextual guidance without leaving the setup
+  forms, reducing support burden for queue, database, and SSHFS config.
+- [APERO.RI] feat: add auto-close controls and clarify queue setup
+  steps. [Neil Cook]
+
+  - Inject an accessible close button into overlays/modals that lack
+    one, with ESC-key handling and MutationObserver support for
+    dynamically added overlays (static/js/app.js, static/css/style.css)
+  - Skip auto-close injection for busy/loading/progress overlays and
+    defer to existing close buttons when present
+  - Add ES/FR translations for the new close control and for guide
+    labels (SSHFS, Database, APERO Queue, Admin Portal) in ari_lang.yaml
+  - Rework the APERO Queue setup command generator to split instructions
+    into clearly numbered terminals (1-4) with explicit guidance on
+    which commands run locally vs. on the remote host
+    (templates/admin/apero_queue_setup.html)
+  - Bump the static stylesheet cache-busting version string in base.html
+
+
+0.8.335 (2026-11-19)
+--------------------
+- [APERO.CORE+DRS] feat(queue-gui): add live Slurm job viewer and
+  dashboard alerts. [Neil Cook]
+
+  - Add drs_queue_procs.slurm_job_details() to query squeue for the
+    current user's live jobs (id, state, partition, reason, timing,
+    resources, node list, dependency) with a short-lived cache,
+    mirroring the existing squeue cache pattern.
+  - Expose the new data via a /api/slurm route in drs_queue_gui.py so
+    the web dashboard can poll live Slurm job info.
+  - Extend queue_template.html with a "Slurm jobs" button and modal
+    dialog (table + summary) that opens when squeue is available,
+    wiring refreshProcesses() to toggle its visibility.
+  - Add new ARI language strings (default_text.py) for queue dashboard
+    health-probe failures, tunnel-required/retry states, supervisor
+    connection errors, restart rejection, and restart-requested
+    confirmation, in ENG/FR/ES, to support dashboard health/restart
+    flows surfaced in the GUI.
+- [APERO.ARI] Add "Unresolved objects" tab to astrometrics with API
+  integration. [Neil Cook]
+- [APERO.CORE+DRS] feat: add per-query fallback across SIMBAD mirrors.
+  [Neil Cook]
+
+  - drs_simbad.py: add a second mirror (IDIA, South Africa) alongside
+    CDS and CfA Harvard; add remember_simbad_url/forget_simbad_url to
+    update the in-memory cached choice after a query succeeds or all
+    servers fail, and ordered_simbad_urls to return every candidate
+    url with the currently selected one first
+  - drs_astrometrics.py: _simbad_json now loops over
+    ordered_simbad_urls, trying the remembered server first and
+    falling back to the remaining mirrors on failure, so one server
+    going down mid-run no longer breaks the query; forgets the cached
+    choice when every server fails so the next query re-checks all of
+    them
+  - instruments/default and nirps_ha constants.py: update SIMBAD_TAPURLS
+    docs/comments to describe the remembered-choice-with-fallback
+    behavior instead of the old "checked once per process" wording
+  - tests/test_drs_simbad.py: add coverage for session-scoped caching,
+    forget-forces-recheck, and ordered fallback list, plus update the
+    default-url test for the new mirror list
+- Fix[APERO.RI]: skip stale manifests and preserve newer local files.
+  [Neil Cook]
+
+  - apero_sync.restore_precomputed: add _manifest_is_stale() to ignore
+    published manifests older than twice the task's configured
+    frequency, since a dead publisher would otherwise freeze restored
+    results forever (restores never republish).
+  - apero_sync.restore_precomputed: skip overwriting a destination file
+    that is newer than the published source, protecting manual re-runs
+    from being clobbered by a stale restore.
+  - test_async_tasks_dashboard: add coverage for both behaviors via a
+    new _publish_checks_yaml helper plus two tests exercising the
+    newer-local-file guard and the stale-manifest guard.
+
+
+0.8.334 (2026-11-18)
+--------------------
+- [APERO.RI] fix: always source apero-checks from instrument preset.
+  [Neil Cook]
+
+  - auth._hydrate_profile_data and
+- [APERO.CORE+DRS+RI] feat: add ARI debug logging for apero_checks.
+  [Neil Cook]
+
+  - Add debug_log module usage across apero_monitoring core and
+    check_calib_test.py to trace check execution, dependency
+    resolution, config values, and SimpleCheck evaluation steps
+  - Decorate raw_common helpers (get_common_value, get_check_value,
+    is_check_enabled) with @debug_log.traced for automatic call
+    tracing
+  - Record the active instrument preset filename in
+    apero_ri_task.py's profile dict so debug logs can compare
+    runtime config against the preset used
+  - Add new ARI language strings (APERO_CHECK_DEBUG_*) in
+    default_text.py for the debug log viewer, covering access
+    control, missing/invalid parameters, and read errors, with
+    English, French, and Spanish translations
+
+  These changes support a new ARI debug log viewer that lets
+  moderators/developers/admins inspect per-night check execution
+  details to diagnose why a check passed, failed, or was skipped.
+- [APERO.RI] fix: load raw profiles when saving async cache
+  fingerprints. [Neil Cook]
+
+  - apero_async.py: load_apero_profiles() is now called with
+    hydrate=False and include_temporary=True before writing task and
+    legacy cache fingerprints. Previously the hydrated profile data was
+    reloaded and saved, which baked the current instrument preset
+    (e.g. apero-checks) into every profile, freezing it against later
+    preset updates, and risked dropping temporary draft profiles.
+  - test_apero_object_query_refresh.py: update the load_apero_profiles
+    monkeypatch to accept the new keyword arguments so the checkpoint
+    test stays in sync with the updated call signature.
+- [APERO.RI] feat: accept UN1/UN2 wave DPRTYPE alternatives in
+  calib_test. [Neil Cook]
+
+  - check_calib_test.py: support OR-groups in required_dprtypes, where
+    a nested list means any one entry satisfies the requirement; report
+    the matched type and group label in pass/fail lines
+  - nirps_ha_v7/v8.yaml, nirps_he_v7/v8.yaml: convert WAVE,UN1,FP /
+    WAVE,FP,UN1 / WAVE,UN1,UN1 entries into UN1/UN2 OR-groups, add UN2
+    variants to the FP ob-name list, and add UN2 saturation limits
+    (copied from UN1 pending verification, marked with TODO)
+  - calib_test.md: update documentation to mention that some
+    requirements accept alternative DPR types
+
+  This allows NIRPS calibration checks to pass when the wave DPRTYPE
+  uses the UN2 fiber instead of UN1, without duplicating hard
+  requirements per fiber.
+- [APERO.RI] feat: alphabetize monitor cards and simplify sort toggle.
+  [Neil Cook]
+
+  - monitor_view_helpers.py: fetch page view prefs for the monitor
+    portal index and sort cards by label (asc/desc) before rendering,
+    passing page_view into the template context
+  - view_controls.html / page_view_preferences.js: replace the sort
+    <select> with a single toggle button that flips asc/desc on click
+    and swaps its icon, bump the JS asset version
+  - style.css: tighten list/card layouts (reduced padding/min-height
+    for list cards, db-profile cards and rp-section cards), prevent
+    view controls from wrapping and let the status label truncate
+    with ellipsis instead of wrapping
+  - apero_checks.html / processing_logs.html: fix misplaced
+    </section> tags so each monitor collection is wrapped in exactly
+    one balanced <section data-ari-view-section> block
+  - tests: update JS/py tests for the new toggle button behavior, add
+    coverage for balanced section wrapping across monitor templates
+    and for the monitor portal index supplying view/sort preferences
+
+
+0.8.333 (2026-11-18)
+--------------------
+- [APERO.CORE+DRS] feat(queue): add single-entry run option to queue
+  GUI. [Neil Cook]
+
+  - Add drs_lang entries 40-513-00048/49/50 for new "run single
+    process" messages and confirmation prompt (apero-core/drs_lang).
+  - Extend drs_queue._queue_run_once/_queue_run_cycles/queue_run with a
+    new `qid` parameter that lets a run target one specific pending
+    queue entry instead of claiming the next available task(s); forces
+    a single-cycle limit and reports a clear error if the entry is no
+    longer pending.
+  - Wire qid through drs_queue_gui.action_run and the dashboard HTTP
+    handler so a selected entry runs with 1 core, 1 task and linear
+    execution, and render the new single-run label/prompt strings into
+    the dashboard template.
+  - Update queue_template.html to expose the single-run label/prompt
+    and support triggering the per-entry run from the UI.
+- Feat[APERO.CORE+DRS+RI]: build ARI task profile in memory, add
+  --profile override. [Neil Cook]
+
+  - apero-core/drs_lang: replace APERO_RI_TASK_NO_PROFILE wording and add
+    APERO_RI_TASK_PROFILE_HELP and APERO_RI_TASK_NOT_INSTALLED text
+    entries to support the new profile override and missing-package
+    cases.
+  - apero-drs/recipe_definitions: register a new --profile kwarg on the
+    ARITASK recipe using the new help text.
+  - apero-drs/apero_ri_task.py: stop requiring a generated
+    PATH_OTHER/ari-config/<profile>.yaml file. Instead build the ARI
+    profile on the fly from the active APERO paths, instrument preset,
+    and database settings via a new _build_profile helper, so no
+    credentials are written to disk. Support an explicit --profile
+    override pointing at a custom YAML, routed through
+    apero_sync.run_for_profile, while the default path now uses
+    apero_sync.run. Raise a coded exception when apero_ri is missing
+    and an override was requested, otherwise warn and skip as before.
+  - apero-ri/README: document the new in-memory profile build, the
+    --profile override behavior, and that the RI web server and
+    generated YAML are no longer required.
+  - apero-ri/apero_object_query.py: trim the docstring list of database
+    table settings to match the fields actually used.
+
+  This removes the hard dependency on a per-profile ari-config YAML for
+  the automatic ARITASK step, letting it run against any active APERO
+  profile out of the box while still allowing a manual profile file via
+  --profile.
+- Fix[APERO.CORE+DRS]: distinguish private worker vs public dashboard
+  log. [Neil Cook]
+
+  - Add new language entry 40-513-00047 in apero-core default_text.py
+    to log that the listening address is a private dashboard worker
+    (internal only), separate from the existing public dashboard
+    message 40-513-00028.
+  - Update drs_queue_gui.py to pick the correct message key based on
+    whether the GUI is running in supervised (private worker) or
+    standalone (public dashboard) mode, avoiding a misleading log when
+    users should use the public URL instead.
+  - Extend test_queue_gui_info.py to cover both supervised and
+    unsupervised worker-port scenarios, verifying the right language
+    key and URL are logged, and adjust mocks (ThreadingHTTPServer,
+    _stale_watcher, WLOG) to support the new parametrized cases.
+- Fix[APERO.DRS]: derive ARI profile name from DRS_UCONFIG path. [Neil
+  Cook]
+
+  - apero_ri_task.py relied on params['NAME'], which does not
+    reliably hold the active profile name and could yield an
+    incorrect or empty profile_name
+  - Instead resolve the profile name from the DRS_UCONFIG
+    environment variable (via params['DRS.USERENV']), using the
+    final directory component of the uconfig path
+  - Ensures the correct ari-config/<profile_name>.yaml file is
+    located when running APERO RI profile tasks
+
+
+0.8.332 (2026-11-18)
+--------------------
+- [APERO.DRS] fix: use __NAME__ for __PACKAGE__ in apero_ri_task.py.
+  [Neil Cook]
+
+  - apero_pkg has no __PACKAGE__ attribute, causing AttributeError
+    when apero_ri_task.py is imported or run
+  - Reference apero_pkg.__NAME__ instead, consistent with other
+    recipe modules
+- [APERO.CORE+RI] feat: restore enabled queue tunnels on ARI startup.
+  [Neil Cook]
+
+  - Add a background worker (apero_queue_api_helpers.restore_tunnels)
+    that runs once when ariapp_run starts, attempting to reconnect
+    SSH tunnels for queues marked enabled in Admin Portal → APERO
+    Queue Setup, without delaying server startup or the dev reloader
+  - Reuse the existing per-queue reconnect lock so startup and
+    monitor-triggered reconnects never race on the same queue
+  - Wire the worker into ariapp_impls.ariapp_run, guarding against
+    double execution under the Werkzeug reloader via
+    is_running_from_reloader
+  - Add APERO_QUEUE_STARTUP_LOAD_FAILED and
+    APERO_QUEUE_STARTUP_TUNNEL_FAILED language entries (apero-core
+    drs_lang) to log startup queue-load and tunnel-restore failures
+    without raising
+  - Document the new startup behavior, including its limits with
+    password/Duo-protected tunnels, in apero-ri/README.md
+  - Add a test covering mixed enabled/disabled/failing/succeeding
+    queues to verify disabled queues are skipped, failures are
+    logged, and startup is not blocked
+- [APERO.CORE+RI] feat: restore enabled queue tunnels on ARI startup.
+  [Neil Cook]
+
+  - Add a background worker (apero_queue_api_helpers.restore_tunnels)
+    that runs once when ariapp_run starts, attempting to reconnect
+    SSH tunnels for queues marked enabled in Admin Portal → APERO
+    Queue Setup, without delaying server startup or the dev reloader
+  - Reuse the existing per-queue reconnect lock so startup and
+    monitor-triggered reconnects never race on the same queue
+  - Wire the worker into ariapp_impls.ariapp_run, guarding against
+    double execution under the Werkzeug reloader via
+    is_running_from_reloader
+  - Add APERO_QUEUE_STARTUP_LOAD_FAILED and
+    APERO_QUEUE_STARTUP_TUNNEL_FAILED language entries (apero-core
+    drs_lang) to log startup queue-load and tunnel-restore failures
+    without raising
+  - Document the new startup behavior, including its limits with
+    password/Duo-protected tunnels, in apero-ri/README.md
+  - Add a test covering mixed enabled/disabled/failing/succeeding
+    queues to verify disabled queues are skipped, failures are
+    logged, and startup is not blocked
+
+
+0.8.331 (2026-11-17)
+--------------------
+- [APERO.CORE+RI] feat: add profile editor and file browser UI
+  translations. [Neil Cook]
+
+  - Add PROFILE_EDITOR_* and FILE_BROWSER_* language-table entries
+    (apero-core/aperocore/drs_lang/tables/default_text.py) in EN/FR/ES
+    for the new ARI Admin Portal profile data-path replace overlay,
+    directory-creation option, and the object-page spectrum/template
+    file-browser presets.
+  - Fix a mangled French string in the NIRPS HA/HE help tables
+    (nirps_ha_help.py, nirps_he_help.py) that had stray spaces around
+    escaped newlines.
+  - Wire the new PROFILE_EDITOR_* strings into the ARI backend via a
+    profile_editor_labels() helper (apero_profiles_api_helpers.py) that
+    resolves labels using the request's language.
+  - Extend ariapp_api_apero_profiles_validate (ariapp_impls.py) to
+    accept JSON POST bodies and optionally create missing directories
+    during path validation, with errors surfaced per-path.
+  - Document the new object file-browser presets and profile editor
+    behavior (Advanced data-path replace, refresh-from-name, create
+    missing directories) in apero-ri/README.md.
+- [APERO.CORE+DRS] refactor: derive dependency report from installed
+  metadata. [Neil Cook]
+
+  - Replace manual requirements.txt parsing in
+    drs_startup._display_python_modules with importlib.metadata.requires
+    and packaging.Requirement, removing the now-unused REQUIREMENTS path
+    constant, PACKAGE_CACHE, and extract_package_info helper in base.py
+    and drs_startup.py
+  - Report "not installed" for dependencies missing from metadata using
+    new language entry 40-000-00025 in default_text.py
+  - Fix setup flow in drs_setup.run_setup to create the config directory
+    before checking/using CONFIG_PATH, instead of erroring when it does
+    not yet exist; make create_paths tolerant of optional/None path args
+    and use mkdir(exist_ok=True) with an explicit is_dir() sanity check
+  - Correct inverted nowarn/CLEAN_PROMPT logic passed to apero_reset.main
+    in clean_install
+  - Minor formatting cleanup in setup_constants.py SARGS['INSTALL_SH']
+    definition
+- [APERO.CORE+DRS] feat(setup): add script-only install mode and profile
+  recovery fixes. [Neil Cook]
+
+  - Rename generated install.sh to install_script.sh across language
+    strings (apero-core/aperocore/drs_lang/tables/default_text.py) and
+    update related docstrings/log messages in drs_setup.py
+  - Add new language entry 40-510-00056 for the --install-sh script-only
+    generation option
+  - Add INSTALL_SH flag handling in apero_setup.py so the setup can
+    generate install_script.sh for the current profile without running
+    install/reset/demo-data steps
+  - Harden SetupArgument.print_arg to use shlex.quote instead of manual
+    quoting, avoiding shell injection/escaping issues in generated
+    commands
+  - Fix command_line_args/ask_user so explicit child options take
+    priority over aggregate "sets" defaults and replays with all
+    directories set skip the umbrella DATADIR prompt
+  - Rework update_setup to properly resolve CONFIG_PATH from NAME/
+    profile, avoid loading a cached config from another profile of the
+    same instrument, restore non-recoverable setup state (NAME,
+    FORCE_DIR_CREATE, EDIT_DBTABLES, CLEAN_START, CLEAN_PROMPT,
+    DISABLE_DEMO_PROMPT) via new SETUP_STATE_KEYS, mask DATABASE_PASS in
+    logs, and recompute USE_EXTERNAL_RAW from profile data
+- [APERO.DRS+RI] feat: register ari_task recipe and add v0.8 profile
+  compat. [Neil Cook]
+
+  - apero-drs: append `rd.ari_task` to the recipe list before compiling
+    RECIPE_DICT in nirps_ha, nirps_he and spirou
+    instruments/recipe_definitions.py, so the ARI task recipe is
+    available to processing sequences; extend
+    tests/test_ari_description_lookup.py to assert the append call is
+    present via AST inspection.
+  - apero-ri: tag each aprofile_instruments preset (spirou/nirps_ha/
+    nirps_he v7 and v8 yaml files) with a `general.version` field
+    (0.7 or 0.8) to record the science config schema version.
+  - apero-ri: add `_science_preset_is_v08` helper in
+    apero_profiles_api_helpers.py to parse a preset's version and
+    detect schema >= 0.8.
+  - apero-ri: make `ASTROM_TABLENAME`/`REJECT_TABLENAME` optional for
+    v0.8+ profiles in `api_apero_profiles_test_tables` and
+    `api_apero_profiles_save` (only required/stored for older
+    presets), and drop them from saved database config when the
+    profile is v0.8+.
+  - apero-ri: thread `package_dir` through
+    `api_apero_profiles_test_tables` and update its call site in
+    application.py to pass `PACKAGE_DIR` so the preset file can be
+    located and inspected.
+
+
+0.8.330 (2026-11-16)
+--------------------
+- [APERO.CORE+DRS] feat: run local APERO RI tasks after DRS processing.
+  [Neil Cook]
+
+  - apero-core/drs_lang: add ASYNC_TASKS_TIMEOUT message and new
+    APERO_RI_TASK_DESCRIPTION / APERO_RI_TASK_NO_PROFILE text entries
+    used by the new recipe below.
+  - apero-drs recipe_definitions (default, spirou, nirps_ha, nirps_he):
+    register a new `ari_task` DrsRecipe (apero_ri_task.py, no_group)
+    and append it as the final step of the full/limited/science/quick
+    processing sequences for all instruments.
+  - drs_processing.process_run_list: split ARITASK runs from the rest
+    of the run list so the APERO RI task always executes last and its
+    results/errors/timings are merged back into the full output.
+  - apero/tools/recipes/bin/apero_ri_task.py (new): final-stage tool
+    that loads the profile's ari-config YAML, runs apero_ri's
+    profile-scoped sync tasks, warns when no config exists, and raises
+    on missing dependency or task failure.
+  - add ruff.toml for the recipes/bin directory to silence C408.
+  - tests/test_ari_description_lookup.py: assert ari_task is appended
+    last in each processing sequence per instrument.
+  - apero-utils/mysql-commands: add exptime_per_year query to sum raw
+    object exposure time per observation year.
+- [APERO.CORE+DRS] feat: run local APERO RI tasks after DRS processing.
+  [Neil Cook]
+
+  - apero-core/drs_lang: add ASYNC_TASKS_TIMEOUT message and new
+    APERO_RI_TASK_DESCRIPTION / APERO_RI_TASK_NO_PROFILE text entries
+    used by the new recipe below.
+  - apero-drs recipe_definitions (default, spirou, nirps_ha, nirps_he):
+    register a new `ari_task` DrsRecipe (apero_ri_task.py, no_group)
+    and append it as the final step of the full/limited/science/quick
+    processing sequences for all instruments.
+  - drs_processing.process_run_list: split ARITASK runs from the rest
+    of the run list so the APERO RI task always executes last and its
+    results/errors/timings are merged back into the full output.
+  - apero/tools/recipes/bin/apero_ri_task.py (new): final-stage tool
+    that loads the profile's ari-config YAML, runs apero_ri's
+    profile-scoped sync tasks, warns when no config exists, and raises
+    on missing dependency or task failure.
+  - add ruff.toml for the recipes/bin directory to silence C408.
+  - tests/test_ari_description_lookup.py: assert ari_task is appended
+    last in each processing sequence per instrument.
+  - apero-utils/mysql-commands: add exptime_per_year query to sum raw
+    object exposure time per observation year.
+- Merge remote-tracking branch 'origin/v0.8.live' into v0.8.live. [Neil
+  Cook]
+
+  # Conflicts:
+  #	documentation/ari/all/home/docs/monitor/checks/eng_backend_error_state.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_cryo1_state.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_cryo2_state.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_enc_heater_max.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_enc_setpoint_offset.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_enc_temp_rms.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_fp_exterior_range.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_fp_interior_rms.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_fp_setpoint_rms.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_iso_valve_state.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_scrambling_state.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_stretcher_state.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_turbopump_state.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_vac_gauge_upper.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_warn_cryo1.md
+  #	documentation/ari/all/home/docs/monitor/checks/eng_warn_cryo2.md
+- [APERO.CORE+RI] feat(ri): add per-profile async tasks and parallel
+  defaults. [Neil Cook]
+
+  - apero-ri/apero_ri/application/async_task_helpers.py: give
+    PROFILE-type tasks independent identities, schedules, and overrides
+    per APERO profile; add load_parallel_defaults/save_parallel_defaults
+    to persist shared NCORES/backend/start-method settings and apply
+    them to multi-process tasks unless a task opts out via
+    parallel_override; drop the old sync_source/sync_profiles
+    fetch-precomputed mechanism in favor of a single local-output
+    manifest lookup under PATH_OTHER.
+  - apero-core/aperocore/drs_lang/tables/default_text.py: add
+    ASYNC_TASKS_* translated labels (EN/FR/ES) for the new profile,
+    parallel-defaults, and override UI strings in the Admin Portal.
+  - apero-ri/README.md: rewrite the Async Tasks section to document the
+    Active/Inactive panels, instrument/profile filters, parallel
+    defaults semantics (set-by-default vs update-all vs per-task
+    override), the PATH_OTHER manifest-based local/server fallback
+    model, and the recommended processing-sequence wrapper for
+    publishing precomputed results from a final APERO group.
+
+  These changes replace the previous per-profile sync-mode/source
+  configuration with profile-scoped task identities and a shared,
+  checksum-verified precomputed-output directory, and centralize
+  parallel execution settings so they can be managed consistently
+  across profiles instead of per task.
+- Update md. [Neil Cook]
+
+
+0.8.329 (2026-11-14)
+--------------------
+- [APERO.NIRPS] fix: revert extraction oversampling from 2x to 1x. [Neil
+  Cook]
+
+  - Set EXTRACTION_OVERSAMPLING back to 1 for both nirps_ha and
+    nirps_he instruments (was 2)
+  - Rescale all dependent constants (MAX_ORDER_BULKOFFSET,
+    REF_EDGE_WMAX, REF_HC_BOXSIZE, REF_HC_GUESS_EWID,
+    HC_FITBOX_SIZE, FITBOX_EWMIN/EWMAX, LARGE_JUMP,
+    FIBER_OFFSET_MOD, FIBER_SCALE_MOD) to match 1x sampling and
+    update comments from "before 2x extraction sampling" to
+    "depend on extraction sampling"
+  - Regenerate static wave reference and sky model checksums in
+    checksums.yaml for nirps_ha/nirps_he to reflect new asset
+    tarball (vdate 2026-11-12, version 0.8.251.dev239+g93614238a)
+- [APERO.CORE] fix lang comments, add headless help, update README
+  branch refs. [Neil Cook]
+
+  - Fix misleading comments in default_text.py: many language table
+    entries previously cited `apero_changelog.py` as their source, but
+    these strings actually originate from `apero_version.py`; comments
+    now point to the correct recipe
+  - Add new QUEUE_RECIPE_HEADLESS_HELP language entry (EN/FR/ES) in
+    default_help.py for the new `apero_queue.py gui --headless` flag,
+    which skips opening the queue dashboard in a browser
+  - Update README.md clone instructions to use the `v0.8.running` tag
+    (previously `0.8.running`) for both the conda and virtualenv
+    install paths, matching the renamed release branch/tag
 - Update readme dev mode section. [Neil Cook]
 - [APERO.CORE] feat(constants): add addc() to construct custom Const
   subclasses. [Neil Cook]
@@ -20,6 +1130,10 @@ Changelog
   - Enables defining custom constant types (subclasses of `Const`)
     without duplicating the group/key storage logic already used
     by `add()`
+
+
+0.8.328 (2026-11-12)
+--------------------
 - [APERO.CORE] feat(constants): add addc() to construct custom Const
   subclasses. [Neil Cook]
 

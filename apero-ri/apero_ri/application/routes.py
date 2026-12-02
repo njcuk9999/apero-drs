@@ -2503,6 +2503,17 @@ def register_data_portal_routes(app: Any) -> None:
     app.add_url_rule('/api/diagnostics/<action>', 'api_diagnostics',
                      app._limiter.limit('10 per minute')(
                          app._api_diagnostics), methods=['GET'])
+
+    app.add_url_rule('/admin_portal/large_data_shares',
+                     'admin_large_data_shares_view',
+                     app._admin_large_data_shares_view)
+    app.add_url_rule('/api/admin/large-data-shares/<action>',
+                     'api_large_data_shares', app._api_large_data_shares,
+                     methods=['GET', 'POST'])
+    app.add_url_rule('/share/<slug>/<path:subpath>',
+                     'large_data_share_public',
+                     app._large_data_share_public)
+
     app.add_url_rule(
         '/api/admin/server-sync/<action>',
         'api_server_sync_admin',

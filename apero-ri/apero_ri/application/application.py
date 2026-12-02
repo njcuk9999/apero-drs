@@ -55,6 +55,7 @@ from apero_ri.application import (
 )
 from apero_ri.application import routes as app_routes
 from apero_ri.application import diagnostics_api_helpers
+from apero_ri.application import large_data_shares_api_helpers
 from apero_ri.application import sci_groups_api_helpers
 from apero_ri.application import run_ids_api_helpers
 from apero_ri.application import search_helpers
@@ -522,6 +523,35 @@ class ARIApp(Flask):
         :return: Shared report or unavailable response.
         """
         return diagnostics_api_helpers.shared_api(self)
+
+    # -----------------------------------------------------------------
+    # Large data shares (admin management and public browser)
+    # -----------------------------------------------------------------
+    def _admin_large_data_shares_view(self) -> Any:
+        """Render public directory-share administration.
+
+        :return: Authorized page response.
+        """
+        return large_data_shares_api_helpers.admin_view(self)
+
+    def _api_large_data_shares(self, action: str) -> Any:
+        """Manage configured public directory shares.
+
+        :param action: Fixed share management action.
+        :return: Authorized API response.
+        """
+        return large_data_shares_api_helpers.admin_api(self, action)
+
+    def _large_data_share_public(self, slug: str,
+                                 subpath: str = '') -> Any:
+        """Browse or download a configured public directory share.
+
+        :param slug: Public share identifier.
+        :param subpath: Optional path beneath the configured directory.
+        :return: Read-only directory or file response.
+        """
+        share_args = [slug, subpath]
+        return large_data_shares_api_helpers.public_view(*share_args)
 
     # -----------------------------------------------------------------
     # APERO queue setup API (admin) and dashboard proxy (monitor)
@@ -2448,7 +2478,15 @@ class ARIApp(Flask):
     # -----------------------------------------------------------------
 
     def _share_landing(self, token: str) -> Any:
-        """Render the public landing page for a shared basket download."""
+        """Render a large-data share or compiled-basket landing page.
+
+        :param token: Large-data slug or expiring basket token.
+        :return: Public read-only browser or legacy share page.
+        """
+        from apero_ri.core import large_data_shares
+
+        if large_data_shares.get_by_slug(token) is not None:
+            return large_data_shares_api_helpers.public_view(token)
         return _impls.ariapp_share_landing(self, token)
 
     # -----------------------------------------------------------------
@@ -2456,7 +2494,18 @@ class ARIApp(Flask):
     # -----------------------------------------------------------------
 
     def _share_download(self, token: str, chunk_idx: Any) -> Any:
-        """Download a chunk through a public basket share token."""
+        """Download a large-data file or compiled basket chunk.
+
+        :param token: Large-data slug or expiring basket token.
+        :param chunk_idx: Relative file index or basket chunk index.
+        :return: Public file response.
+        """
+        from apero_ri.core import large_data_shares
+
+        if large_data_shares.get_by_slug(token) is not None:
+            subpath = 'file/' + str(chunk_idx)
+            share_args = [token, subpath]
+            return large_data_shares_api_helpers.public_view(*share_args)
         return _impls.ariapp_share_download(self, token, chunk_idx)
 
     # -----------------------------------------------------------------

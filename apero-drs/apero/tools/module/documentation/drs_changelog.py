@@ -116,6 +116,45 @@ def git_change_log(filename: str) -> None:
     os.system('gitchangelog > {0}'.format(filename))
 
 
+def merge_unreleased_into_latest(filename: str) -> None:
+    """Move unreleased entries beneath the latest tagged changelog section.
+
+    :param filename: Changelog file to update in place.
+    :return: None. Rewrites the file only when an unreleased section exists.
+    """
+    # Read sections delimited by RST-style underlines.
+    with open(filename, 'r') as file:
+        lines = file.readlines()
+    unreleased_index = None
+    for index, line in enumerate(lines[:-1]):
+        underline = lines[index + 1].strip()
+        if line.strip() == '(unreleased)' and set(underline) == {'-'}:
+            unreleased_index = index
+            break
+    if unreleased_index is None:
+        return
+    # Find the first tagged section following the unreleased commit entries.
+    latest_index = None
+    body_start = unreleased_index + 2
+    for index in range(body_start, len(lines) - 1):
+        underline = lines[index + 1].strip()
+        if lines[index].strip() and set(underline) == {'-'}:
+            latest_index = index
+            break
+    if latest_index is None:
+        return
+    # Keep the newest entries at the top of the latest tagged section.
+    unreleased_body = lines[body_start:latest_index]
+    if not ''.join(unreleased_body).strip():
+        return
+    tagged_header = lines[latest_index:latest_index + 2]
+    tagged_body = lines[latest_index + 2:]
+    merged = lines[:unreleased_index]
+    merged += tagged_header + unreleased_body + tagged_body
+    with open(filename, 'w') as file:
+        file.writelines(merged)
+
+
 def update_version_file(filename: str, version: str) -> None:
     """Replace the first line of a version file with the supplied version."""
     # read the lines

@@ -129,6 +129,102 @@ item.arguments = ['code']
 item.comment = 'ARI diagnostics API validation and authorization failures'
 langlist.add(item)
 
+large_data_share_text = dict(
+    ERROR=('Share request could not be completed: {0}',
+           'La demande de partage a echoue : {0}',
+           'No se pudo completar la solicitud de uso compartido: {0}'),
+    INTRO=('Share a server directory through a public, read-only file '
+           'browser.',
+           'Partagez un dossier du serveur dans un navigateur public en '
+           'lecture seule.',
+           'Comparta un directorio del servidor mediante un navegador publico '
+           'de solo lectura.'),
+    WARNING=('Anyone with this URL can browse and download all shared files.',
+             'Toute personne avec cette URL peut parcourir et telecharger tous '
+             'les fichiers partages.',
+             'Cualquier persona con esta URL puede explorar y descargar todos '
+             'los archivos compartidos.'),
+    ADD=('Add new public share', 'Ajouter un partage public',
+         'Agregar un recurso compartido publico'),
+    EDIT=('Edit share', 'Modifier le partage', 'Editar recurso compartido'),
+    EMPTY=('No public shares are configured.',
+           'Aucun partage public nest configure.',
+           'No hay recursos publicos configurados.'),
+    PATH=('Local server directory', 'Dossier local du serveur',
+          'Directorio local del servidor'),
+    PATH_HELP=('Enter an absolute server path, or choose a directory.',
+               'Saisissez un chemin serveur absolu ou choisissez un dossier.',
+               'Introduzca una ruta absoluta del servidor o elija un '
+               'directorio.'),
+    BROWSE=('Browse directories', 'Parcourir les dossiers',
+            'Examinar directorios'),
+    SLUG=('Page link', 'Lien de la page', 'Enlace de pagina'),
+    SLUG_HELP=('Lowercase letters and numbers only.',
+               'Lettres minuscules et chiffres uniquement.',
+               'Solo letras minusculas y numeros.'),
+    URL=('Public URL', 'URL publique', 'URL publica'),
+    OPEN=('Open public browser', 'Ouvrir le navigateur public',
+          'Abrir navegador publico'),
+    COPY=('Copy URL', 'Copier URL', 'Copiar URL'),
+    COPIED=('Public URL copied.', 'URL publique copiee.',
+            'URL publica copiada.'),
+    COPY_FAILED=('Could not copy the public URL.',
+                 'Impossible de copier URL publique.',
+                 'No se pudo copiar la URL publica.'),
+    DUPLICATE=('Duplicate share', 'Dupliquer le partage',
+               'Duplicar recurso compartido'),
+    REMOVE=('Remove share', 'Supprimer le partage',
+            'Eliminar recurso compartido'),
+    EDIT_ACTION=('Edit', 'Modifier', 'Editar'),
+    DUPLICATE_ACTION=('Duplicate', 'Dupliquer', 'Duplicar'),
+    REMOVE_ACTION=('Remove', 'Supprimer', 'Eliminar'),
+    CANCEL=('Cancel', 'Annuler', 'Cancelar'),
+    SAVE=('Save share', 'Enregistrer le partage', 'Guardar recurso'),
+    SAVED=('Public share saved.', 'Partage public enregistre.',
+           'Recurso publico guardado.'),
+    DUPLICATED=('Public share duplicated.', 'Partage public duplique.',
+                'Recurso publico duplicado.'),
+    REMOVED=('Public share removed.', 'Partage public supprime.',
+             'Recurso publico eliminado.'),
+    REMOVE_CONFIRM=('Remove this share? The files will not be deleted.',
+                    'Supprimer ce partage ? Les fichiers resteront intacts.',
+                    'Eliminar este recurso? Los archivos no se borraran.'),
+    FAILED=('Could not load public shares.',
+            'Impossible de charger les partages publics.',
+            'No se pudieron cargar los recursos publicos.'),
+    FILES=('files', 'fichiers', 'archivos'),
+    DIRECTORIES=('directories', 'dossiers', 'directorios'),
+    UNAVAILABLE=('Unavailable', 'Indisponible', 'No disponible'),
+    SIZE=('Size', 'Taille', 'Tamano'),
+    WGET=('Download the directory tree with wget:',
+          'Telechargez larborescence avec wget :',
+          'Descargue el arbol de directorios con wget:'),
+    CHOOSE=('Choose directory', 'Choisir le dossier', 'Elegir directorio'),
+    PARENT=('Parent directory', 'Dossier parent', 'Directorio principal'),
+    SELECT=('Select', 'Selectionner', 'Seleccionar'),
+    PUBLIC_BROWSER=('Public read-only file browser',
+                    'Navigateur public en lecture seule',
+                    'Navegador publico de solo lectura'),
+    DIRECTORY_EMPTY=('This directory is empty.', 'Ce dossier est vide.',
+                     'Este directorio esta vacio.'),
+    NAME=('Name', 'Nom', 'Nombre'),
+    DOWNLOAD=('Download file', 'Telecharger le fichier',
+              'Descargar archivo'),
+    DOWNLOAD_DIRECTORY=('Download directory as ZIP',
+                        'Telecharger le dossier en ZIP',
+                        'Descargar directorio como ZIP'),
+)
+for share_key, translations in large_data_share_text.items():
+    item = langlist.create('ARI_LARGE_DATA_SHARE_' + share_key, kind='text')
+    for language, translation in zip(('ENG', 'FR', 'ES'), translations):
+        item.value[language] = translation
+    if share_key == 'ERROR':
+        item.arguments = ['code']
+    else:
+        item.arguments = 'None'
+    item.comment = 'ARI large-data public directory sharing UI'
+    langlist.add(item)
+
 for diag_key, diag_eng, diag_fr, diag_es, diag_args in [
     ('ARI_DIAGNOSTICS_CLEANUP_NAME', 'Diagnostics Cleanup',
      'Nettoyage des diagnostics', 'Limpieza de diagnosticos', 'None'),
