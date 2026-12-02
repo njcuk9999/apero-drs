@@ -45,6 +45,135 @@ _ApiResponse = Response | tuple[Response, int]
 _OBJECT_PAGE_CACHE = {}
 _OBJECT_PAGE_CACHE_LOCK = threading.Lock()
 _OBJECT_PAGE_CACHE_TTL = 60.0  # seconds
+_TARGET_TABLE_CACHE = {}
+_TARGET_TABLE_CACHE_LOCK = threading.Lock()
+
+
+def _target_table_projection(
+    base_dir: Path,
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Return target-info columns and entries keyed by known aliases.
+
+    :param base_dir: ARI data directory containing synced APERO assets.
+    :return: Column descriptors and canonical-name/alias lookup mapping.
+    """
+    from apero.core import drs_astrometrics as dra
+    from apero_ri.components.target_info_sections import (
+        build_target_info_property_catalog,
+    )
+
+    astrom_dir = base_dir / 'apero-assets' / 'astrometrics'
+    if not astrom_dir.is_dir():
+        return [], {}
+    try:
+        signature = dra._dir_mtime_signature(str(astrom_dir))
+    except Exception:  # noqa: BLE001
+        signature = None
+    with _TARGET_TABLE_CACHE_LOCK:
+        cached = _TARGET_TABLE_CACHE.get('payload')
+        if cached and cached.get('signature') == signature:
+            return cached['columns'], cached['entries']
+
+    catalog = build_target_info_property_catalog()
+    columns = []
+    for item in catalog:
+        key = 'TARGET::{0}'.format(item['id'])
+        section = str(item.get('section_title') or '').strip()
+        name = str(item.get('label') or item.get('token') or '').strip()
+        units = str(item.get('units') or '').strip()
+        label = 'Target / {0} / {1}'.format(section, name)
+        if units:
+            label += ' [{0}]'.format(units)
+        columns.append(dict(key=key, label=label, prop_id=item['id']))
+
+    entries = {}
+    for fpath in dra.iter_yaml_files(str(astrom_dir)):
+        try:
+            entry = dra.AstrometricDatabase._read_yaml(fpath)
+        except Exception:  # noqa: BLE001
+            continue
+        if not isinstance(entry, dict):
+            continue
+        names = []
+        canonical = str(entry.get('APERO_NAME') or '').strip()
+        original = str(entry.get('ORIGINAL_NAME') or '').strip()
+        simbad = str(entry.get('SIMBAD_NAME') or '').strip()
+        aliases = entry.get('ALIASES') or []
+        if not isinstance(aliases, (list, tuple)):
+            aliases = str(aliases).replace('|', ',').split(',')
+        names.extend([canonical, original, simbad])
+        names.extend(str(alias or '').strip() for alias in aliases)
+        for name in names:
+            if name:
+                entries[name.strip().lower()] = entry
+    payload = dict(signature=signature, columns=columns, entries=entries)
+    with _TARGET_TABLE_CACHE_LOCK:
+        _TARGET_TABLE_CACHE['payload'] = payload
+    return columns, entries
+
+
+def _add_target_info_columns(
+    base_dir: Path,
+    rows: list[dict[str, Any]],
+    columns: list[str],
+    column_meta: dict[str, dict[str, Any]],
+) -> None:
+    """Append hidden canonical target-info properties to table rows.
+
+    :param base_dir: ARI data directory containing astrometric YAML files.
+    :param rows: Table rows to enrich in place.
+    :param columns: Ordered table column keys to append to.
+    :param column_meta: Column metadata mapping to update in place.
+    :return: None.
+    """
+    from apero_ri.components.target_info_sections import (
+        flatten_target_info_properties,
+    )
+
+    target_columns, entries = _target_table_projection(base_dir)
+    if not target_columns or not entries:
+        return
+    samples = {item['key']: [] for item in target_columns}
+    for row in rows:
+        objname = str(row.get('OBJNAME') or row.get('NIGHT') or '').strip()
+        entry = entries.get(objname.lower(), {})
+        values = flatten_target_info_properties(entry)
+        for item in target_columns:
+            prop = values.get(item['prop_id']) or {}
+            value = prop.get('value')
+            row[item['key']] = value
+            if value not in (None, ''):
+                samples[item['key']].append(value)
+
+    for item in target_columns:
+        key = item['key']
+        columns.append(key)
+        nonblank = samples.get(key) or []
+        numeric = bool(nonblank) and all(
+            _is_finite_number(value) for value in nonblank
+        )
+        column_meta[key] = dict(
+            sortable=True,
+            filterable=True,
+            removable=True,
+            default=False,
+            hidden=False,
+            type='number' if numeric else 'string',
+            advanced_search=True,
+            label=item['label'],
+        )
+
+
+def _is_finite_number(value: Any) -> bool:
+    """Return whether one value is a finite numeric scalar."""
+    if isinstance(value, bool):
+        return False
+    try:
+        return float(value) == float(value) and abs(float(value)) != float(
+            'inf'
+        )
+    except (TypeError, ValueError):
+        return False
 
 
 def _run_tessilator_stream_worker(
@@ -1349,6 +1478,7 @@ def api_object_table(app: Any) -> _ApiResponse:
             for _, _colname in _FKIND_COLS
         }
     )
+    _add_target_info_columns(base_dir, clean_rows, columns, column_meta)
 
     payload = dict(
         success=True,
@@ -2296,6 +2426,7 @@ def api_obs_table(app: Any) -> _ApiResponse:
     clean_rows = [
         {k: v for k, v in row.items() if k not in skip} for row in filtered
     ]
+    _add_target_info_columns(base_dir, clean_rows, columns, column_meta)
 
     return jsonify(
         success=True,

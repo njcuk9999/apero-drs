@@ -96,6 +96,13 @@
         var sortKey = null;
         var sortDir = 1;
         var colFilters = {};
+        var hiddenColumns = {};
+        var advancedFilter = null;
+        var toolbar = null;
+        columns.forEach(function (col) {
+            hiddenColumns[col.key] = col.visible === false
+                || col.hidden === true;
+        });
 
         // Build skeleton
         table.classList.add('ari-dt');
@@ -111,10 +118,60 @@
             table.appendChild(tbody);
         }
 
+        function _visible_columns() {
+            return columns.filter(function (col) {
+                return !hiddenColumns[col.key];
+            });
+        }
+
+        function _build_toolbar() {
+            var wrap = table.closest('.ari-dt-wrap');
+            var parent = wrap ? wrap.parentNode : table.parentNode;
+            if (!parent) return;
+            toolbar = document.createElement('div');
+            toolbar.className = 'ari-dt-toolbar';
+            var picker = document.createElement('details');
+            picker.className = 'ari-dt-column-picker';
+            var summary = document.createElement('summary');
+            summary.className = 'ari-btn ari-btn--sm ari-btn--secondary';
+            summary.innerHTML = '<i class="fa-solid fa-table-columns"></i>'
+                + ' Columns';
+            picker.appendChild(summary);
+            var menu = document.createElement('div');
+            menu.className = 'ari-dt-column-picker__menu';
+            columns.forEach(function (col) {
+                var label = document.createElement('label');
+                var checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = !hiddenColumns[col.key];
+                checkbox.addEventListener('change', function () {
+                    hiddenColumns[col.key] = !checkbox.checked;
+                    _render_header();
+                    _render_body();
+                });
+                label.appendChild(checkbox);
+                label.appendChild(document.createTextNode(
+                    ' ' + (col.label || col.key)
+                ));
+                menu.appendChild(label);
+            });
+            picker.appendChild(menu);
+            toolbar.appendChild(picker);
+            parent.insertBefore(toolbar, wrap || table);
+            if (window.AriAdvancedTableFilter && opts.advancedFilter) {
+                advancedFilter = window.AriAdvancedTableFilter.create({
+                    controls: toolbar,
+                    columns: columns,
+                    label: opts.advancedFilterLabel || 'Advanced filter',
+                    onChange: function () { _render_body(); }
+                });
+            }
+        }
+
         function _render_header() {
             headerRow.innerHTML = '';
             filterRow.innerHTML = '';
-            columns.forEach(function (col) {
+            _visible_columns().forEach(function (col) {
                 var th = document.createElement('th');
                 th.className = 'ari-dt__th';
                 th.dataset.col = col.key;
@@ -236,7 +293,7 @@
                     }
                 }
             }
-            return true;
+            return !advancedFilter || advancedFilter.matches(row);
         }
 
         function _filtered_sorted() {
@@ -267,11 +324,12 @@
 
         function _render_body() {
             var rows = _filtered_sorted();
+            var visible = _visible_columns();
             tbody.innerHTML = '';
             if (!rows.length) {
                 var tr = tbody.insertRow();
                 var td = tr.insertCell();
-                td.colSpan = columns.length;
+                td.colSpan = Math.max(visible.length, 1);
                 td.className = 'ari-dt__empty';
                 td.textContent = emptyMsg;
                 _emit_render(rows);
@@ -284,7 +342,7 @@
                     var rc = opts.rowClass(row);
                     if (rc) tr.classList.add(rc);
                 }
-                columns.forEach(function (col) {
+                visible.forEach(function (col) {
                     var td = tr.insertCell();
                     td.dataset.col = col.key;
                     var val = row[col.key];
@@ -323,6 +381,7 @@
             return allRows.slice();
         }
 
+        _build_toolbar();
         _render_header();
         _render_body();
 

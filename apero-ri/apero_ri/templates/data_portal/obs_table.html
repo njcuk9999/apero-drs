@@ -82,6 +82,17 @@
                 title="Clear all column filters">
             <i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters
         </button>
+        <button id="ot-btn-advanced-filter"
+                class="ari-btn ari-btn--sm ari-btn--secondary"
+                data-advanced-managed="1" type="button">
+            <i class="fa-solid fa-sliders"></i> Advanced filter
+        </button>
+        <button id="ot-btn-clear-advanced-filter"
+                class="ari-btn ari-btn--sm ari-btn--secondary"
+                type="button" style="display:none;">
+            <i class="fa-solid fa-filter-circle-xmark"></i>
+            Clear advanced filter
+        </button>
     </div>
 
     <div class="ot-toolbar__right">
@@ -145,5 +156,6 @@ window.ARI_OBJ_TABLE = {
     instrument: {{ profile.instrument | tojson }},
 };
 </script>
+<script src="{{ url_for('static', filename='js/advanced_table_filter.js', v='20261202a') }}" defer></script>
 <script src="{{ url_for('static', filename='js/object_table.js') }}" defer></script>
 {% endblock %}

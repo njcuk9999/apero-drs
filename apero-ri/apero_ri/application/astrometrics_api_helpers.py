@@ -26,6 +26,17 @@ _FTABLE_KINDS = (
 _ApiResponse = Response | tuple[Response, int]
 
 
+def _is_finite_number(value: Any) -> bool:
+    """Return whether one value is a finite numeric scalar."""
+    if isinstance(value, bool):
+        return False
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return False
+    return number == number and abs(number) != float('inf')
+
+
 def _load_json_rows(path: Path) -> list[Any]:
     """Load rows from a JSON file with top-level {'rows': [...]} or list."""
     try:
@@ -877,11 +888,14 @@ def api_astrometrics_list_all(app: Any) -> _ApiResponse:
     so the response stays small even with thousands of entries.
 
     :param app: the ARI application object
-    :return: Flask JSON response with ``success`` and ``rows`` (list of
-             dicts with keys APERO_NAME, APERO_CLASS, RA, DEC, TEFF,
-             SPT, STATUS, KEYWORDS, NOTES).
+    :return: Flask JSON response with base rows, hidden target-info fields,
+             and their column descriptors for the shared data table.
     """
     from apero.core import drs_astrometrics as dra
+    from apero_ri.components.target_info_sections import (
+        build_target_info_property_catalog,
+        flatten_target_info_properties,
+    )
 
     _, err = _check_view_perm(app)
     if err is not None:
@@ -903,15 +917,20 @@ def api_astrometrics_list_all(app: Any) -> _ApiResponse:
                 cached = _json.load(fp)
             if (isinstance(cached, dict)
                     and cached.get('sig') == sig
-                    and cached.get('version') == 2
-                    and isinstance(cached.get('rows'), list)):
+                    and cached.get('version') == 3
+                    and isinstance(cached.get('rows'), list)
+                    and isinstance(cached.get('columns'), list)):
                 rows = cached['rows']
-                return jsonify(success=True, rows=rows,
+                columns = cached['columns']
+                return jsonify(success=True, rows=rows, columns=columns,
                                count=len(rows))
         except (OSError, ValueError):
             pass
 
     rows = []
+    target_catalog = build_target_info_property_catalog()
+    samples = {'TARGET::{0}'.format(item['id']): []
+               for item in target_catalog}
     for fpath in dra.iter_yaml_files(astrom_root):
         try:
             entry = dra.AstrometricDatabase._read_yaml(fpath)
@@ -928,7 +947,7 @@ def api_astrometrics_list_all(app: Any) -> _ApiResponse:
         spt_block = entry.get("SPT") or {}
         status = _entry_status_from_path(
             dra, astrom_root, fpath, entry, str(apero_name))
-        rows.append({
+        row = {
             "APERO_NAME": apero_name,
             "APERO_CLASS": entry.get("APERO_CLASS") or "",
             "RA": (ra_block.get("value")
@@ -942,7 +961,36 @@ def api_astrometrics_list_all(app: Any) -> _ApiResponse:
             "STATUS": status,
             "KEYWORDS": entry.get("KEYWORDS") or "",
             "NOTES": entry.get("NOTES") or "",
-        })
+        }
+        values = flatten_target_info_properties(entry)
+        for item in target_catalog:
+            key = 'TARGET::{0}'.format(item['id'])
+            prop = values.get(item['id']) or {}
+            value = prop.get('value')
+            row[key] = value
+            if value not in (None, ''):
+                samples[key].append(value)
+        rows.append(row)
+
+    columns = []
+    for item in target_catalog:
+        key = 'TARGET::{0}'.format(item['id'])
+        label = 'Target / {0} / {1}'.format(
+            item.get('section_title') or '', item.get('label') or ''
+        )
+        units = str(item.get('units') or '').strip()
+        if units:
+            label += ' [{0}]'.format(units)
+        values = samples.get(key) or []
+        is_numeric = bool(values) and all(
+            _is_finite_number(value) for value in values
+        )
+        columns.append(dict(
+            key=key,
+            label=label,
+            type='number' if is_numeric else 'text',
+            visible=False,
+        ))
 
     rows.sort(key=lambda r: str(r.get("APERO_NAME") or "").lower())
     # Best-effort write of the disk cache so the next cold start
@@ -951,12 +999,15 @@ def api_astrometrics_list_all(app: Any) -> _ApiResponse:
         try:
             tmp_path = cache_path + '.tmp'
             with open(tmp_path, 'w', encoding='utf-8') as fp:
-                _json.dump({'version': 2, 'sig': sig, 'rows': rows},
-                           fp)
+                payload = dict(
+                    version=3, sig=sig, rows=rows, columns=columns
+                )
+                _json.dump(payload, fp)
             os.replace(tmp_path, cache_path)
         except OSError:
             pass
-    return jsonify(success=True, rows=rows, count=len(rows))
+    return jsonify(success=True, rows=rows, columns=columns,
+                   count=len(rows))
 
 
 def api_astrometrics_list_rejected(app: Any) -> _ApiResponse:

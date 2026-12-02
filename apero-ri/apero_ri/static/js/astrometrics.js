@@ -1733,8 +1733,8 @@
         }
     }
 
-    function _build_columns() {
-        return [
+    function _build_columns(serverColumns) {
+        var baseColumns = [
             {
                 key: 'APERO_NAME',
                 label: 'APERO_NAME',
@@ -1785,6 +1785,21 @@
             },
             { key: 'NOTES', label: 'Notes' }
         ];
+        var extra = Array.isArray(serverColumns) ? serverColumns : [];
+        extra.forEach(function (column) {
+            if (!column || !column.key) return;
+            if (baseColumns.some(function (existing) {
+                return existing.key === column.key;
+            })) return;
+            baseColumns.push({
+                key: String(column.key),
+                label: String(column.label || column.key),
+                type: String(column.type || 'text'),
+                visible: column.visible === true,
+                filter: 'text'
+            });
+        });
+        return baseColumns;
     }
 
     function _load() {
@@ -1817,9 +1832,10 @@
                 }
                 dt = window.AriDataTable.create({
                     table: tableEl,
-                    columns: _build_columns(),
+                    columns: _build_columns(data.columns),
                     rows: data.rows || [],
                     dropdownThreshold: 10,
+                    advancedFilter: true,
                     emptyMsg: 'No astrometric entries match.',
                     onRender: function (rendered, all) {
                         if (countEl) {

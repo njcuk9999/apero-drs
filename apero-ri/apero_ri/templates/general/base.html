@@ -15,6 +15,7 @@
     <!-- ARI stylesheet -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261119b') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile_overrides.css', v='20260424a') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/advanced_table_filter.css', v='20261202a') }}">
     {% if logged_in %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/user_portal_messaging.css', v='20260424a') }}">
     {% endif %}    <!-- Immediate theme application (before any render) -->
@@ -287,6 +288,7 @@
     </script>
     <script src="{{ url_for('static', filename='js/app.js', v='20261119b') }}"></script>
     <script src="{{ url_for('static', filename='js/page_pins.js', v='20260424a') }}"></script>
+    <script src="{{ url_for('static', filename='js/plot_data_download.js', v='20261202a') }}" defer></script>
     <script>
     /* ── How-to banner: persist open/closed state in localStorage ── */
     (function () {

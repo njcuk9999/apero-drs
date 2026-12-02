@@ -653,6 +653,13 @@ def build_target_info_property_catalog() -> List[Dict[str, Any]]:
         PP_PI_NAME='',
         PP_PROG_ID='',
     )
+    catalog_entry = {
+        key: None
+        for key in (
+            'G_MAG', 'GBP_MAG', 'GRP_MAG', 'J_MAG', 'H_MAG',
+            'KS_MAG', 'W1_MAG', 'W2_MAG', 'W3_MAG', 'W4_MAG',
+        )
+    }
     catalog: List[Dict[str, Any]] = []
     seen = set()
 
@@ -663,7 +670,7 @@ def build_target_info_property_catalog() -> List[Dict[str, Any]]:
         if build is None:
             continue
         try:
-            rows = build(dict(), obj_row)
+            rows = build(catalog_entry, obj_row)
         except Exception:  # noqa: BLE001
             rows = []
         for row in rows:

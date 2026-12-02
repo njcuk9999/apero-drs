@@ -6,6 +6,8 @@
     <title>{{ profile.profile_id }} - {{ plot_payload.display_name }} ({{ plot_payload.view_name }})</title>
     <script src="https://cdn.bokeh.org/bokeh/release/bokeh-3.8.2.min.js"></script>
     <script src="https://cdn.bokeh.org/bokeh/release/bokeh-widgets-3.8.2.min.js"></script>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/advanced_table_filter.css', v='20261202a') }}">
     <style>
     :root {
         --qc-border: #d6d9de;
@@ -146,5 +148,6 @@
         }
     })();
     </script>
+    <script src="{{ url_for('static', filename='js/plot_data_download.js', v='20261202a') }}"></script>
 </body>
 </html>

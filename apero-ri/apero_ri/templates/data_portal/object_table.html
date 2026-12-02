@@ -312,6 +312,17 @@
                 title="Clear all column filters">
             <i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters
         </button>
+        <button id="ot-btn-advanced-filter"
+                class="ari-btn ari-btn--sm ari-btn--secondary"
+                data-advanced-managed="1" type="button">
+            <i class="fa-solid fa-sliders"></i> Advanced filter
+        </button>
+        <button id="ot-btn-clear-advanced-filter"
+                class="ari-btn ari-btn--sm ari-btn--secondary"
+                type="button" style="display:none;">
+            <i class="fa-solid fa-filter-circle-xmark"></i>
+            Clear advanced filter
+        </button>
 
         {% if not summary_mode %}
         <button id="ot-btn-send-to-group"
@@ -658,5 +669,6 @@ window.ARI_OBJ_TABLE = {
     summaryExportApiUrl: {{ summary_export_api_url | default('') | tojson }},
 };
 </script>
-<script src="{{ url_for('static', filename='js/object_table.js', v='20260522f') }}" defer></script>
+<script src="{{ url_for('static', filename='js/advanced_table_filter.js', v='20261202a') }}" defer></script>
+<script src="{{ url_for('static', filename='js/object_table.js', v='20261202a') }}" defer></script>
 {% endblock %}

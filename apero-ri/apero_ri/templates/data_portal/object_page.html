@@ -230,6 +230,12 @@
         <div class="at-section-card" data-op-section-id="target.sed">
             <div class="at-section-card__header">
                 <span><i class="fa-solid fa-chart-area"></i> Spectral Energy Distribution</span>
+                <button type="button" data-op-download="sed"
+                        class="ari-btn ari-btn--sm ari-btn--secondary op-plot-dl-btn"
+                        title="Download SED data (wavelength, flux, band)"
+                        style="margin-left:auto;">
+                    <i class="fa-solid fa-download"></i>
+                </button>
                 <a id="op-sed-plot-max-link"
                    href="{{ url_for('ri_object_plot_max', profile_id=profile.profile_id, objname=objname, plot_key='sed') }}"
                    class="ari-btn ari-btn--sm ari-btn--secondary op-plot-max-btn"
@@ -249,6 +255,12 @@
         <div class="at-section-card" data-op-section-id="target.hr_diagram">
             <div class="at-section-card__header">
                 <span><i class="fa-solid fa-star-half-stroke"></i> HR Diagram</span>
+                <button type="button" data-op-download="hr"
+                        class="ari-btn ari-btn--sm ari-btn--secondary op-plot-dl-btn"
+                        title="Download HR diagram data"
+                        style="margin-left:auto;">
+                    <i class="fa-solid fa-download"></i>
+                </button>
                 <a id="op-hr-plot-max-link"
                    href="{{ url_for('ri_object_plot_max', profile_id=profile.profile_id, objname=objname, plot_key='hr') }}"
                    class="ari-btn ari-btn--sm ari-btn--secondary op-plot-max-btn"

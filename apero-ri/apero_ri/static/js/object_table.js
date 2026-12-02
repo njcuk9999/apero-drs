@@ -30,6 +30,12 @@
 
     var btnColumns     = document.getElementById('ot-btn-columns');
     var btnClearFilter = document.getElementById('ot-btn-clear-filters');
+    var btnAdvancedFilter = document.getElementById(
+        'ot-btn-advanced-filter'
+    );
+    var btnClearAdvancedFilter = document.getElementById(
+        'ot-btn-clear-advanced-filter'
+    );
     var perpageSelect  = document.getElementById('ot-perpage');
 
     var colPanel       = document.getElementById('ot-col-panel');
@@ -179,6 +185,7 @@
         from: '',
         to: '',
     };
+    var advancedTableFilter = null;
     var lastRequestId  = 0;
     var summaryPropertyCatalog = [];
     var summarySelectedColumns = [];
@@ -829,6 +836,7 @@
                 type: meta.type ? String(meta.type).toLowerCase()
                     : meta.coltype ? String(meta.coltype).toLowerCase()
                     : 'string',
+                label: String(meta.label || key),
                 advanced_search: meta.advanced_search === true,
             };
         });
@@ -1171,6 +1179,10 @@
         return columnMeta[col] || {};
     }
 
+    function getColumnLabel(col) {
+        return String(getColumnMeta(col).label || col);
+    }
+
     function isColumnSortable(col) {
         var meta = getColumnMeta(col);
         return meta.sortable !== false;
@@ -1395,6 +1407,7 @@
                 }
 
                 buildHeaders();
+                updateAdvancedTableFilter();
                 applyFilterSort();
             })
             .catch(function (err) {
@@ -1456,7 +1469,9 @@
                 });
 
                 label.appendChild(cb);
-                label.appendChild(document.createTextNode(' ' + col));
+                label.appendChild(document.createTextNode(
+                    ' ' + getColumnLabel(col)
+                ));
                 colToggles.appendChild(label);
             });
         } else {
@@ -1489,7 +1504,7 @@
 
             var lbl = document.createElement('span');
             lbl.className   = 'ot-th__label';
-            lbl.textContent = col;
+            lbl.textContent = getColumnLabel(col);
 
             var icn = document.createElement('span');
             icn.className = 'ot-th__sort-icon';
@@ -1575,11 +1590,44 @@
         syncScrollMirror();
     }
 
+    function advancedTableColumns() {
+        return columns.map(function (col) {
+            var meta = columnMeta[col] || {};
+            return {
+                key: col,
+                label: getColumnLabel(col),
+                type: String(meta.type || 'string')
+            };
+        });
+    }
+
+    function updateAdvancedTableFilter() {
+        if (!window.AriAdvancedTableFilter
+                || !btnAdvancedFilter) return;
+        if (!advancedTableFilter) {
+            advancedTableFilter = window.AriAdvancedTableFilter.create({
+                openButton: btnAdvancedFilter,
+                clearButton: btnClearAdvancedFilter,
+                columns: advancedTableColumns(),
+                label: 'Advanced filter',
+                onChange: function () {
+                    currentPage = 1;
+                    applyFilterSort();
+                }
+            });
+            return;
+        }
+        advancedTableFilter.setColumns(advancedTableColumns());
+    }
+
     /* -----------------------------------------------------------------------
        Filter + sort
     ----------------------------------------------------------------------- */
     function applyFilterSort() {
         filteredRows = allRows.filter(function (row) {
+            if (advancedTableFilter && !advancedTableFilter.matches(row)) {
+                return false;
+            }
             // Group tab filter: only show objects in the group
             if (activeFindTab === 'group'
                     && groupFilterNames !== null) {

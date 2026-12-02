@@ -16,11 +16,14 @@ Supported ``kind`` values (see :func:`api_object_download`):
 - ``ccf_profile`` — Median CCF profile (rv, median, +/-1σ, +/-2σ, fit, residual)
 - ``ts_snr``      — Per-night SNR (date, mjd, snr_h, snr_y)
 - ``ts_airmass``  — Per-night airmass (date, mjd, airmass)
+- ``sed``         — SED wavelength, flux, band, magnitude, and zero point
+- ``hr``          — HR target and Gaia-neighborhood coordinates
 - ``lbl``         — LBL files (rdb, rdb2, fits) bundled as zip or tar.gz
 """
 
 import csv
 import io
+import math
 import re
 import tarfile
 import zipfile
@@ -761,6 +764,96 @@ def _build_lbl_bundle(
     return resp
 
 
+def _load_target_entry(app: Any, objname: str) -> Dict[str, Any] | None:
+    """Load one authorized object's canonical astrometric YAML entry.
+
+    :param app: ARI application instance.
+    :param objname: Object name or alias.
+    :return: Canonical YAML entry, or None when unavailable.
+    """
+    from apero.core import drs_astrometrics as dra
+
+    base_dir = Path(app.args.data_dir or str(Path.home() / '.ari'))
+    astrom_dir = base_dir / 'apero-assets' / 'astrometrics'
+    try:
+        entry = dra.find_by_name(str(astrom_dir), objname)
+    except Exception:  # noqa: BLE001
+        return None
+    return entry if isinstance(entry, dict) else None
+
+
+def _build_sed_csv(app: Any, objname: str) -> Response:
+    """Download the photometric points used by the SED plot.
+
+    :param app: ARI application instance.
+    :param objname: Object name or alias.
+    :return: CSV response with wavelength, flux, band, magnitude, and F0.
+    """
+    from apero_ri.plots.plot_obj_targetinfo import SED_FILTERS
+    from apero_ri.science import stellar_params as sp
+
+    entry = _load_target_entry(app, objname)
+    if not entry:
+        return Response('No astrometric entry found.\n', status=404)
+    rows = [[
+        'series', 'wavelength_um', 'flux_jy', 'band', 'magnitude',
+        'zero_point_jy',
+    ]]
+    for key, label, wavelength, zero_point, _colour in SED_FILTERS:
+        try:
+            magnitude = float(sp.get_value(entry, key))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(magnitude):
+            continue
+        flux_jy = zero_point * (10.0 ** (-0.4 * magnitude))
+        rows.append([
+            'photometry', wavelength, flux_jy, label, magnitude, zero_point,
+        ])
+    if len(rows) == 1:
+        return Response('Not enough SED photometry.\n', status=404)
+    return _csv_response(rows, '{0}_sed.csv'.format(objname))
+
+
+def _build_hr_csv(app: Any, objname: str) -> Response:
+    """Download the target and Gaia backdrop used by the HR diagram.
+
+    :param app: ARI application instance.
+    :param objname: Object name or alias.
+    :return: CSV response with target and neighborhood coordinates.
+    """
+    from apero_ri.plots import plot_obj_targetinfo as target_plots
+    from apero_ri.science import stellar_params as sp
+
+    entry = _load_target_entry(app, objname)
+    if not entry:
+        return Response('No astrometric entry found.\n', status=404)
+    try:
+        parallax = float(sp.get_value(entry, 'PLX'))
+        g_mag = float(sp.get_value(entry, 'G_MAG'))
+        bp_mag = float(sp.get_value(entry, 'GBP_MAG'))
+        rp_mag = float(sp.get_value(entry, 'GRP_MAG'))
+        absolute_g = g_mag + 5.0 * math.log10(parallax) - 10.0
+        bp_rp = bp_mag - rp_mag
+    except (TypeError, ValueError, ZeroDivisionError):
+        return Response('Incomplete HR diagram target data.\n', status=404)
+    rows = [['series', 'bp_rp_mag', 'absolute_g_mag', 'object_name']]
+    rows.append(['target', bp_rp, absolute_g, objname])
+    base_dir = Path(app.args.data_dir or str(Path.home() / '.ari'))
+    cache_path = target_plots.neighborhood_cache_path(base_dir)
+    neighborhood = target_plots.load_or_query_20pc_neighborhood(
+        cache_path=cache_path,
+        allow_query=False,
+    )
+    for item in neighborhood:
+        if not isinstance(item, dict):
+            continue
+        rows.append([
+            'gaia_20pc', item.get('bp_rp'), item.get('m_g'), '',
+        ])
+    return _csv_response(rows, '{0}_hr.csv'.format(objname))
+
+
 # =============================================================================
 # Define public entry point
 # =============================================================================
@@ -774,7 +867,7 @@ def api_object_download(app: Any) -> Any:
     - ``objname``    (required)
     - ``kind``       (required) one of:
       ``snr``, ``berv``, ``spec``, ``ccf_rv``, ``ccf_profile``,
-      ``ts_snr``, ``ts_airmass``, ``lbl``
+      ``ts_snr``, ``ts_airmass``, ``sed``, ``hr``, ``lbl``
     - ``format``     optional, only used for ``kind=lbl`` ("zip" or
       "tar"); defaults to "zip"
     - ``vsys_ms``    optional, used by ``kind=berv``
@@ -796,7 +889,7 @@ def api_object_download(app: Any) -> Any:
 
     valid = {
         "snr", "berv", "spec", "ccf_rv", "ccf_profile",
-        "ts_snr", "ts_airmass", "lbl",
+        "ts_snr", "ts_airmass", "sed", "hr", "lbl",
     }
     if kind not in valid:
         return jsonify(
@@ -810,7 +903,17 @@ def api_object_download(app: Any) -> Any:
         paths, _preset, _profile_data,
     ) = _load_rows(app, profile, objname, kind)
 
+    if kind in {'sed', 'hr'} and not htable_rows:
+        return jsonify(
+            success=False,
+            error='Object is not accessible in this profile.',
+        ), 404
+
     try:
+        if kind == 'sed':
+            return _build_sed_csv(app, objname)
+        if kind == 'hr':
+            return _build_hr_csv(app, objname)
         if kind == "snr":
             return _build_snr_csv(htable_rows, objname)
         if kind == "berv":
