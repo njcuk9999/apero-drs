@@ -2,7 +2,10 @@
 # -*- coding: utf-8 -*-
 """Tests for APERO 0.7 Gaia release selection."""
 
+import urllib.error
+
 from astropy.time import Time
+import pytest
 
 from apero.base import gaia
 from apero_ri.core import object_finder
@@ -16,6 +19,41 @@ def test_gaia_release_registry_defaults_to_dr4() -> None:
     for release, epoch in expected.items():
         assert gaia.normalize_gaia_release(release) == release.lower()
         assert gaia.gaia_release_epoch(release) == epoch
+
+
+def test_sync_tap_uses_sync_endpoint_and_parses_csv(monkeypatch) -> None:
+    """Gaia PM lookups should avoid asynchronous TAP jobs."""
+    captured = []
+
+    class _Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return None
+
+        def read(self) -> bytes:
+            return b'ra,dec\n1.0,2.0\n'
+
+    def _urlopen(request, timeout=30):  # noqa: ANN001
+        captured.append(request.full_url)
+        return _Response()
+
+    monkeypatch.setattr(gaia.urllib.request, 'urlopen', _urlopen)
+    rows = gaia.query_tap_csv('https://example/tap', 'SELECT 1')
+    assert rows == [dict(ra='1.0', dec='2.0')]
+    assert captured[0].startswith('https://example/tap/sync?')
+
+
+def test_sync_tap_propagates_rate_limit(monkeypatch) -> None:
+    """A 429 must remain distinguishable from an empty query result."""
+    def _urlopen(request, timeout=30):  # noqa: ANN001
+        raise urllib.error.HTTPError(request.full_url, 429, 'quota', {}, None)
+
+    monkeypatch.setattr(gaia.urllib.request, 'urlopen', _urlopen)
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        gaia.query_tap_csv('https://example/tap', 'SELECT 1')
+    assert caught.value.code == 429
 
 
 def test_finder_query_uses_selected_release() -> None:

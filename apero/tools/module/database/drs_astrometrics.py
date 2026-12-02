@@ -31,6 +31,7 @@ from astropy.io import fits
 
 from apero import lang
 from apero.base import base
+from apero.base import gaia
 from apero.core import constants
 from apero.core.core import drs_base_classes
 from apero.core.core import drs_database
@@ -544,14 +545,8 @@ class AstroObj:
             # Only report if found
             wmsg = 'Cannot find an alias in proper motion catalog. Skipping'
             return False, wmsg
-        # ---------------------------------------------------------------------
-        # check for astroquery and return
-        try:
-            from astroquery.utils.tap.core import TapPlus
-        except Exception as e:
-            eargs = [type(e), str(e), func_name]
-            WLOG(params, 'warning', textentry('10-016-00009', args=eargs))
-            return False, str(textentry('10-016-00009', args=eargs))
+        # Direct synchronous TAP requests avoid consuming astroquery's
+        # anonymous asynchronous job slots and make HTTP 429 detectable here.
         # ---------------------------------------------------------------------
         # set up reason
         reason = ''
@@ -565,47 +560,46 @@ class AstroObj:
             # try running proper motion query
             try:
                 with warnings.catch_warnings(record=True) as _:
-                    with drs_base_classes.HiddenPrints():
-                        # construct gaia TapPlus instance
-                        catalog = TapPlus(url=url)
-                        # launch gaia job
-                        job = catalog.launch_job(query=query)
-                        # get gaia table
-                        qtable = job.get_results()
-                        # wait 1 second to avoid spamming servers
-                        time.sleep(1)
+                    rows = gaia.query_tap_csv(url, query)
             except Exception as e:
                 wargs = [url, query, type(e), e, func_name]
                 WLOG(params, 'warning', textentry('10-016-00008', args=wargs))
-                # return No row and True to fail
                 reason = str(textentry('10-016-00008', args=wargs))
+                # A quota response is service-wide. Trying every older Gaia
+                # release would amplify load without changing the outcome.
+                if isinstance(e, urllib.error.HTTPError) and e.code == 429:
+                    break
                 continue
+            if not rows:
+                reason = 'No row from {0}'.format(cat)
+                continue
+            qrow = rows[0]
             # ---------------------------------------------------------------------
             # deal with no pmde/pmra/plx
-            cond1 = drs_text.null_text(str(qtable['pmra'][0]), NULL_TEXT)
-            cond2 = drs_text.null_text(str(qtable['pmde'][0]), NULL_TEXT)
-            cond3 = drs_text.null_text(str(qtable['plx'][0]), NULL_TEXT)
+            cond1 = drs_text.null_text(str(qrow.get('pmra')), NULL_TEXT)
+            cond2 = drs_text.null_text(str(qrow.get('pmde')), NULL_TEXT)
+            cond3 = drs_text.null_text(str(qrow.get('plx')), NULL_TEXT)
             # ---------------------------------------------------------------------
             if cond1 or cond2:
                 reason = 'No proper motion value from {0}'.format(cat)
                 continue
             # ---------------------------------------------------------------------
             # finally if this is successful we need to update some parameters
-            self.ra = qtable['ra'][0]
+            self.ra = float(qrow['ra'])
             self.ra_source = cat.strip()
-            self.dec = qtable['dec'][0]
+            self.dec = float(qrow['dec'])
             self.dec_source = cat.strip()
-            self.epoch = Time(qtable['epoch'][0], format='decimalyear').jd
-            self.pmra = qtable['pmra'][0]
+            self.epoch = Time(float(qrow['epoch']), format='decimalyear').jd
+            self.pmra = float(qrow['pmra'])
             self.pmra_source = cat.strip()
-            self.pmde = qtable['pmde'][0]
+            self.pmde = float(qrow['pmde'])
             self.pmde_source = cat.strip()
             # deal with parallax
             if cond3:
                 self.plx = 0
                 self.plx_source = ''
             else:
-                self.plx = qtable['plx'][0]
+                self.plx = float(qrow['plx'])
                 self.plx_source = cat.strip()
             # print that object astrometrics updated by pm catalogue
             msg = '\tObject = {0} astrometrics updated using {1}'

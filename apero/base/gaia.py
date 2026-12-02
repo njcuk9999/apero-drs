@@ -7,7 +7,11 @@ Created on 2026-12-02
 
 @author: cook
 """
-from typing import Dict, Optional
+import csv
+import io
+import urllib.parse
+import urllib.request
+from typing import Dict, List, Optional
 
 from apero.base import base
 
@@ -83,6 +87,36 @@ def gaia_release_epoch(release: Optional[str] = None) -> float:
     """
     # Normalize here so every propagation path accepts the same label forms.
     return GAIA_RELEASE_EPOCHS[normalize_gaia_release(release)]
+
+
+def query_tap_csv(url: str, adql: str, timeout: int = 30
+                  ) -> List[Dict[str, str]]:
+    """Run one TAP ADQL query through the synchronous endpoint.
+
+    The direct ``/sync`` request avoids astroquery's job queue and therefore
+    does not consume anonymous-user asynchronous job slots.
+
+    :param url: TAP base URL or an existing ``/sync`` endpoint.
+    :param adql: ADQL query to execute.
+    :param timeout: Request timeout in seconds.
+    :return: CSV rows represented as string dictionaries.
+    :raises urllib.error.HTTPError: For service errors such as HTTP 429.
+    """
+    # Normalize the endpoint so callers cannot accidentally create an async
+    # UWS job by passing the base TAP URL used elsewhere in APERO.
+    endpoint = str(url).rstrip('/')
+    if not endpoint.endswith('/sync'):
+        endpoint += '/sync'
+    params = dict(REQUEST='doQuery', LANG='ADQL', FORMAT='csv',
+                  QUERY=adql)
+    full_url = endpoint + '?' + urllib.parse.urlencode(params)
+    request = urllib.request.Request(
+        full_url, headers={'User-Agent': 'apero-gaia/0.7'})
+    # Let HTTP and URL errors propagate so callers can distinguish a transient
+    # quota failure from a genuine no-row response.
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        payload = response.read().decode('utf-8', errors='replace')
+    return list(csv.DictReader(io.StringIO(payload)))
 
 
 # =============================================================================
