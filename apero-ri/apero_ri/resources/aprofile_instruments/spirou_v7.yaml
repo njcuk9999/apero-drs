@@ -516,6 +516,9 @@ apero-checks:
 # Finder setting.
 finder:
 
+  # Gaia catalogue release (DR4, DR3, DR2, or DR1).
+  GAIA_RELEASE: DR4
+
   # DTMIN setting.
   DTMIN: -6
 

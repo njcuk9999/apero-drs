@@ -3,8 +3,8 @@
 """
 APERO RI - Finder chart generation for the data portal.
 
-Queries Gaia DR3 and 2MASS catalogues to build simulated sky
-images around a target, rendered with matplotlib and returned
+Queries a configurable Gaia release and 2MASS catalogue to build
+simulated sky images around a target, rendered with matplotlib and returned
 as base64-encoded PNGs.
 
 Based on apero-drs ``apero.tools.module.ari.ari_find``.
@@ -34,6 +34,7 @@ from astropy.wcs import WCS
 from astroquery.utils.tap.core import TapPlus
 from matplotlib.patches import FancyArrowPatch, Rectangle
 
+from apero.base import gaia as gaia_catalog
 from apero_ri.base import base
 
 # ============================================================
@@ -46,21 +47,20 @@ __authors__ = base.__authors__
 __date__ = base.__date__
 __release__ = base.__release__
 
-# Gaia DR3 TAP endpoint
+# Gaia TAP endpoint
 GAIA_URL = 'https://gea.esac.esa.int/tap-server/tap'
 # noinspection SqlNoDataSourceInspection,SqlDialectInspection
 GAIA_QUERY = """
 SELECT
-    source_id as source_id,ra,dec,parallax,pmra,pmdec,
-    phot_g_mean_mag,phot_rp_mean_mag,phot_bp_mean_mag,
-    phot_g_mean_flux,phot_rp_mean_flux,phot_bp_mean_flux
-FROM gaiadr3.gaia_source
+    {gaia_select}
+FROM {gaia_table}
 WHERE
     1=CONTAINS(POINT('ICRS', ra, dec),
                CIRCLE('ICRS', {ra}, {dec}, {radius}))
 """
-# Gaia DR3 reference epoch (decimal year)
-GAIA_EPOCH = 2016.0
+# Default Gaia release and reference epoch (decimal year)
+GAIA_RELEASE = gaia_catalog.GAIA_DEFAULT_RELEASE
+GAIA_EPOCH = gaia_catalog.gaia_release_epoch(GAIA_RELEASE)
 
 # 2MASS TAP endpoint
 TMASS_URL = 'https://irsa.ipac.caltech.edu/TAP'
@@ -81,6 +81,7 @@ TMASS_EPOCH = 2000.0
 # (decimal year).  Used when the object table does not carry
 # an explicit EPOCH column.
 _SOURCE_EPOCH_MAP = {
+    'gaia dr4': 2017.5,
     'gaia edr3': 2016.0,
     'gaia dr3': 2016.0,
     'gaia dr2': 2015.5,
@@ -89,7 +90,7 @@ _SOURCE_EPOCH_MAP = {
     'hipparcos': 1991.25,
 }
 # Fallback when no source is recognised
-_DEFAULT_EPOCH_DECYR = 2016.0
+_DEFAULT_EPOCH_DECYR = GAIA_EPOCH
 
 # ------------------------------------------------------------------
 # In-memory catalog cache
@@ -210,8 +211,9 @@ def generate_finder_charts(
     t1 = _time.monotonic()
     if need_2mass:
         _log(
-            '[finder] Querying Gaia DR3 and 2MASS '
-            'catalogues in parallel ...\n'
+            '[finder] Querying Gaia {0} and 2MASS '
+            'catalogues in parallel ...\n'.format(
+                fcfg['gaia_release'].upper())
         )
         with _futures.ThreadPoolExecutor(
             max_workers=2
@@ -220,6 +222,7 @@ def generate_finder_charts(
                 _get_gaia_sources,
                 obs_coords, obs_time,
                 fcfg['radius']['G'], fcfg['max_pm'],
+                fcfg['gaia_release'],
             )
             _tmass_fut = _pool.submit(
                 _query_2mass_table,
@@ -251,12 +254,14 @@ def generate_finder_charts(
                 _prefetched_tmass = None
     else:
         _log(
-            '[finder] Querying Gaia DR3 catalogue ...\n'
+            '[finder] Querying Gaia {0} catalogue ...\n'.format(
+                fcfg['gaia_release'].upper())
         )
         try:
             gaia_sources = _get_gaia_sources(
                 obs_coords, obs_time,
                 fcfg['radius']['G'], fcfg['max_pm'],
+                fcfg['gaia_release'],
             )
         except Exception as exc:
             _log(
@@ -285,6 +290,7 @@ def generate_finder_charts(
                 fcfg['max_pm'],
                 fcfg['sigma_limit'],
                 fcfg['mag_limit'],
+                fcfg['gaia_release'],
                 _table=_prefetched_tmass,
             )
             dt2 = _time.monotonic() - t2
@@ -455,7 +461,7 @@ def _resolve_epoch_jd(
     Priority order:
     1. Explicit 'EPOCH' key (assumed JD).
     2. Infer from 'RA source' / 'Dec source' catalogue name.
-    3. Fall back to GAIA_EPOCH (J2016.0) since the apero
+    3. Fall back to the configured Gaia epoch since the apero
        astrometric database is Gaia-based.
     """
     # 1) explicit EPOCH (in JD)
@@ -557,6 +563,8 @@ def _prepare_finder_config(
         flip_y=flip_y,
         sigma_limit=cfg.get('SIGMA_LIMIT', {}),
         mag_limit=cfg.get('MAG_LIMIT', -1),
+        gaia_release=gaia_catalog.normalize_gaia_release(
+            cfg.get('GAIA_RELEASE')),
     )
 
 
@@ -596,9 +604,12 @@ def _propagate_coords(
 def _get_gaia_sources(
     coords: SkyCoord, obstime: Time,
     radius: Any, max_pm: Any,
+    gaia_release: Optional[str] = None,
 ) -> Dict[str, np.ndarray]:
-    """Query Gaia DR3 and propagate sources to *obstime*."""
-    gaia_time = Time(GAIA_EPOCH, format='decimalyear')
+    """Query a Gaia release and propagate sources to *obstime*."""
+    release = gaia_catalog.normalize_gaia_release(gaia_release)
+    gaia_time = Time(gaia_catalog.gaia_release_epoch(release),
+                     format='decimalyear')
     with warnings.catch_warnings(record=True) as _:
         delta_time_now = (
             (obstime.jd - gaia_time.jd) * uu.day
@@ -608,7 +619,7 @@ def _get_gaia_sources(
     radius = radius.to(uu.deg) + search
     # check in-memory cache before hitting the TAP server
     _gaia_key = (
-        'gaia',
+        'gaia', release,
         round(coords.ra.deg, 3),
         round(coords.dec.deg, 3),
         round(radius.value, 4),
@@ -619,6 +630,8 @@ def _get_gaia_sources(
     # run TAP query
     gaia = TapPlus(url=GAIA_URL)
     gaia_query = GAIA_QUERY.format(
+        gaia_select=gaia_catalog.GAIA_FINDER_SELECT[release],
+        gaia_table=gaia_catalog.GAIA_RELEASE_TABLES[release],
         ra=coords.ra.deg,
         dec=coords.dec.deg,
         radius=radius.to(uu.deg).value,
@@ -783,6 +796,7 @@ def _fill_2mass(
     max_pm: Any,
     sigma_limit: Dict[str, float],
     mag_limit: float,
+    gaia_release: Optional[str] = None,
     _table: Any = None,
 ) -> None:
     """Cross-match Gaia sources with 2MASS photometry.
@@ -816,7 +830,9 @@ def _fill_2mass(
         obstime=jdate_time, frame='icrs',
     )
     # propagate Gaia sources to 2MASS epoch in bulk
-    gaia_time = Time(GAIA_EPOCH, format='decimalyear')
+    release = gaia_catalog.normalize_gaia_release(gaia_release)
+    gaia_time = Time(gaia_catalog.gaia_release_epoch(release),
+                     format='decimalyear')
     with warnings.catch_warnings(record=True) as _:
         dt_jdate = (
             (jdate_time.jd - gaia_time.jd) * uu.day

@@ -474,8 +474,8 @@ def load_or_query_20pc_neighborhood(
     stars within 20 pc, matching starometer's HR backdrop.
 
     Uses a JSON on-disk cache when ``cache_path`` is given;
-    queries Vizier ("I/355/gaiadr3") if the cache is stale,
-    missing, or in the legacy ``{teff, mg}`` schema.
+    queries the default Gaia release if the cache is stale, missing,
+    or in the legacy ``{teff, mg}`` schema.
 
     Returns an empty list (and never raises) on any failure.
     """
@@ -502,43 +502,42 @@ def load_or_query_20pc_neighborhood(
         except Exception:
             pass
 
-    # --- query Vizier (Gaia DR3 mirror, starometer-style) ---
+    # --- query the default Gaia archive table (starometer-style) ---
     try:
-        from apero.core import drs_astrometrics as dra
+        from apero.base import gaia as gaia_catalog
+        from astroquery.utils.tap.core import TapPlus
     except Exception:
         return []
+    release = gaia_catalog.normalize_gaia_release()
+    table = gaia_catalog.GAIA_RELEASE_TABLES[release]
     adql = (
-        'SELECT TOP 800 BPmag, RPmag, Gmag, Plx '
-        'FROM "I/355/gaiadr3" '
-        'WHERE Plx > {0} '
-        'AND BPmag IS NOT NULL '
-        'AND RPmag IS NOT NULL '
-        'AND Gmag IS NOT NULL'
-    ).format(NEIGHBOR_PARALLAX_LIMIT_MAS)
+        'SELECT TOP 800 phot_bp_mean_mag, phot_rp_mean_mag, '
+        'phot_g_mean_mag, parallax FROM {0} '
+        'WHERE parallax > {1} '
+        'AND phot_bp_mean_mag IS NOT NULL '
+        'AND phot_rp_mean_mag IS NOT NULL '
+        'AND phot_g_mean_mag IS NOT NULL'
+    ).format(table, NEIGHBOR_PARALLAX_LIMIT_MAS)
     try:
-        payload = dra._vizier_json(adql, timeout=timeout)
+        catalog = TapPlus(url='https://gea.esac.esa.int/tap-server/tap')
+        rows = catalog.launch_job(adql).get_results()
     except Exception:
-        payload = None
+        rows = []
     items: List[Dict[str, float]] = []
-    if isinstance(payload, dict):
-        rows = payload.get('data') or []
-        # Column order matches SELECT: BPmag, RPmag, Gmag, Plx
-        for row in rows:
-            if not isinstance(row, (list, tuple)) or len(row) < 4:
-                continue
-            try:
-                bp = float(row[0])
-                rp = float(row[1])
-                gmag = float(row[2])
-                plx = float(row[3])
-            except (TypeError, ValueError):
-                continue
-            if (not math.isfinite(bp) or not math.isfinite(rp)
-                    or not math.isfinite(gmag)
-                    or not math.isfinite(plx) or plx <= 0):
-                continue
-            m_g = gmag + 5.0 * math.log10(plx) - 10.0
-            items.append({'bp_rp': bp - rp, 'm_g': m_g})
+    for row in rows:
+        try:
+            bp = float(row['phot_bp_mean_mag'])
+            rp = float(row['phot_rp_mean_mag'])
+            gmag = float(row['phot_g_mean_mag'])
+            plx = float(row['parallax'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if (not math.isfinite(bp) or not math.isfinite(rp)
+                or not math.isfinite(gmag)
+                or not math.isfinite(plx) or plx <= 0):
+            continue
+        m_g = gmag + 5.0 * math.log10(plx) - 10.0
+        items.append({'bp_rp': bp - rp, 'm_g': m_g})
 
     # --- write cache ---
     if cache_path and items:

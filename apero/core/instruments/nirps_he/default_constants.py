@@ -250,6 +250,10 @@ SIMBAD_TAP_URLS.value = ('https://simbad.cds.unistra.fr/simbad/sim-tap,'
 OBJ_LIST_GAIA_URL = OBJ_LIST_GAIA_URL.copy(__NAME__)
 OBJ_LIST_GAIA_URL.value = 'https://gea.esac.esa.int/tap-server/tap'
 
+# Define the default Gaia release for astrometric and finder queries
+OBJ_LIST_GAIA_RELEASE = OBJ_LIST_GAIA_RELEASE.copy(__NAME__)
+OBJ_LIST_GAIA_RELEASE.value = 'DR4'
+
 # Define the google sheet to use for crossmatch (may be set to a directory for
 #   completely offline reduction)
 OBJ_LIST_GOOGLE_SHEET_URL = OBJ_LIST_GOOGLE_SHEET_URL.copy(__NAME__)
@@ -306,7 +310,7 @@ OBJ_LIST_RESOLVE_FROM_COORDS.value = False
 
 # Define the gaia epoch to use in the gaia query
 OBJ_LIST_GAIA_EPOCH = OBJ_LIST_GAIA_EPOCH.copy(__NAME__)
-OBJ_LIST_GAIA_EPOCH.value = 2015.5
+OBJ_LIST_GAIA_EPOCH.value = 2017.5
 
 # Define the radius for crossmatching objects (in both lookup table and query)
 #    measured in arc sec (only used if OBJ_LIST_RESOLVE_FROM_COORDS = True)

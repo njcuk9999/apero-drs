@@ -58,7 +58,8 @@ __all__ = [
     # general calib constants
     'COMBINE_METRIC_THRESHOLD1', 'CAVITY_1M_FILE', 'CAVITY_LL_FILE',
     'SIMBAD_TAP_URLS',
-    'OBJ_LIST_GAIA_URL', 'CALIB_CHECK_FP_PERCENTILE', 'CALIB_CHECK_FP_THRES',
+    'OBJ_LIST_GAIA_URL', 'OBJ_LIST_GAIA_RELEASE',
+    'CALIB_CHECK_FP_PERCENTILE', 'CALIB_CHECK_FP_THRES',
     'CALIB_CHECK_FP_CENT_SIZE', 'COMBINE_METRIC1_TYPES',
     'OBJ_LIST_GOOGLE_SHEET_URL', 'OBJ_LIST_GSHEET_MAIN_LIST_ID',
     'OBJ_LIST_GSHEET_PEND_LIST_ID', 'OBJ_LIST_GSHEET_REJECT_LIST_ID',
@@ -800,6 +801,12 @@ OBJ_LIST_GAIA_URL = Const('OBJ_LIST_GAIA_URL', value=None, dtype=str,
                           source=__NAME__, group=cgroup,
                           description=('Define the TAP Gaia URL (for use in '
                                        'crossmatching to Gaia via astroquery)'))
+
+# Define the default Gaia release for astrometric and finder queries
+OBJ_LIST_GAIA_RELEASE = Const('OBJ_LIST_GAIA_RELEASE', value=None, dtype=str,
+                              source=__NAME__, group=cgroup,
+                              description=('Define the default Gaia release '
+                                           '(DR4, DR3, DR2, or DR1)'))
 
 # Define the google sheet to use for crossmatch (may be set to a directory for
 #   completely offline reduction)

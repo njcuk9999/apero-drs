@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional
 
 from astropy.time import Time
 
+from apero.base import gaia as gaia_catalog
 from apero_ri.science import stellar_params as sp
 
 
@@ -48,8 +49,23 @@ def yaml_to_obj_props(entry: Dict[str, Any]) -> Dict[str, Any]:
     # epoch is stored in JD already in the yaml (e.g. 2457388.5)
     epoch_jd = sp.get_value(entry, 'EPOCH')
     if epoch_jd is None:
-        # fall back to Gaia EDR3
-        epoch_jd = Time(2016.0, format='decimalyear').jd
+        # Prefer persisted release provenance, otherwise infer it from the
+        # source label before falling back to the current APERO default.
+        release = entry.get('GAIA_RELEASE')
+        if release is None:
+            for key in ('RA', 'DEC'):
+                block = entry.get(key)
+                if not isinstance(block, dict):
+                    continue
+                source = str(block.get('source') or '').lower()
+                for candidate in gaia_catalog.GAIA_RELEASE_TABLES:
+                    if 'gaia {0}'.format(candidate) in source:
+                        release = candidate
+                        break
+                if release is not None:
+                    break
+        epoch = gaia_catalog.gaia_release_epoch(release)
+        epoch_jd = Time(epoch, format='decimalyear').jd
 
     aliases_raw = entry.get('ALIASES') or []
     if isinstance(aliases_raw, list):
