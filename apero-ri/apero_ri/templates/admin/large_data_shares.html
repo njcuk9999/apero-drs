@@ -25,6 +25,7 @@
             <button class="ari-btn ari-btn--ghost lds-icon-button" value="cancel" aria-label="{{ share_text.CANCEL }}" type="submit"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <input id="lds-share-id" type="hidden">
+        <p id="lds-editor-status" class="lds-status" role="alert" aria-live="assertive"></p>
         <label class="lds-field">
             <span>{{ share_text.PATH }}</span>
             <span class="lds-path-row">
@@ -40,7 +41,7 @@
         </label>
         <div class="lds-dialog__actions">
             <button class="ari-btn ari-btn--secondary" value="cancel" type="submit">{{ share_text.CANCEL }}</button>
-            <button class="ari-btn" value="default" type="submit"><i class="fa-solid fa-floppy-disk"></i> {{ share_text.SAVE }}</button>
+            <button id="lds-save" class="ari-btn" value="default" type="submit"><i class="fa-solid fa-floppy-disk"></i> {{ share_text.SAVE }}</button>
         </div>
     </form>
 </dialog>

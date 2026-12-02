@@ -5,10 +5,13 @@
     var list = document.getElementById("lds-shares");
     var status = document.getElementById("lds-status");
     var editor = document.getElementById("lds-editor");
+    var editorStatus = document.getElementById("lds-editor-status");
     var picker = document.getElementById("lds-picker");
     var pathInput = document.getElementById("lds-path");
     var slugInput = document.getElementById("lds-slug");
     var idInput = document.getElementById("lds-share-id");
+    var saveButton = document.getElementById("lds-save");
+    var saving = false;
     var publicBase = window.location.origin + "/share/";
     var pickerPath = "";
     var pickerParent = "";
@@ -48,7 +51,9 @@
             options || {});
         var body = await response.json();
         if (!response.ok || !body.success) {
-            throw new Error(body.error || text.FAILED);
+            var error = new Error(body.error || text.FAILED);
+            error.code = body.code || "";
+            throw error;
         }
         return body;
     }
@@ -117,6 +122,8 @@
         slugInput.value = share ? share.slug : "";
         document.getElementById("lds-editor-title").textContent =
             share ? text.EDIT : text.ADD;
+        editorStatus.textContent = "";
+        editorStatus.classList.remove("lds-status--error");
         editor.showModal();
         pathInput.focus();
     }
@@ -133,15 +140,45 @@
             return;
         }
         slugInput.setCustomValidity("");
-        var saved = await mutate("save", payload, text.SAVED);
-        if (saved) {
+        if (saving) {
+            return;
+        }
+        saving = true;
+        saveButton.disabled = true;
+        try {
+            var body = await request("save", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payload)
+            });
+            shares = shares.filter(function (share) {
+                return share.id !== body.share.id;
+            });
+            body.share.file_count = "...";
+            body.share.directory_count = "...";
+            body.share.size_bytes = 0;
+            body.share.available = true;
+            shares.unshift(body.share);
+            render();
             editor.close();
+            load();
+            setStatus(text.SAVED);
+        } catch (error) {
+            var message = error.code === "slug_exists" ?
+                text.SLUG_EXISTS : error.message;
+            setStatus(message, true);
+            editorStatus.textContent = message;
+            editorStatus.classList.add("lds-status--error");
+        } finally {
+            saving = false;
+            saveButton.disabled = false;
         }
     }
 
     async function mutate(action, payload, message) {
         try {
             setStatus("");
+            editorStatus.textContent = "";
             await request(action, {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
@@ -152,6 +189,10 @@
             return true;
         } catch (error) {
             setStatus(error.message, true);
+            if (editor.open) {
+                editorStatus.textContent = error.message;
+                editorStatus.classList.add("lds-status--error");
+            }
             return false;
         }
     }

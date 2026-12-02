@@ -25,6 +25,23 @@ def test_resolve_from_gaia_name_maps_vizier_row(monkeypatch) -> None:
     assert out['dec_deg'] == '20'
 
 
+def test_resolve_from_gaia_name_uses_esa_for_dr4_and_dr1(monkeypatch) -> None:
+    """DR4 and DR1 source IDs should resolve against ESA release tables."""
+    queries = []
+
+    def _fake_gaia(adql, timeout=30, url=None):  # noqa: ANN001
+        queries.append(adql)
+        return [dict(ra=10, dec=20, parallax=30, pmra=40, pmdec=50)]
+
+    monkeypatch.setattr(astro, '_gaia_csv', _fake_gaia)
+    for release in ('DR4', 'DR1'):
+        out = astro._resolve_from_gaia_name('Gaia {0} 123'.format(release))
+        assert out is not None
+        assert out['gaia_release'] == release.lower()
+    assert 'gaiadr4.gaia_source' in queries[0]
+    assert 'gaiadr1.gaia_source' in queries[1]
+
+
 def test_resolve_from_name_falls_back_to_gaia_when_simbad_none(
     monkeypatch,
 ) -> None:
@@ -35,7 +52,8 @@ def test_resolve_from_name_falls_back_to_gaia_when_simbad_none(
 
     fallback = {'simbad_main_id': 'Gaia DR3 9'}
 
-    def _fake_gaia_name(name, vizier_url=None):  # noqa: ANN001
+    def _fake_gaia_name(name, gaia_url=None,  # noqa: ANN001
+                        vizier_url=None):
         return fallback
 
     monkeypatch.setattr(astro, '_simbad_json', _fake_simbad)

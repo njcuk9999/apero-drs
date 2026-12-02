@@ -78,6 +78,10 @@ CITATIONS: Dict[str, str] = {
         'centre, V along galactic rotation, W toward the NGP); '
         'requires a measured radial velocity.'
     ),
+    'gaia_dr4': (
+        'Gaia Data Release 4 astrophysical parameters '
+        '(Gaia Collaboration 2026; ESA Gaia Archive).'
+    ),
     'gaia_dr3_gspphot': (
         'Gaia DR3 GSP-Phot astrophysical parameters '
         '(Gaia Collaboration 2023; Andrae et al. 2023, A&A 674, A27).'

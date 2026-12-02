@@ -79,10 +79,21 @@ def test_propagate_returns_input_when_pm_missing() -> None:
 
 
 def test_parse_gaia_name_extracts_release_and_source_id() -> None:
-    """`_parse_gaia_name` should parse Gaia DR names in canonical format."""
-    parsed = drs_astrometrics._parse_gaia_name('Gaia DR3 123456')
-    assert parsed == ('dr3', '123456')
+    """`_parse_gaia_name` should parse supported Gaia releases."""
+    for release in ('DR1', 'DR2', 'DR3', 'DR4'):
+        parsed = drs_astrometrics._parse_gaia_name(
+            'Gaia {0} 123456'.format(release))
+        assert parsed == (release.lower(), '123456')
     assert drs_astrometrics._parse_gaia_name('not gaia') is None
+
+
+def test_gaia_release_defaults_and_epochs() -> None:
+    """Gaia DR4 should be the default with the published epoch."""
+    assert drs_astrometrics.normalize_gaia_release() == 'dr4'
+    expected = {'DR1': 2015.0, 'DR2': 2015.5,
+                'DR3': 2016.0, 'DR4': 2017.5}
+    for release, epoch in expected.items():
+        assert drs_astrometrics.gaia_release_epoch(release) == epoch
 
 
 def test_extract_wisea_designation_handles_prefix() -> None:

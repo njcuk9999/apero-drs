@@ -535,7 +535,7 @@ def load_or_query_20pc_neighborhood(
     stars within 20 pc, matching starometer's HR backdrop.
 
     Uses a JSON on-disk cache when ``cache_path`` is given;
-    queries Vizier ("I/355/gaiadr3") if the cache is stale,
+    queries the default Gaia release if the cache is stale,
     missing, or in the legacy ``{teff, mg}`` schema.
 
     With ``allow_query=False`` (request paths) a cache miss never
@@ -574,43 +574,42 @@ def load_or_query_20pc_neighborhood(
             prefetch_20pc_neighborhood(cache_path)
         return stale_items
 
-    # --- query Vizier (Gaia DR3 mirror, starometer-style) ---
+    # --- query the default Gaia archive table (starometer-style) ---
     try:
         from apero.core import drs_astrometrics as dra
     except Exception:
         return []
+    release = dra.normalize_gaia_release()
+    table = dra.GAIA_RELEASE_TABLES[release]
     adql = (
-        'SELECT TOP 800 BPmag, RPmag, Gmag, Plx '
-        'FROM "I/355/gaiadr3" '
-        'WHERE Plx > {0} '
-        'AND BPmag IS NOT NULL '
-        'AND RPmag IS NOT NULL '
-        'AND Gmag IS NOT NULL'
-    ).format(NEIGHBOR_PARALLAX_LIMIT_MAS)
+        'SELECT TOP 800 phot_bp_mean_mag, phot_rp_mean_mag, '
+        'phot_g_mean_mag, parallax FROM {0} '
+        'WHERE parallax > {1} '
+        'AND phot_bp_mean_mag IS NOT NULL '
+        'AND phot_rp_mean_mag IS NOT NULL '
+        'AND phot_g_mean_mag IS NOT NULL'
+    ).format(table, NEIGHBOR_PARALLAX_LIMIT_MAS)
     try:
-        payload = dra._vizier_json(adql, timeout=timeout)
+        rows = dra._gaia_csv(adql, timeout=timeout)
     except Exception:
-        payload = None
+        rows = []
     items: List[Dict[str, float]] = []
-    if isinstance(payload, dict):
-        rows = payload.get('data') or []
-        # Column order matches SELECT: BPmag, RPmag, Gmag, Plx
-        for row in rows:
-            if not isinstance(row, (list, tuple)) or len(row) < 4:
-                continue
-            try:
-                bp = float(row[0])
-                rp = float(row[1])
-                gmag = float(row[2])
-                plx = float(row[3])
-            except (TypeError, ValueError):
-                continue
-            if (not math.isfinite(bp) or not math.isfinite(rp)
-                    or not math.isfinite(gmag)
-                    or not math.isfinite(plx) or plx <= 0):
-                continue
-            m_g = gmag + 5.0 * math.log10(plx) - 10.0
-            items.append({'bp_rp': bp - rp, 'm_g': m_g})
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            bp = float(row.get('phot_bp_mean_mag'))
+            rp = float(row.get('phot_rp_mean_mag'))
+            gmag = float(row.get('phot_g_mean_mag'))
+            plx = float(row.get('parallax'))
+        except (TypeError, ValueError):
+            continue
+        if (not math.isfinite(bp) or not math.isfinite(rp)
+                or not math.isfinite(gmag)
+                or not math.isfinite(plx) or plx <= 0):
+            continue
+        m_g = gmag + 5.0 * math.log10(plx) - 10.0
+        items.append({'bp_rp': bp - rp, 'm_g': m_g})
 
     # --- write cache ---
     if cache_path and items:

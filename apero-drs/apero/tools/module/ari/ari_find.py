@@ -32,6 +32,7 @@ from aperocore.base import base
 from aperocore.constants import param_functions
 from aperocore.core import drs_log
 from aperocore import drs_lang
+from apero.core import drs_astrometrics
 from apero.tools.module.ari import ari_core
 from apero.base import base as apero_base
 
@@ -69,12 +70,13 @@ GAIA_QUERY = """
 SELECT
     source_id as source_id,ra,dec,parallax,pmra,pmdec,phot_g_mean_mag,phot_rp_mean_mag,
     phot_bp_mean_mag, phot_g_mean_flux, phot_rp_mean_flux, phot_bp_mean_flux
-FROM gaiadr3.gaia_source
+FROM {gaia_table}
 WHERE 
     1=CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra}, {dec}, {radius}))
 """
-# define epoch
-GAIA_EPOCH = 2016.0
+# define the default release and epoch
+GAIA_RELEASE = drs_astrometrics.GAIA_DEFAULT_RELEASE
+GAIA_EPOCH = drs_astrometrics.gaia_release_epoch(GAIA_RELEASE)
 # -----------------------------------------------------------------------------
 # Gaia specific
 # -----------------------------------------------------------------------------
@@ -103,6 +105,19 @@ SIMBAD_EPOCH = 2000.0
 # =============================================================================
 # Define functions
 # =============================================================================
+def get_gaia_release(params: ParamDict) -> str:
+    """Return the normalized Gaia release configured in ``params``.
+
+    :param params: APERO parameter dictionary.
+    :return: Supported normalized Gaia release key.
+    """
+    try:
+        release = params['ASTROM.GAIA_RELEASE']
+    except Exception:
+        release = GAIA_RELEASE
+    return drs_astrometrics.normalize_gaia_release(release)
+
+
 def load_params(params: ParamDict) -> ParamDict:
     """Load finder-chart settings and normalize their physical units.
 
@@ -544,8 +559,10 @@ def get_gaia_sources(params: ParamDict, coords: SkyCoord, obstime: Time,
     """
     # get parameters from params
     max_pm = params['ARI_FINDER']['MAX_PM']
-    # get the gaia time
-    gaia_time = Time(GAIA_EPOCH, format='decimalyear')
+    # get the configured Gaia release and reference time
+    release = get_gaia_release(params)
+    gaia_epoch = drs_astrometrics.gaia_release_epoch(release)
+    gaia_time = Time(gaia_epoch, format='decimalyear')
     # work out the delta time between epoch and J2000.0
     with warnings.catch_warnings(record=True) as _:
         delta_time_now = (obstime.jd - gaia_time.jd) * uu.day
@@ -556,7 +573,9 @@ def get_gaia_sources(params: ParamDict, coords: SkyCoord, obstime: Time,
     # define the gaia Tap instance
     gaia = TapPlus(url=GAIA_URL)
 
-    gaia_query = GAIA_QUERY.format(ra=coords.ra.deg, dec=coords.dec.deg,
+    gaia_table = drs_astrometrics.GAIA_RELEASE_TABLES[release]
+    gaia_query = GAIA_QUERY.format(gaia_table=gaia_table,
+                                   ra=coords.ra.deg, dec=coords.dec.deg,
                                    radius=radius.to(uu.deg).value)
     # set a counter
     ncount = 0
@@ -798,8 +817,10 @@ def get_2mass_sources(params: ParamDict, gaia_sources: Dict[str, List[float]],
     tmass_coords = SkyCoord(ra=tmass_table['ra'], dec=tmass_table['dec'],
                             distance=None, pm_ra_cosdec=None, pm_dec=None,
                             obstime=jdate_time, frame='icrs')
-    # get the gaia time
-    gaia_time = Time(GAIA_EPOCH, format='decimalyear')
+    # get the configured Gaia release and reference time
+    release = get_gaia_release(params)
+    gaia_epoch = drs_astrometrics.gaia_release_epoch(release)
+    gaia_time = Time(gaia_epoch, format='decimalyear')
 
     # loop around objects
     for row in tqdm(range(len(gaia_sources['parallax']))):

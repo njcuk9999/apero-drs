@@ -76,6 +76,9 @@ CDict.set('SIMBAD_TAPURLS', source=__NAME__, group=cgroup,
                  'https://simbad.cfa.harvard.edu/simbad/sim-tap',
                  'https://simbad.idia.ac.za/simbad/sim-tap'])
 
+# Define the default Gaia catalogue release for astrometric resolution
+CDict.set('GAIA_RELEASE', value='DR4', source=__NAME__, group=cgroup)
+
 # =============================================================================
 # COMMON IMAGE SETTINGS
 # =============================================================================

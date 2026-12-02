@@ -174,13 +174,17 @@ def create(slug: Any, path: Any) -> dict[str, Any]:
     :param slug: Public URL component.
     :param path: Absolute server-side directory path.
     :raises ValueError: If fields are invalid or the slug already exists.
-    :return: Saved share enriched with current summary.
+    :return: Saved share metadata; the overview supplies live statistics.
     """
     safe_slug = validate_slug(slug)
     directory = validate_directory(path)
     with _LOCK:
         rows = _load()
-        if any(row.get('slug') == safe_slug for row in rows):
+        existing = next((row for row in rows
+                         if row.get('slug') == safe_slug), None)
+        if existing is not None:
+            if Path(str(existing.get('path', ''))).resolve() == directory:
+                return dict(existing)
             raise ValueError('slug_exists')
         timestamp = _now()
         row = dict(id=str(uuid.uuid4()), slug=safe_slug,
@@ -188,7 +192,6 @@ def create(slug: Any, path: Any) -> dict[str, Any]:
                    updated_at=timestamp)
         rows.append(row)
         _save(rows)
-    row.update(summarize(directory))
     return row
 
 
@@ -199,7 +202,7 @@ def update(share_id: Any, slug: Any, path: Any) -> dict[str, Any]:
     :param slug: New public URL component.
     :param path: New absolute server-side directory.
     :raises ValueError: If fields are invalid, missing, or collide.
-    :return: Updated share enriched with current summary.
+    :return: Updated share metadata; the overview supplies live statistics.
     """
     identifier = str(share_id or '')
     safe_slug = validate_slug(slug)
@@ -218,7 +221,6 @@ def update(share_id: Any, slug: Any, path: Any) -> dict[str, Any]:
         found['updated_at'] = _now()
         _save(rows)
         result = dict(found)
-    result.update(summarize(directory))
     return result
 
 
@@ -227,7 +229,7 @@ def duplicate(share_id: Any) -> dict[str, Any]:
 
     :param share_id: Persistent share identifier.
     :raises ValueError: If the source share does not exist.
-    :return: New share enriched with current summary.
+    :return: New share metadata; the overview supplies live statistics.
     """
     identifier = str(share_id or '')
     with _LOCK:

@@ -308,14 +308,21 @@ def _build_stellar_params(entry: Dict[str, Any],
                           ) -> List[Dict[str, Any]]:
     """Stellar parameters: Teff, [Fe/H], radius, mass, log g, L.
 
-    Uses both the apero-derived fields (M-dwarf calibrations) and the
-    Gaia DR3 GSP-Phot / FLAME astrophysical parameters when available.
+    Uses both the apero-derived fields (M-dwarf calibrations) and
+    release-aware Gaia astrophysical parameters when available.
 
     :param entry: dict, the loaded astrometric YAML entry
     :param obj_row: dict or None, unused
     :return: list of row dicts
     """
     _ = obj_row
+    gaia_release = str(entry.get('GAIA_RELEASE') or 'dr3').lower()
+    if gaia_release == 'dr4':
+        gaia_ap_label = 'Gaia DR4'
+        gaia_ap_citation = 'gaia_dr4'
+    else:
+        gaia_ap_label = 'Gaia DR3 GSP-Phot'
+        gaia_ap_citation = 'gaia_dr3_gspphot'
     rows: List[Dict[str, Any]] = []
     rows.append(_row(entry, 'TEFF', 'Teff (catalog / SIMBAD)',
                      units='K', precision=0))
@@ -328,9 +335,9 @@ def _build_stellar_params(entry: Dict[str, Any],
                      units='K', precision=0, editable=False,
                      citation='mann15_teff_bprp'))
     rows.append(_row(entry, 'GAIA_TEFF_GSPPHOT',
-                     'Teff (Gaia DR3 GSP-Phot)',
+                     'Teff ({0})'.format(gaia_ap_label),
                      units='K', precision=0, editable=False,
-                     citation='gaia_dr3_gspphot'))
+                     citation=gaia_ap_citation))
     rows.append(_row(entry, 'SPT', 'Spectral type'))
     rows.append(_row(entry, 'FE_H', '[Fe/H]', units='dex',
                      precision=3, editable=False,
@@ -367,9 +374,9 @@ def _build_stellar_params(entry: Dict[str, Any],
                      precision=3, editable=False,
                      citation='logg_from_mr'))
     rows.append(_row(entry, 'GAIA_LOGG_GSPPHOT',
-                     'log g (Gaia DR3 GSP-Phot)', units='cgs',
+                     'log g ({0})'.format(gaia_ap_label), units='cgs',
                      precision=3, editable=False,
-                     citation='gaia_dr3_gspphot'))
+                     citation=gaia_ap_citation))
     rows.append(_row(entry, 'L_STAR', 'L\u2605', units='L\u2299',
                      precision=4, editable=False,
                      citation='lum_from_rt'))

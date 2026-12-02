@@ -162,6 +162,12 @@ large_data_share_text = dict(
     SLUG_HELP=('Lowercase letters and numbers only.',
                'Lettres minuscules et chiffres uniquement.',
                'Solo letras minusculas y numeros.'),
+    SLUG_EXISTS=('That page link is already used by another directory. Edit '
+                 'the existing share or choose a different page link.',
+                 'Ce lien est deja utilise par un autre dossier. Modifiez le '
+                 'partage existant ou choisissez un autre lien.',
+                 'Ese enlace ya usa otro directorio. Edite el recurso '
+                 'existente o elija otro enlace.'),
     URL=('Public URL', 'URL publique', 'URL publica'),
     OPEN=('Open public browser', 'Ouvrir le navigateur public',
           'Abrir navegador publico'),

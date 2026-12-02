@@ -128,6 +128,11 @@ CDict.add('GAIA_URL',
           description='Define the Gaia TAP endpoint URL for '
                       'astrometric resolution')
 
+# Define the default Gaia catalogue release for astrometric resolution
+CDict.add('GAIA_RELEASE', value=None, dtype=str, source=__NAME__, group=cgroup,
+          description='Define the default Gaia release for astrometric '
+                      'resolution (DR4, DR3, DR2, or DR1)')
+
 # Define the VizieR TAP URL for astrometric resolution
 CDict.add('VIZIER_TAPURL',
           value='https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync',

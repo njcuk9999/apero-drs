@@ -60,14 +60,27 @@ def test_admin_share_lifecycle_and_public_browser(
     response = client.post(save, json=dict(slug='publicdata', path=str(root)))
     assert response.status_code == 200
     share = response.get_json()['share']
-    assert share['file_count'] == 3
-    assert share['directory_count'] == 2
-    expected_size = len(b'root payload') + len(b'fits payload')
-    assert share['size_bytes'] == expected_size + len(b'ordinary file')
+    assert share['slug'] == 'publicdata'
+    assert share['path'] == str(root.resolve())
+
+    retry = client.post(save, json=dict(slug='publicdata', path=str(root)))
+    assert retry.status_code == 200
+    assert retry.get_json()['share']['id'] == share['id']
+    other = tmp_path / 'other-data'
+    other.mkdir()
+    collision = client.post(save, json=dict(slug='publicdata', path=str(other)))
+    assert collision.status_code == 400
+    assert collision.get_json()['code'] == 'slug_exists'
 
     invalid = client.post(save, json=dict(slug='Bad Link', path=str(root)))
     assert invalid.status_code == 400
     assert invalid.get_json()['code'] == 'invalid_slug'
+
+    overview_response = client.get('/api/admin/large-data-shares/overview')
+    overview_share = next(row for row in overview_response.get_json()['shares']
+                          if row['slug'] == 'publicdata')
+    assert overview_share['file_count'] == 3
+    assert overview_share['directory_count'] == 2
 
     duplicate = client.post('/api/admin/large-data-shares/duplicate',
                             json=dict(id=share['id']))
