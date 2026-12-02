@@ -42,6 +42,27 @@ def test_resolve_from_gaia_name_uses_esa_for_dr4_and_dr1(monkeypatch) -> None:
     assert 'gaiadr1.gaia_source' in queries[1]
 
 
+def test_resolve_from_name_queries_all_gaia_releases(monkeypatch) -> None:
+    """Gaia identifier lookup should include every supported release."""
+    queries = []
+
+    def _fake_simbad(adql, **kwargs):  # noqa: ANN003
+        queries.append(adql)
+        if len(queries) == 1:
+            return {'data': [['TEST', 1, 2, 3, 4, 5, 6, 'M', 'V*',
+                              10, 11, 12]]}
+        return {'data': []}
+
+    monkeypatch.setattr(astro, '_simbad_json', _fake_simbad)
+    monkeypatch.setattr(astro, '_gaia_csv', lambda *args, **kwargs: [])
+    monkeypatch.setattr(astro, '_vizier_json', lambda *args, **kwargs: None)
+    astro._resolve_from_name('TEST')
+    ident_query = next(query for query in queries
+                       if "i2.id LIKE 'Gaia" in query)
+    for release in ('DR4', 'DR3', 'EDR3', 'DR2', 'DR1'):
+        assert "Gaia {0} %".format(release) in ident_query
+
+
 def test_resolve_from_name_falls_back_to_gaia_when_simbad_none(
     monkeypatch,
 ) -> None:

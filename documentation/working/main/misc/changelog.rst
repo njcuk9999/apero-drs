@@ -4,6 +4,110 @@ Changelog
 
 (unreleased)
 ------------
+- [APERO.RI] feat: expose target-info properties as hidden table
+  columns. [Neil Cook]
+
+  - Add shared `_is_finite_number` helper to classify sampled column
+    values as numeric vs text for table rendering.
+  - `astrometrics_api_helpers.py`: extend `api_astrometrics_list_all` to
+    merge target-info properties (via `target_info_sections` catalog)
+    into each row as TARGET::<id> fields, build matching hidden
+    column descriptors, and bump the on-disk cache schema to version 3
+    (rows + columns) so cached responses stay compatible.
+  - `data_portal_api_helpers.py`: add `_target_table_projection` to build
+    a cached (mtime-signature keyed) mapping of target-info columns and
+    YAML entries by canonical name/alias, and `_add_target_info_columns`
+    to append these as hidden, sortable/filterable columns to the
+    object and observation data tables via `api_object_table` and
+    `api_obs_table`.
+  - `object_download_helpers.py`: document new sed and hr download
+    kinds (SED photometry and HR/Gaia-neighborhood coordinates).
+
+  This lets the UI surface per-target astrometric/photometric metadata
+  as optional columns across the astrometrics list and data portal
+  tables without changing default visible columns.
+- [APERO.CORE+DRS] docs: clarify astrometrics derivation logic and add
+  scan strings. [Neil Cook]
+
+  - `apero-drs/apero/core/drs_astrometrics.py`: replace terse one-line
+    comments with detailed explanations throughout `_derive_fields` and
+    `_update_yaml_from_simbad`, covering coordinate propagation rules,
+    telluric RV-window rationale, tangential/UVW velocity unit
+    conversions, M-dwarf classification and calibration fallbacks,
+    logg/luminosity provenance precedence, and SIMBAD alias
+    deduplication/Teff merge logic. No behavioral changes; purely
+    improves maintainability and review clarity of the astrometrics
+    pipeline.
+  - `apero-core/aperocore/drs_lang/tables/default_text.py`: add missing
+    localized strings (SCANNING, `SCANNING_COUNTS`, `SUMMARY_FAILED)` for
+    the large-data-share directory scan/summary feature, in English,
+    French, and Spanish.
+- [APERO.CORE+DRS] feat: support Gaia DR4 release in astrometrics
+  resolver. [Neil Cook]
+
+  - Add `GAIA_RELEASE_TABLES/EPOCHS/VIZIER_TABLES` lookup dicts and
+    `normalize_gaia_release()/gaia_release_epoch()` helpers in
+    `drs_astrometrics.py` to centralize per-release Gaia metadata
+    (dr1-dr4) instead of hardcoded dr2/edr3/dr3 maps
+  - Extend `_GAIA_NAME_RE` to recognize "Gaia DR1"/"Gaia DR4" names and
+    route DR4/DR1 lookups through the Gaia TAP `(gaia_source)` instead of
+    VizieR, since those releases aren't mirrored there
+  - Thread `gaia_url/gaia_release` through `_resolve_from_gaia_name` and
+    `_resolve_from_name` so release-independent fallback queries use a
+    configurable default release
+  - Track the resolved release via new `GAIA_RELEASE` schema field and
+    `gaia_release` key, and update TEFF source labeling to reflect
+    Gaia DR4 vs GSP-Phot provenance
+  - Add `SLUG_EXISTS` translated error text (en/fr/es) in
+    `default_text.py` for duplicate public share page links
+- Add large data shares functionality with admin interface and public
+  access. [Neil Cook]
+
+  - Implement core logic for managing persistent public, read-only shares of server-side directories in `large_data_shares.py`.
+  - Create CSS styles for the admin interface in `admin_large_data_shares.css` and `large_data_share.css`.
+  - Develop JavaScript functionality for the admin interface in `admin_large_data_shares.js` and `large_data_share.js`.
+  - Add HTML templates for the admin interface in `large_data_shares.html` and public browser in browser.html.
+  - Write regression tests for the large data shares functionality in `test_large_data_shares.py`.
+- [APERO.CORE+DRS+RI] feat: add large-data sharing UI and changelog
+  merge. [Neil Cook]
+
+  - Add `ARI_LARGE_DATA_SHARE_*` translation strings (EN/FR/ES) in
+    `apero-core/aperocore/drs_lang/tables/default_text.py` to support a
+    new admin-managed, read-only public directory sharing feature.
+  - Wire up `apero-ri/apero_ri/application/application.py` to import and
+    use the new `large_data_shares_api_helpers` module, adding admin
+    management and public browser routes/handlers for the feature.
+  - Add `merge_unreleased_into_latest()` in
+    `apero-drs/apero/tools/module/documentation/drs_changelog.py` to fold
+    "(unreleased)" changelog entries beneath the most recent tagged
+    section when `apero_version.py` does not create a new tag, keeping
+    the changelog consistent for both direct and preview runs.
+  - Call the new merge helper from
+    `apero-drs/apero/tools/recipes/dev/apero_version.py` after generating
+    the changelog in both normal and preview (tmp.txt) modes.
+  - Add unit tests in `apero-drs/tests/test_version_suggestion.py`
+    covering the merge-into-latest behavior and the no-op case when no
+    tagged section exists yet.
+- [APERO.CORE+DRS+RI] feat: add large-data sharing UI and changelog
+  merge. [Neil Cook]
+
+  - Add `ARI_LARGE_DATA_SHARE_*` translation strings (EN/FR/ES) in
+    `apero-core/aperocore/drs_lang/tables/default_text.py` to support a
+    new admin-managed, read-only public directory sharing feature.
+  - Wire up `apero-ri/apero_ri/application/application.py` to import and
+    use the new `large_data_shares_api_helpers` module, adding admin
+    management and public browser routes/handlers for the feature.
+  - Add `merge_unreleased_into_latest()` in
+    `apero-drs/apero/tools/module/documentation/drs_changelog.py` to fold
+    "(unreleased)" changelog entries beneath the most recent tagged
+    section when `apero_version.py` does not create a new tag, keeping
+    the changelog consistent for both direct and preview runs.
+  - Call the new merge helper from
+    `apero-drs/apero/tools/recipes/dev/apero_version.py` after generating
+    the changelog in both normal and preview (tmp.txt) modes.
+  - Add unit tests in `apero-drs/tests/test_version_suggestion.py`
+    covering the merge-into-latest behavior and the no-op case when no
+    tagged section exists yet.
 - Merge branch 'v0.8.running' into v0.8.live. [Neil Cook]
 - [APERO.CORE+POGOS+SOSSISSE] feat: retry MAST downloads per-file, add
   pogos run controls, shorten sossisse stage hashes. [Neil Cook]

@@ -1748,8 +1748,9 @@ def _resolve_from_name(name: str,
         'SELECT i2.id FROM ident i '
         'JOIN ident i2 ON i.oidref = i2.oidref '
         'WHERE i.id = \'{0}\' AND ('
-        "i2.id LIKE 'Gaia DR3 %' OR i2.id LIKE 'Gaia EDR3 %' "
-        "OR i2.id LIKE 'Gaia DR2 %' OR i2.id LIKE 'WISEA %')"
+        "i2.id LIKE 'Gaia DR4 %' OR i2.id LIKE 'Gaia DR3 %' "
+        "OR i2.id LIKE 'Gaia EDR3 %' OR i2.id LIKE 'Gaia DR2 %' "
+        "OR i2.id LIKE 'Gaia DR1 %' OR i2.id LIKE 'WISEA %')"
     ).format(safe)
     idents_p = _simbad_json(adql_idents, url=simbad_url)
     gaia_release: Optional[str] = None

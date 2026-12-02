@@ -21999,10 +21999,12 @@ langlist.add(item)
 # 40-501-00029
 # =============================================================================
 item = langlist.create('40-501-00029', kind='all-code')
-item.value['ENG'] = 'No tag changes requested.'
-item.value['FR'] = "Aucune modification d'étiquette demandée."
-item.value['ES'] = 'No se solicitaron cambios de etiqueta.'
-item.arguments = 'None'
+item.value['ENG'] = 'No new version requested; updating current tag {0}.'
+item.value['FR'] = ('Aucune nouvelle version demandée ; mise à jour de '
+                    "l'étiquette actuelle {0}.")
+item.value['ES'] = ('No se solicitó una versión nueva; se actualizará la '
+                    'etiqueta actual {0}.')
+item.arguments = '{0}=start_tag'
 item.comment = 'Used in: tools/recipes/dev/apero_version.py'
 langlist.add(item)
 
@@ -22010,12 +22012,11 @@ langlist.add(item)
 # 40-501-00030
 # =============================================================================
 item = langlist.create('40-501-00030', kind='all-code')
-item.value['ENG'] = 'Will generate changelog with existing tags.'
-item.value['FR'] = ('Le journal des modifications sera généré avec les '
-                    'étiquettes existantes.')
-item.value['ES'] = ('Se generará el registro de cambios con las etiquetas '
-                    'existentes.')
-item.arguments = 'None'
+item.value['ENG'] = 'All commits through HEAD will be included in {0}.'
+item.value['FR'] = ('Tous les commits jusqu’à HEAD seront inclus dans '
+                    '{0}.')
+item.value['ES'] = 'Todos los commits hasta HEAD se incluirán en {0}.'
+item.arguments = '{0}=start_tag'
 item.comment = 'Used in: tools/recipes/dev/apero_version.py'
 langlist.add(item)
 
@@ -22045,12 +22046,12 @@ langlist.add(item)
 # 40-501-00033
 # =============================================================================
 item = langlist.create('40-501-00033', kind='all-code')
-item.value['ENG'] = 'Changelog updated successfully (no new tags)'
-item.value['FR'] = ('Journal des modifications mis à jour avec succès (aucune '
-                    'nouvelle étiquette)')
-item.value['ES'] = ('Registro de cambios actualizado con éxito (sin etiquetas '
-                    'nuevas)')
-item.arguments = 'None'
+item.value['ENG'] = 'Changelog and remote current tag {0} updated successfully.'
+item.value['FR'] = ('Journal des modifications et étiquette distante actuelle '
+                    '{0} mis à jour avec succès.')
+item.value['ES'] = ('El registro de cambios y la etiqueta remota actual {0} '
+                    'se actualizaron correctamente.')
+item.arguments = '{0}=retagged_tag'
 item.comment = 'Used in: tools/recipes/dev/apero_version.py'
 langlist.add(item)
 

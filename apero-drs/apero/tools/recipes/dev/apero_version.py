@@ -256,6 +256,35 @@ def create_single_tag(tag: str) -> None:
     print(textentry('40-501-00020', args=margs))
 
 
+def move_tag_to_head(tag: str) -> str:
+    """Move an existing tag to HEAD and return its previous object ID.
+
+    :param tag: Existing tag name to move.
+    :return: Previous tag reference object ID, suitable for restoration.
+    """
+    import subprocess
+
+    original_reference = subprocess.check_output(
+        ['git', 'rev-parse', tag], text=True
+    ).strip()
+    create_single_tag(tag)
+    return original_reference
+
+
+def restore_tag_reference(tag: str, reference: str) -> None:
+    """Restore an existing tag reference after a cancelled preview.
+
+    :param tag: Tag name to restore.
+    :param reference: Original annotated tag object ID.
+    :return: None. Restores the exact tag object reference.
+    """
+    import subprocess
+
+    subprocess.run(
+        ['git', 'update-ref', f'refs/tags/{tag}', reference], check=True
+    )
+
+
 def backfill_subversion_tags(end_tag: str, params: Any) -> None:
     """
     Backfill all subversion tags from the last existing tag to end_tag
@@ -487,14 +516,19 @@ def __main__(recipe: Any, params: Any) -> Any:
     WLOG(params, 'info', textentry('40-501-00047', args=margs))
     # set new version using new tag-based approach
     tag_info = ask_for_new_tag()
+    new_tag = None
+    retagged_tag = None
+    original_tag_reference = None
+    is_subversion_increment = False
 
     if tag_info is None:
-        # log: No tag changes requested.
-        WLOG(params, 'info', textentry('40-501-00029'))
-        # log: Will generate changelog with existing tags.
-        WLOG(params, 'info', textentry('40-501-00030'))
-        new_tag = None
-        is_subversion_increment = False
+        margs = [start_tag]
+        # log: No new version requested; updating current tag {0}.
+        WLOG(params, 'info', textentry('40-501-00029', args=margs))
+        # log: All commits through HEAD will be included in {0}.
+        WLOG(params, 'info', textentry('40-501-00030', args=margs))
+        original_tag_reference = move_tag_to_head(start_tag)
+        retagged_tag = start_tag
     else:
         new_tag, is_subversion_increment = tag_info
         # ----------------------------------------------------------------------
@@ -520,13 +554,11 @@ def __main__(recipe: Any, params: Any) -> Any:
     # if not in preview mode modify the changelog directly
     if not params['INPUTS']['PREVIEW']:
         drs_changelog.git_change_log(filename)
-        if new_tag is None:
-            drs_changelog.merge_unreleased_into_latest(filename)
+        drs_changelog.merge_unreleased_into_latest(filename)
     # else save to a tmp file
     else:
         drs_changelog.git_change_log('tmp.txt')
-        if new_tag is None:
-            drs_changelog.merge_unreleased_into_latest('tmp.txt')
+        drs_changelog.merge_unreleased_into_latest('tmp.txt')
         drs_changelog.preview_log('tmp.txt')
 
     # ----------------------------------------------------------------------
@@ -540,7 +572,7 @@ def __main__(recipe: Any, params: Any) -> Any:
             shutil.move('tmp.txt', filename)
         else:
             os.remove('tmp.txt')
-            # remove the tags we just created (only if new tag was created)
+            # remove new tags or restore the retargeted current tag
             if new_tag is not None:
                 if is_subversion_increment:
                     remove_backfilled_tags(new_tag)
@@ -548,6 +580,9 @@ def __main__(recipe: Any, params: Any) -> Any:
                     import subprocess
                     subprocess.run(['git', 'tag', '-d', new_tag],
                                  stderr=subprocess.DEVNULL)
+            elif retagged_tag is not None:
+                restore_tag_reference(retagged_tag,
+                                      original_tag_reference)
             # log: Changes cancelled, tags removed.
             WLOG(params, 'info', textentry('40-501-00042'))
             os.chdir(current)
@@ -567,7 +602,7 @@ def __main__(recipe: Any, params: Any) -> Any:
     # need to re-format change log to conform to rst format
     drs_changelog.format_rst(doc_clogpath)
 
-    # push tags via git (only if new tag was created)
+    # push new or updated tags to the remote
     if new_tag is not None:
         # log: Pushing tags to remote...
         WLOG(params, 'info', textentry('40-501-00031'))
@@ -576,8 +611,15 @@ def __main__(recipe: Any, params: Any) -> Any:
         # log: Successfully created and pushed tag(s) up to {0}
         WLOG(params, 'info', textentry('40-501-00032', args=margs))
     else:
-        # log: Changelog updated successfully (no new tags)
-        WLOG(params, 'info', textentry('40-501-00033'))
+        # Replace only the current tag reference on the remote.
+        WLOG(params, 'info', textentry('40-501-00031'))
+        import subprocess
+        tag_ref = f'refs/tags/{retagged_tag}'
+        subprocess.run(['git', 'push', '--force', 'origin', tag_ref],
+                       check=True)
+        margs = [retagged_tag]
+        # log: Changelog updated and current tag {0} updated remotely.
+        WLOG(params, 'info', textentry('40-501-00033', args=margs))
 
     # go back to current directory
     os.chdir(current)

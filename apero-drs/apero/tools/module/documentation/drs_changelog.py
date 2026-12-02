@@ -145,8 +145,6 @@ def merge_unreleased_into_latest(filename: str) -> None:
         return
     # Keep the newest entries at the top of the latest tagged section.
     unreleased_body = lines[body_start:latest_index]
-    if not ''.join(unreleased_body).strip():
-        return
     tagged_header = lines[latest_index:latest_index + 2]
     tagged_body = lines[latest_index + 2:]
     merged = lines[:unreleased_index]
