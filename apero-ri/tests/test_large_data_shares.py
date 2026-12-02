@@ -3,6 +3,7 @@
 """Regression coverage for public large-data directory shares."""
 
 import io
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -79,8 +80,17 @@ def test_admin_share_lifecycle_and_public_browser(
     overview_response = client.get('/api/admin/large-data-shares/overview')
     overview_share = next(row for row in overview_response.get_json()['shares']
                           if row['slug'] == 'publicdata')
-    assert overview_share['file_count'] == 3
-    assert overview_share['directory_count'] == 2
+    assert overview_share['file_count'] is None
+    assert overview_share['directory_count'] is None
+    summary_url = '/api/admin/large-data-shares/summary?id=' + share['id']
+    for _ in range(50):
+        summary = client.get(summary_url).get_json()['summary']
+        if summary['state'] == 'complete':
+            break
+        time.sleep(0.01)
+    assert summary['state'] == 'complete'
+    assert summary['file_count'] == 3
+    assert summary['directory_count'] == 2
 
     duplicate = client.post('/api/admin/large-data-shares/duplicate',
                             json=dict(id=share['id']))
@@ -128,6 +138,30 @@ def test_admin_share_lifecycle_and_public_browser(
     assert removed.status_code == 200
     assert root.is_dir()
     assert client.get('/share/renameddata').status_code == 404
+
+
+def test_overview_does_not_traverse_shared_directories(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    """Return share metadata without calculating expensive tree summaries.
+
+    :param monkeypatch: Runtime overrides.
+    :param tmp_path: Isolated filesystem root.
+    :return: None.
+    """
+    monkeypatch.setattr(shares, '_store_path',
+                        lambda: tmp_path / 'shares.yaml')
+    root = tmp_path / 'root'
+    root.mkdir()
+    shares.create('quick', str(root))
+
+    monkeypatch.setattr(shares, 'summarize',
+                        lambda path: pytest.fail('overview traversed tree'))
+    rows = shares.list_shares()
+    assert rows[0]['slug'] == 'quick'
+    assert rows[0]['file_count'] is None
+    assert rows[0]['directory_count'] is None
+    assert rows[0]['size_bytes'] is None
 
 
 def test_core_rejects_linked_path_components(

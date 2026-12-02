@@ -1008,7 +1008,7 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
     Mirrors :func:`derive_fields` in
     ``apero-utils/general/apero_astrometrics2/resolve_against_simbad.py``.
     """
-    # extract raw scalars
+    # Normalize all source values once so calculations can use floats only.
     ra = _pf(yaml_data.get('RA', dict()).get('value'))
     dec = _pf(yaml_data.get('DEC', dict()).get('value'))
     plx = _pf(yaml_data.get('PLX', dict()).get('value'))
@@ -1024,7 +1024,9 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
     kmag = _pf(yaml_data.get('KS_MAG', dict()).get('value'))
     w1 = _pf(yaml_data.get('W1_MAG', dict()).get('value'))
     w2 = _pf(yaml_data.get('W2_MAG', dict()).get('value'))
-    # propagate stored RA/DEC back to J2000 if EPOCH is non-J2000 + Gaia
+    # Derived coordinate fields use J2000 for stable cross-database matching.
+    # Only Gaia-sourced coordinates are moved; SIMBAD positions are already
+    # treated as catalogue/reference coordinates by the merge path.
     epoch_jd = _pf(yaml_data.get('EPOCH'))
     epoch_jyear = _jd_to_jyear(epoch_jd)
     ra_coord = ra
@@ -1032,6 +1034,8 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
     ra_source = _nv(yaml_data.get('RA', dict()).get('source'))
     is_gaia_epoch_coord = (ra_source is not None
                            and 'GAIA' in ra_source.upper())
+    # Avoid propagation unless the position, motion, epoch, and provenance
+    # are all available; malformed entries retain their original coordinates.
     cond_propagate = (ra is not None and dec is not None
                       and pmra is not None and pmde is not None
                       and is_gaia_epoch_coord
@@ -1066,7 +1070,8 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
         yaml_data['ECLIPTIC_LON'] = ecl_l
     if yaml_data.get('ECLIPTIC_LAT') is None:
         yaml_data['ECLIPTIC_LAT'] = ecl_b
-    # telluric RV-amplitude limits and windows
+    # Earth's barycentric-speed projection is strongest near the ecliptic.
+    # The limits bracket the stellar-systemic RV plus that annual amplitude.
     if rv is not None and ecl_b is not None:
         vbary_amp = (EARTH_ORBITAL_SPEED_KMS
                      * math.cos(math.radians(ecl_b)))
@@ -1077,7 +1082,8 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
         if yaml_data.get('TELLURIC_LIMIT_WINDOWS') is None:
             yaml_data['TELLURIC_LIMIT_WINDOWS'] = _telluric_windows(
                 ra_coord, dec_coord, rv)
-    # tangential / 3D space velocities
+    # Positive parallax converts proper motion in mas/yr to tangential km/s;
+    # the 4.74047 factor combines AU/yr and km/s unit conventions.
     if (plx is not None and plx > 0
             and pmra is not None and pmde is not None):
         mu_tot = math.sqrt(pmra**2 + pmde**2)
@@ -1087,7 +1093,8 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
             yaml_data['V_SKY'] = v_sky
         if rv is not None and yaml_data.get('V3D') is None:
             yaml_data['V3D'] = math.sqrt(v_sky**2 + rv**2)
-    # UVW Galactic velocities (Johnson & Soderblom convention)
+    # UVW needs the complete 6-D state: position, parallax, motion, and RV.
+    # Build equatorial velocity first, then rotate through the J2000 matrix.
     have_all = all(v is not None for v in
                    (ra_coord, dec_coord, plx, pmra, pmde, rv))
     if have_all and plx > 0:
@@ -1099,11 +1106,13 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
         sin_ra = math.sin(ra_r)
         cos_dec = math.cos(dec_r)
         sin_dec = math.sin(dec_r)
+        # Johnson & Soderblom basis: PM-RA, PM-Dec, then radial velocity.
         a_matrix = [
             [-sin_ra, -cos_ra * sin_dec, cos_ra * cos_dec],
             [cos_ra, -sin_ra * sin_dec, sin_ra * cos_dec],
             [0.0, cos_dec, sin_dec],
         ]
+        # Convert mas/yr proper motions to km/s before rotating the vector.
         velocity_components = [
             k * d_pc * pmra / 1000.0,
             k * d_pc * pmde / 1000.0,
@@ -1123,18 +1132,21 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
             yaml_data['V'] = v_v
         if yaml_data.get('W') is None:
             yaml_data['W'] = w_v
-    # absolute magnitudes
+    # Absolute magnitudes require valid positive parallax and are reused by
+    # the M-dwarf candidate and stellar-parameter calibrations below.
     if yaml_data.get('AMAG_G') is None:
         yaml_data['AMAG_G'] = _absolute_mag(gmag, plx)
     if yaml_data.get('AMAG_KS') is None:
         yaml_data['AMAG_KS'] = _absolute_mag(kmag, plx)
-    # Gaia-color Teff relations
+    # Mann color relations are narrow M-dwarf fits and return None outside
+    # their published BP-RP validity range.
     teff_gaia_jh, teff_gaia = _teff_from_gaia_colors(gbp, grp, jmag, hmag)
     if yaml_data.get('TEFF_GAIA_JH') is None:
         yaml_data['TEFF_GAIA_JH'] = teff_gaia_jh
     if yaml_data.get('TEFF_GAIA') is None:
         yaml_data['TEFF_GAIA'] = teff_gaia
-    # photometric [Fe/H] (Duque-Arribas) for M-dwarf candidates
+    # Classify M dwarfs conservatively from absolute G or spectral type; the
+    # empirical [Fe/H], radius, and mass relations must not be used for giants.
     m_ks = _absolute_mag(kmag, plx)
     m_g = _absolute_mag(gmag, plx)
     spt = _nv(yaml_data.get('SPT', dict()).get('value'))
@@ -1153,7 +1165,8 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
         feh_gaia = _pf(yaml_data.get('GAIA_MH_GSPPHOT'))
         if feh_gaia is not None:
             yaml_data['FE_H'] = feh_gaia
-    # Mann+2015 + Delfosse+2000 radius/mass for M-dwarf candidates
+    # Mann et al. and Delfosse calibrations use absolute K magnitude.
+    # Each output remains unset unless the polynomial result is physical.
     if m_ks is not None and is_m_candidate:
         if yaml_data.get('R_STAR_MKS') is None:
             r_star = (1.9515 - 0.3520 * m_ks
@@ -1183,7 +1196,8 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
                                 - 6.2315 * m_ks**3
                                 + 0.37529 * m_ks**4)
             yaml_data['MASS_STAR_DELFOSSE00'] = 10.0 ** log_m_del
-    # for non-M candidates fall back to Gaia FLAME outputs
+    # Non-M entries must not retain M-dwarf polynomial products. Keep Gaia
+    # metallicity and let the FLAME branch below supply stellar parameters.
     if not is_m_candidate:
         feh_gaia = _pf(yaml_data.get('GAIA_MH_GSPPHOT'))
         yaml_data['FE_H'] = feh_gaia
@@ -1191,7 +1205,8 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
                     'MASS_STAR_MANN15', 'MASS_STAR_DELFOSSE00'):
             if yaml_data.get(key) is not None:
                 yaml_data[key] = None
-    # logg derivation
+    # Prefer the calibration selected for the object class. The fallback to
+    # Gaia values is limited to non-M objects where FLAME is applicable.
     mass_for_logg = _pf(yaml_data.get('MASS_STAR_MANN15'))
     radius_for_logg = _pf(yaml_data.get('R_STAR_MKS'))
     if not is_m_candidate:
@@ -1209,7 +1224,8 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
     if cond_logg:
         yaml_data['LOG_G'] = (4.438 + math.log10(mass_for_logg)
                               - 2.0 * math.log10(radius_for_logg))
-    # luminosity derivation
+    # Luminosity uses the most color-informed Teff first, then the catalogue
+    # value. M dwarfs use a calibrated radius; other classes use FLAME L.
     teff_for_l = _pf(yaml_data.get('TEFF_GAIA_JH'))
     if teff_for_l is None:
         teff_for_l = _pf(yaml_data.get('TEFF_GAIA'))
@@ -1227,7 +1243,8 @@ def _derive_fields(yaml_data: Dict[str, Any]) -> None:
         lum_gaia = _pf(yaml_data.get('GAIA_LUM_FLAME'))
         if lum_gaia is not None:
             yaml_data['L_STAR'] = lum_gaia
-    # FLAME re-derivation for non-M targets
+    # For non-M targets, re-assert Gaia values after any generic derivation so
+    # the displayed provenance remains internally consistent with FLAME.
     if not is_m_candidate:
         mass_gaia = _pf(yaml_data.get('GAIA_MASS_FLAME'))
         radius_gaia = _pf(yaml_data.get('GAIA_RADIUS_FLAME'))
@@ -1348,9 +1365,10 @@ def _update_yaml_from_simbad(yaml_data: Dict[str, Any],
     :param simbad: dict, the result from :func:`_resolve_from_name`
     :return: ``yaml_data`` (same instance)
     """
-    # ensure full schema
+    # Establish every expected block before merge helpers access nested keys.
+    # Existing values survive this call, including human-edited source labels.
     _full_resolve_schema(yaml_data)
-    # SIMBAD canonical name
+    # Preserve the canonical SIMBAD name only when the entry lacks one.
     if yaml_data.get('SIMBAD_NAME') is None:
         yaml_data['SIMBAD_NAME'] = simbad.get('simbad_main_id')
     # ALIASES: every SIMBAD identifier minus the names already
@@ -1359,11 +1377,15 @@ def _update_yaml_from_simbad(yaml_data: Dict[str, Any],
     if yaml_data.get('ALIASES') in (None, '', [], ()):
         raw_aliases = simbad.get('aliases') or []
         if isinstance(raw_aliases, (list, tuple)):
+            # Compare names case-insensitively to avoid duplicate identifiers
+            # that differ only in capitalization or catalogue whitespace.
             already = set()
             for k in ('APERO_NAME', 'ORIGINAL_NAME', 'SIMBAD_NAME'):
                 v = yaml_data.get(k)
                 if isinstance(v, str) and v.strip():
                     already.add(v.strip().casefold())
+            # Preserve SIMBAD order while removing aliases represented by the
+            # primary name fields or already emitted earlier in the list.
             cleaned: List[str] = []
             seen: set = set()
             for alias in raw_aliases:
@@ -1386,12 +1408,15 @@ def _update_yaml_from_simbad(yaml_data: Dict[str, Any],
     _merge_scalar(yaml_data, 'PMRA', simbad, 'pmra_masyr', 'SIMBAD')
     _merge_scalar(yaml_data, 'PMDE', simbad, 'pmdec_masyr', 'SIMBAD')
     _merge_scalar(yaml_data, 'RV', simbad, 'rv_kms', 'SIMBAD')
-    # Teff: prefer Gaia GSP-Phot, else SIMBAD median teff measurements
+    # Teff follows explicit provenance precedence: current YAML, then Gaia,
+    # then the median measurement available through SIMBAD mes_teff.
     if yaml_data['TEFF']['value'] is None:
         gaia_teff = _pf(simbad.get('gaia_teff_gspphot'))
         simbad_teff = _pf(simbad.get('teff_simbad'))
         if gaia_teff is not None:
             yaml_data['TEFF']['value'] = gaia_teff
+            # Keep the release in the source label because DR4 AP columns are
+            # not the DR3 GSP-Phot catalogue table exposed by older releases.
             gaia_release = simbad.get('gaia_release',
                                        GAIA_DEFAULT_RELEASE)
             if gaia_release == 'dr4':
@@ -1407,7 +1432,8 @@ def _update_yaml_from_simbad(yaml_data: Dict[str, Any],
             and _nv(simbad.get('sp_type')) is not None):
         yaml_data['SPT']['value'] = simbad['sp_type']
         yaml_data['SPT']['source'] = 'SIMBAD'
-    # photometry
+    # Magnitudes retain their catalogue-specific source labels because
+    # downstream calculations may combine optical Gaia and infrared 2MASS.
     _merge_mag(yaml_data, 'G_MAG', simbad, 'G_mag', 'SIMBAD/Gaia')
     _merge_mag(yaml_data, 'J_MAG', simbad, 'J_mag', 'SIMBAD/2MASS')
     _merge_mag(yaml_data, 'H_MAG', simbad, 'H_mag', 'SIMBAD/2MASS')
@@ -1427,6 +1453,8 @@ def _update_yaml_from_simbad(yaml_data: Dict[str, Any],
         ('GAIA_LUM_FLAME', 'gaia_lum_flame'),
         ('GAIA_MASS_FLAME', 'gaia_mass_flame'),
     ]
+    # Copy APERO's flat top-level Gaia extras without overwriting reviewed
+    # values from an existing astrometric YAML entry.
     for yaml_key, src_key in extra_keys:
         if (yaml_data.get(yaml_key) is None
                 and _nv(simbad.get(src_key)) is not None):
@@ -1436,9 +1464,12 @@ def _update_yaml_from_simbad(yaml_data: Dict[str, Any],
     if (yaml_data.get('GAIA_SOURCE_ID') is None
             and _nv(simbad.get('gaia_source_id')) is not None):
         yaml_data['GAIA_SOURCE_ID'] = str(simbad.get('gaia_source_id'))
+    # Store normalized release provenance separately from the numeric ID so
+    # epoch propagation and UI labels can remain correct after reload.
     if yaml_data.get('GAIA_RELEASE') is None:
         yaml_data['GAIA_RELEASE'] = simbad.get('gaia_release')
-    # finally compute all derived fields
+    # Derive only missing values; the derivation pass never replaces reviewed
+    # scalar inputs, while it can recompute fields that are still None.
     _derive_fields(yaml_data)
     return yaml_data
 
@@ -1521,11 +1552,16 @@ def _resolve_from_gaia_name(name: str,
     :return: normalised result dict, or ``None`` if not a Gaia name or
              not found.
     """
+    # This fallback is intentionally strict: arbitrary object names continue
+    # through normal no-match handling rather than producing Gaia queries.
     parsed = _parse_gaia_name(name)
     if parsed is None:
         return None
+    # Release choice comes from the designation itself, not the profile default.
     release, source_id = parsed
     table = GAIA_VIZIER_TABLES.get(release)
+    # DR4 and DR1 are queried at the native Archive. DR2/DR3 retain VizieR
+    # mappings because their historical APERO paths used those table schemas.
     if release in ('dr4', 'dr1'):
         if release == 'dr4':
             columns = (
@@ -1565,9 +1601,10 @@ def _resolve_from_gaia_name(name: str,
         if not rows:
             return None
         row = rows[0]
+    # Astrometry is the minimum usable Gaia-only result; photometry is optional.
     if len(row) < 5:
         return None
-    # build a minimal result dict matching _resolve_from_name's schema
+    # Mirror the full resolver shape so the YAML merge path is source-agnostic.
     result: Dict[str, Any] = {
         'simbad_main_id': 'Gaia {0} {1}'.format(release.upper(),
                                                 source_id),
@@ -1625,9 +1662,9 @@ def _resolve_from_name(name: str,
     :return: dict of normalised SIMBAD/Gaia/VizieR results, or ``None``
              if SIMBAD did not return anything for ``name``.
     """
-    # normalize the release used for release-independent fallback queries
+    # Positional fallback needs a release even when SIMBAD exposes no Gaia ID.
     default_gaia_release = normalize_gaia_release(gaia_release)
-    # escape the name for ADQL string literals
+    # SIMBAD values are embedded in SQL literals, so quotes must be doubled.
     safe = _escape_simbad(name)
     # ----- 1. core SIMBAD query -----
     adql = (
@@ -1638,6 +1675,8 @@ def _resolve_from_name(name: str,
         'LEFT JOIN allfluxes f ON b.oid = f.oidref '
         'WHERE i.id = \'{0}\''
     ).format(safe)
+    # SIMBAD provides the richest cross-catalogue identity, but its outage or
+    # a no-match does not prevent resolving an explicit Gaia source-id label.
     payload = _simbad_json(adql, url=simbad_url)
     if payload is None:
         # SIMBAD unreachable: try Gaia by-name as a last resort
@@ -1654,7 +1693,8 @@ def _resolve_from_name(name: str,
             'sp_type', 'otype_txt',
             'G_mag', 'J_mag', 'H_mag', 'K_mag']
     result: Dict[str, Any] = {k: _nv(v) for k, v in zip(keys, row)}
-    # null-fill all optional keys
+    # Every resolver path returns the same keys; absent enrichments remain
+    # None so merge helpers can distinguish unavailable from measured zero.
     optional_keys = ('GBP_mag', 'GBP_err', 'GRP_mag', 'GRP_err',
                      'W1_mag', 'W1_err', 'W2_mag', 'W2_err',
                      'W3_mag', 'W3_err', 'W4_mag', 'W4_err',
@@ -1671,6 +1711,8 @@ def _resolve_from_name(name: str,
         'JOIN ident i ON m.oidref = i.oidref '
         'WHERE i.id = \'{0}\' AND m.teff IS NOT NULL'
     ).format(safe)
+    # Literature Teff can vary widely; the median reduces the influence of a
+    # single inconsistent SIMBAD measurement while preserving catalog order.
     teff_p = _simbad_json(adql_teff, url=simbad_url)
     if teff_p:
         teffs = [_pf(r[0]) for r in teff_p.get('data', [])
@@ -1714,6 +1756,8 @@ def _resolve_from_name(name: str,
     gaia_source_id: Optional[str] = None
     wise_designation: Optional[str] = None
     if idents_p:
+        # Prefix order is release preference, not query response order. This
+        # selects DR4 when SIMBAD exposes identifiers from several releases.
         prefixes = (('Gaia DR4 ', 'dr4'),
                     ('Gaia DR3 ', 'dr3'),
                     ('Gaia EDR3 ', 'edr3'),
@@ -1724,6 +1768,8 @@ def _resolve_from_name(name: str,
             ident_val = _nv(irow[0]) if irow else None
             if ident_val is None:
                 continue
+            # Source identifiers are accepted only as digits; noncanonical
+            # designations cannot be safely interpolated into an ADQL query.
             for prefix, rel in prefixes:
                 if ident_val.startswith(prefix):
                     candidate = ident_val[len(prefix):].strip()
@@ -1748,8 +1794,12 @@ def _resolve_from_name(name: str,
     simbad_pmdec = _pf(result.get('pmdec_masyr'))
     simbad_plx = _pf(result.get('parallax_mas'))
     simbad_rv = _pf(result.get('rv_kms'))
+    # Track the epoch attached to Gaia coordinates so later WISE and positional
+    # propagation use the selected release rather than a hard-coded 2016.0.
     gaia_ref_epoch: Optional[float] = None
     if gaia_source_id is not None:
+        # DR4 and DR1 use the native Archive schema. Intermediate releases use
+        # VizieR mirrors whose column labels differ from Gaia TAP responses.
         if gaia_release in ('dr4', 'dr1'):
             if gaia_release == 'dr4':
                 columns = ('phot_bp_mean_mag, phot_rp_mean_mag, '
@@ -1774,6 +1824,8 @@ def _resolve_from_name(name: str,
                 'RA_ICRS, DE_ICRS, pmRA, pmDE '
                 'FROM {0} WHERE Source = {1}'
             ).format(table, gaia_source_id)
+        # Normalize Gaia CSV dictionaries into the positional row layout used
+        # below for VizieR responses, keeping one merge path for all releases.
         if gaia_release in ('dr4', 'dr1'):
             gaia_rows = _gaia_csv(adql_gaia, url=gaia_url)
             gdata = [[row.get('phot_bp_mean_mag'),
@@ -1807,7 +1859,8 @@ def _resolve_from_name(name: str,
                          _nv(gv[6]) if len(gv) > 6 else None)
             _set_if_none(result, 'pmdec_masyr',
                          _nv(gv[7]) if len(gv) > 7 else None)
-    # positional fallback for BP/RP if source-id lookup missed
+    # If source-id enrichment missed, cone-search the configured release.
+    # Move the SIMBAD J2000 position to that release epoch before querying.
     gaia_query_ra = ra_deg
     gaia_query_dec = dec_deg
     if (gaia_ref_epoch is None and simbad_ra_deg is not None
@@ -1818,6 +1871,8 @@ def _resolve_from_name(name: str,
             source_epoch_jyear=2000.0,
             target_epoch_jyear=gaia_release_epoch(default_gaia_release),
             plx_mas=simbad_plx, rv_kms=simbad_rv)
+    # DR1 has no compatible BP/RP columns, so its astrometric source-ID path
+    # is supported while the DR3-style color fallback is intentionally skipped.
     position_release = gaia_release or default_gaia_release
     cond_pos = ((result.get('GBP_mag') is None
                  or result.get('GRP_mag') is None)
@@ -1848,6 +1903,8 @@ def _resolve_from_name(name: str,
             gaia_pos_p = _vizier_json(adql_pos, url=vizier_url)
             position_rows = gaia_pos_p.get('data', []) if gaia_pos_p else []
         if position_rows:
+            # TAP cone results are not guaranteed to be ordered by separation;
+            # select the closest row explicitly before enriching the result.
             best_gaia: Optional[Tuple[float, list]] = None
             for gv in position_rows:
                 if len(gv) < 4:
@@ -1877,7 +1934,8 @@ def _resolve_from_name(name: str,
                              _nv(gv[4]) if len(gv) > 4 else None)
                 _set_if_none(result, 'GRP_err',
                              _nv(gv[5]) if len(gv) > 5 else None)
-    # ----- 5. Gaia astrophysical parameters -----
+    # DR4 stores AP values in the main table; DR3 uses a separate AP table.
+    # Older releases and positional-only matches provide no compatible AP set.
     if gaia_source_id is not None and gaia_release == 'dr4':
         adql_astro = (
             'SELECT TOP 1 teff, logg FROM gaiadr4.gaia_source '
@@ -1912,7 +1970,8 @@ def _resolve_from_name(name: str,
                          _nv(ar.get('lum_flame')))
             _set_if_none(result, 'gaia_mass_flame',
                          _nv(ar.get('mass_flame')))
-    # ----- 6. AllWISE photometry -----
+    # Prefer a direct WISE identifier match before spending a cone query.
+    # A positional fallback is needed when SIMBAD lacks that identifier.
     pmra_v = _pf(result.get('pmra_masyr'))
     pmdec_v = _pf(result.get('pmdec_masyr'))
     if wise_designation is not None:
@@ -1933,7 +1992,8 @@ def _resolve_from_name(name: str,
     if cond_wise_pos:
         if (gaia_ref_epoch is not None and pmra_v is not None
                 and pmdec_v is not None):
-            # propagate Gaia coords to AllWISE epoch (~2010.5)
+            # Propagate Gaia coordinates to the nominal AllWISE epoch and widen
+            # the cone by measured motion to accommodate catalogue precision.
             dt_yr = 2010.5 - gaia_ref_epoch
             mu_tot = math.sqrt(pmra_v ** 2 + pmdec_v ** 2)
             radius = max(20.0, min(300.0,
@@ -2039,9 +2099,9 @@ class _FileLock:
         """Acquire the lock, blocking up to ``self.timeout`` seconds."""
         # ensure the parent directory of the lock file exists
         os.makedirs(os.path.dirname(self.lockpath), exist_ok=True)
-        # start time for timeout accounting
+        # All lock acquisition paths share one monotonic-style timeout window.
         start = time.time()
-        # POSIX path: open the lock file and flock() it
+        # POSIX locking keeps the sidecar file; the kernel owns lock lifetime.
         if not self._fallback:
             # open the sidecar file (create if missing)
             self._fh = open(self.lockpath, 'a+')
@@ -2059,7 +2119,8 @@ class _FileLock:
                         raise AperoCodedException(None, '00-512-00021',
                                                   targs=eargs)
                     time.sleep(self.SLEEP_INTERVAL)
-        # Fallback path: O_EXCL spin-wait
+        # Without fcntl, exclusive file creation acts as a portable mutex.
+        # The PID contents are diagnostic only; existence performs the locking.
         while True:
             try:
                 fd = os.open(self.lockpath,
@@ -2080,7 +2141,8 @@ class _FileLock:
             exc_val: Optional[BaseException],
             exc_tb: Optional[TracebackType]) -> None:
         """Release the lock and clean up."""
-        # POSIX path
+        # POSIX unlock closes the descriptor but intentionally leaves the
+        # sidecar file in place for the next process to lock the same inode.
         if not self._fallback and self._fh is not None:
             try:
                 _fcntl.flock(self._fh.fileno(), _fcntl.LOCK_UN)
@@ -2088,7 +2150,8 @@ class _FileLock:
                 self._fh.close()
                 self._fh = None
             return
-        # Fallback path
+        # The fallback sentinel is removed only while its creator still holds
+        # the file descriptor, preventing a second writer from entering early.
         if self._fallback and self._fh is not None:
             try:
                 os.close(self._fh)
@@ -2147,7 +2210,8 @@ class AstrometricDatabase:
         # parity attributes with the legacy API (unused but read by callers)
         self.name = 'astrom'
         self.kind = 'astrom'
-        # try to record the instrument name (best-effort)
+        # Instrument identity is diagnostic only; lightweight dev ParamDicts
+        # may not define it, so initialization must remain profile-tolerant.
         try:
             self.instrument = str(params['INSTRUMENT'])
         except Exception:
@@ -2161,6 +2225,8 @@ class AstrometricDatabase:
         #   server is chosen lazily on the first SIMBAD query
         self.simbad_url = self._read_list_param('ASTROM.SIMBAD_TAPURLS',
                                                 SIMBAD_TAPS)
+        # Store release policy once so a database instance is internally
+        # consistent even if the ParamDict is later changed by another caller.
         self.gaia_url = self._read_param('ASTROM.GAIA_URL', GAIA_TAP)
         self.gaia_release = self._read_param('ASTROM.GAIA_RELEASE',
                                              GAIA_DEFAULT_RELEASE)
@@ -2273,8 +2339,9 @@ class AstrometricDatabase:
                 and _DIR_MTIME[self.path] == dir_mtime
                 and self.path in _NAME_INDEX):
             return
-        # list of directories to scan in precedence order; skip rejected.
-        # Later directories override earlier ones for the same APERO_NAME.
+        # Scan root, pending, then verified. Later tiers override earlier ones,
+        # so reviewed data wins without requiring duplicate-file cleanup.
+        # Rejected entries are deliberately excluded from normal name lookup.
         dirs_to_scan = ['', STATUS_PENDING, STATUS_VERIFIED]
         # rebuild fresh caches for this path
         new_entries: Dict[str, Dict[str, Any]] = dict()
@@ -2312,7 +2379,8 @@ class AstrometricDatabase:
                     fmtime = os.path.getmtime(fpath)
                 except OSError:
                     continue
-                # load this yaml file
+                # One malformed YAML must not make the complete catalogue
+                # unusable; skip it and preserve the next usable precedence tier.
                 try:
                     entry = self._read_yaml(fpath)
                 except Exception as exc:
@@ -2334,8 +2402,8 @@ class AstrometricDatabase:
                 new_entries[apero_name_str] = entry
                 # keep track of source-file mtime by relative path
                 new_mtimes[rel_path] = fmtime
-        # rebuild name index from the selected entries so renamed aliases
-        # and APERO_NAME changes are reflected immediately
+        # Build aliases only after precedence selection. Indexing while
+        # scanning would retain stale names from entries later overridden.
         new_name_index: Dict[str, str] = dict()
         for apero_name in sorted(new_entries):
             self._index_entry(new_name_index, apero_name,
@@ -2345,7 +2413,8 @@ class AstrometricDatabase:
         _MTIME_CACHE[self.path] = new_mtimes
         # remember the directory mtime for the cheap freshness check
         _DIR_MTIME[self.path] = dir_mtime
-        # cache changed entries/indexes, so invalidate name-resolution cache
+        # Resolution caches contain raw-name decisions, so any index rebuild
+        # invalidates them even if only an alias or status directory changed.
         self._invalidate_resolve_cache()
 
     def _index_entry(self, name_index: Dict[str, str],
@@ -2472,7 +2541,8 @@ class AstrometricDatabase:
             return '', False
         # cast to string defensively
         raw = str(objname)
-        # per-process cache key (path + raw input)
+        # Cache by exact raw spelling so a caller retrying the same header value
+        # receives the same canonical-name and flag decision.
         cache_key = (self.path, raw)
         # fast path: hit in resolution cache
         if cache_key in _RESOLVE_CACHE:
@@ -2480,7 +2550,7 @@ class AstrometricDatabase:
             if return_flag:
                 return cobj, found
             return cobj, found > 0
-        # reserved object names (CALIB / SKY / TEST) bypass the catalogue
+        # Recipe sentinel names are valid without a stellar catalogue entry.
         if raw in RESERVED_OBJ_NAMES:
             _RESOLVE_CACHE[cache_key] = (raw, 1)
             if return_flag:
@@ -2516,7 +2586,8 @@ class AstrometricDatabase:
                 hit_variant = variant
                 break
         if apero_name is not None:
-            # decide if it was a primary or alias hit
+            # Flag 1 is reserved for a canonical APERO_NAME hit; aliases and
+            # alternate primary identifiers retain flag 2 for legacy callers.
             if hit_variant == clean_object(apero_name):
                 flag = 1
             else:
@@ -2613,8 +2684,8 @@ class AstrometricDatabase:
         else:
             wanted_cols = [c.strip() for c in str(columns).split(',')
                            if c.strip()]
-        # accept old-style SQL strings only as a soft warning - we cannot
-        # honour them, but we also should not silently ignore them
+        # Old callers may still pass SQL-style predicates. Warn instead of
+        # pretending an expression was evaluated by the YAML-backed catalogue.
         if isinstance(condition, str):
             wmsg = ('AstrometricDatabase.get_entries received an SQL-style '
                     'condition string ({0!r}); ignoring. Pass a callable '
@@ -2746,9 +2817,11 @@ class AstrometricDatabase:
         lockpath = os.path.join(self.lockdir, fname + '.lock')
         # ensure the catalogue directory exists
         os.makedirs(self.path, exist_ok=True)
-        # acquire the per-file lock for the write window
+        # Lock before reading the existing file so merge and replace decisions
+        # are based on one process's coherent read-modify-write transaction.
         with _FileLock(lockpath):
-            # decide what to write based on existence + flags
+            # Preserve the prior file's unrelated fields only in merge mode;
+            # replacement mode is used by controlled migrations and refreshes.
             if os.path.isfile(fpath):
                 if not overwrite:
                     eargs = [fpath]
@@ -2766,7 +2839,8 @@ class AstrometricDatabase:
                     final = dict(entry)
             else:
                 final = dict(entry)
-            # add a NOTES timestamp if none present (mirrors legacy behaviour)
+            # New entries receive a traceable creation note, while existing
+            # reviewed notes are preserved across resolver refreshes.
             if 'NOTES' not in final or _is_null(final.get('NOTES')):
                 final['NOTES'] = ('Added on {0} by drs_astrometrics '
                                   '(shortname={1})').format(
@@ -2782,9 +2856,9 @@ class AstrometricDatabase:
                     #     NO_PM=True if no proper motion is known, or pass
                     #     skip_validation=True to bypass.
                     raise AperoCodedException(None, '00-512-00020', targs=eargs)
-            # populate / refresh provenance metadata
+            # Metadata stamping records creation and the current edit cycle;
+            # the atomic writer then publishes either a complete YAML or none.
             _stamp_metadata(final, author=DEFAULT_AUTHOR)
-            # do the atomic write
             self._write_yaml(fpath, final)
         # invalidate any in-memory caches for this path so next read sees it
         _DIR_MTIME.pop(self.path, None)
@@ -2862,7 +2936,8 @@ class AstrometricDatabase:
 
         :return: dict (yaml entry) or ``None`` if no resolver succeeded.
         """
-        # build the base entry shell
+        # Construct the complete local entry before network resolution so a
+        # successful result can be handed directly to add_entry by the caller.
         entry: Dict[str, Any] = dict()
         entry['APERO_NAME'] = apero_name or clean_object(name)
         entry['ORIGINAL_NAME'] = original_name or name
@@ -2880,7 +2955,8 @@ class AstrometricDatabase:
                                     gaia_url=self.gaia_url,
                                     vizier_url=self.vizier_url,
                                     gaia_release=self.gaia_release)
-        # alias fallbacks (cap at 5 like the upstream tool)
+        # Limit alias retries to bound external-service load. Each alias uses
+        # the same resolver path so SIMBAD, Gaia, and WISE behavior is uniform.
         if simbad is None and aliases:
             for alias in list(aliases)[:5]:
                 a = _nv(alias)
@@ -2922,7 +2998,8 @@ class AstrometricDatabase:
         """
         # ensure caches are loaded so we can iterate entries by name
         self._ensure_loaded()
-        # flat list of (apero_name, entry) sorted by name for stability
+        # Stable sorted order makes limit/counted results reproducible in tests
+        # and avoids changing which objects are refreshed between invocations.
         entries = _ENTRY_CACHE.get(self.path, dict())
         names = sorted(entries.keys())
         if limit is not None:
@@ -2936,7 +3013,8 @@ class AstrometricDatabase:
             entry = dict(entries[apero_name])
             # ensure the entry has the full schema
             _full_resolve_schema(entry)
-            # decide whether to re-query
+            # Existing SIMBAD entries count as skipped unless overwrite was
+            # requested, but their purely derived fields are still refreshed.
             already = (entry.get('SIMBAD_NAME') is not None
                        and not overwrite_existing)
             if already:
@@ -2946,7 +3024,8 @@ class AstrometricDatabase:
                                skip_validation=True)
                 skipped += 1
                 continue
-            # pick the best name to send to SIMBAD
+            # Prefer the canonical external identity, then recoverable original
+            # and APERO names. The order minimizes ambiguous name retries.
             search_name = None
             for key in ('SIMBAD_NAME', 'ORIGINAL_NAME', 'APERO_NAME'):
                 v = _nv(entry.get(key))
@@ -2978,7 +3057,8 @@ class AstrometricDatabase:
                             gaia_release=self.gaia_release)
                         if simbad is not None:
                             break
-            # merge or fail
+            # Failures are still persisted after deriving local fields so an
+            # offline archive refresh never discards reviewed YAML content.
             if simbad is None:
                 _derive_fields(entry)
                 self.add_entry(entry, overwrite=True, merge=False,
@@ -2989,7 +3069,8 @@ class AstrometricDatabase:
                 self.add_entry(entry, overwrite=True, merge=False,
                                skip_validation=True)
                 resolved += 1
-            # rate-limit between TAP queries
+            # Rate-limit between completed objects, not after each alias, and
+            # avoid an unnecessary delay after the final catalogue entry.
             if delay_s > 0 and idx + 1 < len(names):
                 time.sleep(delay_s)
         # return counts
@@ -3035,11 +3116,16 @@ def _dir_mtime_signature(astrom_dir: str) -> int:
     """
     if not os.path.isdir(astrom_dir):
         return -1
+    # File counts and nanosecond mtimes catch additions and edits without
+    # opening YAML; the hash also catches same-mtime moves between statuses.
     max_mtime = 0
     n_yaml = 0
-    # 64-bit FNV-1a hash over (relative_path, st_mtime_ns) pairs.
+    # 64-bit FNV-1a keeps the signature compact and deterministic across
+    # processes while avoiding order-dependent Python hash values.
     hval = 1469598103934665603
     fnv_prime = 1099511628211
+    # A root signature covers all workflow tiers; scanning a status directory
+    # directly keeps the signature local to that tier.
     scan_dirs = [astrom_dir]
     for sub in STATUS_SUBDIRS:
         sub_path = os.path.join(astrom_dir, sub)
@@ -3201,12 +3287,16 @@ def load_all_entries(
                      cached copy if no yaml file has changed
     :return: list of ``(apero_name, entry_dict)`` tuples
     """
+    # The signature is computed before any cache use so an external editor or
+    # RI status move cannot leave callers with stale in-process YAML objects.
     sig = _dir_mtime_signature(astrom_dir)
     if use_cache:
         cached = _DIR_CACHE.get(astrom_dir)
         if cached is not None and cached[0] == sig:
             return cached[1]
     out: List[Tuple[str, Dict[str, Any]]] = []
+    # Build from selected on-disk files rather than layering old cache data;
+    # this guarantees that removed entries disappear on a signature change.
     for fpath in iter_yaml_files(astrom_dir):
         try:
             entry = AstrometricDatabase._read_yaml(fpath)
@@ -3238,6 +3328,8 @@ def _build_name_index(
     :param astrom_dir: str, directory containing astrometric yaml files
     :return: dict mapping cleaned name strings to canonical APERO_NAME
     """
+    # Memory is the fastest tier; the versioned JSON tier avoids reparsing
+    # thousands of YAML files after a process restart.
     sig = _dir_mtime_signature(astrom_dir)
     cached = _DIR_NAME_INDEX.get(astrom_dir)
     if cached is not None and cached[0] == sig:
@@ -3251,6 +3343,8 @@ def _build_name_index(
 
     def _index(value: Any, apero_name: str) -> None:
         """Map every normalized value variant to its canonical name."""
+        # First registration wins so deterministic file order determines the
+        # result of a legacy alias collision instead of hash-table iteration.
         for variant in name_search_variants(value):
             index.setdefault(variant, apero_name)
 
@@ -3298,6 +3392,8 @@ def _name_index_path(astrom_dir: str) -> str:
     :param astrom_dir: Directory containing astrometric YAML entries.
     :return: Index JSON path, using the configured override when available.
     """
+    # Packaging and distribution keep source YAML directories immutable;
+    # ARI can redirect the mutable cache without changing lookup semantics.
     override = os.environ.get(_NAME_INDEX_DIR_ENV)
     if override:
         try:
@@ -3379,6 +3475,8 @@ def find_by_name(
     """
     if not name:
         return None
+    # Resolve spelling once through the shared fuzzy index, then read the
+    # canonical file directly rather than repeatedly scanning all entries.
     index = _build_name_index(astrom_dir)
     apero_name: Optional[str] = None
     for variant in name_search_variants(name):
@@ -3400,7 +3498,8 @@ def find_by_name(
                 return AstrometricDatabase._read_yaml(fpath)
             except Exception:  # noqa: BLE001
                 pass
-    # fallback: scan all entries (handles legacy filenames)
+    # A final scan supports legacy filenames whose basename was not derived
+    # from APERO_NAME but whose YAML content still carries the canonical name.
     for an, entry in load_all_entries(astrom_dir):
         if an == apero_name:
             return entry
@@ -3431,6 +3530,8 @@ def find_by_coords(
     :param max_results: int, hard cap on number of returned matches
     :return: list of ``(entry, separation_arcsec)`` tuples, ascending
     """
+    # Coordinate search is intentionally simple and exact: do not mutate the
+    # stored epoch or apply proper motion because the keys are caller-defined.
     matches: List[Tuple[Dict[str, Any], float]] = []
     for _apero_name, entry in load_all_entries(astrom_dir):
         ra_val = _nested_value(entry, ra_key)
@@ -3484,6 +3585,8 @@ def find_by_filter(
     :param max_results: int, hard cap on number of returned matches
     :return: list of matching entry dicts
     """
+    # ``auto`` treats numeric-looking input as numeric, including numeric text
+    # received from web forms; all other values use human-oriented substrings.
     if match == 'auto':
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             match = 'numeric'
@@ -3676,6 +3779,8 @@ def update_entry_field(
     # refresh provenance
     _stamp_metadata(entry, author=author)
     # write in place first, then atomically rename on APERO_NAME change
+    # Write the renamed content at the old path first. If that succeeds, the
+    # subsequent same-filesystem replacement cannot leave stale old content.
     if rename_to is not None:
         new_fpath = os.path.join(
             os.path.dirname(fpath), rename_to + YAML_EXT)
@@ -3770,6 +3875,8 @@ def set_status(
         eargs = [apero_name, astrom_root]
         # error: set_status: no yaml found for {0!r} under {1}
         raise AperoCodedException(None, '00-512-00010', targs=eargs)
+    # Read from the resolved status tier before constructing the destination;
+    # a duplicate in another tier is intentionally not used for this move.
     old_path, old_status = found
     entry = AstrometricDatabase._read_yaml(old_path)
     # apply new STATUS *before* stamping so _stamp_metadata accepts it
@@ -3781,6 +3888,8 @@ def set_status(
     fname = _safe_filename(str(apero_name))
     new_path = os.path.abspath(os.path.join(target_dir, fname))
     os.makedirs(target_dir, exist_ok=True)
+    # Publish the new status copy before deleting the old one. This ordering
+    # avoids losing the only on-disk entry if the destination write fails.
     AstrometricDatabase._write_yaml(new_path, entry)
     if os.path.abspath(old_path) != new_path:
         try:

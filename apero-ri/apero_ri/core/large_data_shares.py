@@ -29,6 +29,8 @@ PAGE_ID = 'home.admin_portal.large_data_shares'
 SLUG_PATTERN = re.compile(r'^[a-z0-9]+$')
 
 _LOCK = threading.RLock()
+_SUMMARY_LOCK = threading.Lock()
+_SUMMARY_JOBS: dict[str, dict[str, Any]] = dict()
 
 # =============================================================================
 # Define functions
@@ -123,23 +125,104 @@ def _save(rows: list[dict[str, Any]]) -> None:
 
 
 def list_shares() -> list[dict[str, Any]]:
-    """Return share records with live summaries, newest first.
+    """Return share records quickly, without traversing their directories.
 
-    :return: Copies of persisted records enriched with current statistics.
+    :return: Copies of persisted records, newest first.
     """
     with _LOCK:
         rows = _load()
     enriched = [dict(row) for row in rows]
     for row in enriched:
-        row.update(summarize(row.get('path', '')))
+        root = Path(str(row.get('path', ''))).expanduser()
+        row.update(file_count=None, directory_count=None, size_bytes=None,
+                   available=root.is_dir() and not root.is_symlink())
     enriched.sort(key=lambda row: row.get('created_at', ''), reverse=True)
     return enriched
 
 
-def summarize(path: Any) -> dict[str, Any]:
+def start_summary(share_id: Any) -> dict[str, Any] | None:
+    """Start or reuse a background full-tree summary job.
+
+    :param share_id: Persistent share identifier.
+    :return: Current job snapshot, or None when the share is missing.
+    """
+    identifier = str(share_id or '')
+    with _LOCK:
+        row = next((item for item in _load()
+                    if item.get('id') == identifier), None)
+    if row is None:
+        return None
+    with _SUMMARY_LOCK:
+        job = _SUMMARY_JOBS.get(identifier)
+        if job is not None and job['state'] in ('scanning', 'complete'):
+            return dict(job)
+        job = dict(state='scanning', file_count=0, directory_count=0,
+                   size_bytes=0, available=True)
+        _SUMMARY_JOBS[identifier] = job
+
+    def update(progress: dict[str, Any]) -> None:
+        """Publish bounded progress from the active scan.
+
+        :param progress: Current counters.
+        :return: None.
+        """
+        with _SUMMARY_LOCK:
+            current = _SUMMARY_JOBS.get(identifier)
+            if current is None or current['state'] != 'scanning':
+                return
+            current.update(progress)
+
+    def worker() -> None:
+        """Scan without blocking the page request or mutating shares.
+
+        :return: None.
+        """
+        try:
+            result = summarize(row.get('path', ''), progress=update)
+            result['state'] = 'complete'
+        except OSError:
+            result = dict(state='failed', file_count=0, directory_count=0,
+                          size_bytes=0, available=False)
+        with _SUMMARY_LOCK:
+            current = _SUMMARY_JOBS.get(identifier)
+            if current is not None:
+                current.update(result)
+
+    threading.Thread(target=worker, daemon=True,
+                     name=f'ari-share-summary-{identifier[:8]}').start()
+    return dict(job)
+
+
+def invalidate_summary(share_id: Any) -> None:
+    """Discard a cached summary after a share is changed or removed.
+
+    :param share_id: Persistent share identifier.
+    :return: None.
+    """
+    with _SUMMARY_LOCK:
+        _SUMMARY_JOBS.pop(str(share_id or ''), None)
+
+
+def summary_status(share_id: Any) -> dict[str, Any] | None:
+    """Return the latest snapshot for a background summary job.
+
+    :param share_id: Persistent share identifier.
+    :return: Job snapshot, or None when no share/job exists.
+    """
+    identifier = str(share_id or '')
+    with _SUMMARY_LOCK:
+        job = _SUMMARY_JOBS.get(identifier)
+    if job is None:
+        return start_summary(identifier)
+    return dict(job)
+
+
+def summarize(path: Any,
+              progress: Any = None) -> dict[str, Any]:
     """Count regular files, directories, and bytes without following links.
 
     :param path: Shared directory path.
+    :param progress: Optional callback receiving current counters.
     :return: Current summary and availability state.
     """
     summary = dict(file_count=0, directory_count=0, size_bytes=0,
@@ -155,6 +238,8 @@ def summarize(path: Any) -> dict[str, Any]:
         directories[:] = [name for name in directories
                           if not (Path(current) / name).is_symlink()]
         summary['directory_count'] += len(directories)
+        if progress:
+            progress(dict(summary))
         for name in files:
             target = Path(current) / name
             if target.is_symlink():
@@ -163,6 +248,8 @@ def summarize(path: Any) -> dict[str, Any]:
                 if target.is_file():
                     summary['file_count'] += 1
                     summary['size_bytes'] += target.stat().st_size
+                    if progress and summary['file_count'] % 250 == 0:
+                        progress(dict(summary))
             except OSError:
                 continue
     return summary
@@ -221,6 +308,7 @@ def update(share_id: Any, slug: Any, path: Any) -> dict[str, Any]:
         found['updated_at'] = _now()
         _save(rows)
         result = dict(found)
+    invalidate_summary(identifier)
     return result
 
 
@@ -261,6 +349,7 @@ def remove(share_id: Any) -> bool:
         if len(retained) == len(rows):
             return False
         _save(retained)
+    invalidate_summary(identifier)
     return True
 
 

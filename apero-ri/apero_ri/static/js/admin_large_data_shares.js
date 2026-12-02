@@ -31,6 +31,9 @@
     }
 
     function formatBytes(value) {
+        if (value === null || typeof value === "undefined") {
+            return "...";
+        }
         var units = ["B", "KB", "MB", "GB", "TB"];
         var size = Number(value) || 0;
         var unit = 0;
@@ -68,6 +71,27 @@
             '" aria-label="' + label + '">' + icon(iconName) + "</button>";
     }
 
+    function summaryMarkup(share) {
+        if (share.summaryState === "scanning" ||
+                typeof share.summaryState === "undefined") {
+            return '<div class="lds-card__progress" role="status">' +
+                '<span>' + icon("spinner fa-spin") + ' ' + text.SCANNING +
+                ': ' + (share.file_count || 0) + ' ' + text.FILES + ', ' +
+                (share.directory_count || 0) + ' ' + text.DIRECTORIES +
+                ', ' + formatBytes(share.size_bytes || 0) + '</span>' +
+                '<progress aria-label="' + text.SCANNING + '"></progress>' +
+                '</div>';
+        }
+        if (share.summaryState === "failed") {
+            return '<div class="lds-card__summary lds-status--error">' +
+                text.SUMMARY_FAILED + '</div>';
+        }
+        return '<div class="lds-card__summary"><span>' + share.file_count +
+            ' ' + text.FILES + '</span><span>' + share.directory_count + ' ' +
+            text.DIRECTORIES + '</span><span>' +
+            formatBytes(share.size_bytes) + '</span></div>';
+    }
+
     function shareCard(share) {
         var url = publicBase + encodeURIComponent(share.slug);
         var availability = share.available ? "" :
@@ -77,10 +101,8 @@
             '<a href="' + url + '" target="_blank" rel="noopener">/' +
             escapeHtml(share.slug) + '</a>' + availability + '</div>' +
             '<code class="lds-card__path">' + escapeHtml(share.path) + '</code>' +
-            '<div class="lds-card__summary"><span>' + share.file_count + ' ' +
-            text.FILES + '</span><span>' + share.directory_count + ' ' +
-            text.DIRECTORIES + '</span><span>' + formatBytes(share.size_bytes) +
-            '</span></div><div class="lds-card__url"><input readonly value="' +
+            summaryMarkup(share) +
+            '<div class="lds-card__url"><input readonly value="' +
             escapeHtml(url) + '" aria-label="' + text.URL + '">' +
             '<button class="ari-btn ari-btn--secondary lds-icon-button" ' +
             'data-action="copy" data-url="' + escapeHtml(url) + '" title="' +
@@ -103,6 +125,30 @@
         }
     }
 
+    async function loadSummary(shareId) {
+        try {
+            var query = "?id=" + encodeURIComponent(shareId);
+            var body = await request("summary" + query);
+            var share = shares.find(function (row) { return row.id === shareId; });
+            if (share) {
+                Object.assign(share, body.summary);
+                share.summaryState = body.summary.state;
+                render();
+                if (body.summary.state === "scanning") {
+                    window.setTimeout(function () {
+                        loadSummary(shareId);
+                    }, 1000);
+                }
+            }
+        } catch (error) {
+            setStatus(error.message, true);
+        }
+    }
+
+    function loadSummaries(ids) {
+        ids.forEach(function (shareId) { loadSummary(shareId); });
+    }
+
     async function load() {
         try {
             setStatus("");
@@ -110,6 +156,7 @@
             shares = body.shares || [];
             publicBase = body.public_base;
             render();
+            loadSummaries(shares.map(function (share) { return share.id; }));
         } catch (error) {
             list.innerHTML = "";
             setStatus(error.message, true);

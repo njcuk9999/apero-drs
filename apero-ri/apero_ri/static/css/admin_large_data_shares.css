@@ -57,6 +57,8 @@
 .lds-card__title a { font-size: 1.08rem; font-weight: 700; }
 .lds-card__path { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .4rem; color: var(--ari-text-muted); }
 .lds-card__summary { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .7rem; color: var(--ari-text-muted); font-size: .86rem; }
+.lds-card__progress { display: grid; gap: .4rem; margin-top: .7rem; color: var(--ari-text-muted); font-size: .86rem; }
+.lds-card__progress progress { width: 100%; height: .55rem; accent-color: var(--ari-primary); }
 .lds-card__url { display: flex; gap: .4rem; margin-top: .75rem; }
 .lds-card__url input { min-width: 0; flex: 1; color: var(--ari-text-muted); background: var(--ari-bg); border: 1px solid var(--ari-border); padding: .45rem .55rem; border-radius: 4px; }
 .lds-card__actions { display: flex; align-items: flex-start; gap: .35rem; }

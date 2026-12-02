@@ -21,9 +21,11 @@
         {% for crumb in breadcrumbs %}<a href="{{ crumb.url }}">{{ crumb.name }}</a>{% if not loop.last %}<span>/</span>{% endif %}{% endfor %}
     </nav>
     <div class="share-summary">
+        {% if summary.file_count is not none %}
         <span><strong>{{ summary.file_count }}</strong> {{ share_text.FILES }}</span>
         <span><strong>{{ summary.directory_count }}</strong> {{ share_text.DIRECTORIES }}</span>
         <span><strong data-bytes="{{ summary.size_bytes }}"></strong> {{ share_text.SIZE }}</span>
+        {% endif %}
     </div>
     <div class="share-table-wrap">
         <table class="share-table">

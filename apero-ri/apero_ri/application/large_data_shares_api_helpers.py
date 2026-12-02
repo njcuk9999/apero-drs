@@ -29,8 +29,8 @@ UI_KEYS = (
     'COPIED',
     'COPY_FAILED', 'DUPLICATE', 'REMOVE', 'EDIT_ACTION', 'DUPLICATE_ACTION',
     'REMOVE_ACTION', 'CANCEL', 'SAVE', 'SAVED', 'DUPLICATED', 'REMOVED',
-    'REMOVE_CONFIRM', 'FAILED', 'FILES', 'DIRECTORIES', 'UNAVAILABLE',
-    'SIZE', 'WGET',
+    'REMOVE_CONFIRM', 'FAILED', 'FILES', 'DIRECTORIES', 'SCANNING',
+    'SCANNING_COUNTS', 'SUMMARY_FAILED', 'UNAVAILABLE', 'SIZE', 'WGET',
     'CHOOSE', 'PARENT', 'SELECT', 'PUBLIC_BROWSER', 'DIRECTORY_EMPTY',
     'NAME', 'DOWNLOAD', 'DOWNLOAD_DIRECTORY',
 )
@@ -153,6 +153,13 @@ def admin_api(app: Any, action: str) -> Any:
         return response
     if request.method == 'GET' and action == 'browse':
         return _browse(request.args.get('path', ''))
+    if request.method == 'GET' and action == 'summary':
+        summary = large_data_shares.summary_status(request.args.get('id', ''))
+        if summary is None:
+            return _fail('share_not_found', 404)
+        response = jsonify(success=True, summary=summary)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
     body = request.get_json(silent=True)
     if request.method != 'POST' or not isinstance(body, dict):
         return _fail('invalid_request', 405)
@@ -312,7 +319,7 @@ def public_view(slug: str, subpath: str = '') -> Any:
         breadcrumbs.append(dict(
             name='/' if index == 0 else parts[index - 1],
             url=_share_url(slug, route_path)))
-    summary = large_data_shares.summarize(share.get('path', ''))
+    summary = dict(file_count=None, directory_count=None, size_bytes=None)
     current_archive_url = _share_url(slug, subpath, archive=1)
     response = render_template(
         'large_data_share/browser.html', share=share, rows=rows,
