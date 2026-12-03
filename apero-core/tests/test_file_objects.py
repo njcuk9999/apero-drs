@@ -115,6 +115,8 @@ def test_plain_values_stay_plain():
                                         pid=1),
                                    dict(filelist=None, source='pogos',
                                         url='http://x/'),
+                                   dict(filelist='w.fits', source='pogos',
+                                        url=[]),
                                    dict(filelist='w.fits', source='local',
                                         pid=1)])
 def test_invalid_values_raise(value):
@@ -131,6 +133,16 @@ def test_custom_exception_class():
                const_class=ccc.FileObjectConst, exception=MyError)
     with pytest.raises(MyError):
         cdict.get('FILE').validate('')
+
+
+def test_pogos_mapping_preserves_mirror_order():
+    files = make_cdict().get('GENERAL.FILES')
+    mirrors = ['https://primary.example/pogos/',
+               'https://backup.example/pogos/']
+    value = files.validate({'filelist': ['a.fits'], 'source': 'pogos',
+                            'url': mirrors})
+    assert value.fileobj.get_urls() == mirrors
+    assert files.yaml_value(value)['url'] == mirrors
 
 
 def test_mast_mapping_carries_fileobj():
@@ -333,6 +345,33 @@ def test_pogos_download_goes_to_cache_and_is_linked(tmp_path, monkeypatch):
     assert meta['source'] == 'pogos'
     assert meta['origin'] == 'http://example.org/demos/soss/flat.fits'
     assert meta['links'] == {str(calib / 'flat.fits'): 'GENERAL.FLATFILE'}
+
+
+def test_pogos_mirrors_are_tried_in_order(tmp_path, monkeypatch):
+    calls = []
+
+    def download(url, localpath):
+        calls.append(url)
+        if len(calls) == 1:
+            raise file_sources.FileSourceError('primary unavailable')
+        with open(localpath, 'w') as handle:
+            handle.write(url)
+
+    monkeypatch.setattr(file_sources, 'download_url', download)
+    calib = tmp_path / 'calib'
+    text = ('PATHS:\n'
+            f'  CALIBPATH: {calib}\n'
+            'GENERAL:\n'
+            '  FLATFILE:\n'
+            '    filelist: flat.fits\n'
+            '    source: pogos\n'
+            '    url: [https://primary.example/soss/, '
+            'https://backup.example/soss/]\n')
+    _, params, _ = load_yaml_text(tmp_path, text)
+    file_sources.resolve_files(params)
+    assert calls == ['https://primary.example/soss/flat.fits',
+                     'https://backup.example/soss/flat.fits']
+    assert (calib / 'flat.fits').read_text() == calls[1]
 
 
 def test_cached_file_is_linked_without_downloading(tmp_path, monkeypatch):

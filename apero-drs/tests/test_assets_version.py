@@ -46,6 +46,32 @@ def test_extraction_records_actual_archive(
     assert marker.read_text(encoding='utf-8') == '1794397857_110257\n'
 
 
+def test_public_asset_servers_are_tried_in_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spirou_params: Any
+) -> None:
+    """Discard a failed mirror download before trying the next server."""
+    calls = []
+
+    def download(url, output_path):
+        calls.append(url)
+        target = Path(output_path) / 'assets.tar.gz'
+        target.write_bytes(b'complete')
+        if len(calls) == 1:
+            raise OSError('primary unavailable')
+
+    monkeypatch.setattr(drs_assets.wget, 'download', download)
+    monkeypatch.setattr(drs_assets, 'WLOG', lambda *args, **kwargs: None)
+    servers = ['https://primary.example/assets',
+               'https://backup.example/assets/']
+
+    drs_assets.download_assets_url(spirou_params, servers, 'assets.tar.gz',
+                                   str(tmp_path))
+
+    assert calls == ['https://primary.example/assets/assets.tar.gz',
+                     'https://backup.example/assets/assets.tar.gz']
+    assert (tmp_path / 'assets.tar.gz').read_bytes() == b'complete'
+
+
 def test_failed_extraction_clears_previous_marker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spirou_params: Any
 ) -> None:
