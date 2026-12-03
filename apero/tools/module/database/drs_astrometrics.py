@@ -565,20 +565,14 @@ class AstroObj:
                 with warnings.catch_warnings(record=True) as _:
                     if cat.startswith('Gaia '):
                         release = cat.strip().replace('Gaia ', '')
-                        rows = gaia.query_source_id(
-                            release, pm_ids[c_it], ra=self.ra, dec=self.dec)
+                        rows = gaia.query_source_id(release, pm_ids[c_it])
                     else:
-                        rows = gaia.query_tap_csv(url, query)
+                        rows = gaia.query_tap_csv(url, query, fallbacks=False)
             except Exception as e:
                 wargs = [url, query, type(e), e, func_name]
                 WLOG(params, 'warning', textentry('10-016-00008', args=wargs))
                 reason = ('Proper motion catalog unavailable. {0}').format(
                     textentry('10-016-00008', args=wargs))
-                # Any Gaia service failure is release-independent: the configured
-                # helper has already tried all compatible mirrors. Older SIMBAD
-                # Gaia aliases are not another service and must not be hammered.
-                if cat.startswith('Gaia '):
-                    break
                 continue
             if not rows:
                 reason = 'No row from {0}'.format(cat)
@@ -596,10 +590,11 @@ class AstroObj:
             # ---------------------------------------------------------------------
             # finally if this is successful we need to update some parameters
             actual_release = qrow.get('apero_gaia_release')
-            if actual_release == 'edr3':
-                source = 'Gaia EDR3'
-            elif actual_release is not None:
-                source = 'Gaia {0}'.format(actual_release[2:].upper())
+            release_labels = {'dr4': 'DR4', 'dr3': 'DR3',
+                              'edr3': 'EDR3', 'dr2': 'DR2',
+                              'dr1': 'DR1'}
+            if actual_release in release_labels:
+                source = 'Gaia {0}'.format(release_labels[actual_release])
             else:
                 source = cat.strip()
             self.ra = float(qrow['ra'])
@@ -620,7 +615,7 @@ class AstroObj:
                 self.plx_source = source
             # print that object astrometrics updated by pm catalogue
             msg = '\tObject = {0} astrometrics updated using {1}'
-            WLOG(params, '', msg.format(self.objname, cat.strip()),
+            WLOG(params, '', msg.format(self.objname, source),
                  colour='magenta')
             # if we get to here we have updated and don't need to continue the
             # loop

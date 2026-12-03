@@ -197,104 +197,64 @@ def query_tap_json(url: Union[str, List[str]], adql: str, timeout: int = 120
     raise OSError('No Gaia TAP endpoints configured')
 
 
-def query_dr4_position(ra: float, dec: float, timeout: int = 120
-                       ) -> List[Dict[str, object]]:
-    """Resolve the nearest Gaia DR4 row near an ICRS position.
-
-    :param ra: Right ascension in degrees.
-    :param dec: Declination in degrees.
-    :param timeout: Per-endpoint request timeout in seconds.
-    :return: One Gaia DR4 PM row, or an empty list when no row is found.
-    """
-    query = (
-        'SELECT TOP 1 source_id as sid, ra, dec, pmra, pmdec, '
-        'parallax as plx, ref_epoch as epoch '
-        'FROM gaiadr4.gaia_source '
-        'WHERE DISTANCE({0}, {1}, ra, dec) < 0.001 '
-        'ORDER BY DISTANCE({0}, {1}, ra, dec) ASC'
-    ).format(float(ra), float(dec))
-    rows = query_tap_json(GAIA_TAP_URLS, query, timeout=timeout)
-    if rows:
-        rows[0]['apero_gaia_release'] = 'dr4'
-    return rows
-
-
 def query_source_id(release: str, source_id: str,
-                    timeout: int = 120, ra: Optional[float] = None,
-                    dec: Optional[float] = None) -> List[Dict[str, object]]:
+                    timeout: int = 120) -> List[Dict[str, object]]:
     """Resolve a Gaia source ID using native TAP and VizieR fallback.
 
     :param release: Gaia release label such as ``dr3`` or ``DR4``.
     :param source_id: Decimal Gaia source identifier.
     :param timeout: Per-endpoint request timeout in seconds.
-    :param ra: SIMBAD RA used only as a Gaia DR4 mirror search coordinate.
-    :param dec: SIMBAD Dec used only as a Gaia DR4 mirror search coordinate.
     :return: Normalized PM row dictionaries, or an empty list when not found.
     """
     normalized = normalize_gaia_release(release)
-    if normalized in ('dr3', 'edr3'):
-        adql = (
-            'SELECT TOP 1 g.source_id as sid, g.ra, g.dec, '
-            'g.parallax, g.parallax_error, g.pmra, g.pmra_error, '
-            'g.pmdec, g.pmdec_error, g.ref_epoch '
+    if normalized == 'dr3':
+        join_adql = (
+            'SELECT TOP 1 g.source_id as sid, g.ra, g.dec, g.pmra, '
+            'g.pmdec as pmde, g.parallax as plx, g.ref_epoch as epoch '
             'FROM gaiadr4.dr3_neighbourhood AS n '
             'JOIN gaiadr4.gaia_source AS g ON g.source_id=n.source_id '
             'WHERE n.dr3_source_id={0}'
         ).format(source_id)
+        join_rows = query_tap_json(GAIA_TAP_URLS, join_adql,
+                                    timeout=timeout)
+        if join_rows:
+            join_rows[0]['apero_gaia_release'] = 'dr4'
+            return join_rows
+        adql = (
+            'SELECT TOP 1 source_id as sid, ra, dec, pmra, pmdec as pmde, '
+            'parallax as plx, ref_epoch as epoch FROM gaiadr3.gaia_source '
+            'WHERE source_id={0}'
+        ).format(source_id)
         rows = query_tap_json(GAIA_TAP_URLS, adql, timeout=timeout)
-        if rows:
-            row = rows[0]
-            return [dict(row,
-                         sid=row.get('sid'),
-                         plx=row.get('parallax'),
-                         epoch=row.get('ref_epoch'),
-                         apero_gaia_release='dr4')]
-        return []
-    native_query = (
-        'SELECT TOP 1 source_id as sid, ra, dec, pmra, pmdec, '
-        'parallax as plx, ref_epoch as epoch FROM {0} '
-        "WHERE source_id='{1}'"
-    ).format(GAIA_RELEASE_TABLES[normalized], source_id)
-    native_error: Optional[Exception] = None
-    try:
-        if normalized == 'dr4':
-            native_urls = GAIA_TAP_URLS
-        else:
-            native_urls = GAIA_TAP_URLS[:1]
-        rows = query_tap_csv(native_urls, native_query, timeout=timeout,
-                             fallbacks=False)
         if rows:
             rows[0]['apero_gaia_release'] = normalized
             return rows
-    except (urllib.error.HTTPError, urllib.error.URLError, OSError) as exc:
-        native_error = exc
-    # Use a prior DR4 coordinate result when available. Do not translate IDs
-    # between Gaia releases; source identifiers are release-specific.
-    cone_error: Optional[Exception] = None
-    if ra is not None and dec is not None:
-        cone_query = (
-            'SELECT TOP 1 source_id as sid, ra, dec, pmra, pmdec, '
-            'parallax as plx, ref_epoch as epoch '
-            'FROM gaiadr4.gaia_source '
-            'WHERE DISTANCE({0}, {1}, ra, dec) < 0.0003'
-        ).format(float(ra), float(dec))
-        try:
-            rows = query_tap_csv(GAIA_TAP_URLS, cone_query,
-                                  timeout=timeout, fallbacks=False)
-            if rows:
-                rows[0]['apero_gaia_release'] = 'dr4'
-                return rows
-        except (urllib.error.HTTPError, urllib.error.URLError, OSError) as exc:
-            cone_error = exc
-    # A transport failure is not a catalogue miss. Propagate it so the caller
-    # stops instead of interpreting the outage as "try the next release".
-    if native_error is not None and cone_error is not None:
-        raise cone_error
-    # DR3/EDR3 resolve through the direct DR4 cone path above. Avoid an
-    # additional TAP timeout against VizieR on the common outage path.
+        return []
+    if normalized == 'edr3':
+        adql = (
+            'SELECT TOP 1 source_id as sid, ra, dec, pmra, pmdec as pmde, '
+            'parallax as plx, ref_epoch as epoch FROM {0} '
+            'WHERE source_id={1}'
+        ).format(GAIA_RELEASE_TABLES[normalized], source_id)
+        rows = query_tap_json(GAIA_TAP_URLS, adql, timeout=timeout)
+        if rows:
+            rows[0]['apero_gaia_release'] = normalized
+            return rows
+        return []
+    native_query = (
+        'SELECT TOP 1 source_id as sid, ra, dec, pmra, pmdec as pmde, '
+        'parallax as plx, ref_epoch as epoch FROM {0} '
+        'WHERE source_id={1}'
+    ).format(GAIA_RELEASE_TABLES[normalized], source_id)
+    rows = query_tap_json(GAIA_TAP_URLS, native_query, timeout=timeout)
+    if rows:
+        row = rows[0]
+        row['apero_gaia_release'] = normalized
+        return [row]
+    # DR3/EDR3 were handled by their exact source-ID mapping above.
     if normalized in ('dr3', 'edr3'):
         return []
-    # DR4 remains native-only; VizieR supports the historical DR1-DR2 tables.
+    # VizieR is a source-ID fallback for historical DR1/DR2 rows only.
     table = GAIA_VIZIER_TABLES.get(normalized)
     if table is None:
         return []

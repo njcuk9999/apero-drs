@@ -73,6 +73,7 @@ def test_source_id_uses_gaia_dr4_release_map(monkeypatch) -> None:
     monkeypatch.setattr(gaia, 'query_tap_json', _query)
     rows = gaia.query_source_id('DR3', '123')
     assert rows[0]['apero_gaia_release'] == 'dr4'
+    assert rows[0]['pmde'] == 4.0
     assert rows[0]['plx'] == 5.0
     assert rows[0]['epoch'] == 2017.5
     assert 'gaiadr4.dr3_neighbourhood' in calls[0]
