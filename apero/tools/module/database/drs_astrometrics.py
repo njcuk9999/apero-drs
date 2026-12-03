@@ -548,7 +548,9 @@ class AstroObj:
         # Direct synchronous TAP requests avoid consuming astroquery's
         # anonymous asynchronous job slots and make HTTP 429 detectable here.
         # ---------------------------------------------------------------------
-        # set up the most recent failure/no-row reason
+        # The first Gaia alias in PM_TAP_DICT order drives the request. A DR3
+        # identifier is resolved through Gaia's DR4 neighbourhood table, so
+        # the resulting astrometry is from DR4 without guessing by position.
         reason = ''
         # loop through Gaia identifiers from newest to oldest release, stopping
         # after the first service-wide failure instead of repeating the outage.

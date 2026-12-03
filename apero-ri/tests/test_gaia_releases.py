@@ -45,42 +45,37 @@ def test_sync_tap_uses_sync_endpoint_and_parses_csv(monkeypatch) -> None:
     assert captured[0] == 'https://example/tap/sync'
 
 
-def test_source_id_falls_back_to_dr4_crossmatch(monkeypatch) -> None:
-    """A DR3 ESA failure should use the ARI DR4 crossmatch mirror."""
+def test_source_id_raises_after_gaia_outage(monkeypatch) -> None:
+    """A TAP outage must not masquerade as an empty older release."""
     calls = []
 
-    def _query(url, adql, timeout=30, fallbacks=True):  # noqa: ANN001
+    def _query(url, adql, timeout=120):  # noqa: ANN001
         calls.append((url, adql))
-        if len(calls) == 1:
-            raise urllib.error.HTTPError('esa', 429, 'quota', {}, None)
-        return [dict(sid='123', ra='1', dec='2', pmra='3', pmde='4',
-                     plx='5', epoch='2016.0')]
+        raise urllib.error.HTTPError('esa', 429, 'quota', {}, None)
 
-    monkeypatch.setattr(gaia, 'query_tap_csv', _query)
-    rows = gaia.query_source_id('DR3', '123')
-    assert rows[0]['sid'] == '123'
-    assert rows[0]['apero_gaia_release'] == 'dr4'
-    assert calls[0][0] == gaia.GAIA_TAP_URLS[:1]
-    assert 'gaiadr4.dr3_neighbourhood' in calls[1][1]
-    assert 'n.dr3_source_id=123' in calls[1][1]
+    monkeypatch.setattr(gaia, 'query_tap_json', _query)
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        gaia.query_source_id('DR3', '123')
+    assert caught.value.code == 429
+    assert 'gaiadr4.dr3_neighbourhood' in calls[0][1]
+    assert len(calls) == 1
 
 
-def test_source_id_uses_gaia_dr4_cone_after_crossmatch(monkeypatch) -> None:
-    """A coordinate cone must return Gaia DR4 values, not SIMBAD values."""
+def test_source_id_uses_gaia_dr4_release_map(monkeypatch) -> None:
+    """A DR3 ID must return the matching Gaia DR4 row."""
     calls = []
 
-    def _query(url, adql, timeout=10, fallbacks=True):  # noqa: ANN001
+    def _query(url, adql, timeout=120):  # noqa: ANN001
         calls.append(adql)
-        if 'gaiadr3.gaia_source' in adql or 'dr3_neighbourhood' in adql:
-            raise urllib.error.URLError('mirror timeout')
-        return [dict(sid='456', ra='1.0', dec='2.0', pmra='3.0',
-                     pmde='4.0', plx='5.0', epoch='2017.5')]
+        return [dict(sid='456', ra=1.0, dec=2.0, pmra=3.0,
+                     pmdec=4.0, parallax=5.0, ref_epoch=2017.5)]
 
-    monkeypatch.setattr(gaia, 'query_tap_csv', _query)
-    rows = gaia.query_source_id('DR3', '123', ra=1.0, dec=2.0)
+    monkeypatch.setattr(gaia, 'query_tap_json', _query)
+    rows = gaia.query_source_id('DR3', '123')
     assert rows[0]['apero_gaia_release'] == 'dr4'
-    assert any('DISTANCE(1.0, 2.0, ra, dec)' in query
-               for query in calls)
+    assert rows[0]['plx'] == 5.0
+    assert rows[0]['epoch'] == 2017.5
+    assert 'gaiadr4.dr3_neighbourhood' in calls[0]
 
 
 def test_sync_tap_falls_back_after_rate_limit(monkeypatch) -> None:
