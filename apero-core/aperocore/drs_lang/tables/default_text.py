@@ -25773,6 +25773,75 @@ item.comment = 'Used in: tools/recipes/bin/apero_astrometrics.py'
 langlist.add(item)
 
 # =============================================================================
+# 40-512-00024
+# =============================================================================
+item = langlist.create('40-512-00024', kind='all-code')
+item.value['ENG'] = ('Gaia proper motion/catalogue resolution failed. '
+                     'Use SIMBAD astrometry instead?')
+item.value['FR'] = ('La résolution propre/catalogue Gaia a échoué. '
+                    'Utiliser les données astrométriques SIMBAD ?')
+item.value['ES'] = ('Falló la resolución propia/catálogo Gaia. '
+                    '¿Usar la astrometría SIMBAD?')
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/database/drs_astro_wrap.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-512-00019
+# =============================================================================
+item = langlist.create('40-512-00019', kind='all-code')
+item.value['ENG'] = 'Select a {0} measurement'
+item.value['FR'] = 'Sélectionnez une mesure de {0}'
+item.value['ES'] = 'Seleccione una medida de {0}'
+item.arguments = '{0}=property name'
+item.comment = 'Used in: tools/module/database/drs_astro_wrap.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-512-00020
+# =============================================================================
+item = langlist.create('40-512-00020', kind='all-code')
+item.value['ENG'] = 'Keep current: {0} [{1}]'
+item.value['FR'] = 'Conserver la valeur actuelle : {0} [{1}]'
+item.value['ES'] = 'Conservar el valor actual: {0} [{1}]'
+item.arguments = '{0}=value, {1}=source'
+item.comment = 'Used in: tools/module/database/drs_astro_wrap.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-512-00021
+# =============================================================================
+item = langlist.create('40-512-00021', kind='all-code')
+item.value['ENG'] = 'Enter a value manually'
+item.value['FR'] = 'Saisir une valeur manuellement'
+item.value['ES'] = 'Introducir un valor manualmente'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/database/drs_astro_wrap.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-512-00022
+# =============================================================================
+item = langlist.create('40-512-00022', kind='all-code')
+item.value['ENG'] = 'Leave this measurement unset'
+item.value['FR'] = 'Ne pas renseigner cette mesure'
+item.value['ES'] = 'Dejar esta medida sin especificar'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/database/drs_astro_wrap.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-512-00023
+# =============================================================================
+item = langlist.create('40-512-00023', kind='all-code')
+item.value['ENG'] = 'Enter {0} ({1})'
+item.value['FR'] = 'Saisir {0} ({1})'
+item.value['ES'] = 'Introduzca {0} ({1})'
+item.arguments = '{0}=property name, {1}=units'
+item.comment = 'Used in: tools/module/database/drs_astro_wrap.py'
+langlist.add(item)
+
+# =============================================================================
 # 40-513-00001
 # =============================================================================
 item = langlist.create('40-513-00001', kind='all-code')

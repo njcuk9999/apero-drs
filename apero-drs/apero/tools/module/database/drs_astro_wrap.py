@@ -515,6 +515,13 @@ def ask_user(params: ParamDict, recipe: DrsRecipe,
                                 dtype='YN', color='m')
     if not cond:
         return astro_obj, False
+    if astro_obj.entry.get('needs_simbad_fallback'):
+        question = textentry('40-512-00024')
+        use_simbad = drs_installation.ask(question, dtype='YN', color='m')
+        if not use_simbad:
+            return astro_obj, False
+        astro_obj.entry['ASTROMETRY_SOURCE'] = 'SIMBAD'
+    _choose_simbad_measurements(params, astro_obj)
     # optionally let the user add user-supplied aliases (recipe-level input)
     user_aliases = params['INPUTS'].get('ALIASES', None)
     if user_aliases not in [None, 'None', '', 'NULL']:
@@ -525,6 +532,80 @@ def ask_user(params: ParamDict, recipe: DrsRecipe,
     # normalise aliases
     astro_obj.all_aliases()
     return astro_obj, True
+
+
+def _choose_simbad_measurements(params: ParamDict,
+                                astro_obj: AstroObj) -> None:
+    """Ask the user to select available literature measurements.
+
+    :param params: APERO parameters, including SIMBAD endpoints
+    :param astro_obj: entry to update with the selected values
+    :return: None
+    """
+    name = astro_obj.entry.get('SIMBAD_NAME') or astro_obj.name
+    safe_name = _core_astrom._escape_simbad(name)
+    try:
+        simbad_url = params['ASTROM.SIMBAD_TAPURLS']
+    except Exception:
+        simbad_url = None
+    specifications = (
+        ('TEFF', 'mesFe_H', 'teff', None, 'K'),
+        ('VSINI', 'mesRot', 'vsini', 'vsini_err', 'km/s'),
+    )
+    for prop, table, column, error_column, units in specifications:
+        error_select = 'm.' + (error_column or column)
+        query = ('SELECT m.{0}, {1}, m.bibcode FROM {2} m '
+                 'JOIN ident i ON m.oidref = i.oidref '
+                 "WHERE i.id = '{3}' AND m.{0} IS NOT NULL")
+        query = query.format(column, error_select, table, safe_name)
+        payload = _core_astrom._simbad_json(query, url=simbad_url)
+        measurements = []
+        for row in (payload or {}).get('data', []):
+            if len(row) < 3:
+                continue
+            value = _core_astrom._pf(row[0])
+            if value is None or not np.isfinite(value):
+                continue
+            error = _core_astrom._pf(row[1]) if error_column else None
+            if error is not None and not np.isfinite(error):
+                error = None
+            measurements.append((value, error, row[2]))
+        if not measurements:
+            continue
+        block = astro_obj.entry.setdefault(prop, dict())
+        current = [block.get('value'), block.get('source')]
+        descriptions = [str(textentry('40-512-00020', args=current)),
+                        str(textentry('40-512-00021')),
+                        str(textentry('40-512-00022'))]
+        for value, error, reference in measurements:
+            measurement = str(value)
+            if error is not None:
+                measurement += ' +/- {0}'.format(error)
+            descriptions.append('{0} {1} [{2}]'.format(
+                measurement, units, reference or 'SIMBAD'))
+        options = list(range(len(descriptions)))
+        descriptions = ['{0}: {1}'.format(index, description)
+                        for index, description in enumerate(descriptions)]
+        question = textentry('40-512-00019', args=[prop])
+        choice = drs_installation.ask(question, dtype='int', options=options,
+                                      optiondesc=descriptions, default=0)
+        if choice == 0:
+            continue
+        if choice == 1:
+            question = textentry('40-512-00023', args=[prop, units])
+            value = drs_installation.ask(question, dtype=float)
+            error, source = None, 'user'
+        elif choice == 2:
+            value, error, source = None, None, None
+        else:
+            value, error, source = measurements[choice - 3]
+            source = source or 'SIMBAD'
+        block['value'] = value
+        block['source'] = source
+        if prop == 'VSINI':
+            block['err'] = error
+            block.setdefault('units', units)
+    astro_obj._refresh_from_entry()
 
 
 def add_obj_to_sheet(params: ParamDict,

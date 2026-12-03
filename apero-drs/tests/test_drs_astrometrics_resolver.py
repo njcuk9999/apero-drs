@@ -55,6 +55,7 @@ def test_resolve_from_name_queries_all_gaia_releases(monkeypatch) -> None:
 
     monkeypatch.setattr(astro, '_simbad_json', _fake_simbad)
     monkeypatch.setattr(astro, '_gaia_csv', lambda *args, **kwargs: [])
+    monkeypatch.setattr(astro, '_gaia_json', lambda *args, **kwargs: [])
     monkeypatch.setattr(astro, '_vizier_json', lambda *args, **kwargs: None)
     astro._resolve_from_name('TEST')
     ident_query = next(query for query in queries
@@ -78,8 +79,44 @@ def test_resolve_rejects_simbad_only_gaia_object(monkeypatch) -> None:
 
     monkeypatch.setattr(astro, '_simbad_json', _fake_simbad)
     monkeypatch.setattr(astro, '_gaia_csv', lambda *args, **kwargs: None)
+    monkeypatch.setattr(astro, '_gaia_json', lambda *args, **kwargs: None)
     monkeypatch.setattr(astro, '_vizier_json', lambda *args, **kwargs: None)
-    assert astro._resolve_from_name('TEST') is None
+    result = astro._resolve_from_name('TEST')
+    assert result is not None
+    assert result['needs_simbad_fallback'] is True
+
+
+def test_resolve_prefers_gaia_motion(monkeypatch) -> None:
+    """Keep Gaia motion rather than the different SIMBAD motion."""
+    def fake_simbad(adql, **kwargs):
+        if 'FROM ident i JOIN basic' in adql:
+            return dict(data=[['TEST', 1, 2, 3, 4, 5, 6, 'M', 'V*',
+                               10, 11, 12, 13]])
+        if "i2.id LIKE 'Gaia DR4 %'" in adql:
+            return dict(data=[['Gaia DR3 123']])
+        return dict(data=[])
+
+    def fake_gaia(adql, **kwargs):
+        if 'dr3_neighbourhood' in adql:
+            return [dict(sid='456', ra=11, dec=22, pmra=40, pmdec=50,
+                         parallax=30, ref_epoch=2017.5,
+                         phot_bp_mean_mag=9, phot_rp_mean_mag=8)]
+        return []
+
+    monkeypatch.setattr(astro, '_simbad_json', fake_simbad)
+    monkeypatch.setattr(astro, '_gaia_json', fake_gaia)
+    monkeypatch.setattr(astro, '_gaia_csv', lambda *args, **kwargs: [])
+    monkeypatch.setattr(astro, '_vizier_json', lambda *args, **kwargs: None)
+    monkeypatch.setattr(astro, '_propagate_to_epoch',
+                        lambda *args, **kwargs: (11.0, 22.0))
+    result = astro._resolve_from_name('TEST')
+    assert result is not None
+    assert result['pmra_masyr'] == '40'
+    assert result['pmdec_masyr'] == '50'
+    assert result['astrometry_source'] == 'Gaia DR4'
+    entry = astro._update_yaml_from_simbad(dict(), result)
+    assert entry['PMRA']['value'] == 40
+    assert entry['PMRA']['source'] == 'Gaia DR4'
 
 
 def test_resolve_from_name_falls_back_to_gaia_when_simbad_none(

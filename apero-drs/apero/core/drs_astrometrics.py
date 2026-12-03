@@ -36,6 +36,7 @@ from types import TracebackType
 from typing import Any, Dict, List, Optional, Tuple, Type, Union
 
 import numpy as np
+import requests
 import yaml
 
 # Prefer the libyaml-backed C loader when available — ~7× faster than
@@ -664,6 +665,45 @@ def _vizier_json(adql: str, timeout: int = 30,
         return json.loads(raw)
     except Exception:
         return None
+
+
+def _gaia_json(adql: str, timeout: int = 120,
+               url: Optional[Union[str, List[str]]] = None
+               ) -> Optional[List[Dict[str, Any]]]:
+    """Run synchronous Gaia TAP JSON with ordered endpoint fallback.
+
+    :param adql: ADQL query to execute.
+    :param timeout: Per-endpoint request timeout in seconds.
+    :param url: Optional TAP URL or ordered URL list.
+    :return: TAP rows reconstructed from metadata, or ``None`` on failure.
+    """
+    requested = [url] if isinstance(url, str) else list(url or [])
+    candidates = requested + GAIA_TAPS
+    endpoints: List[str] = []
+    for candidate in candidates:
+        endpoint = _to_sync_url(candidate, GAIA_TAP)
+        if endpoint not in endpoints:
+            endpoints.append(endpoint)
+    for endpoint in endpoints:
+        try:
+            response = requests.post(
+                endpoint,
+                data={'REQUEST': 'doQuery', 'LANG': 'ADQL',
+                      'FORMAT': 'json', 'QUERY': adql},
+                timeout=timeout)
+            response.raise_for_status()
+            payload = response.json()
+            columns = [item['name'] for item in payload['metadata']]
+            rows: List[Dict[str, Any]] = []
+            for row in payload['data']:
+                if isinstance(row, dict):
+                    rows.append(dict(row))
+                else:
+                    rows.append(dict(zip(columns, row)))
+            return rows
+        except (requests.RequestException, KeyError, TypeError, ValueError):
+            continue
+    return None
 
 
 def _gaia_csv(adql: str, timeout: int = 30,
@@ -1417,11 +1457,13 @@ def _update_yaml_from_simbad(yaml_data: Dict[str, Any],
             if cleaned:
                 yaml_data['ALIASES'] = cleaned
     # astrometry scalars
-    _merge_scalar(yaml_data, 'RA', simbad, 'ra_deg', 'SIMBAD')
-    _merge_scalar(yaml_data, 'DEC', simbad, 'dec_deg', 'SIMBAD')
-    _merge_scalar(yaml_data, 'PLX', simbad, 'parallax_mas', 'SIMBAD')
-    _merge_scalar(yaml_data, 'PMRA', simbad, 'pmra_masyr', 'SIMBAD')
-    _merge_scalar(yaml_data, 'PMDE', simbad, 'pmdec_masyr', 'SIMBAD')
+    astrom_source = simbad.get('astrometry_source') or 'SIMBAD'
+    _merge_scalar(yaml_data, 'RA', simbad, 'ra_deg', astrom_source)
+    _merge_scalar(yaml_data, 'DEC', simbad, 'dec_deg', astrom_source)
+    plx_source = simbad.get('parallax_source') or 'SIMBAD'
+    _merge_scalar(yaml_data, 'PLX', simbad, 'parallax_mas', plx_source)
+    _merge_scalar(yaml_data, 'PMRA', simbad, 'pmra_masyr', astrom_source)
+    _merge_scalar(yaml_data, 'PMDE', simbad, 'pmdec_masyr', astrom_source)
     _merge_scalar(yaml_data, 'RV', simbad, 'rv_kms', 'SIMBAD')
     # Teff follows explicit provenance precedence: current YAML, then Gaia,
     # then the median measurement available through SIMBAD mes_teff.
@@ -1770,6 +1812,7 @@ def _resolve_from_name(name: str,
     idents_p = _simbad_json(adql_idents, url=simbad_url)
     gaia_release: Optional[str] = None
     gaia_source_id: Optional[str] = None
+    gaia_candidates: Dict[str, str] = dict()
     wise_designation: Optional[str] = None
     if idents_p:
         # Prefix order is release preference, not query response order. This
@@ -1779,7 +1822,6 @@ def _resolve_from_name(name: str,
                     ('Gaia EDR3 ', 'edr3'),
                     ('Gaia DR2 ', 'dr2'),
                     ('Gaia DR1 ', 'dr1'))
-        gaia_candidates: Dict[str, str] = dict()
         for irow in idents_p.get('data', []):
             ident_val = _nv(irow[0]) if irow else None
             if ident_val is None:
@@ -1794,11 +1836,6 @@ def _resolve_from_name(name: str,
                         break
             if wise_designation is None:
                 wise_designation = _extract_wisea_designation(ident_val)
-        for _, rel in prefixes:
-            if rel in gaia_candidates:
-                gaia_source_id = gaia_candidates[rel]
-                gaia_release = rel
-                break
     result['gaia_source_id'] = gaia_source_id
     result['gaia_release'] = gaia_release
     # ----- 4. Gaia BP/RP + PMs from VizieR -----
@@ -1814,181 +1851,108 @@ def _resolve_from_name(name: str,
     # propagation use the selected release rather than a hard-coded 2016.0.
     gaia_ref_epoch: Optional[float] = None
     gaia_query_succeeded = False
-    gaia_unavailable = False
-    if gaia_source_id is not None:
-        # DR3/EDR3 identifiers are translated through the verified DR4
-        # crossmatch. This avoids depending on a legacy VizieR response when
-        # ESA is rate-limited and supplies the current DR4 reference epoch.
-        if gaia_release in ('dr3', 'edr3'):
-            adql_gaia = (
-                'SELECT TOP 1 g.source_id as mapped_source_id, '
-                'g.phot_bp_mean_mag, g.phot_rp_mean_mag, '
-                'g.ra, g.dec, g.pmra, g.pmdec '
-                'FROM gaiadr4.gaia_source AS g '
-                'JOIN gaiadr4.dr3_neighbourhood AS n '
-                'ON g.source_id=n.source_id '
+    gdata: List[List[Any]] = []
+    gaia_release: Optional[str] = None
+    gaia_source_id: Optional[str] = None
+    gaia_rows: List[Dict[str, Any]] = []
+    # Try exact Gaia IDs in release preference order. There is deliberately
+    # no coordinate cone search: Gaia resolution is keyed by SIMBAD identifiers.
+    for candidate_release in ('dr4', 'dr3', 'edr3', 'dr2', 'dr1'):
+        candidate_id = gaia_candidates.get(candidate_release)
+        if candidate_id is None:
+            continue
+        gaia_release = candidate_release
+        gaia_source_id = candidate_id
+        gaia_rows = []
+        if candidate_release == 'dr3':
+            join_adql = (
+                'SELECT TOP 1 g.source_id as sid, g.ra, g.dec, g.pmra, '
+                'g.pmdec as pmde, g.parallax as plx, g.ref_epoch as epoch '
+                'FROM gaiadr4.dr3_neighbourhood AS n '
+                'JOIN gaiadr4.gaia_source AS g ON g.source_id=n.source_id '
                 'WHERE n.dr3_source_id={0}'
-            ).format(gaia_source_id)
-            gaia_result = _gaia_csv(adql_gaia, url=gaia_url)
-            gaia_unavailable = gaia_result is None
-            gaia_rows = gaia_result or []
-            gdata = [[row.get('phot_bp_mean_mag'),
-                      row.get('phot_rp_mean_mag'), None, None,
-                      row.get('ra'), row.get('dec'),
-                      row.get('pmra'), row.get('pmdec')]
-                     for row in gaia_rows]
-            if gaia_rows:
-                gaia_query_succeeded = True
-                gaia_release = 'dr4'
-                gaia_source_id = str(gaia_rows[0].get(
-                    'mapped_source_id') or gaia_source_id)
-                result['gaia_source_id'] = gaia_source_id
-                result['gaia_release'] = gaia_release
-        # DR4 and DR1 use the native Archive schema.
-        elif gaia_release in ('dr4', 'dr1'):
-            if gaia_release == 'dr4':
-                columns = ('phot_bp_mean_mag, phot_rp_mean_mag, '
-                           'ra, dec, pmra, pmdec')
-            else:
-                columns = 'ra, dec, pmra, pmdec'
-            table = GAIA_RELEASE_TABLES[gaia_release]
+            ).format(candidate_id)
+            gaia_rows = _gaia_json(join_adql, url=gaia_url) or []
+        if gaia_rows:
+            joined_release = 'dr4'
+            candidate_id = str(gaia_rows[0].get('sid'))
+            joined_row = gaia_rows[0]
+            joined_pmde = joined_row.get('pmde')
+            if joined_pmde is None:
+                joined_pmde = joined_row.get('pmdec')
+            gdata = [[joined_row.get('phot_bp_mean_mag'),
+                      joined_row.get('phot_rp_mean_mag'), None, None,
+                      joined_row.get('ra'), joined_row.get('dec'),
+                      joined_row.get('pmra'), joined_pmde]]
+            joined_plx = joined_row.get('plx')
+            if joined_plx is None:
+                joined_plx = joined_row.get('parallax')
+            if joined_plx is not None:
+                result['parallax_mas'] = _nv(joined_plx)
+                result['parallax_source'] = 'Gaia DR4'
+        else:
+            joined_release = candidate_release
+        candidate_release = joined_release
+        if (joined_release in ('dr4', 'dr3', 'edr3', 'dr1')
+                and not gaia_rows):
+            columns = ('phot_bp_mean_mag, phot_rp_mean_mag, '
+                       'ra, dec, pmra, pmdec as pmde, '
+                       'parallax as plx, ref_epoch as epoch')
+            if candidate_release == 'dr1':
+                columns = ('ra, dec, pmra, pmdec as pmde, '
+                           'parallax as plx, ref_epoch as epoch')
+            table = GAIA_RELEASE_TABLES[joined_release]
             adql_gaia = (
                 'SELECT TOP 1 {0} FROM {1} WHERE source_id = {2}'
-            ).format(columns, table, gaia_source_id)
-            gaia_result = _gaia_csv(adql_gaia, url=gaia_url)
-            gaia_unavailable = gaia_result is None
-            gaia_rows = gaia_result or []
-            gdata = [[row.get('phot_bp_mean_mag'),
-                      row.get('phot_rp_mean_mag'), None, None,
-                      row.get('ra'), row.get('dec'),
-                      row.get('pmra'), row.get('pmdec')]
-                     for row in gaia_rows]
-        else:
-            # Historical VizieR mappings remain available for DR2. A failed
-            # response is reported as an unavailable Gaia-identity lookup below.
-            if gaia_release == 'dr2':
-                adql_gaia = (
-                    'SELECT TOP 1 phot_bp_mean_mag, phot_rp_mean_mag, '
-                    'phot_bp_mean_mag_error, phot_rp_mean_mag_error, '
-                    'ra, dec, pmra, pmdec '
-                    'FROM "I/345/gaia2" WHERE source_id = {0}'
-                ).format(gaia_source_id)
-            else:
-                table = GAIA_VIZIER_TABLES[gaia_release]
-                adql_gaia = (
-                    'SELECT TOP 1 BPmag, RPmag, e_BPmag, e_RPmag, '
-                    'RA_ICRS, DE_ICRS, pmRA, pmDE '
-                    'FROM {0} WHERE Source = {1}'
-                ).format(table, gaia_source_id)
+            ).format(columns, table, candidate_id)
+            gaia_rows = _gaia_json(adql_gaia, url=gaia_url) or []
+            if gaia_rows:
+                row = gaia_rows[0]
+                gdata = [[row.get('phot_bp_mean_mag'),
+                          row.get('phot_rp_mean_mag'), None, None,
+                          row.get('ra'), row.get('dec'),
+                          row.get('pmra'), row.get('pmde')]]
+                if row.get('plx') is not None:
+                    result['parallax_mas'] = _nv(row.get('plx'))
+                    result['parallax_source'] = (
+                        'Gaia ' + candidate_release.upper())
+        elif joined_release == 'dr2':
+            adql_gaia = (
+                'SELECT TOP 1 phot_bp_mean_mag, phot_rp_mean_mag, '
+                'phot_bp_mean_mag_error, phot_rp_mean_mag_error, '
+                'ra, dec, pmra, pmdec, parallax '
+                'FROM "I/345/gaia2" WHERE source_id = {0}'
+            ).format(candidate_id)
             gaia_p = _vizier_json(adql_gaia, url=vizier_url)
+            gaia_rows = []
             gdata = gaia_p.get('data', []) if gaia_p else []
-            if gdata:
-                gaia_query_succeeded = True
         if gdata:
-            gaia_query_succeeded = True
             gv = gdata[0]
-            _set_if_none(result, 'GBP_mag',
-                         _nv(gv[0]) if len(gv) > 0 else None)
-            _set_if_none(result, 'GRP_mag',
-                         _nv(gv[1]) if len(gv) > 1 else None)
-            _set_if_none(result, 'GBP_err',
-                         _nv(gv[2]) if len(gv) > 2 else None)
-            _set_if_none(result, 'GRP_err',
-                         _nv(gv[3]) if len(gv) > 3 else None)
-            # prefer Gaia astrometry as the WISE-propagation anchor
             ra_gaia = _pf(gv[4]) if len(gv) > 4 else None
             dec_gaia = _pf(gv[5]) if len(gv) > 5 else None
-            if ra_gaia is not None:
-                ra_deg = ra_gaia
-            if dec_gaia is not None:
-                dec_deg = dec_gaia
-            if gaia_release is not None:
-                gaia_ref_epoch = gaia_release_epoch(gaia_release)
-            _set_if_none(result, 'pmra_masyr',
-                         _nv(gv[6]) if len(gv) > 6 else None)
-            _set_if_none(result, 'pmdec_masyr',
-                         _nv(gv[7]) if len(gv) > 7 else None)
-    # If source-id enrichment missed, cone-search the configured release.
-    # Move the SIMBAD J2000 position to that release epoch before querying.
-    gaia_query_ra = ra_deg
-    gaia_query_dec = dec_deg
-    if (gaia_ref_epoch is None and simbad_ra_deg is not None
-            and simbad_dec_deg is not None):
-        gaia_query_ra, gaia_query_dec = _propagate_to_epoch(
-            ra_deg=simbad_ra_deg, dec_deg=simbad_dec_deg,
-            pmra=simbad_pmra, pmdec=simbad_pmdec,
-            source_epoch_jyear=2000.0,
-            target_epoch_jyear=gaia_release_epoch(default_gaia_release),
-            plx_mas=simbad_plx, rv_kms=simbad_rv)
-    # DR1 has no compatible BP/RP columns, so its astrometric source-ID path
-    # is supported while the DR3-style color fallback is intentionally skipped.
-    position_release = gaia_release or default_gaia_release
-    cond_pos = ((result.get('GBP_mag') is None
-                 or result.get('GRP_mag') is None)
-                and gaia_query_ra is not None
-                and gaia_query_dec is not None
-                and position_release != 'dr1'
-                and not gaia_unavailable)
-    if cond_pos:
-        if position_release == 'dr4':
-            adql_pos = (
-                'SELECT TOP 10 ra, dec, phot_bp_mean_mag, '
-                'phot_rp_mean_mag FROM gaiadr4.gaia_source '
-                'WHERE DISTANCE({0}, {1}, ra, dec) < 0.0005'
-            ).format(gaia_query_ra, gaia_query_dec)
-            gaia_rows = _gaia_csv(adql_pos, url=gaia_url) or []
-            position_rows = [[row.get('ra'), row.get('dec'),
-                              row.get('phot_bp_mean_mag'),
-                              row.get('phot_rp_mean_mag')]
-                             for row in gaia_rows]
-        else:
-            table = GAIA_VIZIER_TABLES[position_release]
-            adql_pos = (
-                'SELECT TOP 10 RA_ICRS, DE_ICRS, BPmag, RPmag, '
-                'e_BPmag, e_RPmag '
-                'FROM {0} WHERE 1 = CONTAINS('
-                "POINT('ICRS', RA_ICRS, DE_ICRS), "
-                "CIRCLE('ICRS', {1}, {2}, 0.0005))"
-            ).format(table, gaia_query_ra, gaia_query_dec)
-            gaia_pos_p = _vizier_json(adql_pos, url=vizier_url)
-            position_rows = gaia_pos_p.get('data', []) if gaia_pos_p else []
-        if position_rows:
-            # TAP cone results are not guaranteed to be ordered by separation;
-            # select the closest row explicitly before enriching the result.
-            best_gaia: Optional[Tuple[float, list]] = None
-            for gv in position_rows:
-                if len(gv) < 4:
-                    continue
-                rra, rdec = _pf(gv[0]), _pf(gv[1])
-                if rra is None or rdec is None:
-                    continue
-                dist = _sep_arcsec(gaia_query_ra, gaia_query_dec,
-                                   rra, rdec)
-                if best_gaia is None or dist < best_gaia[0]:
-                    best_gaia = (dist, gv)
-            if best_gaia:
+            pmra_gaia = _pf(gv[6]) if len(gv) > 6 else None
+            pmdec_gaia = _pf(gv[7]) if len(gv) > 7 else None
+            if all(value is not None for value in
+                   (ra_gaia, dec_gaia, pmra_gaia, pmdec_gaia)):
                 gaia_query_succeeded = True
-                result['gaia_release'] = position_release
-                gv = best_gaia[1]
-                ra_gaia = _pf(gv[0]) if len(gv) > 0 else None
-                dec_gaia = _pf(gv[1]) if len(gv) > 1 else None
-                if ra_gaia is not None:
-                    ra_deg = ra_gaia
-                if dec_gaia is not None:
-                    dec_deg = dec_gaia
-                gaia_ref_epoch = gaia_release_epoch(position_release)
-                _set_if_none(result, 'GBP_mag',
-                             _nv(gv[2]) if len(gv) > 2 else None)
-                _set_if_none(result, 'GRP_mag',
-                             _nv(gv[3]) if len(gv) > 3 else None)
-                _set_if_none(result, 'GBP_err',
-                             _nv(gv[4]) if len(gv) > 4 else None)
-                _set_if_none(result, 'GRP_err',
-                             _nv(gv[5]) if len(gv) > 5 else None)
-    # A Gaia identifier requires Gaia-derived astrometry. Do not silently
-    # promote the SIMBAD base row when every compatible mirror path failed.
-    if gaia_source_id is not None and not gaia_query_succeeded:
-        return None
+                gaia_ref_epoch = gaia_release_epoch(candidate_release)
+                result['ra_deg'] = ra_gaia
+                result['dec_deg'] = dec_gaia
+                result['pmra_masyr'] = _nv(gv[6])
+                result['pmdec_masyr'] = _nv(gv[7])
+                result['astrometry_source'] = (
+                    'Gaia ' + candidate_release.upper())
+                result['gaia_source_id'] = candidate_id
+                result['gaia_release'] = candidate_release
+                gaia_source_id = candidate_id
+                gaia_release = candidate_release
+                ra_deg = ra_gaia
+                dec_deg = dec_gaia
+                break
+    # If Gaia IDs existed but no exact Gaia row resolved, mark a fallback
+    # decision instead of silently using the SIMBAD base astrometry.
+    if gaia_candidates and not gaia_query_succeeded:
+        result['needs_simbad_fallback'] = True
     # DR4 stores AP values in the main table; DR3 uses a separate AP table.
     # Older releases and positional-only matches provide no compatible AP set.
     if gaia_source_id is not None and gaia_release == 'dr4':
@@ -1996,7 +1960,7 @@ def _resolve_from_name(name: str,
             'SELECT TOP 1 teff, logg FROM gaiadr4.gaia_source '
             'WHERE source_id = {0}'
         ).format(gaia_source_id)
-        astro_rows = _gaia_csv(adql_astro, url=gaia_url)
+        astro_rows = _gaia_json(adql_astro, url=gaia_url)
         if astro_rows:
             ar = astro_rows[0]
             _set_if_none(result, 'gaia_teff_gspphot',
@@ -2010,7 +1974,7 @@ def _resolve_from_name(name: str,
             'FROM gaiadr3.astrophysical_parameters '
             'WHERE source_id = {0}'
         ).format(gaia_source_id)
-        astro_rows = _gaia_csv(adql_astro, url=gaia_url)
+        astro_rows = _gaia_json(adql_astro, url=gaia_url)
         if astro_rows:
             ar = astro_rows[0]
             _set_if_none(result, 'gaia_teff_gspphot',

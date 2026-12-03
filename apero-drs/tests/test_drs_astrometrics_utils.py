@@ -102,3 +102,29 @@ def test_extract_wisea_designation_handles_prefix() -> None:
     assert design == 'J1234+5678'
     assert drs_astrometrics._extract_wisea_designation('Gaia DR3 1') is None
 
+
+def test_select_simbad_measurements(monkeypatch, spirou_params) -> None:
+    """Selected literature values and references reach the YAML entry."""
+    from apero.tools.module.database import drs_astro_wrap
+
+    def fake_query(query, url=None):
+        if 'mesFe_H' in query:
+            return {'data': [[5000, 5000, 'first'],
+                             [5100, 5100, 'second']]}
+        return {'data': [[3.5, 0.4, 'rotation']]}
+
+    choices = iter([4, 3])
+    monkeypatch.setattr(drs_astrometrics, '_simbad_json', fake_query)
+    monkeypatch.setattr(drs_astro_wrap.drs_installation, 'ask',
+                        lambda *args, **kwargs: next(choices))
+    obj = drs_astro_wrap.AstroObj('target', entry={
+        'SIMBAD_NAME': 'target', 'TEFF': {'value': 4500},
+        'VSINI': {'value': None}})
+    drs_astro_wrap._choose_simbad_measurements(spirou_params, obj)
+    assert obj.entry['TEFF']['value'] == 5100
+    assert obj.entry['TEFF']['source'] == 'second'
+    assert obj.teff == 5100
+    assert obj.entry['VSINI']['value'] == 3.5
+    assert obj.entry['VSINI']['err'] == 0.4
+    assert obj.entry['VSINI']['source'] == 'rotation'
+
