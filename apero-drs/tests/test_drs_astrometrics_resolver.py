@@ -63,6 +63,25 @@ def test_resolve_from_name_queries_all_gaia_releases(monkeypatch) -> None:
         assert "Gaia {0} %".format(release) in ident_query
 
 
+def test_resolve_rejects_simbad_only_gaia_object(monkeypatch) -> None:
+    """A Gaia-identified object must not fall back to SIMBAD astrometry."""
+    queries = []
+
+    def _fake_simbad(adql, **kwargs):  # noqa: ANN003
+        queries.append(adql)
+        if len(queries) == 1:
+            return {'data': [['TEST', 1, 2, 3, 4, 5, 6, 'M', 'V*',
+                              10, 11, 12]]}
+        if "i2.id LIKE 'Gaia DR4 %'" in adql:
+            return {'data': [['Gaia DR3 123']]}
+        return {'data': []}
+
+    monkeypatch.setattr(astro, '_simbad_json', _fake_simbad)
+    monkeypatch.setattr(astro, '_gaia_csv', lambda *args, **kwargs: None)
+    monkeypatch.setattr(astro, '_vizier_json', lambda *args, **kwargs: None)
+    assert astro._resolve_from_name('TEST') is None
+
+
 def test_resolve_from_name_falls_back_to_gaia_when_simbad_none(
     monkeypatch,
 ) -> None:

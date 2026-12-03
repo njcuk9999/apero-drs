@@ -1813,6 +1813,8 @@ def _resolve_from_name(name: str,
     # Track the epoch attached to Gaia coordinates so later WISE and positional
     # propagation use the selected release rather than a hard-coded 2016.0.
     gaia_ref_epoch: Optional[float] = None
+    gaia_query_succeeded = False
+    gaia_unavailable = False
     if gaia_source_id is not None:
         # DR3/EDR3 identifiers are translated through the verified DR4
         # crossmatch. This avoids depending on a legacy VizieR response when
@@ -1827,13 +1829,16 @@ def _resolve_from_name(name: str,
                 'ON g.source_id=n.source_id '
                 'WHERE n.dr3_source_id={0}'
             ).format(gaia_source_id)
-            gaia_rows = _gaia_csv(adql_gaia, url=gaia_url) or []
+            gaia_result = _gaia_csv(adql_gaia, url=gaia_url)
+            gaia_unavailable = gaia_result is None
+            gaia_rows = gaia_result or []
             gdata = [[row.get('phot_bp_mean_mag'),
                       row.get('phot_rp_mean_mag'), None, None,
                       row.get('ra'), row.get('dec'),
                       row.get('pmra'), row.get('pmdec')]
                      for row in gaia_rows]
             if gaia_rows:
+                gaia_query_succeeded = True
                 gaia_release = 'dr4'
                 gaia_source_id = str(gaia_rows[0].get(
                     'mapped_source_id') or gaia_source_id)
@@ -1850,15 +1855,17 @@ def _resolve_from_name(name: str,
             adql_gaia = (
                 'SELECT TOP 1 {0} FROM {1} WHERE source_id = {2}'
             ).format(columns, table, gaia_source_id)
-            gaia_rows = _gaia_csv(adql_gaia, url=gaia_url) or []
+            gaia_result = _gaia_csv(adql_gaia, url=gaia_url)
+            gaia_unavailable = gaia_result is None
+            gaia_rows = gaia_result or []
             gdata = [[row.get('phot_bp_mean_mag'),
                       row.get('phot_rp_mean_mag'), None, None,
                       row.get('ra'), row.get('dec'),
                       row.get('pmra'), row.get('pmdec')]
                      for row in gaia_rows]
         else:
-            # DR2/DR1 historical VizieR mappings are retained. A failed VizieR
-            # response leaves the SIMBAD result intact instead of rejecting it.
+            # Historical VizieR mappings remain available for DR2. A failed
+            # response is reported as an unavailable Gaia-identity lookup below.
             if gaia_release == 'dr2':
                 adql_gaia = (
                     'SELECT TOP 1 phot_bp_mean_mag, phot_rp_mean_mag, '
@@ -1875,7 +1882,10 @@ def _resolve_from_name(name: str,
                 ).format(table, gaia_source_id)
             gaia_p = _vizier_json(adql_gaia, url=vizier_url)
             gdata = gaia_p.get('data', []) if gaia_p else []
+            if gdata:
+                gaia_query_succeeded = True
         if gdata:
+            gaia_query_succeeded = True
             gv = gdata[0]
             _set_if_none(result, 'GBP_mag',
                          _nv(gv[0]) if len(gv) > 0 else None)
@@ -1917,7 +1927,8 @@ def _resolve_from_name(name: str,
                  or result.get('GRP_mag') is None)
                 and gaia_query_ra is not None
                 and gaia_query_dec is not None
-                and position_release != 'dr1')
+                and position_release != 'dr1'
+                and not gaia_unavailable)
     if cond_pos:
         if position_release == 'dr4':
             adql_pos = (
@@ -1925,7 +1936,7 @@ def _resolve_from_name(name: str,
                 'phot_rp_mean_mag FROM gaiadr4.gaia_source '
                 'WHERE DISTANCE({0}, {1}, ra, dec) < 0.0005'
             ).format(gaia_query_ra, gaia_query_dec)
-            gaia_rows = _gaia_csv(adql_pos, url=gaia_url)
+            gaia_rows = _gaia_csv(adql_pos, url=gaia_url) or []
             position_rows = [[row.get('ra'), row.get('dec'),
                               row.get('phot_bp_mean_mag'),
                               row.get('phot_rp_mean_mag')]
@@ -1956,6 +1967,7 @@ def _resolve_from_name(name: str,
                 if best_gaia is None or dist < best_gaia[0]:
                     best_gaia = (dist, gv)
             if best_gaia:
+                gaia_query_succeeded = True
                 result['gaia_release'] = position_release
                 gv = best_gaia[1]
                 ra_gaia = _pf(gv[0]) if len(gv) > 0 else None
@@ -1973,6 +1985,10 @@ def _resolve_from_name(name: str,
                              _nv(gv[4]) if len(gv) > 4 else None)
                 _set_if_none(result, 'GRP_err',
                              _nv(gv[5]) if len(gv) > 5 else None)
+    # A Gaia identifier requires Gaia-derived astrometry. Do not silently
+    # promote the SIMBAD base row when every compatible mirror path failed.
+    if gaia_source_id is not None and not gaia_query_succeeded:
+        return None
     # DR4 stores AP values in the main table; DR3 uses a separate AP table.
     # Older releases and positional-only matches provide no compatible AP set.
     if gaia_source_id is not None and gaia_release == 'dr4':
