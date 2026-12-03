@@ -146,8 +146,11 @@ def __main__(recipe, params):
                 # append to add list
                 add_objs.append(astro_obj)
         # --------------------------------------------------------------------
-        # if we cannot find in simbad try to look elsewhere
-        if len(astro_objs) == 0 and 'proper motion catalog' not in reason:
+        # A SIMBAD match followed by a PM-service outage is not a SIMBAD miss.
+        # Retrying direct lookup repeats the timed-out Gaia request and wrongly
+        # reports the SIMBAD object as an unknown proper-motion identifier.
+        if (len(astro_objs) == 0
+                and 'proper motion catalog' not in reason.lower()):
             # try to look up object elsewhere
             astro_obj, reason1 = drs_astrometrics.lookup(params, objname)
             reason += reason1

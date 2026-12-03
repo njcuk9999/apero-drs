@@ -288,8 +288,8 @@ class AstroObj:
         self.original_name = self.name
         # get the aliases from table row
         self.aliases = clean_aliases(table_row['ids'])
-        # get the ra and source from table row
-        self.ra = float(table_row['dec'])
+        # get the RA and its provenance from the SIMBAD row
+        self.ra = float(table_row['ra'])
         self.ra_source = str(table_row['coo_bibcode'])
         # get the dec and source from table row
         self.dec = float(table_row['dec'])
@@ -563,13 +563,15 @@ class AstroObj:
                 with warnings.catch_warnings(record=True) as _:
                     if cat.startswith('Gaia '):
                         release = cat.strip().replace('Gaia ', '')
-                        rows = gaia.query_source_id(release, pm_ids[c_it])
+                        rows = gaia.query_source_id(
+                            release, pm_ids[c_it], ra=self.ra, dec=self.dec)
                     else:
                         rows = gaia.query_tap_csv(url, query)
             except Exception as e:
                 wargs = [url, query, type(e), e, func_name]
                 WLOG(params, 'warning', textentry('10-016-00008', args=wargs))
-                reason = str(textentry('10-016-00008', args=wargs))
+                reason = ('Proper motion catalog unavailable. {0}').format(
+                    textentry('10-016-00008', args=wargs))
                 # Any Gaia service failure is release-independent: the configured
                 # helper has already tried all compatible mirrors. Older SIMBAD
                 # Gaia aliases are not another service and must not be hammered.
