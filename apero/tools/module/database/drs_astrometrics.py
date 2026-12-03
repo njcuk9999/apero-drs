@@ -561,6 +561,15 @@ class AstroObj:
             query = pm_tap_dict[cat]['QUERY'].format(pm_ids[c_it])
             # ---------------------------------------------------------------------
             # try running proper motion query
+            if cat.startswith('Gaia '):
+                release = cat.strip().replace('Gaia ', '')
+                WLOG(params, 'info',
+                     '\t- Querying Gaia {0} at {1} for source ID {2}'.format(
+                         release.upper(), url, pm_ids[c_it]))
+            else:
+                WLOG(params, 'info',
+                     '\t- Querying {0} at {1} for {2}'.format(
+                         cat, url, pm_ids[c_it]))
             try:
                 with warnings.catch_warnings(record=True) as _:
                     if cat.startswith('Gaia '):
@@ -576,7 +585,17 @@ class AstroObj:
                 continue
             if not rows:
                 reason = 'No row from {0}'.format(cat)
+                if cat.startswith('Gaia '):
+                    msg = ('\t- No row found in Gaia {0}; checking the '
+                           'next release').format(release.upper())
+                else:
+                    msg = ('\t- No row found in {0}; checking the '
+                           'next catalog').format(cat)
+                WLOG(params, 'warning', msg)
                 continue
+            WLOG(params, '',
+                 '\t- Found {0} object(s) in {1}'.format(
+                     len(rows), cat))
             qrow = rows[0]
             # ---------------------------------------------------------------------
             # deal with no pmde/pmra/plx
