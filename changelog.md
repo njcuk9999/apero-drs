@@ -4,6 +4,15 @@ Changelog
 
 (unreleased)
 ------------
+- [APERO.DEV] updates to the changelog. [Neil Cook]
+- [APERO.DRS+ARI] feat: implement advanced table filtering and data
+  export functionality. [Neil Cook]
+
+  - Added CSS styles for the advanced table filter UI in advanced_table_filter.css.
+  - Implemented JavaScript logic for shared editable multi-column advanced filtering in advanced_table_filter.js.
+  - Introduced CSV data export capabilities for Bokeh and Plotly figures in plot_data_download.js.
+  - Created focused tests for target table columns and plot-data downloads in test_table_plot_exports.py.
+  - Updated changelog with new features, including hidden target-info properties and large data sharing functionality.
 - [APERO.RI] feat: expose target-info properties as hidden table
   columns. [Neil Cook]
 

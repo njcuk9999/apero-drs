@@ -48,6 +48,23 @@ def test_gaia_csv_parses_simple_payload(monkeypatch) -> None:
     assert rows[0]['col2'] == '2'
 
 
+def test_gaia_csv_falls_back_to_next_tap_server(monkeypatch) -> None:
+    """A failed ESA request should retry the verified ARI DR4 mirror."""
+    calls = []
+
+    def _fake_tap_get(endpoint, *args, **kwargs):  # noqa: ANN002, ANN003
+        calls.append(endpoint)
+        if 'esa.int' in endpoint:
+            return None
+        return b'source_id\n123\n'
+
+    monkeypatch.setattr(astro, '_tap_get', _fake_tap_get)
+    rows = astro._gaia_csv('SELECT 1', url=astro.GAIA_TAPS)
+    assert rows == [dict(source_id='123')]
+    assert 'esa.int' in calls[0]
+    assert 'ari.uni-heidelberg.de' in calls[1]
+
+
 def test_simbad_json_returns_none_on_invalid_json(monkeypatch) -> None:
     """`_simbad_json` should return None when response is not valid JSON."""
 

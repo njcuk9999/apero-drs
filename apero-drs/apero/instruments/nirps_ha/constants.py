@@ -76,6 +76,11 @@ CDict.set('SIMBAD_TAPURLS', source=__NAME__, group=cgroup,
                  'https://simbad.cfa.harvard.edu/simbad/sim-tap',
                  'https://simbad.idia.ac.za/simbad/sim-tap'])
 
+# Define the ordered Gaia TAP endpoints for astrometric resolution
+CDict.set('GAIA_TAPURLS', source=__NAME__, group=cgroup,
+          value=['https://gea.esac.esa.int/tap-server/tap',
+                 'https://gaia.ari.uni-heidelberg.de/tap'])
+
 # Define the default Gaia catalogue release for astrometric resolution
 CDict.set('GAIA_RELEASE', value='DR4', source=__NAME__, group=cgroup)
 

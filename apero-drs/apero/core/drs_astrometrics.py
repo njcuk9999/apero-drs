@@ -417,6 +417,10 @@ def _safe_filename(apero_name: str) -> str:
 SIMBAD_TAPS = list(drs_simbad.SIMBAD_TAP_URLS)
 # Gaia and VizieR helpers perform synchronous TAP requests by default.
 GAIA_TAP = 'https://gea.esac.esa.int/tap-server/tap/sync'
+GAIA_TAPS = [
+    GAIA_TAP,
+    'https://gaia.ari.uni-heidelberg.de/tap/sync',
+]
 VIZIER_TAP = 'https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync'
 # New release-independent queries use DR4 unless the profile overrides it.
 GAIA_DEFAULT_RELEASE = 'dr4'
@@ -570,17 +574,19 @@ def _tap_get(endpoint: str, adql: str, fmt: str = 'json',
     :return: raw bytes from the TAP service, or ``None`` on failure
     """
     # lazy import of urllib pieces (stdlib, but keep grouped here)
-    from urllib.parse import quote_plus
+    from urllib.parse import urlencode
     from urllib.request import urlopen, Request
     from urllib.error import URLError, HTTPError
-    # assemble the GET parameter string
-    params_str = (
-        '{0}=doQuery&{1}=adql&{2}={3}&{4}={5}'
-    ).format(request_key, lang_key, format_key, fmt,
-             query_key, quote_plus(adql))
-    url = '{0}?{1}'.format(endpoint, params_str)
-    # build and dispatch the HTTP request
-    req = Request(url, headers={'User-Agent': _TAP_USER_AGENT})
+    # POST is accepted by both ESA and the ARI mirror and avoids putting ADQL
+    # source identifiers in a URL while remaining a synchronous TAP request.
+    params = dict()
+    params[request_key] = 'doQuery'
+    params[lang_key] = 'ADQL'
+    params[format_key] = fmt
+    params[query_key] = adql
+    body = urlencode(params).encode('utf-8')
+    req = Request(endpoint, data=body, method='POST',
+                  headers={'User-Agent': _TAP_USER_AGENT})
     try:
         with urlopen(req, timeout=timeout) as resp:
             return resp.read()
@@ -661,32 +667,41 @@ def _vizier_json(adql: str, timeout: int = 30,
 
 
 def _gaia_csv(adql: str, timeout: int = 30,
-              url: Optional[str] = None
+              url: Optional[Union[str, List[str]]] = None
               ) -> Optional[List[Dict[str, str]]]:
     """
     Run an ADQL query against the Gaia TAP (CSV) and return list of dicts.
 
     :param adql: str, the ADQL query
     :param timeout: int, request timeout in seconds
-    :param url: optional TAP base or sync URL; defaults to
-                :data:`GAIA_TAP`.
-    :return: list of dict rows, or ``None`` on failure
+    :param url: optional TAP URL or ordered URL list.
+    :return: list of dict rows, or ``None`` if every endpoint fails.
     """
     import csv
     import io
-    # resolve endpoint
-    endpoint = _to_sync_url(url, GAIA_TAP)
-    # fetch raw bytes
-    raw = _tap_get(endpoint, adql, fmt='csv', timeout=timeout)
-    if raw is None:
-        return None
-    # decode and parse as CSV
-    try:
-        text = raw.decode('utf-8', errors='replace')
-        reader = csv.DictReader(io.StringIO(text))
-        return list(reader)
-    except Exception:
-        return None
+    # Put a profile-provided endpoint first, then retain official fallbacks.
+    requested = [url] if isinstance(url, str) else list(url or [])
+    candidates = requested + GAIA_TAPS
+    endpoints: List[str] = []
+    for candidate in candidates:
+        endpoint = _to_sync_url(candidate, GAIA_TAP)
+        if endpoint not in endpoints:
+            endpoints.append(endpoint)
+    # A 429, timeout, or network failure on ESA must not consume the same
+    # anonymous-job path again; try the exact-mirror DR4 TAP endpoint next.
+    for endpoint in endpoints:
+        raw = _tap_get(endpoint, adql, fmt='csv', timeout=timeout)
+        if raw is None:
+            continue
+        try:
+            text = raw.decode('utf-8', errors='replace')
+            if '<html' in text[:200].lower():
+                continue
+            reader = csv.DictReader(io.StringIO(text))
+            return list(reader)
+        except Exception:
+            continue
+    return None
 
 
 # -----------------------------------------------------------------------------
@@ -1799,9 +1814,33 @@ def _resolve_from_name(name: str,
     # propagation use the selected release rather than a hard-coded 2016.0.
     gaia_ref_epoch: Optional[float] = None
     if gaia_source_id is not None:
-        # DR4 and DR1 use the native Archive schema. Intermediate releases use
-        # VizieR mirrors whose column labels differ from Gaia TAP responses.
-        if gaia_release in ('dr4', 'dr1'):
+        # DR3/EDR3 identifiers are translated through the verified DR4
+        # crossmatch. This avoids depending on a legacy VizieR response when
+        # ESA is rate-limited and supplies the current DR4 reference epoch.
+        if gaia_release in ('dr3', 'edr3'):
+            adql_gaia = (
+                'SELECT TOP 1 g.source_id as mapped_source_id, '
+                'g.phot_bp_mean_mag, g.phot_rp_mean_mag, '
+                'g.ra, g.dec, g.pmra, g.pmdec '
+                'FROM gaiadr4.gaia_source AS g '
+                'JOIN gaiadr4.dr3_neighbourhood AS n '
+                'ON g.source_id=n.source_id '
+                'WHERE n.dr3_source_id={0}'
+            ).format(gaia_source_id)
+            gaia_rows = _gaia_csv(adql_gaia, url=gaia_url) or []
+            gdata = [[row.get('phot_bp_mean_mag'),
+                      row.get('phot_rp_mean_mag'), None, None,
+                      row.get('ra'), row.get('dec'),
+                      row.get('pmra'), row.get('pmdec')]
+                     for row in gaia_rows]
+            if gaia_rows:
+                gaia_release = 'dr4'
+                gaia_source_id = str(gaia_rows[0].get(
+                    'mapped_source_id') or gaia_source_id)
+                result['gaia_source_id'] = gaia_source_id
+                result['gaia_release'] = gaia_release
+        # DR4 and DR1 use the native Archive schema.
+        elif gaia_release in ('dr4', 'dr1'):
             if gaia_release == 'dr4':
                 columns = ('phot_bp_mean_mag, phot_rp_mean_mag, '
                            'ra, dec, pmra, pmdec')
@@ -1811,30 +1850,29 @@ def _resolve_from_name(name: str,
             adql_gaia = (
                 'SELECT TOP 1 {0} FROM {1} WHERE source_id = {2}'
             ).format(columns, table, gaia_source_id)
-        elif gaia_release == 'dr2':
-            adql_gaia = (
-                'SELECT TOP 1 phot_bp_mean_mag, phot_rp_mean_mag, '
-                'phot_bp_mean_mag_error, phot_rp_mean_mag_error, '
-                'ra, dec, pmra, pmdec '
-                'FROM "I/345/gaia2" WHERE source_id = {0}'
-            ).format(gaia_source_id)
-        else:
-            table = GAIA_VIZIER_TABLES[gaia_release or 'dr3']
-            adql_gaia = (
-                'SELECT TOP 1 BPmag, RPmag, e_BPmag, e_RPmag, '
-                'RA_ICRS, DE_ICRS, pmRA, pmDE '
-                'FROM {0} WHERE Source = {1}'
-            ).format(table, gaia_source_id)
-        # Normalize Gaia CSV dictionaries into the positional row layout used
-        # below for VizieR responses, keeping one merge path for all releases.
-        if gaia_release in ('dr4', 'dr1'):
-            gaia_rows = _gaia_csv(adql_gaia, url=gaia_url)
+            gaia_rows = _gaia_csv(adql_gaia, url=gaia_url) or []
             gdata = [[row.get('phot_bp_mean_mag'),
                       row.get('phot_rp_mean_mag'), None, None,
                       row.get('ra'), row.get('dec'),
                       row.get('pmra'), row.get('pmdec')]
                      for row in gaia_rows]
         else:
+            # DR2/DR1 historical VizieR mappings are retained. A failed VizieR
+            # response leaves the SIMBAD result intact instead of rejecting it.
+            if gaia_release == 'dr2':
+                adql_gaia = (
+                    'SELECT TOP 1 phot_bp_mean_mag, phot_rp_mean_mag, '
+                    'phot_bp_mean_mag_error, phot_rp_mean_mag_error, '
+                    'ra, dec, pmra, pmdec '
+                    'FROM "I/345/gaia2" WHERE source_id = {0}'
+                ).format(gaia_source_id)
+            else:
+                table = GAIA_VIZIER_TABLES[gaia_release]
+                adql_gaia = (
+                    'SELECT TOP 1 BPmag, RPmag, e_BPmag, e_RPmag, '
+                    'RA_ICRS, DE_ICRS, pmRA, pmDE '
+                    'FROM {0} WHERE Source = {1}'
+                ).format(table, gaia_source_id)
             gaia_p = _vizier_json(adql_gaia, url=vizier_url)
             gdata = gaia_p.get('data', []) if gaia_p else []
         if gdata:
@@ -2228,7 +2266,8 @@ class AstrometricDatabase:
                                                 SIMBAD_TAPS)
         # Store release policy once so a database instance is internally
         # consistent even if the ParamDict is later changed by another caller.
-        self.gaia_url = self._read_param('ASTROM.GAIA_URL', GAIA_TAP)
+        self.gaia_url = self._read_list_param('ASTROM.GAIA_TAPURLS',
+                                              GAIA_TAPS)
         self.gaia_release = self._read_param('ASTROM.GAIA_RELEASE',
                                              GAIA_DEFAULT_RELEASE)
         self.gaia_release = normalize_gaia_release(self.gaia_release)

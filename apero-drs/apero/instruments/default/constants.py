@@ -121,7 +121,14 @@ CDict.add('SIMBAD_TAPURLS', value=None, dtype=list, dtypei=str,
                       'failed queries fall back to the next server. Used by core.drs_astrometrics and the '
                       'astroquery SIMBAD calls in apero_astrometrics')
 
-# Define the Gaia TAP URL for astrometric resolution
+# Define the ordered Gaia TAP URLs for astrometric resolution
+CDict.add('GAIA_TAPURLS', value=None, dtype=list, dtypei=str,
+          source=__NAME__, group=cgroup,
+          description='Define the Gaia TAP endpoint URLs in preference order; '
+                      'failed, rate-limited, or unavailable endpoints fall '
+                      'through to the next mirror')
+
+# Define the primary Gaia TAP URL for astrometric resolution
 CDict.add('GAIA_URL',
           value='https://gea.esac.esa.int/tap-server/tap/sync',
           dtype=str, source=__NAME__, group=cgroup,
