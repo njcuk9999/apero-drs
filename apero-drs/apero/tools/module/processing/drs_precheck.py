@@ -645,7 +645,7 @@ def get_raw_seq_files(params: ParamDict, recipe: DrsRecipe,
         return dict(), dict(), dict()
     # generate sequence
     seq.process_adds(params, tstars=list(tstars), ostars=list(ostars),
-                     curr_tstars=curr_tstars, logmsg=log)
+                     current_tstars=curr_tstars, logmsg=log)
     # storage of calib files
     seq_files = dict()
     seq_instances = dict()

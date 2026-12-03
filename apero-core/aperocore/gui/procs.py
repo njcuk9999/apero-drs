@@ -48,7 +48,7 @@ PROC_DIR_NAME = 'gui_processes'
 #    files inside it are owned by the gui and may be deleted on removal
 JOB_DIR_NAME = 'gui_jobs'
 # valid process ids (also used to refuse paths from the browser)
-PROC_ID_RE = re.compile(r'^[a-z]+-\d{8}-\d{6}-[0-9a-f]{6}$')
+PROC_ID_RE = re.compile(r'^[a-z0-9_]+-\d{8}-\d{6}-[0-9a-f]{6}$')
 # job ids printed by sbatch ("Submitted batch job 123", "--parsable" or the
 #   chain submit scripts "Submitted <group>: 123")
 SBATCH_ID_RE = re.compile(r'(?:Submitted batch job |: |^)(\d+)(?:;\S*)?\s*$')

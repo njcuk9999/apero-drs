@@ -72,26 +72,28 @@ class FigureSession:
     the websocket to mpl.js
     """
 
-    def __init__(self, real: str) -> None:
+    def __init__(self, figure: Any, path: str = '',
+                 warning: Optional[str] = None) -> None:
         """
-        Load the figure into matplotlib's browser backend
+        Attach a figure to matplotlib's browser backend
 
-        :param real: str, the checked figure path
-
-        :raises FigureViewError: if the figure cannot be loaded
+        :param figure: matplotlib Figure, a private figure (unpickled, or
+                       made for this session e.g. a FITS plot)
+        :param path: str, the figure file ('' for a figure made in memory)
+        :param warning: str or None, warnings raised while loading it
 
         :return: None
         """
         self.id = uuid.uuid4().hex
-        self.path = real
+        self.path = path
         self.last = time.time()
         self.closed = False
+        self.warning = warning
         # messages for the browser (json strings / png data uris)
         self.queue: List[str] = []
         self.cond = threading.Condition()
         # matplotlib figures are not thread safe: one event at a time
         self.lock = threading.RLock()
-        figure, self.warning = _load_figure(real)
         manager_class = _manager_class()
         from matplotlib.backends import backend_webagg_core as wcore
         canvas = wcore.FigureCanvasWebAggCore(figure)
@@ -295,6 +297,21 @@ def _expire() -> None:
         _SESSIONS.pop(oldest).close()
 
 
+def _add_session(session: FigureSession) -> Dict[str, Any]:
+    """
+    Register a new session (closing idle / the oldest sessions first)
+
+    :param session: FigureSession, the new session
+
+    :return: dict(id = the session id, title, warning)
+    """
+    with _LOCK:
+        _expire()
+        _SESSIONS[session.id] = session
+    return dict(id=session.id, title=session.title,
+                warning=session.warning)
+
+
 def open_figure(path: str, roots: List[str]) -> Dict[str, Any]:
     """
     Open a pickled figure for interactive viewing
@@ -307,13 +324,24 @@ def open_figure(path: str, roots: List[str]) -> Dict[str, Any]:
     :return: dict(id = the session id, title, warning)
     """
     real = check_figure(path, roots)
-    with _LOCK:
-        _expire()
-    session = FigureSession(real)
-    with _LOCK:
-        _SESSIONS[session.id] = session
-    return dict(id=session.id, title=session.title,
-                warning=session.warning)
+    figure, warning = _load_figure(real)
+    return _add_session(FigureSession(figure, real, warning))
+
+
+def open_figure_object(figure: Any) -> Dict[str, Any]:
+    """
+    Open a figure made by the gui itself (e.g. a FITS plot) for
+    interactive viewing - nothing is unpickled, so no roots are needed
+
+    :param figure: matplotlib Figure, a figure not used anywhere else
+
+    :raises FigureViewError: if it is not a matplotlib figure
+
+    :return: dict(id = the session id, title, warning)
+    """
+    if not hasattr(figure, 'get_axes'):
+        raise FigureViewError('not a matplotlib figure')
+    return _add_session(FigureSession(figure))
 
 
 def get_session(sid: str) -> FigureSession:

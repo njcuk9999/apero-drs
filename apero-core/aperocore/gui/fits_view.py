@@ -7,6 +7,8 @@ FITS viewing helpers for browser guis
     - image_png: a png preview of an image HDU (2D, or one plane of a
       cube) with zscale / percentile / minmax scaling
     - table_rows: a page of rows of a table HDU
+    - plot_figure: an interactive-ready matplotlib figure of a table
+      (column vs column) or an image (a cut along x or y)
 
 astropy and matplotlib are imported lazily (only when a FITS file is
 viewed) so importing the gui stays fast.
@@ -17,7 +19,8 @@ Created on 2026-11-26
 """
 import io
 import math
-from typing import Any, Dict, List
+import os
+from typing import Any, Dict, List, Optional
 
 # =============================================================================
 # Define variables
@@ -31,6 +34,14 @@ TABLE_MAX_ROWS = 1000
 CMAPS = ['gray', 'viridis', 'magma', 'inferno', 'plasma', 'cividis']
 # allowed scalings
 SCALES = ['zscale', 'p99', 'p95', 'minmax', 'log']
+# the pseudo column meaning "the row number" (table plots)
+ROW_COLUMN = '#row'
+# allowed plot modes
+PLOT_MODES = ['table', 'image']
+# allowed image cut axes
+CUT_AXES = ['x', 'y']
+# allowed line styles: name -> (matplotlib format, marker size)
+PLOT_STYLES = {'points': ('.', 3), 'line': ('-', 0), 'both': ('.-', 3)}
 
 
 # =============================================================================
@@ -279,6 +290,191 @@ def table_rows(path: str, hdu: int = 1, start: int = 0,
     except Exception as error:
         raise FitsViewError('{0}: {1}'.format(type(error).__name__, error))
     return dict(columns=columns, rows=rows, start=start, total=total)
+
+
+def _table_column(table: Any, name: str) -> Any:
+    """
+    Get the values of one table column (or the row numbers) as floats
+
+    :param table: astropy BinTableHDU / TableHDU, the table
+    :param name: str, the column name (case-insensitive) or ROW_COLUMN
+
+    :raises FitsViewError: if the column is unknown or not numeric
+
+    :return: tuple(numpy array of floats, str = the axis label)
+    """
+    import numpy as np
+    # the row number (0-based, like the table index)
+    if name == ROW_COLUMN:
+        return np.arange(len(table.data), dtype=float), 'row'
+    # exact name first, then case-insensitive
+    names = list(table.columns.names)
+    if name not in names:
+        lower = [cname.lower() for cname in names]
+        if str(name).lower() not in lower:
+            raise FitsViewError('no column {0}'.format(name))
+        name = names[lower.index(str(name).lower())]
+    try:
+        values = np.array(table.data[name], dtype=float)
+    except (TypeError, ValueError):
+        raise FitsViewError('column {0} is not numeric'.format(name))
+    # label with the unit when the column has one
+    unit = table.columns[name].unit
+    label = '{0} [{1}]'.format(name, unit) if unit else name
+    return values, label
+
+
+def _table_xy(table: Any, xname: str, yname: str) -> Any:
+    """
+    Get matching x / y values of two table columns (array cells and
+    scalar columns are broadcast together, then flattened)
+
+    :param table: astropy BinTableHDU / TableHDU, the table
+    :param xname: str, the x column (or ROW_COLUMN)
+    :param yname: str, the y column (or ROW_COLUMN)
+
+    :raises FitsViewError: if the columns cannot be paired
+
+    :return: tuple(x, y, xlabel, ylabel) - x / y 1D numpy arrays
+    """
+    import numpy as np
+    xvalues, xlabel = _table_column(table, xname)
+    yvalues, ylabel = _table_column(table, yname)
+    # a scalar column against an array column: repeat the scalar per cell
+    while xvalues.ndim < yvalues.ndim:
+        xvalues = xvalues[..., np.newaxis]
+    while yvalues.ndim < xvalues.ndim:
+        yvalues = yvalues[..., np.newaxis]
+    try:
+        xvalues, yvalues = np.broadcast_arrays(xvalues, yvalues)
+    except ValueError:
+        raise FitsViewError('columns {0} and {1} do not have matching '
+                            'shapes'.format(xname, yname))
+    return xvalues.ravel(), yvalues.ravel(), xlabel, ylabel
+
+
+def _image_cut(data: Any, axis: str, index: int,
+               plane: int) -> Any:
+    """
+    Get a cut through an image (all y at one x, or all x at one y)
+
+    :param data: numpy array, the image data (1D, 2D, or a cube)
+    :param axis: str, 'x' (a column: all y at x=index) or 'y' (a row:
+                 all x at y=index)
+    :param index: int, the 0-based pixel position of the cut
+    :param plane: int, the plane of a cube (leading axes flattened)
+
+    :raises FitsViewError: if the cut is outside the image
+
+    :return: tuple(x, y, xlabel, ylabel, title) - the cut to plot
+    """
+    import numpy as np
+    # 1D data (e.g. a spectrum): plot it as it is
+    if data.ndim == 1:
+        values = np.array(data, dtype=float)
+        pixels = np.arange(values.size, dtype=float)
+        return pixels, values, 'pixel', 'value', ''
+    title = ''
+    # cubes: flatten leading axes into planes (as image_png)
+    if data.ndim > 2:
+        cube = data.reshape((-1,) + data.shape[-2:])
+        plane = min(max(0, plane), cube.shape[0] - 1)
+        image = cube[plane]
+        title = 'plane {0}/{1}  '.format(plane + 1, cube.shape[0])
+    else:
+        image = data
+    # numpy order is [y, x]
+    ny, nx = image.shape
+    size = nx if axis == 'x' else ny
+    if not 0 <= index < size:
+        raise FitsViewError('{0}={1} is outside the image (0-{2})'.format(
+            axis, index, size - 1))
+    if axis == 'x':
+        # a column: every y at this x
+        values = np.array(image[:, index], dtype=float)
+        xlabel = 'y [pixel]'
+    else:
+        # a row: every x at this y
+        values = np.array(image[index, :], dtype=float)
+        xlabel = 'x [pixel]'
+    pixels = np.arange(values.size, dtype=float)
+    title += '{0} = {1}'.format(axis, index)
+    return pixels, values, xlabel, 'value', title
+
+
+def plot_figure(path: str, hdu: int, mode: str,
+                xname: Optional[str] = None, yname: Optional[str] = None,
+                axis: str = 'x', index: int = 0, plane: int = 0,
+                style: str = 'points') -> Any:
+    """
+    Make a figure of a table (column vs column) or of an image (a cut
+    along x or y) for matplotlib's interactive browser backend
+
+    pyplot is not used: the figure is a plain matplotlib Figure (no
+    window, no global figure list).
+
+    :param path: str, the FITS file
+    :param hdu: int, the HDU index
+    :param mode: str, 'table' or 'image' (see PLOT_MODES)
+    :param xname: str or None, table mode: the x column (or ROW_COLUMN)
+    :param yname: str or None, table mode: the y column (or ROW_COLUMN)
+    :param axis: str, image mode: 'x' (all y at x=index) or 'y' (all x
+                 at y=index)
+    :param index: int, image mode: the 0-based pixel of the cut
+    :param plane: int, image mode: the plane of a cube
+    :param style: str, 'points', 'line' or 'both' (see PLOT_STYLES)
+
+    :raises FitsViewError: if the plot cannot be made
+
+    :return: matplotlib Figure, the figure
+    """
+    # deferred imports (only needed when a plot is made)
+    from astropy.io import fits
+    from matplotlib.figure import Figure
+    if mode not in PLOT_MODES:
+        raise FitsViewError('unknown plot mode {0}'.format(mode))
+    if axis not in CUT_AXES:
+        raise FitsViewError('unknown cut axis {0}'.format(axis))
+    fmt, msize = PLOT_STYLES.get(style, PLOT_STYLES['points'])
+    try:
+        with fits.open(path, memmap=True) as hdulist:
+            if not 0 <= hdu < len(hdulist):
+                raise FitsViewError('no HDU {0}'.format(hdu))
+            ext = hdulist[hdu]
+            is_table = isinstance(ext, (fits.BinTableHDU, fits.TableHDU))
+            if mode == 'table':
+                if not is_table:
+                    raise FitsViewError('HDU {0} is not a table'.format(hdu))
+                if not xname or not yname:
+                    raise FitsViewError('choose an x and a y column')
+                outs = _table_xy(ext, str(xname), str(yname))
+                xvalues, yvalues, xlabel, ylabel = outs
+                title = '{0} vs {1}'.format(ylabel, xlabel)
+            else:
+                data = None if is_table else ext.data
+                if data is None or getattr(data, 'ndim', 0) < 1:
+                    raise FitsViewError('HDU {0} is not an image'.format(
+                        hdu))
+                outs = _image_cut(data, axis, int(index), int(plane))
+                xvalues, yvalues, xlabel, ylabel, title = outs
+            name = ext.name
+    except FitsViewError:
+        raise
+    except Exception as error:
+        raise FitsViewError('{0}: {1}'.format(type(error).__name__, error))
+    # draw the plot (sized by the browser later)
+    figure = Figure(figsize=(9, 5), dpi=100)
+    frame = figure.add_subplot(111)
+    frame.plot(xvalues, yvalues, fmt, ms=msize, lw=1)
+    frame.set_xlabel(xlabel)
+    frame.set_ylabel(ylabel)
+    frame.grid(alpha=0.3)
+    # file / extension as the figure title, the plot as the axes title
+    figure.suptitle('{0}  HDU {1} ({2})'.format(os.path.basename(path), hdu,
+                                                name), fontsize=10)
+    frame.set_title(title, fontsize=10)
+    figure.tight_layout()
+    return figure
 
 
 # =============================================================================

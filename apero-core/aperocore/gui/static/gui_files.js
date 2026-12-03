@@ -180,14 +180,20 @@ GUI.viewFits = function (path) {
             '<button data-fv="header" class="active">Header</button>' +
             '<button data-fv="image">Image</button>' +
             '<button data-fv="table">Table</button>' +
+            '<button data-fv="plot">Plot</button>' +
             '<span style="flex:1"></span><input type="search" id="fv-filter" ' +
             'placeholder="Filter header keys / values"></div>' +
             '<div id="fv-content"></div></div></div>';
         GUI.dialog({id: 'fits-viewer', title: path, wide: true, body: body,
                     tools: '<a class="small" href="' + GUI.rawUrl(path,
-                           '&download=1') + '">Download</a>'});
+                           '&download=1') + '">Download</a>',
+                    // stop the interactive plot with the viewer
+                    onclose: function () { GUI.mpl.close('fits'); }});
         var state = {hdu: 0, view: 'header', plane: 0, scale: 'zscale',
-                     cmap: 'gray', tstart: 0};
+                     cmap: 'gray', tstart: 0,
+                     // Plot tab choices (see GUI.fvPlot)
+                     plot: {x: null, y: null, axis: 'x', index: null,
+                            style: {table: 'points', image: 'line'}}};
         // start on the first HDU with data
         for (var it = 0; it < info.hdus.length; it++) {
             if (info.hdus[it].image || info.hdus[it].table) {
@@ -205,8 +211,11 @@ GUI.viewFits = function (path) {
                 var view = btn.getAttribute('data-fv');
                 btn.classList.toggle('active', view === state.view);
                 btn.disabled = (view === 'image' && !hdu.image) ||
-                    (view === 'table' && !hdu.table);
+                    (view === 'table' && !hdu.table) ||
+                    (view === 'plot' && !GUI.fvPlotKind(hdu));
             });
+            // the content is replaced: stop a plot shown in it
+            GUI.mpl.close('fits');
             var content = document.getElementById('fv-content');
             document.getElementById('fv-filter').style.display =
                 state.view === 'header' ? '' : 'none';
@@ -267,6 +276,8 @@ GUI.viewFits = function (path) {
                 if (plane) { plane.onchange = function () {
                     state.plane = Math.max(0, Number(this.value) - 1);
                     render(); }; }
+            } else if (state.view === 'plot') {
+                GUI.fvPlot(content, path, hdu, state);
             } else {
                 content.innerHTML = '<p class="muted">loading...</p>';
                 GUI.get('api/fits/table', {path: path, hdu: state.hdu,
@@ -311,10 +322,16 @@ GUI.viewFits = function (path) {
                 state.hdu = Number(el.getAttribute('data-hdu'));
                 state.plane = 0;
                 state.tstart = 0;
+                // new extension: default plot columns / cut position
+                state.plot.x = null;
+                state.plot.y = null;
+                state.plot.index = null;
                 var hdu = info.hdus[state.hdu];
                 if (state.view === 'image' && !hdu.image) {
                     state.view = 'header'; }
                 if (state.view === 'table' && !hdu.table) {
+                    state.view = 'header'; }
+                if (state.view === 'plot' && !GUI.fvPlotKind(hdu)) {
                     state.view = 'header'; }
                 render();
             };
@@ -328,6 +345,152 @@ GUI.viewFits = function (path) {
         document.getElementById('fv-filter').oninput = render;
         render();
     }).catch(GUI.fail);
+};
+
+/* ---- FITS viewer: Plot tab --------------------------------------------- */
+// the pseudo column meaning "row number" (fits_view.ROW_COLUMN)
+GUI.FV_ROW = '#row';
+
+GUI.fvPlotKind = function (hdu) {
+    // 'table' (column vs column), 'image' (a cut; 1D data as it is) or
+    //   null (nothing to plot, e.g. a header only primary HDU)
+    if (hdu.table) { return hdu.columns.length ? 'table' : null; }
+    if (hdu.shape && hdu.shape.length >= 1) { return 'image'; }
+    return null;
+};
+
+GUI.fvPlot = function (content, path, hdu, state) {
+    // the Plot tab: choose what to plot, then show it with matplotlib's
+    //   toolbar (zoom / pan / home, the value under the cursor)
+    var kind = GUI.fvPlotKind(hdu);
+    var plot = state.plot;
+    var shape = hdu.shape || [];
+    var styles = ['points', 'line', 'both'];
+    var styleSel = '<label class="inline">Style <select id="fv-pstyle">' +
+        styles.map(function (st) {
+            return '<option' + (st === plot.style[kind] ? ' selected' : '') +
+                '>' + st + '</option>'; }).join('') + '</select></label>';
+    var controls = '';
+    var nplanes = 1;
+    if (kind === 'table') {
+        var names = hdu.columns.map(function (col) { return col.name; });
+        // defaults: the first two columns
+        if (plot.x === null) { plot.x = names[0]; }
+        if (plot.y === null) { plot.y = names[1] || names[0]; }
+        controls = '<label class="inline">x <input type="text" ' +
+            'id="fv-px" style="width:200px" value="' + GUI.esc(plot.x) +
+            '"></label><label class="inline">y <input type="text" ' +
+            'id="fv-py" style="width:200px" value="' + GUI.esc(plot.y) +
+            '"></label>';
+    } else if (shape.length >= 2) {
+        // numpy order: shape = [..., ny, nx]
+        var nx = shape[shape.length - 1];
+        var ny = shape[shape.length - 2];
+        nplanes = shape.slice(0, -2).reduce(function (a, b) {
+            return a * b; }, 1);
+        var size = plot.axis === 'x' ? nx : ny;
+        // default: the middle of the image
+        if (plot.index === null || plot.index >= size) {
+            plot.index = Math.floor(size / 2);
+        }
+        controls = '<label class="inline">Cut <select id="fv-paxis">' +
+            '<option value="x"' + (plot.axis === 'x' ? ' selected' : '') +
+            '>x =</option><option value="y"' + (plot.axis === 'y' ?
+            ' selected' : '') + '>y =</option></select><input ' +
+            'type="number" id="fv-pindex" min="0" max="' + (size - 1) +
+            '" value="' + plot.index + '" style="width:90px"></label>' +
+            '<span class="muted small" id="fv-prange">' +
+            (plot.axis === 'x' ? 'all y at this x' : 'all x at this y') +
+            ' (0-based pixel, 0-' + (size - 1) + ')</span>' +
+            (nplanes > 1 ? '<label class="inline">Plane <input ' +
+             'type="number" min="1" max="' + nplanes + '" value="' +
+             (state.plane + 1) + '" id="fv-pplane" style="width:70px"> / ' +
+             nplanes + '</label>' : '');
+    }
+    content.innerHTML = '<div class="field-row" style="margin:0 0 4px 0">' +
+        controls + styleSel + '<button class="primary" id="fv-pgo">Plot' +
+        '</button><span class="muted small" id="fv-pnote"></span></div>' +
+        '<div class="fv-plot" id="fv-plot"></div>';
+    var note = document.getElementById('fv-pnote');
+    var draw = function () {
+        // read the controls into the state and make the plot
+        plot.style[kind] = document.getElementById('fv-pstyle').value;
+        var req = {path: path, hdu: hdu.index, mode: kind,
+                   style: plot.style[kind]};
+        if (kind === 'table') {
+            plot.x = document.getElementById('fv-px').value.trim();
+            plot.y = document.getElementById('fv-py').value.trim();
+            req.x = plot.x;
+            req.y = plot.y;
+        } else if (shape.length >= 2) {
+            plot.index = Math.max(0, Math.floor(Number(
+                document.getElementById('fv-pindex').value) || 0));
+            req.axis = plot.axis;
+            req.index = plot.index;
+            req.plane = state.plane;
+        }
+        note.textContent = 'plotting...';
+        var holder = document.getElementById('fv-plot');
+        GUI.mpl.show({
+            open: function () {
+                return GUI.post('api/fits/plot', req, 60000);
+            },
+            holder: holder, owner: 'fits',
+            name: GUI.basename(path).replace(/\.fits?$/i, '') + '-plot',
+            onready: function () {
+                note.textContent = 'zoom / pan with the toolbar, ' +
+                    'the value under the cursor is shown on the right';
+            },
+            fit: function (fig) {
+                GUI.mpl.fitTo(fig, content.clientWidth - 24,
+                              Math.max(320, window.innerHeight * 0.58));
+            },
+            onfail: function (err) {
+                note.textContent = '';
+                holder.innerHTML = '<div class="notice bad">' +
+                    GUI.esc(err.message) + '</div>';
+            }
+        });
+    };
+    if (kind === 'table') {
+        // filterable column dropdowns (plus the row number)
+        var options = [{value: GUI.FV_ROW, label: 'row number'}].concat(
+            hdu.columns.map(function (col) {
+                return {value: col.name, label: col.format +
+                        (col.unit ? ' [' + col.unit + ']' : '')};
+            }));
+        ['fv-px', 'fv-py'].forEach(function (id) {
+            var input = document.getElementById(id);
+            // picking a column (click / Enter) plots it
+            GUI.combo(input, options, draw);
+        });
+    } else if (shape.length >= 2) {
+        document.getElementById('fv-paxis').onchange = function () {
+            // switch axis: keep the position if it is still inside
+            plot.axis = this.value;
+            GUI.fvPlot(content, path, hdu, state);
+        };
+        var pindex = document.getElementById('fv-pindex');
+        pindex.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') { draw(); }
+        });
+        // (Enter may also fire change: only re-plot a new position)
+        pindex.onchange = function () {
+            if (Math.floor(Number(pindex.value)) !== plot.index) { draw(); }
+        };
+        var pplane = document.getElementById('fv-pplane');
+        if (pplane) {
+            pplane.onchange = function () {
+                state.plane = Math.max(0, Math.min(nplanes - 1,
+                    Number(this.value) - 1));
+                draw();
+            };
+        }
+    }
+    document.getElementById('fv-pstyle').onchange = draw;
+    document.getElementById('fv-pgo').onclick = draw;
+    // plot the current choice straight away
+    draw();
 };
 
 /* ---- lightbox ----------------------------------------------------------- */
@@ -388,7 +551,7 @@ GUI.lbStep = function (dir) {
 
 GUI.lbClose = function () {
     document.getElementById('lightbox').classList.remove('open');
-    GUI.mpl.close();
+    GUI.mpl.close('lightbox');
 };
 
 GUI.lbZoom = function () {
@@ -418,7 +581,8 @@ document.addEventListener('keydown', function (ev) {
 //   forward, shared axes, coordinates, key shortcuts). mpl.js expects a
 //   websocket: GUI.mpl.socket posts its messages (api/figure/send) and
 //   long-polls matplotlib's replies (api/figure/poll)
-GUI.mpl = {session: null, fig: null, token: 0, loading: null};
+GUI.mpl = {session: null, fig: null, token: 0, loading: null,
+           owner: null, holder: null};
 
 GUI.mpl.load = function () {
     // load matplotlib's css / mpl.js once
@@ -494,45 +658,42 @@ GUI.mpl.socket = function (sid, token) {
     return ws;
 };
 
-GUI.mpl.open = function (item) {
-    // show a lightbox item with matplotlib's toolbar (item.figure)
+GUI.mpl.show = function (opts) {
+    // show an interactive figure in a holder element; opts = {open:
+    //   function returning a promise of the figure session (dict(id)),
+    //   holder: element, owner: str (who opened it), name: download name,
+    //   onready(data), fit(fig) (size the canvas once matplotlib sent its
+    //   size), onfail(err)} - one interactive figure is open at a time
     var mplx = GUI.mpl;
     mplx.close();
-    if (!item || !item.figure) { return; }
     var token = mplx.token;
-    var box = document.getElementById('lightbox');
-    mplx.load().then(function () {
-        return GUI.post('api/figure/open', {path: item.figure}, 60000);
-    }).then(function (data) {
+    mplx.owner = opts.owner || null;
+    return mplx.load().then(opts.open).then(function (data) {
+        // closed (or replaced) while the figure was being made
         if (token !== mplx.token) {
             GUI.post('api/figure/close', {id: data.id});
             return;
         }
         mplx.session = data.id;
-        var holder = document.getElementById('lb-mpl');
-        holder.innerHTML = '';
+        mplx.holder = opts.holder;
+        opts.holder.innerHTML = '';
         var ws = mplx.socket(data.id, token);
         var ondownload = function (figure) {
             var link = document.createElement('a');
             link.href = figure.canvas.toDataURL();
-            link.download = (item.name || 'figure').replace(/\.png$/, '') +
+            link.download = (opts.name || 'figure').replace(/\.png$/, '') +
                 '-view.png';
             link.click();
         };
-        var fig = new window.mpl.figure(data.id, ws, ondownload, holder);
+        var fig = new window.mpl.figure(data.id, ws, ondownload,
+                                        opts.holder);
         mplx.fig = fig;
-        box.classList.add('interactive');
+        if (opts.onready) { opts.onready(data); }
         ws.onopen();
         // fill the space available (like maximising a plot window): mpl.js
         //   asks matplotlib for the new size when its canvas div resizes
         ws.onfirst = function () {
-            var body = document.getElementById('lb-body');
-            var width = Math.floor(body.clientWidth * 0.94);
-            var height = Math.floor(body.clientHeight * 0.94) - 60;
-            if (fig.canvas_div && width > 200 && height > 150) {
-                fig.canvas_div.style.width = width + 'px';
-                fig.canvas_div.style.height = height + 'px';
-            }
+            if (opts.fit && fig.canvas_div) { opts.fit(fig); }
         };
         ws.poll();
         setTimeout(function () {
@@ -540,15 +701,50 @@ GUI.mpl.open = function (item) {
         }, 50);
     }).catch(function (err) {
         if (token !== mplx.token) { return; }
-        // keep the static png
-        GUI.toast('Interactive figure not available: ' + err.message,
-                  'bad');
+        if (opts.onfail) { opts.onfail(err); }
     });
 };
 
-GUI.mpl.close = function () {
-    // stop the current interactive figure (back to the static png)
+GUI.mpl.fitTo = function (fig, width, height) {
+    // resize an interactive figure's canvas (matplotlib redraws it)
+    width = Math.floor(width);
+    height = Math.floor(height);
+    if (fig.canvas_div && width > 200 && height > 150) {
+        fig.canvas_div.style.width = width + 'px';
+        fig.canvas_div.style.height = height + 'px';
+    }
+};
+
+GUI.mpl.open = function (item) {
+    // show a lightbox item with matplotlib's toolbar (item.figure)
+    GUI.mpl.close();
+    if (!item || !item.figure) { return; }
+    var box = document.getElementById('lightbox');
+    GUI.mpl.show({
+        open: function () {
+            return GUI.post('api/figure/open', {path: item.figure}, 60000);
+        },
+        holder: document.getElementById('lb-mpl'), owner: 'lightbox',
+        name: item.name,
+        onready: function () { box.classList.add('interactive'); },
+        fit: function (fig) {
+            var body = document.getElementById('lb-body');
+            GUI.mpl.fitTo(fig, body.clientWidth * 0.94,
+                          body.clientHeight * 0.94 - 60);
+        },
+        // keep the static png
+        onfail: function (err) {
+            GUI.toast('Interactive figure not available: ' + err.message,
+                      'bad');
+        }
+    });
+};
+
+GUI.mpl.close = function (owner) {
+    // stop the current interactive figure (owner: only if it was opened
+    //   by this owner, e.g. 'fits' - another viewer's figure stays open)
     var mplx = GUI.mpl;
+    if (owner && mplx.owner !== owner) { return; }
     mplx.token += 1;
     if (mplx.session) {
         GUI.post('api/figure/close', {id: mplx.session})
@@ -556,6 +752,9 @@ GUI.mpl.close = function () {
     }
     mplx.session = null;
     mplx.fig = null;
+    mplx.owner = null;
+    if (mplx.holder) { mplx.holder.innerHTML = ''; }
+    mplx.holder = null;
     var holder = document.getElementById('lb-mpl');
     if (holder) { holder.innerHTML = ''; }
     var box = document.getElementById('lightbox');

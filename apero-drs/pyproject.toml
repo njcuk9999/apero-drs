@@ -1,6 +1,6 @@
 [build-system]
 requires = [
-    "setuptools",
+    "setuptools>=77",
     "setuptools_scm[toml]>=3.4",
     "wheel",
     "numpy==2.3.3"]
@@ -14,7 +14,7 @@ authors = [
 ]
 description = 'APERO is a pipeline designed to reduce astrophysical observations (specifically from echelle spectrographs). It is the offical pipeline for SPIRou and is also used for NIRPS.'
 readme = {file = "README.md", content-type = "text/markdown"}
-license = {file = 'LICENSE'}
+license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "astropy==7.2.0",

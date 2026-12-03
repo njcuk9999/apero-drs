@@ -4761,6 +4761,65 @@ item.arguments = 'None'
 item.comment = 'Used in: apero_validate.py (--reportfile)'
 langlist.add(item)
 
+DATASET_HELP_TEXT = [
+    ('DATASET_DESCRIPTION', 'None',
+     'Select a compact, BERV-diverse set of raw APERO observation nights',
+     "Sélectionner un ensemble compact et varié en BERV de nuits APERO brutes",
+     'Seleccionar un conjunto compacto y diverso en BERV de noches APERO'),
+    ('DATASET_NDIR_HELP', 'None',
+     '[INTEGER] Number of observation directories to select (default: 10)',
+     "[ENTIER] Nombre de répertoires d'observation à sélectionner",
+     'Número de directorios de observación a seleccionar (defecto: 10)'),
+    ('DATASET_OBJNAMES_HELP', 'None',
+     '[LIST] Comma-separated APERO science object names',
+     "[LISTE] Noms d'objets scientifiques APERO séparés par des virgules",
+     'Nombres de objetos científicos APERO separados por comas'),
+    ('DATASET_BERVCOV_HELP', 'None',
+     '[FLOAT] Minimum BERV peak-to-peak coverage in km/s (default: 10)',
+     'Couverture BERV minimale crête à crête en km/s (défaut : 10)',
+     'Cobertura BERV mínima pico a pico en km/s (predeterminado: 10)'),
+    ('DATASET_MINSCI_HELP', 'None',
+     '[INTEGER] Minimum observations per requested science object',
+     'Nombre minimal de points par objet scientifique demandé',
+     'Número mínimo de observaciones por objeto científico solicitado'),
+    ('DATASET_MINHOT_HELP', 'None',
+     '[INTEGER] Minimum observations for each qualifying hot star',
+     'Nombre minimal de points pour chaque étoile chaude sélectionnée',
+     'Número mínimo de observaciones por estrella caliente seleccionada'),
+    ('DATASET_UNIQUEHOT_HELP', 'None',
+     '[INTEGER] Minimum number of unique qualifying hot stars',
+     "Nombre minimal d'étoiles chaudes uniques sélectionnées",
+     'Número mínimo de estrellas calientes únicas seleccionadas'),
+    ('DATASET_START_HELP', 'None',
+     '[YYYY-MM-DD] Earliest observation date (inclusive)',
+     "[AAAA-MM-JJ] Première date d'observation incluse",
+     'Primera fecha de observación incluida (AAAA-MM-DD)'),
+    ('DATASET_END_HELP', 'None',
+     '[YYYY-MM-DD] Latest observation date (inclusive)',
+     "[AAAA-MM-JJ] Dernière date d'observation incluse",
+     'Última fecha de observación incluida (AAAA-MM-DD)'),
+    ('DATASET_COPY_HELP', 'None',
+     '[True/False/None] Transfer selected files; None prompts interactively',
+     'Transférer les fichiers sélectionnés; None demande une confirmation',
+     'Transferir los archivos seleccionados; None solicita confirmación'),
+    ('DATASET_COPYMODE_HELP', 'None',
+     '[copy/symlink/None] Physical copies or symbolic links; None prompts',
+     'Copies physiques ou liens symboliques; None demande un choix',
+     'Copias físicas o enlaces simbólicos; None solicita elegir'),
+    ('DATASET_OUTDIR_HELP', 'None',
+     '[STRING] Destination root for selected raw files',
+     'Répertoire racine de destination des données brutes sélectionnées',
+     'Directorio raíz de destino para los datos brutos seleccionados'),
+]
+for dataset_key, dataset_args, eng, fr, es in DATASET_HELP_TEXT:
+    item = langlist.create(dataset_key, kind='HELP')
+    item.value['ENG'] = eng
+    item.value['FR'] = fr
+    item.value['ES'] = es
+    item.arguments = dataset_args
+    item.comment = 'Used in: apero_dataset.py'
+    langlist.add(item)
+
 
 # =============================================================================
 # Start of code

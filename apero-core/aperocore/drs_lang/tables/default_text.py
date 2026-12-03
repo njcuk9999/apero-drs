@@ -30034,6 +30034,101 @@ for sgt_key, sgt_args, sgt_eng, sgt_fr, sgt_es in SETUP_GUI_TEXT:
     item.comment = 'Used in: setup/gui/commands.py, setup/gui/app.py'
     langlist.add(item)
 
+DATASET_TEXT = [
+    ('40-503-00063',
+     '{0}=ndir, {1}=objects, {2}=berv, {3}=minsci, {4}=minhot, '
+     '{5}=uniquehot, {6}=start, {7}=end, {8}=copy, {9}=mode, '
+     '{10}=destination',
+     'Dataset conditions: nights={0}; objects={1}; BERV={2} km/s; '
+     'min science={3}; min hot={4}; unique hot={5}; start={6}; end={7}; '
+     'transfer={8}; mode={9}; destination={10}',
+     'Conditions: nuits={0}; objets={1}; BERV={2} km/s; min science={3}; '
+     'min chaude={4}; chaudes uniques={5}; début={6}; fin={7}; '
+     'transfert={8}; mode={9}; destination={10}',
+     'Condiciones: noches={0}; objetos={1}; BERV={2} km/s; ciencia mín={3}; '
+     'calientes mín={4}; calientes únicas={5}; inicio={6}; fin={7}; '
+     'transferencia={8}; modo={9}; destino={10}'),
+    ('40-503-00064', '{0}=date nights, {1}=rejected nights',
+     'Removed {0} observation directories due to date limits and {1} due to '
+     'rejection criteria.',
+     '{0} répertoires retirés pour les dates et {1} pour les rejets.',
+     'Se eliminaron {0} directorios por fechas y {1} por rechazos.'),
+    ('40-503-00065',
+     '{bad_calib}=calibration nights, {no_science}=science nights',
+     'Removed {bad_calib} nights with missing calibrations and '
+     '{no_science} nights with no science observations.',
+     '{bad_calib} nuits retirées sans étalonnages et {no_science} sans '
+     'observations scientifiques.',
+     'Se eliminaron {bad_calib} noches sin calibraciones y {no_science} '
+     'sin observaciones científicas.'),
+    ('40-503-00066', 'None',
+     'No combination of observation directories satisfies all conditions.',
+     "Aucune combinaison de répertoires d'observation ne satisfait aux "
+     'conditions.',
+     'Ninguna combinación de directorios satisface todas las condiciones.'),
+    ('40-503-00067', '{0}=option',
+     'Required command-line option {0} is missing.',
+     "L'option requise {0} est manquante.",
+     'Falta la opción obligatoria {0}.'),
+    ('40-503-00068', 'None',
+     '--start must not be later than --end.',
+     '--start ne doit pas être postérieur à --end.',
+     '--start no puede ser posterior a --end.'),
+    ('40-503-00069', '{0}=filename',
+     'Could not identify raw file type for {0}; skipping it.',
+     'Type de fichier brut non identifié pour {0}; fichier ignoré.',
+     'No se pudo identificar el tipo del archivo bruto {0}; se omitirá.'),
+    ('40-503-00070', '{0}=filename, {1}=error',
+     'Could not process raw file {0}: {1}',
+     'Impossible de traiter le fichier brut {0} : {1}',
+     'No se pudo procesar el archivo bruto {0}: {1}'),
+    ('40-503-00071', 'None',
+     'Selected dataset observation counts',
+     "Nombre d'observations du jeu de données sélectionné",
+     'Recuentos de observaciones del conjunto seleccionado'),
+    ('40-503-00072', '{0}=kind, {1}=object, {2}=count',
+     '{0:10s} {1:30s} {2:6d} observations',
+     '{0:10s} {1:30s} {2:6d} observations',
+     '{0:10s} {1:30s} {2:6d} observaciones'),
+    ('40-503-00073', 'None',
+     'OBSDIR FILENAME MJD DPRTYPE BERV_KM_S TYPE OBJNAME',
+     'OBSDIR NOM MJD DPRTYPE BERV_KM_S TYPE OBJET',
+     'OBSDIR ARCHIVO MJD DPRTYPE BERV_KM_S TIPO OBJETO'),
+    ('40-503-00074', 'None',
+     'Copy the selected raw files to another directory? [Y/N]: ',
+     'Copier les fichiers bruts sélectionnés vers un autre répertoire ? '
+     '[O/N] : ',
+     '¿Copiar los archivos seleccionados a otro directorio? [S/N]: '),
+    ('40-503-00075', 'None',
+     '--outdir is required with --copy=True in non-interactive mode.',
+     '--outdir est requis avec --copy=True en mode non interactif.',
+     '--outdir es obligatorio con --copy=True en modo no interactivo.'),
+    ('40-503-00076', 'None',
+     'Destination directory: ',
+     'Répertoire de destination : ',
+     'Directorio de destino: '),
+    ('40-503-00077', '{0}=destination, {1}=mode',
+     'Prepared {0} using {1}',
+     '{0} préparé avec {1}',
+     '{0} preparado mediante {1}'),
+    ('40-503-00078', '{0}=count, {1}=destination, {2}=mode',
+     'Prepared {0} raw files in {1} using {2}.',
+     '{0} fichiers bruts préparés dans {1} avec {2}.',
+     'Se prepararon {0} archivos brutos en {1} mediante {2}.'),
+    ('40-503-00079', 'None',
+     'Output mode [copy/symlink]: ',
+     'Mode de sortie [copy/symlink] : ',
+     'Modo de salida [copy/symlink]: '),
+]
+for dataset_key, dataset_args, eng, fr, es in DATASET_TEXT:
+    item = langlist.create(dataset_key, kind='all-code')
+    item.value['ENG'] = eng
+    item.value['FR'] = fr
+    item.value['ES'] = es
+    item.arguments = dataset_args
+    item.comment = 'Used in: drs_data_set.py'
+    langlist.add(item)
+
 
 # =============================================================================
 # Start of code

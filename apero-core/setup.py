@@ -8,6 +8,8 @@ Created on 2019-01-17 at 15:24
 @author: cook
 """
 import sys
+
+from setuptools import find_namespace_packages
 from setuptools import setup
 
 # =============================================================================
@@ -45,11 +47,11 @@ DEV_MODE = False
 # Main code here
 if __name__ == "__main__":
     # ----------------------------------------------------------------------
+    package_names = find_namespace_packages(
+        include=['aperocore', 'aperocore.*']
+    )
     setup(name='aperocore',
-          packages=['aperocore', 'aperocore.base',
-                    'aperocore.constants', 'aperocore.core',
-                    'aperocore.drs_lang', 'aperocore.drs_lang.tables',
-                    'aperocore.math', 'aperocore.gui'],
+          packages=package_names,
           # version=get_version(),
           url='http://apero.exoplanets.ca',
           license='MIT',
