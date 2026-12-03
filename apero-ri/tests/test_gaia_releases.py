@@ -45,8 +45,8 @@ def test_sync_tap_uses_sync_endpoint_and_parses_csv(monkeypatch) -> None:
     assert captured[0] == 'https://example/tap/sync'
 
 
-def test_source_id_falls_back_to_vizier_for_dr3(monkeypatch) -> None:
-    """A DR3 ESA/ARI failure should use the VizieR release mirror."""
+def test_source_id_falls_back_to_dr4_crossmatch(monkeypatch) -> None:
+    """A DR3 ESA failure should use the ARI DR4 crossmatch mirror."""
     calls = []
 
     def _query(url, adql, timeout=30, fallbacks=True):  # noqa: ANN001
@@ -59,6 +59,7 @@ def test_source_id_falls_back_to_vizier_for_dr3(monkeypatch) -> None:
     monkeypatch.setattr(gaia, 'query_tap_csv', _query)
     rows = gaia.query_source_id('DR3', '123')
     assert rows[0]['sid'] == '123'
+    assert rows[0]['apero_gaia_release'] == 'dr4'
     assert calls[0][0] == gaia.GAIA_TAP_URLS[:1]
     assert 'gaiadr4.dr3_neighbourhood' in calls[1][1]
     assert 'n.dr3_source_id=123' in calls[1][1]

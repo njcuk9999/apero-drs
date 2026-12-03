@@ -548,10 +548,10 @@ class AstroObj:
         # Direct synchronous TAP requests avoid consuming astroquery's
         # anonymous asynchronous job slots and make HTTP 429 detectable here.
         # ---------------------------------------------------------------------
-        # set up reason and remember whether a catalogue service failed
+        # set up the most recent failure/no-row reason
         reason = ''
-        service_failed = False
-        # loop around all catalogues found
+        # loop through Gaia identifiers from newest to oldest release, stopping
+        # after the first service-wide failure instead of repeating the outage.
         for c_it, cat in enumerate(cats):
             # get url for this catalog
             url = pm_tap_dict[cat]['URL']
@@ -567,13 +567,13 @@ class AstroObj:
                     else:
                         rows = gaia.query_tap_csv(url, query)
             except Exception as e:
-                service_failed = True
                 wargs = [url, query, type(e), e, func_name]
                 WLOG(params, 'warning', textentry('10-016-00008', args=wargs))
                 reason = str(textentry('10-016-00008', args=wargs))
-                # A quota response is service-wide. Trying every older Gaia
-                # release would amplify load without changing the outcome.
-                if isinstance(e, urllib.error.HTTPError) and e.code == 429:
+                # Any Gaia service failure is release-independent: the configured
+                # helper has already tried all compatible mirrors. Older SIMBAD
+                # Gaia aliases are not another service and must not be hammered.
+                if cat.startswith('Gaia '):
                     break
                 continue
             if not rows:
@@ -591,22 +591,29 @@ class AstroObj:
                 continue
             # ---------------------------------------------------------------------
             # finally if this is successful we need to update some parameters
+            actual_release = qrow.get('apero_gaia_release')
+            if actual_release == 'edr3':
+                source = 'Gaia EDR3'
+            elif actual_release is not None:
+                source = 'Gaia {0}'.format(actual_release[2:].upper())
+            else:
+                source = cat.strip()
             self.ra = float(qrow['ra'])
-            self.ra_source = cat.strip()
+            self.ra_source = source
             self.dec = float(qrow['dec'])
-            self.dec_source = cat.strip()
+            self.dec_source = source
             self.epoch = Time(float(qrow['epoch']), format='decimalyear').jd
             self.pmra = float(qrow['pmra'])
-            self.pmra_source = cat.strip()
+            self.pmra_source = source
             self.pmde = float(qrow['pmde'])
-            self.pmde_source = cat.strip()
+            self.pmde_source = source
             # deal with parallax
             if cond3:
                 self.plx = 0
                 self.plx_source = ''
             else:
                 self.plx = float(qrow['plx'])
-                self.plx_source = cat.strip()
+                self.plx_source = source
             # print that object astrometrics updated by pm catalogue
             msg = '\tObject = {0} astrometrics updated using {1}'
             WLOG(params, '', msg.format(self.objname, cat.strip()),
@@ -614,21 +621,9 @@ class AstroObj:
             # if we get to here we have updated and don't need to continue the
             # loop
             return True, ''
-        # Gaia/SIMBAD PM services can all be unavailable simultaneously. Keep
-        # the already-populated SIMBAD astrometry when it is internally usable
-        # instead of rejecting an otherwise valid object during an outage.
-        if service_failed:
-            required = (self.ra, self.dec, self.pmra, self.pmde, self.epoch)
-            try:
-                valid_simbad = all(np.isfinite(float(value))
-                                   for value in required)
-            except (TypeError, ValueError):
-                valid_simbad = False
-            if valid_simbad:
-                wmsg = ('Gaia TAP services unavailable; retaining SIMBAD '
-                        'astrometry for {0}')
-                WLOG(params, 'warning', wmsg.format(self.objname))
-                return True, ''
+        # Never promote SIMBAD positions to the Gaia-backed astrometry result.
+        # The caller will report the endpoint/mirror failure and decline to add
+        # the object until a Gaia PM catalogue has actually returned a row.
         # ---------------------------------------------------------------------
         # return False and the reason
         return False, reason

@@ -153,7 +153,7 @@ def query_tap_csv(url: Union[str, List[str]], adql: str, timeout: int = 30,
 
 
 def query_source_id(release: str, source_id: str,
-                    timeout: int = 30) -> List[Dict[str, str]]:
+                    timeout: int = 10) -> List[Dict[str, str]]:
     """Resolve a Gaia source ID using native TAP and VizieR fallback.
 
     :param release: Gaia release label such as ``dr3`` or ``DR4``.
@@ -175,6 +175,7 @@ def query_source_id(release: str, source_id: str,
         rows = query_tap_csv(native_urls, native_query, timeout=timeout,
                              fallbacks=False)
         if rows:
+            rows[0]['apero_gaia_release'] = normalized
             return rows
     except (urllib.error.HTTPError, urllib.error.URLError, OSError):
         pass
@@ -193,6 +194,7 @@ def query_source_id(release: str, source_id: str,
             rows = query_tap_csv(GAIA_TAP_URLS[1:], crossmatch_query,
                                   timeout=timeout, fallbacks=False)
             if rows:
+                rows[0]['apero_gaia_release'] = 'dr4'
                 return rows
         except (urllib.error.HTTPError, urllib.error.URLError, OSError):
             pass
