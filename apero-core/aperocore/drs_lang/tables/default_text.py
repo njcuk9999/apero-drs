@@ -25787,6 +25787,62 @@ item.comment = 'Used in: tools/module/database/drs_astro_wrap.py'
 langlist.add(item)
 
 # =============================================================================
+# 40-512-00025
+# =============================================================================
+item = langlist.create('40-512-00025', kind='all-code')
+item.value['ENG'] = 'Querying SIMBAD for "{0}" at {1}'
+item.value['FR'] = 'Interrogation de SIMBAD pour "{0}" sur {1}'
+item.value['ES'] = 'Consultando SIMBAD para "{0}" en {1}'
+item.arguments = '{0}=name, {1}=simbad_urls'
+item.comment = 'Used in: core/drs_astrometrics.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-512-00026
+# =============================================================================
+item = langlist.create('40-512-00026', kind='all-code')
+item.value['ENG'] = ('Querying Gaia {0} at {1} for source ID {2}')
+item.value['FR'] = ('Interrogation de Gaia {0} sur {1} pour l’ID source {2}')
+item.value['ES'] = ('Consultando Gaia {0} en {1} para el ID fuente {2}')
+item.arguments = '{0}=release, {1}=gaia_urls, {2}=source_id'
+item.comment = 'Used in: core/drs_astrometrics.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-512-00027
+# =============================================================================
+item = langlist.create('40-512-00027', kind='all-code')
+item.value['ENG'] = ('Found {0} object(s) in Gaia {1} for source ID {2}')
+item.value['FR'] = ('Trouvé {0} objet(s) dans Gaia {1} pour l’ID source {2}')
+item.value['ES'] = ('Encontrados {0} objetos en Gaia {1} para el ID fuente {2}')
+item.arguments = '{0}=count, {1}=release, {2}=source_id'
+item.comment = 'Used in: core/drs_astrometrics.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-512-00028
+# =============================================================================
+item = langlist.create('40-512-00028', kind='all-code')
+item.value['ENG'] = 'Not found in Gaia {0}; checking the next release'
+item.value['FR'] = ('Introuvable dans Gaia {0}; vérification de la prochaine '
+                    'version')
+item.value['ES'] = 'No encontrado en Gaia {0}; comprobando la siguiente versión'
+item.arguments = '{0}=release'
+item.comment = 'Used in: core/drs_astrometrics.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-512-00029
+# =============================================================================
+item = langlist.create('40-512-00029', kind='all-code')
+item.value['ENG'] = 'Found {0} object(s) in SIMBAD for "{1}"'
+item.value['FR'] = 'Trouvé {0} objet(s) dans SIMBAD pour "{1}"'
+item.value['ES'] = 'Encontrados {0} objetos en SIMBAD para "{1}"'
+item.arguments = '{0}=count, {1}=name'
+item.comment = 'Used in: core/drs_astrometrics.py'
+langlist.add(item)
+
+# =============================================================================
 # 40-512-00019
 # =============================================================================
 item = langlist.create('40-512-00019', kind='all-code')

@@ -53,6 +53,7 @@ from aperocore.core import drs_log
 from aperocore.core import drs_misc
 from aperocore.core import drs_simbad
 from aperocore.core import drs_text
+from aperocore.drs_lang import textentry
 
 # fcntl is POSIX-only; on Windows we silently fall back to lock-file polling
 try:
@@ -1593,8 +1594,9 @@ def _parse_gaia_name(name: str
 
 
 def _resolve_from_gaia_name(name: str,
-                            gaia_url: Optional[str] = None,
-                            vizier_url: Optional[str] = None
+                            gaia_url: Optional[Union[str, List[str]]] = None,
+                            vizier_url: Optional[str] = None,
+                            params: Optional[ParamDict] = None
                             ) -> Optional[Dict[str, Any]]:
     """SIMBAD-fail fallback: resolve a ``Gaia DRx <id>`` name directly
     via VizieR.
@@ -1617,6 +1619,12 @@ def _resolve_from_gaia_name(name: str,
     # Release choice comes from the designation itself, not the profile default.
     release, source_id = parsed
     table = GAIA_VIZIER_TABLES.get(release)
+    if params is not None:
+        gaia_urls = gaia_url or GAIA_TAPS
+        if isinstance(gaia_urls, (list, tuple)):
+            gaia_urls = ', '.join(str(url) for url in gaia_urls)
+        WLOG(params, 'info', textentry('40-512-00026', args=[
+            release.upper(), gaia_urls, source_id]))
     # DR4 and DR1 are queried at the native Archive. DR2/DR3 retain VizieR
     # mappings because their historical APERO paths used those table schemas.
     if release in ('dr4', 'dr1'):
@@ -1633,6 +1641,9 @@ def _resolve_from_gaia_name(name: str,
         if not gaia_rows:
             return None
         gaia_row = gaia_rows[0]
+        if params is not None:
+            WLOG(params, '', textentry('40-512-00027', args=[
+                len(gaia_rows), release.upper(), source_id]))
         row = [gaia_row.get('ra'), gaia_row.get('dec'),
                gaia_row.get('parallax'), gaia_row.get('pmra'),
                gaia_row.get('pmdec'), gaia_row.get('radial_velocity'),
@@ -1656,7 +1667,13 @@ def _resolve_from_gaia_name(name: str,
             return None
         rows = payload.get('data', [])
         if not rows:
+            if params is not None:
+                WLOG(params, 'warning', textentry('40-512-00028', args=[
+                    release.upper()]))
             return None
+        if params is not None:
+            WLOG(params, '', textentry('40-512-00027', args=[
+                len(rows), release.upper(), source_id]))
         row = rows[0]
     # Astrometry is the minimum usable Gaia-only result; photometry is optional.
     if len(row) < 5:
@@ -1699,7 +1716,8 @@ def _resolve_from_gaia_name(name: str,
 # -----------------------------------------------------------------------------
 def _resolve_from_name(name: str,
                        simbad_url: Optional[Union[str, List[str]]] = None,
-                       gaia_url: Optional[str] = None,
+                       params: Optional[ParamDict] = None,
+                       gaia_url: Optional[Union[str, List[str]]] = None,
                        vizier_url: Optional[str] = None,
                        gaia_release: Optional[str] = None
                        ) -> Optional[Dict[str, Any]]:
@@ -1716,6 +1734,7 @@ def _resolve_from_name(name: str,
     :param gaia_url: optional override for the Gaia TAP endpoint.
     :param vizier_url: optional override for the VizieR TAP endpoint.
     :param gaia_release: default Gaia release for release-independent queries.
+    :param params: optional APERO parameters used for resolver WLOG progress.
     :return: dict of normalised SIMBAD/Gaia/VizieR results, or ``None``
              if SIMBAD did not return anything for ``name``.
     """
@@ -1732,18 +1751,34 @@ def _resolve_from_name(name: str,
         'LEFT JOIN allfluxes f ON b.oid = f.oidref '
         'WHERE i.id = \'{0}\''
     ).format(safe)
+    if params is not None:
+        simbad_urls = simbad_url or SIMBAD_TAPS
+        if isinstance(simbad_urls, (list, tuple)):
+            simbad_urls = ', '.join(str(url) for url in simbad_urls)
+        WLOG(params, 'info', textentry('40-512-00025', args=[name,
+                                                            simbad_urls]))
     # SIMBAD provides the richest cross-catalogue identity, but its outage or
     # a no-match does not prevent resolving an explicit Gaia source-id label.
     payload = _simbad_json(adql, url=simbad_url)
     if payload is None:
         # SIMBAD unreachable: try Gaia by-name as a last resort
+        if params is None:
+            return _resolve_from_gaia_name(name, gaia_url=gaia_url,
+                                           vizier_url=vizier_url)
         return _resolve_from_gaia_name(name, gaia_url=gaia_url,
-                                       vizier_url=vizier_url)
+                                       vizier_url=vizier_url,
+                                       params=params)
     rows = payload.get('data', [])
+    if params is not None:
+        WLOG(params, '', textentry('40-512-00029', args=[len(rows), name]))
     if not rows:
         # SIMBAD returned no match: try Gaia by-name as a last resort
+        if params is None:
+            return _resolve_from_gaia_name(name, gaia_url=gaia_url,
+                                           vizier_url=vizier_url)
         return _resolve_from_gaia_name(name, gaia_url=gaia_url,
-                                       vizier_url=vizier_url)
+                                       vizier_url=vizier_url,
+                                       params=params)
     row = rows[0]
     keys = ['simbad_main_id', 'ra_deg', 'dec_deg', 'parallax_mas',
             'pmra_masyr', 'pmdec_masyr', 'rv_kms',
@@ -1864,6 +1899,12 @@ def _resolve_from_name(name: str,
         gaia_release = candidate_release
         gaia_source_id = candidate_id
         gaia_rows = []
+        if params is not None:
+            gaia_urls = gaia_url or GAIA_TAPS
+            if isinstance(gaia_urls, (list, tuple)):
+                gaia_urls = ', '.join(str(url) for url in gaia_urls)
+            WLOG(params, 'info', textentry('40-512-00026', args=[
+                candidate_release.upper(), gaia_urls, candidate_id]))
         if candidate_release == 'dr3':
             join_adql = (
                 'SELECT TOP 1 g.source_id as sid, g.ra, g.dec, g.pmra, '
@@ -1927,6 +1968,9 @@ def _resolve_from_name(name: str,
             gaia_rows = []
             gdata = gaia_p.get('data', []) if gaia_p else []
         if gdata:
+            if params is not None:
+                WLOG(params, '', textentry('40-512-00027', args=[
+                    len(gdata), candidate_release.upper(), candidate_id]))
             gv = gdata[0]
             ra_gaia = _pf(gv[4]) if len(gv) > 4 else None
             dec_gaia = _pf(gv[5]) if len(gv) > 5 else None
@@ -1949,6 +1993,9 @@ def _resolve_from_name(name: str,
                 ra_deg = ra_gaia
                 dec_deg = dec_gaia
                 break
+        if not gdata and params is not None:
+            WLOG(params, 'warning', textentry('40-512-00028', args=[
+                candidate_release.upper()]))
     # If Gaia IDs existed but no exact Gaia row resolved, mark a fallback
     # decision instead of silently using the SIMBAD base astrometry.
     if gaia_candidates and not gaia_query_succeeded:
@@ -2972,6 +3019,7 @@ class AstrometricDatabase:
         # try the primary name first
         simbad = _resolve_from_name(name,
                                     simbad_url=self.simbad_url,
+                                    params=self.params,
                                     gaia_url=self.gaia_url,
                                     vizier_url=self.vizier_url,
                                     gaia_release=self.gaia_release)
@@ -2984,6 +3032,7 @@ class AstrometricDatabase:
                     simbad = _resolve_from_name(
                         a,
                         simbad_url=self.simbad_url,
+                        params=self.params,
                         gaia_url=self.gaia_url,
                         vizier_url=self.vizier_url,
                         gaia_release=self.gaia_release)
@@ -3062,6 +3111,7 @@ class AstrometricDatabase:
             # resolve via SIMBAD/Gaia
             simbad = _resolve_from_name(search_name,
                                         simbad_url=self.simbad_url,
+                                        params=self.params,
                                         gaia_url=self.gaia_url,
                                         vizier_url=self.vizier_url,
                                         gaia_release=self.gaia_release)
@@ -3072,6 +3122,7 @@ class AstrometricDatabase:
                         simbad = _resolve_from_name(
                             a,
                             simbad_url=self.simbad_url,
+                            params=self.params,
                             gaia_url=self.gaia_url,
                             vizier_url=self.vizier_url,
                             gaia_release=self.gaia_release)
