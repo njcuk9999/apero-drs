@@ -148,9 +148,10 @@ def cache_directory(download_dir: Optional[str],
     root = os.path.join(os.path.abspath(str(download_dir)),
                         CACHE_SOURCE_DIRS[fileobj.source])
     if fileobj.source == 'pogos':
-        if not fileobj.url:
+        urls = fileobj.get_urls()
+        if len(urls) == 0:
             return None
-        parsed = urlparse(str(fileobj.url))
+        parsed = urlparse(urls[0])
         parts = [parsed.netloc] + parsed.path.split('/')
     else:
         parts = ['jw' + str(fileobj.pid).zfill(5),
@@ -564,7 +565,8 @@ def fetch_pogos(params: Any, fileobj: ccc.FileObject, directory: str,
         # the local mirror file (if a mirror is used)
         src_path = None
         if demolocal is not None:
-            last_dir = fileobj.url.rstrip('/').split('/')[-1]
+            primary_url = fileobj.get_urls()[0]
+            last_dir = primary_url.rstrip('/').split('/')[-1]
             src_path = os.path.join(demolocal, last_dir, basename)
             if not os.path.exists(src_path):
                 emsg = 'Local mirror file not found: {0}'
@@ -585,10 +587,21 @@ def fetch_pogos(params: Any, fileobj: ccc.FileObject, directory: str,
             shutil.copy2(src_path, target)
             origin = dict(source='local', origin=src_path)
         else:
-            url = fileobj.url.rstrip('/') + '/' + basename
-            WLOG(params, '', '\t\tDownloading: {0}'.format(url))
-            download_url(url, target)
-            origin = dict(source='pogos', origin=url)
+            errors = []
+            for server in fileobj.get_urls():
+                url = server.rstrip('/') + '/' + basename
+                WLOG(params, '', '\t\tDownloading: {0}'.format(url))
+                try:
+                    download_url(url, target)
+                except FileSourceError as error:
+                    errors.append(str(error))
+                    continue
+                origin = dict(source='pogos', origin=url)
+                break
+            else:
+                emsg = 'Could not download {0} from any POGOS mirror: {1}'
+                raise FileSourceError(emsg.format(basename,
+                                                  '; '.join(errors)))
         # record where / when the cached file came from
         if cachepath is not None:
             record_download(download_dir, cachepath, fileobj, **origin)
@@ -894,7 +907,8 @@ def _present(localpath: str, expected: Optional[str],
 def _source_label(fileobj: ccc.FileObject) -> str:
     """A short description of where a file object's files come from."""
     if fileobj.source == 'pogos':
-        return 'pogos {0}'.format(str(fileobj.url).rstrip('/'))
+        urls = [url.rstrip('/') for url in fileobj.get_urls()]
+        return 'pogos {0}'.format(' -> '.join(urls))
     if fileobj.source == 'mast':
         return 'mast pid={0} obsnumber={1}'.format(fileobj.pid,
                                                   fileobj.obsnumber)

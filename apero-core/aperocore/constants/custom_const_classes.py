@@ -183,7 +183,7 @@ class FileObject:
                     relative to the constant's directory or absolute paths
     :ivar source: str, one of 'local', 'pogos', 'mast'
     :ivar always_download: bool, if True download even if files exist
-    :ivar url: str or None, POGOS data server directory (source=pogos)
+    :ivar url: str, list of str or None, ordered POGOS server directories
     :ivar pid: int or None, JWST program ID (source=mast)
     :ivar obsnumber: int or None, JWST observation number (source=mast)
     :ivar product: str or None, the kind of file e.g. uncal, rateints,
@@ -199,8 +199,8 @@ class FileObject:
 
     def __init__(self, filelist: Union[str, List[str], None] = None,
                  source: str = 'local', always_download: bool = False,
-                 url: Optional[str] = None, pid: Optional[int] = None,
-                 obsnumber: Optional[int] = None,
+                 url: Optional[Union[str, List[str]]] = None,
+                 pid: Optional[int] = None, obsnumber: Optional[int] = None,
                  product: Optional[str] = None,
                  match: Optional[List[str]] = None,
                  min_size_mb: Optional[float] = None,
@@ -254,6 +254,14 @@ class FileObject:
         if self.match is None:
             return list(MAST_DEFAULT_MATCH)
         return list(self.match)
+
+    def get_urls(self) -> List[str]:
+        """POGOS data-server URLs in priority order."""
+        if self.url is None:
+            return []
+        if isinstance(self.url, str):
+            return [self.url]
+        return list(self.url)
 
     def get_min_size_mb(self) -> float:
         """MAST minimum size in MB (default applied)."""
@@ -465,7 +473,8 @@ mapping with these keys:
                   MAST archive) or pogos (the POGOS data server)
   always_download True: download again on every run. False (default):
                   only download when a file in filelist is missing
-  url             (source: pogos only) the server directory of the files
+  url             (source: pogos only) one server directory, or an ordered
+                  list of mirror directories to try in sequence
   pid             (source: mast only) JWST program ID e.g. 1366
   obsnumber       (source: mast only) observation number e.g. 1
   product         {product_desc}
@@ -785,10 +794,16 @@ class FileObjectConst(CustomConst):
             if filelist is None:
                 self._raise(f'{self.fullname}: filelist must list the file '
                             f'names on the POGOS server when source=pogos')
-            if not mapping.get('url'):
-                self._raise(f'{self.fullname}: url must be set when '
-                            f'source=pogos')
-            kwargs['url'] = str(mapping['url'])
+            urls = mapping.get('url')
+            if isinstance(urls, str):
+                urls = [urls]
+            if (not isinstance(urls, (list, tuple)) or len(urls) == 0
+                    or not all(isinstance(url, str) and url.strip()
+                               for url in urls)):
+                self._raise(f'{self.fullname}: url must be a URL or a '
+                            f'nonempty list of URLs when source=pogos')
+            urls = [url.strip() for url in urls]
+            kwargs['url'] = urls[0] if len(urls) == 1 else urls
         if source == 'mast':
             for key in ['pid', 'obsnumber']:
                 if mapping.get(key) is None:

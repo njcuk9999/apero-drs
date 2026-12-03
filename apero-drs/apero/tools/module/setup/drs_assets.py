@@ -351,17 +351,19 @@ def download_assets_url(params: ParamDict, servers: list,
 
     :return: None
     """
+    tarfile = os.path.join(abs_asset_path, server_tarfile)
     # loop around servers and find one that can download our tar file
     for server in servers:
         # noinspection PyBroadException
         try:
             # print progress
-            margs = [server + server_tarfile]
+            url = server.rstrip('/') + '/' + server_tarfile
+            margs = [url]
             # log: Attempting downloading tar file from: {0}
             WLOG(params, '', textentry('40-510-00025', args=margs),
                  colour='magenta')
             # get the file using wget
-            wget.download(server + server_tarfile, abs_asset_path)
+            wget.download(url, abs_asset_path)
             # new line after wget print out
             print('')
             # print that the download was successful
@@ -370,9 +372,9 @@ def download_assets_url(params: ParamDict, servers: list,
             # break if this works
             break
         except Exception as _:
-            pass
+            if os.path.exists(tarfile):
+                os.remove(tarfile)
     # check if tar file exists
-    tarfile = os.path.join(abs_asset_path, server_tarfile)
     if not os.path.exists(tarfile):
         # TODO: Add to language database
         emsg = 'Cannot download assets tar file: {0}'
