@@ -548,8 +548,9 @@ class AstroObj:
         # Direct synchronous TAP requests avoid consuming astroquery's
         # anonymous asynchronous job slots and make HTTP 429 detectable here.
         # ---------------------------------------------------------------------
-        # set up reason
+        # set up reason and remember whether a catalogue service failed
         reason = ''
+        service_failed = False
         # loop around all catalogues found
         for c_it, cat in enumerate(cats):
             # get url for this catalog
@@ -560,8 +561,13 @@ class AstroObj:
             # try running proper motion query
             try:
                 with warnings.catch_warnings(record=True) as _:
-                    rows = gaia.query_tap_csv(url, query)
+                    if cat.startswith('Gaia '):
+                        release = cat.strip().replace('Gaia ', '')
+                        rows = gaia.query_source_id(release, pm_ids[c_it])
+                    else:
+                        rows = gaia.query_tap_csv(url, query)
             except Exception as e:
+                service_failed = True
                 wargs = [url, query, type(e), e, func_name]
                 WLOG(params, 'warning', textentry('10-016-00008', args=wargs))
                 reason = str(textentry('10-016-00008', args=wargs))
@@ -608,6 +614,21 @@ class AstroObj:
             # if we get to here we have updated and don't need to continue the
             # loop
             return True, ''
+        # Gaia/SIMBAD PM services can all be unavailable simultaneously. Keep
+        # the already-populated SIMBAD astrometry when it is internally usable
+        # instead of rejecting an otherwise valid object during an outage.
+        if service_failed:
+            required = (self.ra, self.dec, self.pmra, self.pmde, self.epoch)
+            try:
+                valid_simbad = all(np.isfinite(float(value))
+                                   for value in required)
+            except (TypeError, ValueError):
+                valid_simbad = False
+            if valid_simbad:
+                wmsg = ('Gaia TAP services unavailable; retaining SIMBAD '
+                        'astrometry for {0}')
+                WLOG(params, 'warning', wmsg.format(self.objname))
+                return True, ''
         # ---------------------------------------------------------------------
         # return False and the reason
         return False, reason

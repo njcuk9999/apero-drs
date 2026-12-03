@@ -42,11 +42,58 @@ def test_sync_tap_uses_sync_endpoint_and_parses_csv(monkeypatch) -> None:
     monkeypatch.setattr(gaia.urllib.request, 'urlopen', _urlopen)
     rows = gaia.query_tap_csv('https://example/tap', 'SELECT 1')
     assert rows == [dict(ra='1.0', dec='2.0')]
-    assert captured[0].startswith('https://example/tap/sync?')
+    assert captured[0] == 'https://example/tap/sync'
+
+
+def test_source_id_falls_back_to_vizier_for_dr3(monkeypatch) -> None:
+    """A DR3 ESA/ARI failure should use the VizieR release mirror."""
+    calls = []
+
+    def _query(url, adql, timeout=30, fallbacks=True):  # noqa: ANN001
+        calls.append((url, adql))
+        if len(calls) == 1:
+            raise urllib.error.HTTPError('esa', 429, 'quota', {}, None)
+        return [dict(sid='123', ra='1', dec='2', pmra='3', pmde='4',
+                     plx='5', epoch='2016.0')]
+
+    monkeypatch.setattr(gaia, 'query_tap_csv', _query)
+    rows = gaia.query_source_id('DR3', '123')
+    assert rows[0]['sid'] == '123'
+    assert calls[0][0] == gaia.GAIA_TAP_URLS[:1]
+    assert 'gaiadr4.dr3_neighbourhood' in calls[1][1]
+    assert 'n.dr3_source_id=123' in calls[1][1]
+
+
+def test_sync_tap_falls_back_after_rate_limit(monkeypatch) -> None:
+    """A 429 on ESA should be retried against the next Gaia mirror."""
+    calls = []
+
+    class _Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return None
+
+        def read(self) -> bytes:
+            return b'source_id\n123\n'
+
+    def _urlopen(request, timeout=30):  # noqa: ANN001
+        calls.append(request.full_url)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(request.full_url, 429,
+                                         'quota', {}, None)
+        return _Response()
+
+    monkeypatch.setattr(gaia.urllib.request, 'urlopen', _urlopen)
+    rows = gaia.query_tap_csv(gaia.GAIA_TAP_URLS, 'SELECT 1')
+    assert rows == [dict(source_id='123')]
+    assert 'gea.esac.esa.int' in calls[0]
+    assert 'gaia.ari.uni-heidelberg.de' in calls[1]
 
 
 def test_sync_tap_propagates_rate_limit(monkeypatch) -> None:
-    """A 429 must remain distinguishable from an empty query result."""
+    """A 429 on every mirror must remain distinct from an empty result."""
     def _urlopen(request, timeout=30):  # noqa: ANN001
         raise urllib.error.HTTPError(request.full_url, 429, 'quota', {}, None)
 

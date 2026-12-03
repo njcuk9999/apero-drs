@@ -11,7 +11,7 @@ import csv
 import io
 import urllib.parse
 import urllib.request
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 
 from apero.base import base
 
@@ -28,6 +28,11 @@ __release__ = base.__release__
 
 # New release-independent queries use DR4 unless a profile overrides it.
 GAIA_DEFAULT_RELEASE = 'dr4'
+# Official TAP partners in preference order. ARI was verified with DR4 data.
+GAIA_TAP_URLS = [
+    'https://gea.esac.esa.int/tap-server/tap',
+    'https://gaia.ari.uni-heidelberg.de/tap',
+]
 # Native Gaia Archive table names shared by all source and cone queries.
 GAIA_RELEASE_TABLES: Dict[str, str] = dict()
 GAIA_RELEASE_TABLES['dr4'] = 'gaiadr4.gaia_source'
@@ -56,6 +61,13 @@ GAIA_FINDER_SELECT['dr1'] = (
     'phot_g_mean_mag,NULL AS phot_rp_mean_mag,'
     'NULL AS phot_bp_mean_mag,phot_g_mean_flux,'
     'NULL AS phot_rp_mean_flux,NULL AS phot_bp_mean_flux')
+# VizieR mirrors retain older releases with their historical column names.
+GAIA_VIZIER_TABLES: Dict[str, str] = dict()
+GAIA_VIZIER_TABLES['dr3'] = '"I/355/gaiadr3"'
+GAIA_VIZIER_TABLES['edr3'] = '"I/350/gaiaedr3"'
+GAIA_VIZIER_TABLES['dr2'] = '"I/345/gaia2"'
+GAIA_VIZIER_TABLES['dr1'] = '"I/337/gaia"'
+VIZIER_TAP_URL = 'https://tapvizier.cds.unistra.fr/TAPVizieR/tap'
 
 
 # =============================================================================
@@ -68,7 +80,8 @@ def normalize_gaia_release(release: Optional[str] = None) -> str:
     :return: Normalized key from :data:`GAIA_RELEASE_TABLES`.
     :raises ValueError: If the release is not supported.
     """
-    # Accept labels copied from catalogue identifiers and profile YAML files.
+    # Accept labels copied from catalogue identifiers and profile YAML
+    # files.
     release_name = str(release or GAIA_DEFAULT_RELEASE).strip().lower()
     release_name = release_name.replace('gaia', '').replace(' ', '')
     # Reject an unsupported release before a caller constructs an ADQL query.
@@ -89,34 +102,112 @@ def gaia_release_epoch(release: Optional[str] = None) -> float:
     return GAIA_RELEASE_EPOCHS[normalize_gaia_release(release)]
 
 
-def query_tap_csv(url: str, adql: str, timeout: int = 30
-                  ) -> List[Dict[str, str]]:
-    """Run one TAP ADQL query through the synchronous endpoint.
+def query_tap_csv(url: Union[str, List[str]], adql: str, timeout: int = 30,
+                  fallbacks: bool = True) -> List[Dict[str, str]]:
+    """Run one TAP ADQL query with ordered endpoint failover.
 
     The direct ``/sync`` request avoids astroquery's job queue and therefore
     does not consume anonymous-user asynchronous job slots.
 
-    :param url: TAP base URL or an existing ``/sync`` endpoint.
+    :param url: TAP URL or ordered URL list; configured defaults are appended.
     :param adql: ADQL query to execute.
     :param timeout: Request timeout in seconds.
+    :param fallbacks: Append the configured official Gaia fallback endpoints.
     :return: CSV rows represented as string dictionaries.
     :raises urllib.error.HTTPError: For service errors such as HTTP 429.
     """
-    # Normalize the endpoint so callers cannot accidentally create an async
-    # UWS job by passing the base TAP URL used elsewhere in APERO.
-    endpoint = str(url).rstrip('/')
-    if not endpoint.endswith('/sync'):
-        endpoint += '/sync'
-    params = dict(REQUEST='doQuery', LANG='ADQL', FORMAT='csv',
-                  QUERY=adql)
-    full_url = endpoint + '?' + urllib.parse.urlencode(params)
-    request = urllib.request.Request(
-        full_url, headers={'User-Agent': 'apero-gaia/0.7'})
-    # Let HTTP and URL errors propagate so callers can distinguish a transient
-    # quota failure from a genuine no-row response.
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        payload = response.read().decode('utf-8', errors='replace')
-    return list(csv.DictReader(io.StringIO(payload)))
+    # Keep a caller-provided primary first, then append official fallbacks.
+    requested = [url] if isinstance(url, str) else list(url)
+    candidates = requested + GAIA_TAP_URLS if fallbacks else requested
+    endpoints: List[str] = []
+    for candidate in candidates:
+        endpoint = str(candidate).rstrip('/')
+        if not endpoint.endswith('/sync'):
+            endpoint += '/sync'
+        if endpoint not in endpoints:
+            endpoints.append(endpoint)
+    params = dict(REQUEST='doQuery', LANG='ADQL', FORMAT='csv', QUERY=adql)
+    body = urllib.parse.urlencode(params).encode('utf-8')
+    last_error: Optional[Exception] = None
+    # POST is accepted by both ESA and the verified ARI mirror. It also keeps
+    # ADQL source IDs out of URLs and avoids any asynchronous job endpoint.
+    for endpoint in endpoints:
+        request = urllib.request.Request(
+            endpoint, data=body, method='POST',
+            headers={'User-Agent': 'apero-gaia/0.7'})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                payload = response.read().decode('utf-8', errors='replace')
+            # A real TAP CSV has a header; reject partner login/error HTML so
+            # it triggers the next endpoint rather than appearing as zero rows.
+            if '<html' in payload[:200].lower():
+                raise OSError('Gaia TAP endpoint returned HTML')
+            return list(csv.DictReader(io.StringIO(payload)))
+        except (urllib.error.HTTPError, urllib.error.URLError, OSError) as exc:
+            # 429 and transient server/network errors try the next mirror.
+            last_error = exc
+            continue
+    if last_error is not None:
+        raise last_error
+    raise OSError('No Gaia TAP endpoints configured')
+
+
+def query_source_id(release: str, source_id: str,
+                    timeout: int = 30) -> List[Dict[str, str]]:
+    """Resolve a Gaia source ID using native TAP and VizieR fallback.
+
+    :param release: Gaia release label such as ``dr3`` or ``DR4``.
+    :param source_id: Decimal Gaia source identifier.
+    :param timeout: Per-endpoint request timeout in seconds.
+    :return: Normalized PM row dictionaries, or an empty list when not found.
+    """
+    normalized = normalize_gaia_release(release)
+    native_query = (
+        'SELECT TOP 1 source_id as sid, ra, dec, pmra, pmdec, '
+        'parallax as plx, ref_epoch as epoch FROM {0} '
+        "WHERE source_id='{1}'"
+    ).format(GAIA_RELEASE_TABLES[normalized], source_id)
+    try:
+        if normalized == 'dr4':
+            native_urls = GAIA_TAP_URLS
+        else:
+            native_urls = GAIA_TAP_URLS[:1]
+        rows = query_tap_csv(native_urls, native_query, timeout=timeout,
+                             fallbacks=False)
+        if rows:
+            return rows
+    except (urllib.error.HTTPError, urllib.error.URLError, OSError):
+        pass
+    # DR3 and EDR3 source IDs are bridged by the DR4 crossmatch table. This
+    # keeps the query on the verified ARI DR4 schema and returns DR4 astrometry.
+    if normalized in ('dr3', 'edr3'):
+        crossmatch_query = (
+            'SELECT TOP 1 g.source_id as sid, g.ra, g.dec, g.pmra, '
+            'g.pmdec, g.parallax as plx, g.ref_epoch as epoch '
+            'FROM gaiadr4.gaia_source AS g '
+            'JOIN gaiadr4.dr3_neighbourhood AS n '
+            'ON g.source_id=n.source_id '
+            'WHERE n.dr3_source_id={0}'
+        ).format(source_id)
+        try:
+            rows = query_tap_csv(GAIA_TAP_URLS[1:], crossmatch_query,
+                                  timeout=timeout, fallbacks=False)
+            if rows:
+                return rows
+        except (urllib.error.HTTPError, urllib.error.URLError, OSError):
+            pass
+    # DR4 remains native-only; VizieR supports the historical DR1-DR2 tables.
+    table = GAIA_VIZIER_TABLES.get(normalized)
+    if table is None:
+        return []
+    epoch = GAIA_RELEASE_EPOCHS[normalized]
+    vizier_query = (
+        'SELECT TOP 1 Source as sid, RA_ICRS as ra, DE_ICRS as dec, '
+        'pmRA as pmra, pmDE as pmde, Plx as plx, {0} as epoch '
+        'FROM {1} WHERE Source={2}'
+    ).format(epoch, table, source_id)
+    return query_tap_csv(VIZIER_TAP_URL, vizier_query, timeout=timeout,
+                          fallbacks=False)
 
 
 # =============================================================================
