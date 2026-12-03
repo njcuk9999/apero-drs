@@ -65,6 +65,24 @@ def test_source_id_falls_back_to_dr4_crossmatch(monkeypatch) -> None:
     assert 'n.dr3_source_id=123' in calls[1][1]
 
 
+def test_source_id_uses_gaia_dr4_cone_after_crossmatch(monkeypatch) -> None:
+    """A coordinate cone must return Gaia DR4 values, not SIMBAD values."""
+    calls = []
+
+    def _query(url, adql, timeout=10, fallbacks=True):  # noqa: ANN001
+        calls.append(adql)
+        if 'gaiadr3.gaia_source' in adql or 'dr3_neighbourhood' in adql:
+            raise urllib.error.URLError('mirror timeout')
+        return [dict(sid='456', ra='1.0', dec='2.0', pmra='3.0',
+                     pmde='4.0', plx='5.0', epoch='2017.5')]
+
+    monkeypatch.setattr(gaia, 'query_tap_csv', _query)
+    rows = gaia.query_source_id('DR3', '123', ra=1.0, dec=2.0)
+    assert rows[0]['apero_gaia_release'] == 'dr4'
+    assert any('DISTANCE(1.0, 2.0, ra, dec)' in query
+               for query in calls)
+
+
 def test_sync_tap_falls_back_after_rate_limit(monkeypatch) -> None:
     """A 429 on ESA should be retried against the next Gaia mirror."""
     calls = []

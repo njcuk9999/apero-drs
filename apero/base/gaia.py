@@ -153,12 +153,15 @@ def query_tap_csv(url: Union[str, List[str]], adql: str, timeout: int = 30,
 
 
 def query_source_id(release: str, source_id: str,
-                    timeout: int = 10) -> List[Dict[str, str]]:
+                    timeout: int = 10, ra: Optional[float] = None,
+                    dec: Optional[float] = None) -> List[Dict[str, str]]:
     """Resolve a Gaia source ID using native TAP and VizieR fallback.
 
     :param release: Gaia release label such as ``dr3`` or ``DR4``.
     :param source_id: Decimal Gaia source identifier.
     :param timeout: Per-endpoint request timeout in seconds.
+    :param ra: SIMBAD RA used only as a Gaia DR4 mirror search coordinate.
+    :param dec: SIMBAD Dec used only as a Gaia DR4 mirror search coordinate.
     :return: Normalized PM row dictionaries, or an empty list when not found.
     """
     normalized = normalize_gaia_release(release)
@@ -198,6 +201,27 @@ def query_source_id(release: str, source_id: str,
                 return rows
         except (urllib.error.HTTPError, urllib.error.URLError, OSError):
             pass
+    # If the crossmatch table is unavailable, use SIMBAD only to place a cone
+    # search. The returned astrometry is still read from Gaia DR4 itself.
+    if ra is not None and dec is not None:
+        cone_query = (
+            'SELECT TOP 1 source_id as sid, ra, dec, pmra, pmdec, '
+            'parallax as plx, ref_epoch as epoch '
+            'FROM gaiadr4.gaia_source '
+            'WHERE DISTANCE({0}, {1}, ra, dec) < 0.0003'
+        ).format(float(ra), float(dec))
+        try:
+            rows = query_tap_csv(GAIA_TAP_URLS[1:], cone_query,
+                                  timeout=timeout, fallbacks=False)
+            if rows:
+                rows[0]['apero_gaia_release'] = 'dr4'
+                return rows
+        except (urllib.error.HTTPError, urllib.error.URLError, OSError):
+            pass
+    # DR3/EDR3 resolve through the DR4 crossmatch/cone paths above. Avoid an
+    # additional TAP timeout against VizieR on the common outage path.
+    if normalized in ('dr3', 'edr3'):
+        return []
     # DR4 remains native-only; VizieR supports the historical DR1-DR2 tables.
     table = GAIA_VIZIER_TABLES.get(normalized)
     if table is None:
