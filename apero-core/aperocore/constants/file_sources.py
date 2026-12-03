@@ -18,8 +18,8 @@ updated in place (comments preserved) so the next run uses the local copy.
 Download cache (download_dir given): online files are stored once in a
 shared cache and symlinked into the directory of each constant:
 
-    {download_dir}/pogos/{host}/{url path}/{file}   (source: pogos)
-    {download_dir}/mast/jw{pid}/o{obsnumber}/{file} (source: mast)
+    {download_dir}/pogos/{instrument_mode}/{file} (source: pogos)
+    {download_dir}/mast/{pid}{obsnumber}/{file}  (source: mast)
 
 The cache path comes from where a file was obtained, so files with the same
 name from different server directories / programs never overwrite each
@@ -134,9 +134,8 @@ def cache_directory(download_dir: Optional[str],
     """
     The download cache directory of a file object's files
 
-    pogos: {download_dir}/pogos/{host}/{url path} (the server layout, so
-    files of different server directories never clash); mast:
-    {download_dir}/mast/jw{pid}/o{obsnumber}
+    pogos: {download_dir}/pogos/{instrument_mode}; mast:
+    {download_dir}/mast/{pid}{obsnumber}
 
     :param download_dir: str or None, the download cache root
     :param fileobj: FileObject, the file source information
@@ -148,14 +147,13 @@ def cache_directory(download_dir: Optional[str],
     root = os.path.join(os.path.abspath(str(download_dir)),
                         CACHE_SOURCE_DIRS[fileobj.source])
     if fileobj.source == 'pogos':
-        urls = fileobj.get_urls()
-        if len(urls) == 0:
+        flavour = fileobj.get_pogos_flavour()
+        if flavour is None:
             return None
-        parsed = urlparse(urls[0])
-        parts = [parsed.netloc] + parsed.path.split('/')
+        parts = [flavour]
     else:
-        parts = ['jw' + str(fileobj.pid).zfill(5),
-                 'o' + str(fileobj.obsnumber).zfill(3)]
+        parts = [str(fileobj.pid).zfill(5)
+                 + str(fileobj.obsnumber).zfill(3)]
     # only keep safe path components (no '', '.', '..')
     parts = [_safe_part(part) for part in parts]
     parts = [part for part in parts if part not in ('', '.', '..')]
@@ -196,6 +194,74 @@ def needs_download(fileobj: ccc.FileObject, directory: str,
     return False
 
 
+def _legacy_cache_directories(download_dir: Optional[str],
+                              fileobj: ccc.FileObject) -> List[str]:
+    """Legacy cache directories for one online file object."""
+    if download_dir is None or not fileobj.online:
+        return []
+    root = os.path.join(os.path.abspath(str(download_dir)),
+                        CACHE_SOURCE_DIRS[fileobj.source])
+    if fileobj.source == 'mast':
+        parts = ['jw' + str(fileobj.pid).zfill(5),
+                 'o' + str(fileobj.obsnumber).zfill(3)]
+        return [os.path.join(root, *parts)]
+    directories = []
+    repository_flavour = fileobj.get_pogos_repository_flavour()
+    if repository_flavour is not None:
+        directories.append(os.path.join(root, repository_flavour))
+    for url in fileobj.get_urls():
+        parsed = urlparse(url)
+        parts = [parsed.netloc] + parsed.path.split('/')
+        parts = [_safe_part(part) for part in parts]
+        parts = [part for part in parts if part not in ('', '.', '..')]
+        directories.append(os.path.join(root, *parts))
+    return directories
+
+
+def _prune_empty_directories(directory: str, stop: str) -> None:
+    """Remove empty legacy directories up to, but not including, stop."""
+    directory = os.path.abspath(directory)
+    stop = os.path.abspath(stop)
+    while directory != stop and directory.startswith(stop + os.sep):
+        try:
+            os.rmdir(directory)
+        except OSError:
+            return
+        directory = os.path.dirname(directory)
+
+
+def _migrate_legacy_cache(download_dir: Optional[str],
+                          fileobj: ccc.FileObject) -> None:
+    """Move matching files and records from the legacy deep cache layout."""
+    cache_dir = cache_directory(download_dir, fileobj)
+    if cache_dir is None:
+        return
+    for filename in fileobj.files:
+        if os.path.isabs(filename):
+            continue
+        target = os.path.join(cache_dir, os.path.basename(filename))
+        if os.path.exists(target):
+            continue
+        for old_dir in _legacy_cache_directories(download_dir, fileobj):
+            source = os.path.join(old_dir, os.path.basename(filename))
+            if not os.path.isfile(source):
+                continue
+            os.makedirs(cache_dir, exist_ok=True)
+            os.replace(source, target)
+            old_meta = cache_meta_path(download_dir, source)
+            if os.path.isfile(old_meta):
+                new_meta = cache_meta_path(download_dir, target)
+                os.makedirs(os.path.dirname(new_meta), exist_ok=True)
+                os.replace(old_meta, new_meta)
+                _prune_empty_directories(os.path.dirname(old_meta),
+                                         os.path.join(download_dir,
+                                                      CACHE_META_DIR))
+            source_root = os.path.join(str(download_dir),
+                                       CACHE_SOURCE_DIRS[fileobj.source])
+            _prune_empty_directories(old_dir, source_root)
+            break
+
+
 def link_cached(params: Any, fileobj: ccc.FileObject, directory: str,
                 download_dir: Optional[str]) -> List[str]:
     """
@@ -211,6 +277,7 @@ def link_cached(params: Any, fileobj: ccc.FileObject, directory: str,
     cache_dir = cache_directory(download_dir, fileobj)
     if cache_dir is None or fileobj.always_download:
         return []
+    _migrate_legacy_cache(download_dir, fileobj)
     linked = []
     for filename in fileobj.files:
         localpath = _local_path(directory, filename)
@@ -565,12 +632,15 @@ def fetch_pogos(params: Any, fileobj: ccc.FileObject, directory: str,
         # the local mirror file (if a mirror is used)
         src_path = None
         if demolocal is not None:
-            primary_url = fileobj.get_urls()[0]
-            last_dir = primary_url.rstrip('/').split('/')[-1]
-            src_path = os.path.join(demolocal, last_dir, basename)
+            flavour = fileobj.get_pogos_repository_flavour()
+            if flavour is None:
+                emsg = 'Cannot determine POGOS repository directory: {0}'
+                raise FileSourceError(emsg.format(fileobj.name))
+            src_path = os.path.join(demolocal, flavour, basename)
             if not os.path.exists(src_path):
-                emsg = 'Local mirror file not found: {0}'
-                raise FileSourceError(emsg.format(src_path))
+                WLOG(params, 'info', '\t\tLocal mirror miss: {0}'.format(
+                    src_path))
+                src_path = None
         # symlink straight to the mirror (nothing stored in the cache)
         if src_path is not None and demosymlink:
             link_file(params, src_path, localpath)

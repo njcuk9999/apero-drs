@@ -165,10 +165,11 @@ FILE_SOURCES = ('local', 'pogos', 'mast')
 FILE_BASE_KEYS = ('filelist', 'source', 'always_download', 'product')
 # keys allowed per source (in addition to the base keys and extras)
 FILE_SOURCE_KEYS = dict(local=(),
-                        pogos=('url',),
+                        pogos=('url', 'instrument_mode', 'flavour'),
                         mast=('pid', 'obsnumber', 'match', 'min_size_mb'))
 # all source keys (used to order yaml output)
-FILE_ALL_SOURCE_KEYS = ('url', 'pid', 'obsnumber', 'match', 'min_size_mb')
+FILE_ALL_SOURCE_KEYS = ('url', 'instrument_mode', 'pid', 'obsnumber',
+                        'match', 'min_size_mb')
 # default MAST filters (match the POGOS dataset definitions)
 # (no filename substring required - any *_{product}.fits file is used)
 MAST_DEFAULT_MATCH = []
@@ -184,6 +185,7 @@ class FileObject:
     :ivar source: str, one of 'local', 'pogos', 'mast'
     :ivar always_download: bool, if True download even if files exist
     :ivar url: str, list of str or None, ordered POGOS server directories
+    :ivar instrument_mode: str or None, stable POGOS cache directory name
     :ivar pid: int or None, JWST program ID (source=mast)
     :ivar obsnumber: int or None, JWST observation number (source=mast)
     :ivar product: str or None, the kind of file e.g. uncal, rateints,
@@ -200,8 +202,9 @@ class FileObject:
     def __init__(self, filelist: Union[str, List[str], None] = None,
                  source: str = 'local', always_download: bool = False,
                  url: Optional[Union[str, List[str]]] = None,
-                 pid: Optional[int] = None, obsnumber: Optional[int] = None,
-                 product: Optional[str] = None,
+                 instrument_mode: Optional[str] = None,
+                 flavour: Optional[str] = None, pid: Optional[int] = None,
+                 obsnumber: Optional[int] = None, product: Optional[str] = None,
                  match: Optional[List[str]] = None,
                  min_size_mb: Optional[float] = None,
                  extras: Optional[Dict[str, Any]] = None,
@@ -211,6 +214,7 @@ class FileObject:
         self.source = source
         self.always_download = always_download
         self.url = url
+        self.instrument_mode = instrument_mode or flavour
         self.pid = pid
         self.obsnumber = obsnumber
         self.product = product
@@ -262,6 +266,21 @@ class FileObject:
         if isinstance(self.url, str):
             return [self.url]
         return list(self.url)
+
+    def get_pogos_flavour(self) -> Optional[str]:
+        """Stable POGOS cache mode, with compatibility for old YAML."""
+        if self.instrument_mode is not None:
+            return str(self.instrument_mode).strip().lower() or None
+        return self.get_pogos_repository_flavour()
+
+    def get_pogos_repository_flavour(self) -> Optional[str]:
+        """Shared final server directory used by local Pogos mirrors."""
+        flavours = {url.rstrip('/').rsplit('/', 1)[-1].lower()
+                    for url in self.get_urls()}
+        if len(flavours) == 1:
+            flavour = flavours.pop()
+            return flavour if flavour not in ('', '.', '..') else None
+        return None
 
     def get_min_size_mb(self) -> float:
         """MAST minimum size in MB (default applied)."""
@@ -475,6 +494,9 @@ mapping with these keys:
                   only download when a file in filelist is missing
   url             (source: pogos only) one server directory, or an ordered
                   list of mirror directories to try in sequence
+  instrument_mode (source: pogos only, optional) stable cache mode e.g.
+                  jwst.niriss.soss; defaults for old YAML to the shared
+                  final component of all mirror URLs
   pid             (source: mast only) JWST program ID e.g. 1366
   obsnumber       (source: mast only) observation number e.g. 1
   product         {product_desc}
@@ -525,7 +547,8 @@ Use ONE of the five forms below.
       {name}:
         filelist: {example}
         source: pogos
-        url: {url}{product_yaml}{extras_yaml}
+        url: {url}
+        instrument_mode: <jwst.niriss.soss>{product_yaml}{extras_yaml}
     filelist must name the file(s) on the server; they are downloaded by
     pogos_setup (if requested) or at the start of the run.
 
@@ -533,7 +556,8 @@ Use ONE of the five forms below.
       {name}:
         filelist: {example}
         source: pogos
-        url: {url}{product_yaml}
+        url: {url}
+        instrument_mode: <jwst.niriss.soss>{product_yaml}
         always_download: False{extras_yaml}
     Nothing is downloaded while every listed file exists. Missing files
     (or always_download: True) trigger a new download.
@@ -804,6 +828,15 @@ class FileObjectConst(CustomConst):
                             f'nonempty list of URLs when source=pogos')
             urls = [url.strip() for url in urls]
             kwargs['url'] = urls[0] if len(urls) == 1 else urls
+            instrument_mode = mapping.get(
+                'instrument_mode', mapping.get('flavour', None))
+            if instrument_mode is not None:
+                instrument_mode = str(instrument_mode).strip()
+                if (not instrument_mode or '/' in instrument_mode
+                        or instrument_mode in ('.', '..')):
+                    self._raise(f'{self.fullname}.instrument_mode must be a '
+                                f'single nonempty directory name')
+                kwargs['instrument_mode'] = instrument_mode
         if source == 'mast':
             for key in ['pid', 'obsnumber']:
                 if mapping.get(key) is None:

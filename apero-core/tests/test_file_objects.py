@@ -140,9 +140,14 @@ def test_pogos_mapping_preserves_mirror_order():
     mirrors = ['https://primary.example/pogos/',
                'https://backup.example/pogos/']
     value = files.validate({'filelist': ['a.fits'], 'source': 'pogos',
-                            'url': mirrors})
+                            'url': mirrors,
+                            'instrument_mode': 'JWST.NIRISS.SOSS'})
     assert value.fileobj.get_urls() == mirrors
-    assert files.yaml_value(value)['url'] == mirrors
+    assert value.fileobj.get_pogos_flavour() == 'jwst.niriss.soss'
+    yaml_value = files.yaml_value(value)
+    assert yaml_value['url'] == mirrors
+    assert yaml_value['instrument_mode'] == 'JWST.NIRISS.SOSS'
+    assert 'flavour' not in yaml_value
 
 
 def test_mast_mapping_carries_fileobj():
@@ -319,9 +324,9 @@ def test_cache_directory_layout(tmp_path):
     local = ccc.FileObject(filelist='a.fits')
     root = str(tmp_path)
     assert file_sources.cache_directory(root, pogos) == os.path.join(
-        root, 'pogos', 'example.org', 'demos', 'soss')
+        root, 'pogos', 'soss')
     assert file_sources.cache_directory(root, mast) == os.path.join(
-        root, 'mast', 'jw01366', 'o003')
+        root, 'mast', '01366003')
     assert file_sources.cache_directory(root, local) is None
     assert file_sources.cache_directory(None, pogos) is None
 
@@ -334,7 +339,7 @@ def test_pogos_download_goes_to_cache_and_is_linked(tmp_path, monkeypatch):
     text = POGOS_FLAT.format(calib=calib, subdir='soss')
     _, params, _ = load_yaml_text(tmp_path, text)
     file_sources.resolve_files(params, download_dir=str(downloads))
-    cached = downloads / 'pogos' / 'example.org' / 'demos' / 'soss'
+    cached = downloads / 'pogos' / 'soss'
     assert len(calls) == 1
     assert (cached / 'flat.fits').is_file()
     assert os.path.islink(calib / 'flat.fits')
@@ -374,6 +379,56 @@ def test_pogos_mirrors_are_tried_in_order(tmp_path, monkeypatch):
     assert (calib / 'flat.fits').read_text() == calls[1]
 
 
+def test_short_flat_cache_is_migrated_to_mode_layout(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(file_sources, 'download_url', fake_download(calls))
+    downloads = tmp_path / 'downloads'
+    legacy = downloads / 'pogos' / 'soss'
+    legacy.mkdir(parents=True)
+    (legacy / 'flat.fits').write_text('legacy')
+    text = ('PATHS:\n'
+            f'  CALIBPATH: {tmp_path / "calib"}\n'
+            'GENERAL:\n'
+            '  FLATFILE:\n'
+            '    filelist: flat.fits\n'
+            '    source: pogos\n'
+            '    url: https://example.org/demos/soss/\n'
+            '    flavour: jwst.niriss.soss\n')
+    _, params, _ = load_yaml_text(tmp_path, text)
+
+    file_sources.resolve_files(params, download_dir=str(downloads))
+
+    cached = downloads / 'pogos' / 'jwst.niriss.soss' / 'flat.fits'
+    assert cached.read_text() == 'legacy'
+    assert calls == []
+    assert not legacy.exists()
+
+
+def test_legacy_cache_is_migrated_to_flat_layout(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(file_sources, 'download_url', fake_download(calls))
+    downloads = tmp_path / 'downloads'
+    legacy = downloads / 'pogos' / 'example.org' / 'demos' / 'soss'
+    legacy.mkdir(parents=True)
+    (legacy / 'flat.fits').write_text('legacy')
+    (downloads / '.meta' / 'pogos' / 'example.org' / 'demos' / 'soss').mkdir(
+        parents=True)
+    old_meta = (downloads / '.meta' / 'pogos' / 'example.org' / 'demos'
+                / 'soss' / 'flat.fits.json')
+    old_meta.write_text('{"origin": "legacy"}')
+    text = POGOS_FLAT.format(calib=tmp_path / 'calib', subdir='soss')
+    _, params, _ = load_yaml_text(tmp_path, text)
+
+    file_sources.resolve_files(params, download_dir=str(downloads))
+
+    cached = downloads / 'pogos' / 'soss' / 'flat.fits'
+    assert cached.read_text() == 'legacy'
+    assert calls == []
+    assert not legacy.exists()
+    assert file_sources.read_cache_meta(str(downloads), str(cached))[
+        'origin'] == 'legacy'
+
+
 def test_cached_file_is_linked_without_downloading(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(file_sources, 'download_url', fake_download(calls))
@@ -404,6 +459,17 @@ def test_link_only_never_downloads(tmp_path, monkeypatch):
     assert not os.path.lexists(tmp_path / 'calib' / 'flat.fits')
 
 
+def test_mirrors_for_same_flavour_share_cache(tmp_path):
+    primary = ccc.FileObject(filelist='a.fits', source='pogos',
+                             flavour='jwst.niriss.soss',
+                             url='https://primary.example/demos/soss/')
+    mirror = ccc.FileObject(filelist='a.fits', source='pogos',
+                            flavour='jwst.niriss.soss',
+                            url='https://mirror.example/data/soss/')
+    assert file_sources.cache_directory(str(tmp_path), primary) == (
+        file_sources.cache_directory(str(tmp_path), mirror))
+
+
 def test_same_name_different_url_never_clash(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(file_sources, 'download_url', fake_download(calls))
@@ -413,8 +479,8 @@ def test_same_name_different_url_never_clash(tmp_path, monkeypatch):
         text = POGOS_FLAT.format(calib=calib, subdir=subdir)
         _, params, _ = load_yaml_text(tmp_path, text)
         file_sources.resolve_files(params, download_dir=str(downloads))
-    # both are cached separately ...
-    base = downloads / 'pogos' / 'example.org' / 'demos'
+    # both flavours are cached separately ...
+    base = downloads / 'pogos'
     assert (base / 'soss' / 'flat.fits').read_text().endswith(
         'soss/flat.fits')
     assert (base / 'nirspec' / 'flat.fits').read_text().endswith(
@@ -438,6 +504,21 @@ def test_name_clash_between_parameters_raises(tmp_path, monkeypatch):
                                    download_dir=str(tmp_path / 'dl'))
 
 
+def test_missing_local_mirror_falls_back_online(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(file_sources, 'download_url', fake_download(calls))
+    calib = tmp_path / 'calib'
+    text = POGOS_FLAT.format(calib=calib, subdir='soss')
+    _, params, _ = load_yaml_text(tmp_path, text)
+    rkwargs = dict(demolocal=str(tmp_path / 'mirror'),
+                   download_dir=str(tmp_path / 'downloads'))
+
+    file_sources.resolve_files(params, **rkwargs)
+
+    assert calls == ['http://example.org/demos/soss/flat.fits']
+    assert (calib / 'flat.fits').is_file()
+
+
 def test_local_mirror_copy_goes_to_cache(tmp_path):
     mirror = tmp_path / 'mirror' / 'soss'
     mirror.mkdir(parents=True)
@@ -449,7 +530,7 @@ def test_local_mirror_copy_goes_to_cache(tmp_path):
     rkwargs = dict(demolocal=str(tmp_path / 'mirror'),
                    download_dir=str(downloads))
     file_sources.resolve_files(params, **rkwargs)
-    cached = downloads / 'pogos' / 'example.org' / 'demos' / 'soss'
+    cached = downloads / 'pogos' / 'soss'
     assert (cached / 'flat.fits').read_text() == 'flat'
     assert os.path.realpath(calib / 'flat.fits') == str(cached / 'flat.fits')
     meta = file_sources.read_cache_meta(str(downloads),
@@ -506,7 +587,7 @@ def test_mast_uses_cache(tmp_path, monkeypatch):
     # downloaded once, linked into both directories
     assert sorted(fake.downloaded) == ['a-seg001_rateints.fits',
                                        'a-seg002_rateints.fits']
-    cached = downloads / 'mast' / 'jw01366' / 'o001'
+    cached = downloads / 'mast' / '01366001'
     for raw in [raw1, raw2]:
         assert os.path.realpath(raw / 'a-seg001_rateints.fits') == str(
             cached / 'a-seg001_rateints.fits')
@@ -565,7 +646,7 @@ def test_mast_broken_download_is_retried(tmp_path, monkeypatch, error):
     _, params, _ = load_yaml_text(tmp_path, mast_raw_text(tmp_path / 'raw'))
     file_sources.resolve_files(params, download_dir=str(downloads))
     assert fake.attempts == 2
-    cached = downloads / 'mast' / 'jw01366' / 'o001'
+    cached = downloads / 'mast' / '01366001'
     assert os.path.getsize(cached / 'a-seg001_rateints.fits') == 5e6
     assert os.listdir(cached / file_sources.PARTIAL_DIR) == []
 
@@ -585,7 +666,7 @@ def test_mast_download_gives_up_and_keeps_good_files(tmp_path,
                        match='1 of 2 file') as info:
         file_sources.resolve_files(params, download_dir=str(downloads))
     assert 'a-seg001_rateints.fits' in str(info.value)
-    cached = downloads / 'mast' / 'jw01366' / 'o001'
+    cached = downloads / 'mast' / '01366001'
     assert not (cached / 'a-seg001_rateints.fits').exists()
     assert (cached / 'a-seg002_rateints.fits').is_file()
     assert os.listdir(cached / file_sources.PARTIAL_DIR) == []
@@ -595,7 +676,7 @@ def test_mast_truncated_cache_file_is_downloaded_again(tmp_path,
                                                        monkeypatch):
     """A cached file of the wrong size is replaced, not linked."""
     downloads = tmp_path / 'downloads'
-    cached = downloads / 'mast' / 'jw01366' / 'o001'
+    cached = downloads / 'mast' / '01366001'
     cached.mkdir(parents=True)
     with open(cached / 'a-seg001_rateints.fits', 'wb') as handle:
         handle.truncate(100)
