@@ -180,10 +180,12 @@ def test_wave_extras():
 
 
 def test_description_documents_all_cases():
-    desc = make_cdict().get('GENERAL.FILES').description
+    const = make_cdict().get('GENERAL.FILES')
+    assert len(const.description) <= 256
+    assert '[A] LOCAL' not in const.description
     for label in ['[A] LOCAL', '[B] MAST', '[C] MAST', '[D] POGOS',
                   '[E] POGOS', 'PATHS.RAWPATH', 'MAST_API_TOKEN']:
-        assert label in desc
+        assert label in const.long_description
 
 
 # =============================================================================

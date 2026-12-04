@@ -16,7 +16,9 @@ def test_addc_matches_add_and_preserves_custom_class(group):
     custom = ConstantsDict('test')
     kwargs = dict(value=0.5, dtype=float, minimum=0, maximum=1,
                   source='test', user=True, active=True, group=group,
-                  description='A threshold', tex_arg=True)
+                  description='A threshold',
+                  long_description='A complete threshold explanation.',
+                  tex_arg=True)
     standard.add('THRESHOLD', **kwargs)
     assert custom.addc('THRESHOLD', const_class=CustomConst, **kwargs) is None
 
@@ -24,6 +26,10 @@ def test_addc_matches_add_and_preserves_custom_class(group):
     assert list(custom.storage) == list(standard.storage) == [key]
     assert isinstance(custom.get(key), CustomConst)
     assert vars(custom.get(key)) == vars(standard.get(key))
+    assert custom.get(key).long_description == (
+        'A complete threshold explanation.')
+    assert custom.copy(source='copy').get(key).long_description == (
+        'A complete threshold explanation.')
     assert custom.get(key).validate() == 'custom validation'
 
 

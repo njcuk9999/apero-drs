@@ -622,16 +622,30 @@ class FileObjectConst(CustomConst):
     # ------------------------------------------------------------------
     @property
     def description(self) -> str:
-        """The description plus the usage text for every file source."""
-        return self._full_description(self.__dict__.get('_description'))
+        """Return the concise constant-specific description."""
+        return str(self.__dict__.get('_description') or '')
 
     @description.setter
     def description(self, value: Optional[str]) -> None:
-        """Store the constant specific part (usage text is added on read)."""
-        # strip any usage text so it is never duplicated
+        """Store the concise constant-specific description."""
         if isinstance(value, str) and 'How to set' in value:
             value = value[:value.index('How to set')].rstrip()
         self.__dict__['_description'] = value
+
+    @property
+    def long_description(self) -> str:
+        """Return expanded documentation for every supported file source."""
+        description = self.__dict__.get('_long_description')
+        if description is None:
+            description = self.__dict__.get('_description')
+        return self._full_description(description)
+
+    @long_description.setter
+    def long_description(self, value: Optional[str]) -> None:
+        """Store optional extended documentation before generated usage."""
+        if isinstance(value, str) and 'How to set' in value:
+            value = value[:value.index('How to set')].rstrip()
+        self.__dict__['_long_description'] = value
 
     def _full_description(self, description: Optional[str]) -> str:
         """Append the source usage text to the description."""

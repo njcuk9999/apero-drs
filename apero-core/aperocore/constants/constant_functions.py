@@ -117,7 +117,8 @@ class Const:
                  output: bool = True, not_none: bool = False,
                  modes: str = '', length: int = None, cmd_arg: str = None,
                  cmd_kwargs: Dict[str, Any] = None,
-                 tex_arg: bool = False) -> None:
+                 tex_arg: bool = False,
+                 long_description: Union[str, None] = None) -> None:
         """
         Construct the constant instance
 
@@ -155,6 +156,8 @@ class Const:
                         another way
         :param cmd_kwargs: dict, the command line argument kwargs passed to
                            argparse
+        :param long_description: str or None, extended documentation used when
+                                 the short description is insufficient
 
         :returns: None (constructor)
         """
@@ -199,8 +202,9 @@ class Const:
         self.user = user
         # set whether the constant is active in constant files (for users)
         self.active = active
-        # set the description for this constant
+        # set the descriptions for this constant
         self.description = description
+        self.long_description = long_description
         # set the author of this constant (i.e. who to contact)
         self.author = author
         # set the parent of this constant (if a constant is related to or
@@ -330,7 +334,8 @@ class Const:
                      parent=self.parent, output=self.output,
                      not_none=self.not_none, modes=self.modes,
                      length=self.length, cmd_arg=self.cmd_arg,
-                     cmd_kwargs=self.cmd_kwargs, tex_arg=self.tex_arg)
+                     cmd_kwargs=self.cmd_kwargs, tex_arg=self.tex_arg,
+                     long_description=getattr(self, 'long_description', None))
 
     def write_line(self, value: Any = None, fmt: str = 'ini') -> List[str]:
         """
@@ -494,7 +499,8 @@ class ConstantsDict:
                  not_none: bool = False,
                  modes: str = '', length: int = None,
                  cmd_arg: str = None, cmd_kwargs: Dict[str, Any] = None,
-                 tex_arg: bool = False) -> None:
+                 tex_arg: bool = False,
+                 long_description: Union[str, None] = None) -> None:
         """
         Add a constant instance to the dict
 
@@ -532,6 +538,7 @@ class ConstantsDict:
                         another way
         :param cmd_kwargs: dict, the command line argument kwargs passed to
                             argparse
+        :param long_description: str or None, extended constant documentation
 
         :returns: None (constructor)
         """
@@ -539,7 +546,8 @@ class ConstantsDict:
         constants = Const(name, value, dtype, dtypei, options, maximum, minimum,
                           source, unit, default, datatype, dataformat, group,
                           user, active, description, author, parent, output,
-                          not_none, modes, length, cmd_arg, cmd_kwargs, tex_arg)
+                          not_none, modes, length, cmd_arg, cmd_kwargs, tex_arg,
+                          long_description)
         # deal with no group
         if group is None:
             self.storage[name] = constants
@@ -593,7 +601,8 @@ class ConstantsDict:
             output: bool = True, not_none: bool = False,
             modes: str = None, length: int = None,
             cmd_arg: str = None, cmd_kwargs: Dict[str, Any] = None,
-            tex_arg: bool = None) -> None:
+            tex_arg: bool = None,
+            long_description: Union[str, None] = None) -> None:
         """
         Add a constant instance to the dict
 
@@ -631,6 +640,7 @@ class ConstantsDict:
                         another way
         :param cmd_kwargs: dict, the command line argument kwargs passed to
                             argparse
+        :param long_description: str or None, extended constant documentation
         """
         # deal with not having group on name
         if group is not None:
@@ -690,6 +700,8 @@ class ConstantsDict:
         # update description (if given)
         if description is not None:
             self.storage[name].description = description
+        if long_description is not None:
+            self.storage[name].long_description = long_description
         # update author (if given)
         if author is not None:
             # if author is in base.AUTHORS use this instead
@@ -1154,8 +1166,8 @@ class Keyword(Const):
                  combine_method: Union[str, None] = None,
                  description: Union[str, None] = None,
                  post_exclude: bool = False,
-                 user: bool = False,
-                 active: bool = False) -> None:
+                 user: bool = False, active: bool = False,
+                 long_description: Union[str, None] = None) -> None:
         """
         Construct the keyword instance
 
@@ -1203,7 +1215,7 @@ class Keyword(Const):
                        minimum, source, unit, default, datatype, dataformat,
                        group, user=user, active=active,
                        description=description, author=author, parent=parent,
-                       output=False)
+                       output=False, long_description=long_description)
         # set the header key associated with this keyword (8 characters only)
         self.key = key
         # set the header comment associated with this keyword
@@ -1449,7 +1461,8 @@ class Keyword(Const):
                        combine_method=self.combine_method,
                        description=self.description,
                        post_exclude=self.post_exclude, active=self.active,
-                       user=self.user)
+                       user=self.user,
+                       long_description=getattr(self, 'long_description', None))
 
 
 class KeywordDict:
@@ -1483,7 +1496,8 @@ class KeywordDict:
             combine_method: Union[str, None] = None,
             description: Union[str, None] = None,
             post_exclude: bool = False,
-            user: bool = False, active: bool = False) -> None:
+            user: bool = False, active: bool = False,
+            long_description: Union[str, None] = None) -> None:
         """
         Construct the keyword instance
 
@@ -1531,7 +1545,8 @@ class KeywordDict:
         constants = Keyword(name, key, true_value, dtype, comment, options,
                             maximum, minimum, source, unit, default, datatype,
                             dataformat, group, author, parent, combine_method,
-                            description, post_exclude, user, active)
+                            description, post_exclude, user, active,
+                            long_description)
         # add to storage
         self.storage[name] = constants
 
@@ -1555,7 +1570,8 @@ class KeywordDict:
             combine_method: Union[str, None] = None,
             description: Union[str, None] = None,
             post_exclude: Union[bool, None] = None,
-            user: bool = None, active: bool = None) -> None:
+            user: bool = None, active: bool = None,
+            long_description: Union[str, None] = None) -> None:
         """
         Set attributes of the Keyword instance
 
@@ -1653,9 +1669,11 @@ class KeywordDict:
         # update combine method
         if combine_method is not None:
             self.storage[name].combine_method = combine_method
-        # update description
+        # update descriptions
         if description is not None:
             self.storage[name].description = description
+        if long_description is not None:
+            self.storage[name].long_description = long_description
         # update post_exclude
         if post_exclude is not None:
             self.storage[name].post_exclude = post_exclude
