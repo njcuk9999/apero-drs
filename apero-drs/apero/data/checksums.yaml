@@ -3955,7 +3955,7 @@ data:
 setup:
   humantime: '2026-11-12 20:30:05.246'
   servers:
-  - http://206.12.93.77/ari/data/apero/assets/
+  - http://206.12.93.77/ari/data/data/apero/assets/
   - https://nas9999.ddns.net/share/ari/data/apero/assets/
   tarfile: 1794515405_245764_assets.tar.gz
   unixtime: 1794515405.245764
