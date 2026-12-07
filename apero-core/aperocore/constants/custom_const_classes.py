@@ -477,7 +477,7 @@ def set_file_extra(params: Any, key: str, extra: str, value: Any) -> None:
 
 
 # example POGOS server directory used in the usage text
-EXAMPLE_POGOS_URL = 'http://206.12.93.77/ari/data/pogos/demos/<dir>/'
+EXAMPLE_POGOS_URL = 'http://206.12.93.77/ari/data/data/pogos/demos/<dir>/'
 # usage text added to every FileObjectConst description (yaml comments)
 FILE_USAGE = """
 How to set {name}. Files are read from (and downloaded into) the
