@@ -67,6 +67,12 @@ __date__ = "{scm_version.node_date:%Y-%m-%d}"
 """
 local_scheme = "node-and-date"
 
+[tool.setuptools.package-data]
+aperocore = ["**/*"]
+
+[tool.setuptools.exclude-package-data]
+aperocore = ["**/*.pyc", "**/*.pyo", "**/*.bak", "**/*.new"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

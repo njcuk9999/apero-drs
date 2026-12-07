@@ -1,4 +1,4 @@
 include */README.md
 include */*/README.md
-include aperocore/info.yaml
-include aperocore/gui/static/*
+recursive-include aperocore *
+global-exclude *.py[cod] __pycache__ *.bak *.new
