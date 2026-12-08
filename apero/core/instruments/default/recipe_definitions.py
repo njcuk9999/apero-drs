@@ -109,7 +109,7 @@ out_recipe = drs_recipe(__INSTRUMENT__)
 # -----------------------------------------------------------------------------
 # apero_ri.py
 # -----------------------------------------------------------------------------
-ari.name = 'apero_ri.py'
+ari.name = 'apero_ari.py'
 ari.shortname = 'ARI'
 ari.instrument = __INSTRUMENT__
 ari.description = 'Run the ARI (APERO reduction interface)'
@@ -226,6 +226,8 @@ database_mgr.set_kwarg(name='--cores', dtype=int, default=0,
                                'yaml file). Use with --update to enable parallel '
                                'processing for calib, tellu, log, and index '
                                'databases.')
+database_mgr.set_kwarg(name='--block_kind', dtype=str, default='None',
+                       helpstr='Block kind filter (not always used)')
 
 database_mgr.description_file = 'apero_database.rst'
 
@@ -723,4 +725,6 @@ visulise.set_kwarg(name='--infopath', dtype=str, default='None',
                            '(i.e. where the files are found).')
 visulise.set_kwarg(name='--test', dtype='switch', default=False,
                    helpstr='Whether to run in test mode (not plots produced)')
+visulise.set_kwarg(name='--core', dtype=int, default=1,
+                   helpstr='Number of cores to use')
 visulise.description_file = None

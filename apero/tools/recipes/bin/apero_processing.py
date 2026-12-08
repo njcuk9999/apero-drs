@@ -116,9 +116,9 @@ def __main__(recipe, params):
     # -------------------------------------------------------------------------
     # everything else in a try (to log end email even with exception)
     try:
-        # ----------------------------------------------------------------------
+        # ---------------------------------------------------------------------
         # Update the object database (recommended only for full reprocessing)
-        # ----------------------------------------------------------------------
+        # ---------------------------------------------------------------------
         # check that we have entries in the object database
         has_entries = manage_databases.object_db_populated(params)
         # update the database if required
@@ -127,9 +127,9 @@ def __main__(recipe, params):
         # load the object database
         objdbm = ObjectDatabase(params)
         objdbm.load_db()
-        # ----------------------------------------------------------------------
+        # ---------------------------------------------------------------------
         # Update the reject database (recommended only for full reprocessing)
-        # ----------------------------------------------------------------------
+        # ---------------------------------------------------------------------
         # check that we have entries in the object database
         has_entries = manage_databases.reject_db_populated(params)
         # update the database if required

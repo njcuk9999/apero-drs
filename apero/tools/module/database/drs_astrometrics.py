@@ -14,6 +14,9 @@ import os
 import socket
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import warnings
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -28,6 +31,7 @@ from astropy.io import fits
 
 from apero import lang
 from apero.base import base
+from apero.base import gaia
 from apero.core import constants
 from apero.core.core import drs_base_classes
 from apero.core.core import drs_database
@@ -66,10 +70,13 @@ display_func = drs_log.display_func
 FileIndexDatabase = drs_database.FileIndexDatabase
 ObjectDatabase = drs_database.AstrometricDatabase
 # simbad additional columns
-SIMBAD_COLUMNS = ['ids', 'pmra', 'pmdec', 'pm_bibcode', 'plx',
+SIMBAD_COLUMNS = ['ids', 'pmra', 'pmdec', 'pm_bibcode', 'plx_value',
                   'plx_bibcode', 'rvz_radvel', 'rvz_bibcode',
-                  'sp', 'sp_bibcode', 'coo(d)',
-                  'coo_bibcode', 'flux(J)', 'flux(H)', 'flux(K)']
+                  'sp', 'sp_bibcode',
+                  'coo_bibcode', 'allfluxes']
+# Note: 'coo(d)' was removed — astroquery>=0.4.7 always returns RA/DEC in
+# degrees (ICRS) by default and no longer supports coordinate formatting
+# arguments in add_votable_fields.
 # define sheet name
 GSHEET_NAME = 'pending_list'
 
@@ -125,6 +132,100 @@ PROPERTY_UNCERTAINTY = dict()
 PROPERTY_UNCERTAINTY['VSINI'] = 'vsini_err'
 # bibsheet
 BIB_SHEET_COL_NAME = 'Simbad_Bibcode'
+# tiny query used to test whether a SIMBAD TAP server responds
+SIMBAD_TEST_ADQL = 'SELECT TOP 1 oid FROM basic'
+# timeout (seconds) for the up-check of each SIMBAD server
+SIMBAD_CHECK_TIMEOUT = 10.0
+# {tuple of candidate urls -> selected url} (one check per process)
+_SIMBAD_SELECTED_URL: Dict[Tuple[str, ...], str] = dict()
+
+
+# =============================================================================
+# Define SIMBAD mirror functions
+# =============================================================================
+def _simbad_tap_is_up(url: str) -> bool:
+    """
+    Test whether a SIMBAD TAP server answers a trivial ADQL query.
+
+    :param url: str, TAP base url (``.../sim-tap``) or its ``/sync``
+                endpoint
+
+    :return: bool, True if the server returned HTTP 200
+    """
+    # normalise to the synchronous endpoint
+    sync_url = str(url).rstrip('/')
+    if not sync_url.endswith('/sync'):
+        sync_url += '/sync'
+    # build the query string for the test query
+    query = dict(REQUEST='doQuery', LANG='ADQL', FORMAT='json',
+                 QUERY=SIMBAD_TEST_ADQL)
+    full_url = sync_url + '?' + urllib.parse.urlencode(query)
+    # any network / http / malformed-url failure counts as "down"
+    try:
+        with urllib.request.urlopen(full_url,
+                                    timeout=SIMBAD_CHECK_TIMEOUT) as resp:
+            return resp.status == 200
+    except (urllib.error.URLError, OSError, ValueError):
+        return False
+
+
+def get_simbad_tap_url(params: ParamDict) -> str:
+    """
+    Return the first responding SIMBAD TAP url from SIMBAD_TAP_URLS.
+
+    The check is done only once per process; later calls return the
+    cached choice. If no server responds the first url is returned.
+
+    :param params: ParamDict, parameter dictionary of constants
+
+    :return: str, the selected SIMBAD TAP url
+    """
+    # get the ordered list of servers (main first, then mirrors)
+    urls = tuple(params.listp('SIMBAD_TAP_URLS', dtype=str))
+    # only check once per process
+    if urls in _SIMBAD_SELECTED_URL:
+        return _SIMBAD_SELECTED_URL[urls]
+    # default to the main server if nothing responds
+    selected = urls[0]
+    # with a single url there is nothing to fall back to
+    if len(urls) > 1:
+        for url in urls:
+            if _simbad_tap_is_up(url):
+                selected = url
+                break
+            wmsg = 'SIMBAD server {0} is not responding'
+            WLOG(params, 'warning', wmsg.format(url))
+    # report a switch to a mirror
+    if selected != urls[0]:
+        msg = 'Using SIMBAD mirror: {0}'
+        WLOG(params, '', msg.format(selected))
+    # cache and return
+    _SIMBAD_SELECTED_URL[urls] = selected
+    return selected
+
+
+def use_simbad_mirror(params: ParamDict) -> str:
+    """
+    Point astroquery's SIMBAD client at the first responding server.
+
+    :param params: ParamDict, parameter dictionary of constants
+
+    :return: str, the selected SIMBAD host name
+    """
+    from astroquery import simbad as aq_simbad
+    # get the host name of the working server (checked once per process)
+    server = urllib.parse.urlparse(get_simbad_tap_url(params)).netloc
+    # astroquery only accepts servers in its own list
+    if server not in aq_simbad.conf.servers_list:
+        aq_simbad.conf.servers_list.append(server)
+    # conf.server is a fixed-option config item (custom hosts rejected)
+    try:
+        aq_simbad.conf.server = server
+    except TypeError:
+        pass
+    # the shared instance copied conf.server at import time
+    Simbad.server = server
+    return server
 
 
 # =============================================================================
@@ -186,48 +287,78 @@ class AstroObj:
         # store the original name
         self.original_name = self.name
         # get the aliases from table row
-        self.aliases = clean_aliases(table_row['IDS'])
-        # get the ra and source from table row
-        self.ra = table_row['RA_d']
-        self.ra_source = table_row['COO_BIBCODE']
+        self.aliases = clean_aliases(table_row['ids'])
+        # get the RA and its provenance from the SIMBAD row
+        self.ra = float(table_row['ra'])
+        self.ra_source = str(table_row['coo_bibcode'])
         # get the dec and source from table row
-        self.dec = table_row['DEC_d']
-        self.dec_source = table_row['COO_BIBCODE']
+        self.dec = float(table_row['dec'])
+        self.dec_source = str(table_row['coo_bibcode'])
         # assume the epoch is J2000.0
         # Question: Is this a good assumption from SIMBAD?
         self.epoch = 2451545.0
         # set the pmra and source from table row
-        self.pmra = table_row['PMRA']
-        self.pmra_source = table_row['PM_BIBCODE']
+        self.pmra = self._get_tentry(table_row, 'pmra', float)
+        self.pmra_source = self._get_tentry(table_row, 'pm_bibcode')
         # set the pmdec and source from table row
-        self.pmde = table_row['PMDEC']
-        self.pmde_source = table_row['PM_BIBCODE']
+        self.pmde = self._get_tentry(table_row, 'pmdec', float)
+        self.pmde_source = self._get_tentry(table_row, 'pm_bibcode')
         # set the parallax and source from table row
-        self.plx = table_row['PLX_VALUE']
-        self.plx_source = table_row['PLX_BIBCODE']
+        self.plx = self._get_tentry(table_row, 'plx_value', float)
+        self.plx_source = self._get_tentry(table_row, 'plx_bibcode')
         # set the radial velocity and source from table row
-        if drs_text.null_text(str(table_row['RVZ_RADVEL']), NULL_TEXT):
-            self.rv = np.nan
-            self.rv_source = ''
-        else:
-            self.rv = table_row['RVZ_RADVEL']
-            self.rv_source = table_row['RVZ_BIBCODE']
+        self.rv = self._get_tentry(table_row, 'rvz_radvel', float)
+        self.rv_source = self._get_tentry(table_row, 'rvz_bibcode')
         # set the spectral type from table row
-        self.sp_type = table_row['SP_TYPE']
-        self.sp_source = table_row['SP_BIBCODE']
+        self.sp_type = self._get_tentry(table_row, 'sp_type')
+        self.sp_source = self._get_tentry(table_row, 'sp_bibcode')
         # no temperature information
         self.teff = None
         self.teff_source = ''
         # add magnitudes
-        self.mags['J'] = table_row['FLUX_J']
-        self.mags['H'] = table_row['FLUX_H']
-        self.mags['K'] = table_row['FLUX_K']
+        self.mags['J'] = self._get_tentry(table_row, 'J', float)
+        self.mags['H'] = self._get_tentry(table_row, 'H', float)
+        self.mags['K'] = self._get_tentry(table_row, 'K', float)
         # deal with notes
         if not update:
             nargs = [Time.now().iso, getpass.getuser(), socket.gethostname(),
                      __NAME__]
             note = ' Added on {0} by {1}@{2} using {3}'
             self.notes += note.format(*nargs)
+
+    @staticmethod
+    def _get_tentry(table_row, key: str, dtype: type = str) -> Any:
+        # internal function to return correct null value
+        def _null_value(dtype):
+            if dtype is float:
+                return np.nan
+            if dtype is int:
+                return -9999
+            if dtype is bool:
+                return False
+            else:
+                return ''
+        # deal with masked values
+        if hasattr(table_row[key], 'mask'):
+            # value is masked --> null value
+            if table_row[key].mask:
+                return _null_value(dtype)
+            else:
+                value = table_row[key]
+                # value is null --> null value
+                if drs_text.null_text(str(value), NULL_TEXT):
+                    return _null_value(dtype)
+                else:
+                    return dtype(table_row[key])
+        # deal with non masked values
+        else:
+            value = table_row[key]
+            # value is null --> null value
+            if drs_text.null_text(str(value), NULL_TEXT):
+                return _null_value(dtype)
+            else:
+                return dtype(table_row[key])
+
 
     def from_gsheet_table_row(self, table_row: Row):
         """
@@ -414,18 +545,15 @@ class AstroObj:
             # Only report if found
             wmsg = 'Cannot find an alias in proper motion catalog. Skipping'
             return False, wmsg
+        # Direct synchronous TAP requests avoid consuming astroquery's
+        # anonymous asynchronous job slots and make HTTP 429 detectable here.
         # ---------------------------------------------------------------------
-        # check for astroquery and return
-        try:
-            from astroquery.utils.tap.core import TapPlus
-        except Exception as e:
-            eargs = [type(e), str(e), func_name]
-            WLOG(params, 'warning', textentry('10-016-00009', args=eargs))
-            return False, str(textentry('10-016-00009', args=eargs))
-        # ---------------------------------------------------------------------
-        # set up reason
+        # The first Gaia alias in PM_TAP_DICT order drives the request. A DR3
+        # identifier is resolved through Gaia's DR4 neighbourhood table, so
+        # the resulting astrometry is from DR4 without guessing by position.
         reason = ''
-        # loop around all catalogues found
+        # loop through Gaia identifiers from newest to oldest release, stopping
+        # after the first service-wide failure instead of repeating the outage.
         for c_it, cat in enumerate(cats):
             # get url for this catalog
             url = pm_tap_dict[cat]['URL']
@@ -433,57 +561,87 @@ class AstroObj:
             query = pm_tap_dict[cat]['QUERY'].format(pm_ids[c_it])
             # ---------------------------------------------------------------------
             # try running proper motion query
+            if cat.startswith('Gaia '):
+                release = cat.strip().replace('Gaia ', '')
+                WLOG(params, 'info',
+                     '\t- Querying Gaia {0} at {1} for source ID {2}'.format(
+                         release.upper(), url, pm_ids[c_it]))
+            else:
+                WLOG(params, 'info',
+                     '\t- Querying {0} at {1} for {2}'.format(
+                         cat, url, pm_ids[c_it]))
             try:
                 with warnings.catch_warnings(record=True) as _:
-                    with drs_base_classes.HiddenPrints():
-                        # construct gaia TapPlus instance
-                        catalog = TapPlus(url=url)
-                        # launch gaia job
-                        job = catalog.launch_job(query=query)
-                        # get gaia table
-                        qtable = job.get_results()
-                        # wait 1 second to avoid spamming servers
-                        time.sleep(1)
+                    if cat.startswith('Gaia '):
+                        release = cat.strip().replace('Gaia ', '')
+                        rows = gaia.query_source_id(release, pm_ids[c_it])
+                    else:
+                        rows = gaia.query_tap_csv(url, query, fallbacks=False)
             except Exception as e:
                 wargs = [url, query, type(e), e, func_name]
                 WLOG(params, 'warning', textentry('10-016-00008', args=wargs))
-                # return No row and True to fail
-                reason = str(textentry('10-016-00008', args=wargs))
+                reason = ('Proper motion catalog unavailable. {0}').format(
+                    textentry('10-016-00008', args=wargs))
                 continue
+            if not rows:
+                reason = 'No row from {0}'.format(cat)
+                if cat.startswith('Gaia '):
+                    msg = ('\t- No row found in Gaia {0}; checking the '
+                           'next release').format(release.upper())
+                else:
+                    msg = ('\t- No row found in {0}; checking the '
+                           'next catalog').format(cat)
+                WLOG(params, 'warning', msg)
+                continue
+            WLOG(params, '',
+                 '\t- Found {0} object(s) in {1}'.format(
+                     len(rows), cat))
+            qrow = rows[0]
             # ---------------------------------------------------------------------
             # deal with no pmde/pmra/plx
-            cond1 = drs_text.null_text(str(qtable['pmra'][0]), NULL_TEXT)
-            cond2 = drs_text.null_text(str(qtable['pmde'][0]), NULL_TEXT)
-            cond3 = drs_text.null_text(str(qtable['plx'][0]), NULL_TEXT)
+            cond1 = drs_text.null_text(str(qrow.get('pmra')), NULL_TEXT)
+            cond2 = drs_text.null_text(str(qrow.get('pmde')), NULL_TEXT)
+            cond3 = drs_text.null_text(str(qrow.get('plx')), NULL_TEXT)
             # ---------------------------------------------------------------------
             if cond1 or cond2:
                 reason = 'No proper motion value from {0}'.format(cat)
                 continue
             # ---------------------------------------------------------------------
             # finally if this is successful we need to update some parameters
-            self.ra = qtable['ra'][0]
-            self.ra_source = cat.strip()
-            self.dec = qtable['dec'][0]
-            self.dec_source = cat.strip()
-            self.epoch = Time(qtable['epoch'][0], format='decimalyear').jd
-            self.pmra = qtable['pmra'][0]
-            self.pmra_source = cat.strip()
-            self.pmde = qtable['pmde'][0]
-            self.pmde_source = cat.strip()
+            actual_release = qrow.get('apero_gaia_release')
+            release_labels = {'dr4': 'DR4', 'dr3': 'DR3',
+                              'edr3': 'EDR3', 'dr2': 'DR2',
+                              'dr1': 'DR1'}
+            if actual_release in release_labels:
+                source = 'Gaia {0}'.format(release_labels[actual_release])
+            else:
+                source = cat.strip()
+            self.ra = float(qrow['ra'])
+            self.ra_source = source
+            self.dec = float(qrow['dec'])
+            self.dec_source = source
+            self.epoch = Time(float(qrow['epoch']), format='decimalyear').jd
+            self.pmra = float(qrow['pmra'])
+            self.pmra_source = source
+            self.pmde = float(qrow['pmde'])
+            self.pmde_source = source
             # deal with parallax
             if cond3:
                 self.plx = 0
                 self.plx_source = ''
             else:
-                self.plx = qtable['plx'][0]
-                self.plx_source = cat.strip()
+                self.plx = float(qrow['plx'])
+                self.plx_source = source
             # print that object astrometrics updated by pm catalogue
             msg = '\tObject = {0} astrometrics updated using {1}'
-            WLOG(params, '', msg.format(self.objname, cat.strip()),
+            WLOG(params, '', msg.format(self.objname, source),
                  colour='magenta')
             # if we get to here we have updated and don't need to continue the
             # loop
             return True, ''
+        # Never promote SIMBAD positions to the Gaia-backed astrometry result.
+        # The caller will report the endpoint/mirror failure and decline to add
+        # the object until a Gaia PM catalogue has actually returned a row.
         # ---------------------------------------------------------------------
         # return False and the reason
         return False, reason
@@ -629,8 +787,8 @@ class AstroObj:
                                  'AstroObj')
         # get preferred bibcode list
         bibcodes = get_bibcode_list(params)
-        # simbad tap url
-        simbad_tap_url = params['SIMBAD_TAP_URL']
+        # simbad tap url (first responding server: main or mirror)
+        simbad_tap_url = get_simbad_tap_url(params)
         # deal with no simbad query
         if propname not in PROPERTY_QUERIES:
             wmsg = ('Skipping property simbad check for {0} '
@@ -955,6 +1113,8 @@ class AstroObj:
 def query_simbad(params: ParamDict, rawobjname: str,
                  report: bool = True, update: bool = False
                  ) -> Tuple[List[AstroObj], str]:
+    # use the first responding SIMBAD server (main or mirror)
+    use_simbad_mirror(params)
     # ---------------------------------------------------------------------
     # get results
     with warnings.catch_warnings(record=True) as _:
@@ -962,10 +1122,16 @@ def query_simbad(params: ParamDict, rawobjname: str,
         Simbad.reset_votable_fields()
         # add ids column
         for simbad_column in SIMBAD_COLUMNS:
-            Simbad.add_votable_fields(simbad_column)
-        Simbad.remove_votable_fields('coordinates')
+            _add_simbad_votable_field(params, simbad_column)
+        # 'coordinates' is not a valid field in astroquery>=0.4.7;
+        # RA/DEC are returned in degrees by default after reset_votable_fields
+        try:
+            Simbad.remove_votable_fields('coordinates')
+        except Exception:
+            pass
         # query simbad - try a few times
         attempts, error = 0, ''
+        table = None
         while attempts < 10:
             try:
                 table = Simbad.query_object(rawobjname)
@@ -979,6 +1145,10 @@ def query_simbad(params: ParamDict, rawobjname: str,
                 time.sleep(1)
                 # add to attempts
                 attempts += 1
+    # always log the available column names to help diagnose API changes
+    if table is not None:
+        WLOG(params, 'debug',
+             'SIMBAD result columns: ' + ', '.join(table.colnames))
     # deal with max attempts
     if attempts == 10:
         emsg = 'Cannot run simbad query objects. \n\t Error {0}'
@@ -1261,6 +1431,31 @@ def _check_objname(params: ParamDict, bad_objs: Dict[str, List[str]],
     return bad_objs
 
 
+def _add_simbad_votable_field(params: ParamDict, simbad_column: str):
+    """
+    Add a SIMBAD votable field with backward compatibility for old syntax.
+
+    :param params: ParamDict, parameter dictionary of constants
+    :param simbad_column: str, the SIMBAD column to add
+
+    :return None, adds the votable field to Simbad
+    """
+    column = simbad_column.strip()
+    # astroquery>=0.4.7 rejects field arguments (e.g. coo(d)); drop them safely.
+    if '(' in column and column.endswith(')'):
+        base_column = column.split('(', 1)[0].strip()
+        if base_column.lower() in ['coo', 'coordinates']:
+            WLOG(params, 'warning',
+                 f'Skipping deprecated SIMBAD field "{column}"; '
+                 'RA/DEC are already returned in degrees (ICRS).')
+            return
+        WLOG(params, 'warning',
+             f'Converting deprecated SIMBAD field "{column}" '
+             f'to "{base_column}".')
+        column = base_column
+    Simbad.add_votable_fields(column)
+
+
 def _check_crossmatch(params: ParamDict, bad_objs: Dict[str, List[str]],
                       objname: str, row: int, skycoords: SkyCoord,
                       atable: pd.DataFrame) -> Dict[str, List[str]]:
@@ -1345,31 +1540,35 @@ def identify_from_file(params: ParamDict) -> ParamDict:
     coord = SkyCoord(ra, dec, unit="deg")  # Create SkyCoord object
 
     # Query Simbad for H and V magnitudes in a small region around the coordinates
+    # use the first responding SIMBAD server (main or mirror)
+    use_simbad_mirror(params)
     # get results
     with warnings.catch_warnings(record=True) as _:
+        # reset avoids carrying fields from previous SIMBAD calls
+        Simbad.reset_votable_fields()
         # add just H and V band mags
-        Simbad.add_votable_fields('flux(H)', 'flux(V)')
+        _add_simbad_votable_field(params, 'allfluxes')
         # query region around coordinate
         result = Simbad.query_region(coord, radius='0d1m0s')
 
     # Set masked values to 99 for H and V bands
     masked = False
-    if 'FLUX_H' in result.colnames:
-        h_mask = result['FLUX_H'].mask
-        result['FLUX_H'][h_mask] = 99
+    if 'H' in result.colnames:
+        h_mask = result['H'].mask
+        result['H'][h_mask] = 99
         if np.sum(h_mask) > 0:
             masked = True
-    if 'FLUX_V' in result.colnames:
-        v_mask = result['FLUX_V'].mask
-        result['FLUX_V'][v_mask] = 99
+    if 'V' in result.colnames:
+        v_mask = result['V'].mask
+        result['V'][v_mask] = 99
         if np.sum(v_mask) > 0:
             masked = True
     # -------------------------------------------------------------------------
     # sort values by H flux and only keep brightest 10
-    sortmask = np.argsort(result['FLUX_H'])
+    sortmask = np.argsort(result['H'])
     names = result['MAIN_ID'][sortmask][:10]
-    hmags = result['FLUX_H'][sortmask][:10]
-    vmags = result['FLUX_V'][sortmask][:10]
+    hmags = result['H'][sortmask][:10]
+    vmags = result['V'][sortmask][:10]
     options = list(np.arange(1, len(names)+1).astype(int))
     # -------------------------------------------------------------------------
     # Find max width of the first column (names)

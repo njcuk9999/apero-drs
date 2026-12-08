@@ -54,10 +54,12 @@ __all__ = [
     'REF_FIND_TIME_COL', 'REF_FIND_START_DATE', 'REF_FIND_END_DATE',
     'AREL_RDELTA', 'AREL_ADELTA', 'AREL_LDELTA',
     'ARELDATE_GSHEET_URL', 'ARELDATE_GSHEET_ID',
+    'ARELDATE_GSHEET_ACOL', 'ARELDATE_GSHEET_LCOL',
     # general calib constants
     'COMBINE_METRIC_THRESHOLD1', 'CAVITY_1M_FILE', 'CAVITY_LL_FILE',
-    'SIMBAD_TAP_URL',
-    'OBJ_LIST_GAIA_URL', 'CALIB_CHECK_FP_PERCENTILE', 'CALIB_CHECK_FP_THRES',
+    'SIMBAD_TAP_URLS',
+    'OBJ_LIST_GAIA_URL', 'OBJ_LIST_GAIA_RELEASE',
+    'CALIB_CHECK_FP_PERCENTILE', 'CALIB_CHECK_FP_THRES',
     'CALIB_CHECK_FP_CENT_SIZE', 'COMBINE_METRIC1_TYPES',
     'OBJ_LIST_GOOGLE_SHEET_URL', 'OBJ_LIST_GSHEET_MAIN_LIST_ID',
     'OBJ_LIST_GSHEET_PEND_LIST_ID', 'OBJ_LIST_GSHEET_REJECT_LIST_ID',
@@ -384,7 +386,8 @@ __all__ = [
     'REPROCESS_RUN_KEY', 'REPROCESS_OBSDIR_COL', 'REPROCESS_ABSFILECOL',
     'REPROCESS_MODIFIEDCOL', 'REPROCESS_SORTCOL_HDRKEY',
     'REPROCESS_RAWINDEXFILE', 'REPROCESS_SEQCOL', 'REPROCESS_TIMECOL',
-    'REPROCESS_REJECT_SQL', 'REPROCESS_REMOVE_NGROUP', 'REPROCESS_OBJ_SCI_SQL',
+    'REPROCESS_REJECT_SQL', 'REPROCESS_REMOVE_NGROUP',
+    'REPROCESS_DB_CHUNK_SIZE', 'REPROCESS_OBJ_SCI_SQL',
     'SUMMARY_LATEX_PDF', 'EXPMETER_MIN_LAMBDA', 'EXPMETER_MAX_LAMBDA',
     'EXPMETER_TELLU_THRES', 'REPROCESS_PINAMECOL', 'DRIFT_DPRTYPES',
     'DRIFT_DPR_FIBER_TYPE',
@@ -397,9 +400,13 @@ __all__ = [
     'ARI_PROTECT', 'ARI_GROUP', 'ARI_RESET',
     'ARI_FILTER_OBJECTS', 'ARI_FILTER_OBJECTS_LIST', 'ARI_HEADER_PROPS',
     'ARI_FINDING_CHARTS', 'ARI_CAL_ORDERS', 'ARI_RESET_DICT',
+    # check constants
+    'APERO_CHECK_PATH',
     # visualization constants
     'INFO_VISU_Z1', 'INFO_VISU_Z2', 'INFO_VISU_Z3',
-    'INFO_VISU_EXT_ORDER',
+    'INFO_VISU_EXT_ORDER', 'VISU_MP_MODE',
+    # file date logic constants
+    'FILES_DATES_HCFILES',
 ]
 
 # set name
@@ -584,7 +591,8 @@ ALL_POLAR_RHOMB_POS = Const('ALL_POLAR_RHOMB_POS', value=None, dtype=str,
 # Define the time column (in the database) to use for filtering reference
 # files by (start date and end date format must match this)
 REF_FIND_TIME_COL = Const('REF_FIND_TIME_COL', value=None, dtype=str,
-                          source=__NAME__, group=cgroup, active=True, user=True,
+                          source=__NAME__, group=cgroup,
+                          active=False, user=True,
                           description='Define the time column (in the database)'
                                       ' to use for filtering reference files '
                                       'by (start date and end date format must '
@@ -663,6 +671,17 @@ ARELDATE_GSHEET_ID = Const('ARELDATE_GSHEET_ID',
                                        'the apero release date lookup (there '
                                        'should be one sheet per instrument)')
 
+# Define the googlesheet sheet column for the apero release date
+ARELDATE_GSHEET_ACOL = Const('ARELDATE_GSHEET_ACOL', value=None, dtype=str,
+                             source=__NAME__, group=cgroup,
+                             description='Define the googlesheet sheet '
+                                         'column for the apero release date')
+
+# Define the googlesheet sheet column for the lbl release date
+ARELDATE_GSHEET_LCOL = Const('ARELDATE_GSHEET_LCOL', value=None, dtype=str,
+                             source=__NAME__, group=cgroup,
+                             description='Define the googlesheet sheet '
+                                         'column for the lbl release date')
 
 # =============================================================================
 # CALIBRATION: GENERAL SETTINGS
@@ -692,7 +711,7 @@ DO_CALIB_DTIME_CHECK = Const('DO_CALIB_DTIME_CHECK', value=None, dtype=bool,
 
 # define whether the user wants to bin the calibration times to a specific
 #   day fraction (i.e. midnight, midday) using CALIB_DB_DAYFRAC
-CALIB_BIN_IN_TIME = Const('CALIB_BIN_IN_TIME', value=None, dtype=str,
+CALIB_BIN_IN_TIME = Const('CALIB_BIN_IN_TIME', value=None, dtype=bool,
                           source=__NAME__, group=cgroup,
                           description=('# define whether the user wants to '
                                        'bin the calibration times to a '
@@ -768,16 +787,26 @@ CALIB_CHECK_FP_CENT_SIZE = Const('CALIB_CHECK_FP_CENT_SIZE', value=None,
                                  description=('define the check FP center '
                                               'image size [px]'))
 
-# Define the SIMBAD TAP url
-SIMBAD_TAP_URL = Const('SIMBAD_TAP_URL', value=None, dtype=str, source=__NAME__,
-                       group=cgroup,
-                       description='Define the SIMBAD TAP url')
+# Define the SIMBAD TAP urls (comma separated): main server first, then
+#   mirrors. The first responding server is used (checked once per process)
+SIMBAD_TAP_URLS = Const('SIMBAD_TAP_URLS', value=None, dtype=str,
+                        source=__NAME__, group=cgroup,
+                        description='Define the SIMBAD TAP urls (comma '
+                                    'separated): main server first, then '
+                                    'mirrors. The first responding server '
+                                    'is used (checked once per process)')
 
 # Define the TAP Gaia URL (for use in crossmatching to Gaia via astroquery)
 OBJ_LIST_GAIA_URL = Const('OBJ_LIST_GAIA_URL', value=None, dtype=str,
                           source=__NAME__, group=cgroup,
                           description=('Define the TAP Gaia URL (for use in '
                                        'crossmatching to Gaia via astroquery)'))
+
+# Define the default Gaia release for astrometric and finder queries
+OBJ_LIST_GAIA_RELEASE = Const('OBJ_LIST_GAIA_RELEASE', value=None, dtype=str,
+                              source=__NAME__, group=cgroup,
+                              description=('Define the default Gaia release '
+                                           '(DR4, DR3, DR2, or DR1)'))
 
 # Define the google sheet to use for crossmatch (may be set to a directory for
 #   completely offline reduction)
@@ -5035,7 +5064,7 @@ POLAR_LSD_RES_POWER_GUESS = Const('POLAR_LSD_RES_POWER_GUESS', value=None,
 cgroup = 'DEBUG OUTPUT FILE SETTINGS'
 # Whether to save background debug file (large 0.5 GB per file)
 #   one of these per extraction (lots)
-DEBUG_BACKGROUND_FILE = Const('DEBUG_BACKGROUND_FILE', value=True,
+DEBUG_BACKGROUND_FILE = Const('DEBUG_BACKGROUND_FILE', value=False,
                               dtype=bool, source=__NAME__,
                               user=True, active=False, group=cgroup,
                               description='Whether to save background debug '
@@ -5044,7 +5073,7 @@ DEBUG_BACKGROUND_FILE = Const('DEBUG_BACKGROUND_FILE', value=True,
 
 # Whether to save the E2DSLL file (around 0.05 to 0.1 GB per file)
 #   one of these per fiber (lots)
-DEBUG_E2DSLL_FILE = Const('DEBUG_E2DSLL_FILE', value=True,
+DEBUG_E2DSLL_FILE = Const('DEBUG_E2DSLL_FILE', value=False,
                           dtype=bool, source=__NAME__,
                           user=True, active=False, group=cgroup,
                           description='Whether to save the E2DSLL file '
@@ -5053,7 +5082,7 @@ DEBUG_E2DSLL_FILE = Const('DEBUG_E2DSLL_FILE', value=True,
 
 # Whether to save the shape in and out debug files (around 0.1 GB per file)
 #   but only one set of these per night
-DEBUG_SHAPE_FILES = Const('DEBUG_SHAPE_FILES', value=True,
+DEBUG_SHAPE_FILES = Const('DEBUG_SHAPE_FILES', value=False,
                           dtype=bool, source=__NAME__,
                           user=True, active=False, group=cgroup,
                           description='Whether to save the shape in and '
@@ -5063,7 +5092,7 @@ DEBUG_SHAPE_FILES = Const('DEBUG_SHAPE_FILES', value=True,
 
 # Whether to save the uncorrected for FP C fiber leak files
 #      (around 0.01 GB per file) one of these per fiber
-DEBUG_UNCORR_EXT_FILES = Const('DEBUG_UNCORR_EXT_FILES', value=True,
+DEBUG_UNCORR_EXT_FILES = Const('DEBUG_UNCORR_EXT_FILES', value=False,
                                dtype=bool, source=__NAME__,
                                user=True, active=False, group=cgroup,
                                description='Whether to save the uncorrected '
@@ -5862,6 +5891,14 @@ REPROCESS_REMOVE_NGROUP = Const('REPROCESS_REMOVE_NGROUP', value=20, dtype=int,
                                 description='Define the number of targets to '
                                             'remove (max) per query')
 
+# Define the number of chunks to batch database updates info
+#    (only in processing)
+REPROCESS_DB_CHUNK_SIZE = Const('REPROCESS_DB_CHUNK_SIZE', value=500, dtype=int,
+                                source=__NAME__, group=cgroup,
+                                description='Define the number of chunks '
+                                            'to batch database updates into'
+                                            ' (only in processing)')
+
 # Define the extra SQL science object select critera
 REPROCESS_OBJ_SCI_SQL = Const('REPROCESS_OBJ_SCI_SQL', value='', dtype=str,
                               source=__NAME__, group=cgroup,
@@ -5913,6 +5950,13 @@ DRIFT_DPR_FIBER_TYPE = Const('DRIFT_DPR_FIBER_TYPE', value=None, dtype=str,
                              source=__NAME__, group=cgroup,
                              description=('Define the fiber dprtype allowed '
                                           'for drift measurement (only FP)'))
+
+# Date ranges (MJD) for allowed HC DPRTYPES when filelogic='date'
+FILES_DATES_HCFILES = Const('FILES_DATES_HCFILES', value=None, dtype=dict,
+                            source=__NAME__,
+                            group='FILE DATE-BASED LOGIC SETTINGS',
+                            description=('Date ranges (MJD) for allowed HC '
+                                         'DPRTYPES when filelogic="date"'))
 
 # =============================================================================
 # ARI SETTINGS
@@ -6009,6 +6053,14 @@ ARI_RESET_DICT = Const('ARI_RESET_DICT', value=ari_reset_dict,
                                    'paths to copy into the "other" directory '
                                    'on installation/reset)')
 
+# =============================================================================
+# APERO CHECKS SETTINGS
+# =============================================================================
+# Path relative to DRS_DATA_OTHER where the apero check yamls are stored
+APERO_CHECK_PATH = Const('APERO_CHECK_PATH', value='acheck',
+                         dtype=str, source=__NAME__, group=cgroup,
+                         description='Path relative to DRS_DATA_OTHER where '
+                                     'the apero check yamls are stored')
 
 # =============================================================================
 # INFO VISUALATION SETTINGS
@@ -6032,6 +6084,16 @@ INFO_VISU_Z3= Const('INFO_VISU_Z3', value=None, dtype=str,
 INFO_VISU_EXT_ORDER = Const('INFO_VISU_EXT_ORDER', value=None, dtype=int,
                             source=__NAME__, group=cgroup,
                             description='Plot order for LBL etc in info plots')
+
+# Define whether to use multiprocess "pool" or "process" or use "linear"
+#     mode when running visualization info plots
+VISU_MP_MODE= Const('VISU_MP_MODE', value='process', dtype=str,
+                    source=__NAME__, group=cgroup,
+                    user=True, active=True,
+                    options=['linear', 'pool', 'process', 'pathos'],
+                    description='Define whether to use multiprocess '
+                                '"pool" or "process" or use "linear" '
+                                'mode when running visualization info plots')
 
 # =============================================================================
 #  End of configuration file

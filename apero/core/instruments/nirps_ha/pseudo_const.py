@@ -343,8 +343,8 @@ class PseudoConstants(pseudo_const.DefaultPseudoConstants):
 
         :return: str, the cleaned object name
         """
-        return constuct_objname(params, header, filename, check_aliases,
-                                objdbm)
+        return construct_objname(params, header, filename, check_aliases,
+                                 objdbm)
 
     def DRS_DPRTYPE(self, params: ParamDict, header: Any,
                     filename: Union[Path, str]) -> str:
@@ -384,14 +384,14 @@ class PseudoConstants(pseudo_const.DefaultPseudoConstants):
         return float(header[params['KW_MID_OBS_TIME']])
 
     def GET_AREL_DATE(self, params: ParamDict, header: Any,
-                      delta_key: str = 'ARELDATE') -> str:
+                      delta_key: str) -> str:
         """
         Get the apero release date
 
         :param delta_key: str, the key to use for the time delta
         :return:
         """
-        return set_apero_reldate(params, header, delta_key=delta_key,
+        return manual_apero_reldate(params, header, delta_key=delta_key,
                                  return_value=True)
 
     def FRAME_TIME(self, params: ParamDict, header: Any):
@@ -927,10 +927,10 @@ class PseudoConstants(pseudo_const.DefaultPseudoConstants):
 # =============================================================================
 # Functions used by pseudo const (instrument specific)
 # =============================================================================
-def constuct_objname(params: Union[ParamDict, None], header,
-                     filename: Union[None, str, Path] = None,
-                     check_aliases: bool = False,
-                     objdbm: Any = None) -> str:
+def construct_objname(params: Union[ParamDict, None], header,
+                      filename: Union[None, str, Path] = None,
+                      check_aliases: bool = False,
+                      objdbm: Any = None) -> str:
     """
     Construct the object name from the header (if objname is None)
 
@@ -950,19 +950,28 @@ def constuct_objname(params: Union[ParamDict, None], header,
     kwobjname = params['KW_OBJNAME'][0]
     # deal with output key already in header
     if kwobjname in header:
-        if not drs_text.null_text(header[kwobjname], NULL_TEXT):
+        # need to deal with NaN (any non string - should skip this header key)
+        if not isinstance(header[kwobjname], str):
+            pass
+        # otherwise we just test for null texts (None, Null, '' etc)
+        elif not drs_text.null_text(header[kwobjname], NULL_TEXT):
             return header[kwobjname]
     # start raw object name as None
     rawobjname = None
     # check target name
     if kwrawobjname1 in header:
         rawobjname = header[kwrawobjname1]
+        # must be a string
+        if not isinstance(rawobjname, str):
+            rawobjname = None
+        elif rawobjname.upper() in ['', 'NONE', 'NUL']:
+            rawobjname = None
     # get raw object name
-    if rawobjname is None and kwrawobjname not in header:
+    if rawobjname in [None, np.nan] and kwrawobjname not in header:
         eargs = [kwrawobjname, filename]
         raise DrsCodedException('01-001-00027', 'error', targs=eargs,
                                 func_name=func_name)
-    elif rawobjname is None:
+    elif rawobjname in [None, np.nan]:
         rawobjname = header[kwrawobjname]
     # -------------------------------------------------------------------------
     if check_aliases and objdbm is not None:
@@ -1001,8 +1010,8 @@ def clean_obj_name(params: ParamDict = None, header: Any = None,
     # ---------------------------------------------------------------------
     # check KW_OBJNAME and then KW_OBJECTNAME2 and finally KW_OBJECTNAME
     # ---------------------------------------------------------------------
-    objectname = constuct_objname(params, header, filename,
-                                  check_aliases, objdbm)
+    objectname = construct_objname(params, header, filename,
+                                   check_aliases, objdbm)
     # -------------------------------------------------------------------------
     # deal with returning header
     # add it to the header with new keyword
@@ -1125,7 +1134,7 @@ def get_mid_obs_time(params: ParamDict, header: Any, hdict: Any,
     method = 'mjdobs+exp/2'
     # -------------------------------------------------------------------
     # return time in requested format
-    if timefmt is None:
+    if timefmt in [None, np.nan]:
         header[kwmidobstime] = (obstime.iso, kwmidcomment)
         hdict[kwmidobstime] = (obstime.iso, kwmidcomment)
     elif timefmt == 'mjd':
@@ -1278,7 +1287,11 @@ def get_dprtype(params: ParamDict, header: Any, hdict: Any,
     # deal with output key already in header
     if header is not None:
         if kwdprtype in header:
-            if not drs_text.null_text(header[kwdprtype], NULL_TEXT):
+            # need to deal with NaN (any non string - should skip this header key)
+            if not isinstance(header[kwdprtype], str):
+                pass
+            # otherwise we just test for null texts (None, Null, '' etc)
+            elif not drs_text.null_text(header[kwdprtype], NULL_TEXT):
                 return header, hdict
     # deal with no hdict
     if hdict is None:
@@ -1368,7 +1381,7 @@ def set_drs_qc(params: ParamDict, header: Any, hdict: Any) -> Tuple[Any, Any]:
     return header, hdict
 
 
-def set_apero_reldate(params: ParamDict, header: Any,
+def manual_apero_reldate(params: ParamDict, header: Any,
                       hdict: Any = None,
                       delta_key: str = 'AREL_RDELTA',
                       return_value: bool = False
@@ -1388,13 +1401,28 @@ def set_apero_reldate(params: ParamDict, header: Any,
     kw_ireldate = params['KW_IRELDATE'][0]
     kw_areldate = params['KW_ARELDATE'][0]
     kw_areldate_comment = params['KW_ARELDATE'][2]
-    kw_areldate_datatype = params.instances['KW_ARELDATE'].datatype
+    kw_ireldate_datatype = params.instances['KW_IRELDATE'].datatype
     # get the time delta from APERO
     tdelta = params[delta_key]
     # get the default time to add to instrument release date
     time_delta = TimeDelta(tdelta * uu.year)
-    # get and convert ireldate
-    ireldate = Time(header[kw_ireldate], format=kw_areldate_datatype)
+    # parse IRELDATE from header when possible; if missing/invalid, fall back
+    # to KW_ACQTIME (which has an explicit astropy Time format in constants).
+    ireldate = None
+    if kw_ireldate in header:
+        irel_value = header[kw_ireldate]
+        if not drs_text.null_text(irel_value, NULL_TEXT):
+            try:
+                if drs_text.null_text(kw_ireldate_datatype, NULL_TEXT):
+                    ireldate = Time(irel_value)
+                else:
+                    ireldate = Time(irel_value, format=kw_ireldate_datatype)
+            except Exception:
+                ireldate = None
+    if ireldate in [None, np.nan]:
+        kw_ireldate = params['KW_ACQTIME'][0]
+        kw_ireldate_datatype = params.instances['KW_ACQTIME'].datatype
+        ireldate = Time(header[kw_ireldate], format=kw_ireldate_datatype)
     # calculate relative date
     areldate = ireldate + time_delta
     # deal with returning just the value

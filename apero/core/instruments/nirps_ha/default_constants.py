@@ -128,7 +128,7 @@ IMAGE_FRAME_TIME.value = 5.57192
 # Define the time column (in the database) to use for filtering reference
 # files by
 REF_FIND_TIME_COL = REF_FIND_TIME_COL.copy(__NAME__)
-REF_FIND_TIME_COL.value = 'KW_ACQTIME'
+REF_FIND_TIME_COL.value = 'KW_MID_OBS_TIME'
 REF_FIND_TIME_COL.author = base.AUTHORS['NJC']
 
 # Define the start date for reference calibrations (date format must match
@@ -174,6 +174,14 @@ ARELDATE_GSHEET_URL.value = '1BcUdQZx0RcLEK4zuVPUWUK3I6gT78cRukl_LuoIhAgw'
 # (there should be one sheet per instrument)
 ARELDATE_GSHEET_ID = ARELDATE_GSHEET_ID.copy(__NAME__)
 ARELDATE_GSHEET_ID.value = '1768624938'
+
+# Define the googlesheet sheet column for the apero release date
+ARELDATE_GSHEET_ACOL = ARELDATE_GSHEET_ACOL.copy(__NAME__)
+ARELDATE_GSHEET_ACOL.value = 'APERO_REL_DATE'
+
+# Define the googlesheet sheet column for the apero release date
+ARELDATE_GSHEET_LCOL = ARELDATE_GSHEET_LCOL.copy(__NAME__)
+ARELDATE_GSHEET_LCOL.value = 'LBL_REL_DATE'
 
 # =============================================================================
 # CALIBRATION: GENERAL SETTINGS
@@ -233,13 +241,19 @@ CALIB_CHECK_FP_THRES.value = 100
 CALIB_CHECK_FP_CENT_SIZE = CALIB_CHECK_FP_CENT_SIZE.copy(__NAME__)
 CALIB_CHECK_FP_CENT_SIZE.value = 100
 
-# Define the SIMBAD TAP url
-SIMBAD_TAP_URL = SIMBAD_TAP_URL.copy(__NAME__)
-SIMBAD_TAP_URL.value = 'http://simbad.cds.unistra.fr/simbad/sim-tap'
+# Define the SIMBAD TAP urls (comma separated): main server first, then
+#   mirrors. The first responding server is used (checked once per process)
+SIMBAD_TAP_URLS = SIMBAD_TAP_URLS.copy(__NAME__)
+SIMBAD_TAP_URLS.value = ('https://simbad.cds.unistra.fr/simbad/sim-tap,'
+                         'https://simbad.harvard.edu/simbad/sim-tap')
 
 # Define the TAP Gaia URL (for use in crossmatching to Gaia via astroquery)
 OBJ_LIST_GAIA_URL = OBJ_LIST_GAIA_URL.copy(__NAME__)
 OBJ_LIST_GAIA_URL.value = 'https://gea.esac.esa.int/tap-server/tap'
+
+# Define the default Gaia release for astrometric and finder queries
+OBJ_LIST_GAIA_RELEASE = OBJ_LIST_GAIA_RELEASE.copy(__NAME__)
+OBJ_LIST_GAIA_RELEASE.value = 'DR4'
 
 # Define the google sheet to use for crossmatch (may be set to a directory for
 #   completely offline reduction)
@@ -297,7 +311,7 @@ OBJ_LIST_RESOLVE_FROM_COORDS.value = False
 
 # Define the gaia epoch to use in the gaia query
 OBJ_LIST_GAIA_EPOCH = OBJ_LIST_GAIA_EPOCH.copy(__NAME__)
-OBJ_LIST_GAIA_EPOCH.value = 2015.5
+OBJ_LIST_GAIA_EPOCH.value = 2017.5
 
 # Define the radius for crossmatching objects (in both lookup table and query)
 #    measured in arc sec (only used if OBJ_LIST_RESOLVE_FROM_COORDS = True)
@@ -3169,6 +3183,12 @@ ARI_CAL_ORDERS = ARI_CAL_ORDERS.copy(__NAME__)
 ARI_CAL_ORDERS.value = '15, 60'
 
 # =============================================================================
+# APERO CHECKS SETTINGS
+# =============================================================================
+APERO_CHECK_PATH = APERO_CHECK_PATH.copy(__NAME__)
+APERO_CHECK_PATH.value = 'acheck'
+
+# =============================================================================
 # INFO VISUALATION SETTINGS
 # =============================================================================
 # Minimum zoom 1 value for info visu plots
@@ -3186,6 +3206,11 @@ INFO_VISU_Z3.value = '1666, 1668'
 # Plot order for LBL etc in info plots
 INFO_VISU_EXT_ORDER = INFO_VISU_EXT_ORDER.copy(__NAME__)
 INFO_VISU_EXT_ORDER.value = 60
+
+# Date ranges (MJD) for allowed HC DPRTYPES when filelogic='date'
+FILES_DATES_HCFILES = FILES_DATES_HCFILES.copy(__NAME__)
+FILES_DATES_HCFILES.value = dict(HCONE_HCONE=[0, 61319],
+                                 HCTWO_HCTWO=[61320, 99999])
 
 # =============================================================================
 #  End of configuration file

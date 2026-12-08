@@ -20,6 +20,7 @@ from astropy import units as uu
 
 from apero.base import base
 from apero.base import drs_db
+from apero.base import gaia
 from apero.core.core import drs_base_classes as base_class
 from apero.core.core import drs_exceptions
 from apero.core.core import drs_misc
@@ -366,8 +367,8 @@ class DefaultPseudoConstants:
         # raise implementation error
         self._not_implemented('DRS_MIDMJD')
 
-    def GET_AREL_DATE(self, params: ParamDict, header: Any,
-                      delta_key: str = 'ARELDATE') -> str:
+    def GET_AREL_DATE(self, params: Any, header: Any,
+                      delta_key: str):
         """
         Get the apero release date
 
@@ -1560,6 +1561,18 @@ class DefaultPseudoConstants:
 
 
         # ---------------------------------------------------------------------
+        # Gaia DR4 (default/preferred release)
+        # ---------------------------------------------------------------------
+        qkargs = dict(ra='ra', dec='dec', pmra='pmra', pmde='pmdec',
+                      plx='parallax', epoch='ref_epoch',
+                      cat=gaia.GAIA_RELEASE_TABLES['dr4'],
+                      id='source_id', idnum='{0}')
+        params.set('TAP_GAIA_DR4_URL',
+                   'https://gea.esac.esa.int/tap-server/tap')
+        tap_dict['Gaia DR4 '] = dict()
+        tap_dict['Gaia DR4 ']['QUERY'] = QUERY1.format(**qkargs)
+        tap_dict['Gaia DR4 ']['URL'] = str(params['TAP_GAIA_DR4_URL'])
+        # ---------------------------------------------------------------------
         # Gaia DR3
         # ---------------------------------------------------------------------
         qkargs = dict(ra='ra', dec='dec', pmra='pmra', pmde='pmdec',
@@ -1649,6 +1662,11 @@ def clean_object(rawobjname: str) -> str:
     # if raw object name contains null text - return Null string
     if drs_text.null_text(rawobjname, NULL_TEXT):
         return 'Null'
+    # this is weird if this happens - but test for it any way
+    if not isinstance(rawobjname, str):
+        emsg = 'rawobjname={0} must be a string'
+        eargs = [rawobjname]
+        raise TypeError(emsg.format(*eargs))
     # strip spaces off raw object
     objectname = rawobjname.strip()
     # replace + and - with "p" and "m"
