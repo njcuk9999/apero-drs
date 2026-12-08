@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
+from astropy import units as uu
 
 from apero.base import base
 from apero.base import drs_db
@@ -318,6 +319,14 @@ class PseudoConstants(pseudo_const.DefaultPseudoConstants):
         # ------------------------------------------------------------------
         header, hdict = get_special_objname(params, header, hdict)
         # ------------------------------------------------------------------
+        # Deal with default DRS_QC header value
+        # ------------------------------------------------------------------
+        header, hdict = set_drs_qc(params, header, hdict)
+        # ------------------------------------------------------------------
+        # Deal with the default apero release date
+        # ------------------------------------------------------------------
+        header, hdict = manual_apero_reldate(params, header, hdict)
+        # ------------------------------------------------------------------
         # Return header
         # ------------------------------------------------------------------
         return header, hdict
@@ -392,6 +401,12 @@ class PseudoConstants(pseudo_const.DefaultPseudoConstants):
 
         header, _ = get_mid_obs_time(params, header, None, filename)
         return float(header[params['KW_MID_OBS_TIME']])
+
+    def GET_AREL_DATE(self, params: ParamDict, header: Any,
+                      delta_key: str) -> str:
+        """Return the APERO release date for an iLocater header."""
+        return manual_apero_reldate(params, header, delta_key=delta_key,
+                                    return_value=True)
 
     def FRAME_TIME(self, params: ParamDict, header: Any):
         """
@@ -474,6 +489,9 @@ class PseudoConstants(pseudo_const.DefaultPseudoConstants):
         header_cols.add(name='KW_FIBER', datatype='VARCHAR(80)')
         header_cols.add(name='KW_IDENTIFIER', datatype='VARCHAR(80)',
                         is_index=True)
+        header_cols.add(name='KW_IRELDATE', datatype='DOUBLE')
+        header_cols.add(name='KW_ARELDATE', datatype='VARCHAR(80)')
+        header_cols.add(name='KW_DRS_QC', datatype='INT')
         # check that filedef keys are present
         for fkey in self.FILEDEF_HEADER_KEYS():
             if fkey not in header_cols.names:
@@ -491,7 +509,8 @@ class PseudoConstants(pseudo_const.DefaultPseudoConstants):
         """
         keys = ['KW_TARGET_TYPE', 'KW_OBJECTNAME', 'KW_OBSTYPE',
                 'KW_RAW_DPRTYPE', 'KW_RAW_DPRCATG', 'KW_INSTRUMENT',
-                'KW_DPRTYPE', 'KW_OUTPUT']
+                'KW_DPRTYPE', 'KW_OUTPUT', 'KW_IRELDATE', 'KW_ARELDATE',
+                'KW_DRS_QC']
         return keys
 
     # =========================================================================
@@ -1280,6 +1299,52 @@ def get_special_objname(params: ParamDict, header: Any,
     :return: the updated header/hdict
     """
     _ = params
+    return header, hdict
+
+
+def set_drs_qc(params: ParamDict, header: Any,
+               hdict: Any) -> Tuple[Any, Any]:
+    """Set the default DRS quality-control flag in the header."""
+    kw_drs_qc = params['KW_DRS_QC'][0]
+    kw_drs_qc_comment = params['KW_DRS_QC'][2]
+    header[kw_drs_qc] = (1, kw_drs_qc_comment)
+    hdict[kw_drs_qc] = (1, kw_drs_qc_comment)
+    return header, hdict
+
+
+def manual_apero_reldate(params: ParamDict, header: Any,
+                         hdict: Any = None,
+                         delta_key: str = 'AREL_RDELTA',
+                         return_value: bool = False
+                         ) -> Union[Tuple[Any, Any], str]:
+    """Set or return the APERO release date from iLocater's raw date."""
+    kw_ireldate = params['KW_IRELDATE'][0]
+    kw_areldate = params['KW_ARELDATE'][0]
+    kw_areldate_comment = params['KW_ARELDATE'][2]
+    kw_ireldate_datatype = params.instances['KW_IRELDATE'].datatype
+    time_delta = TimeDelta(params[delta_key] * uu.year)
+
+    ireldate = None
+    if kw_ireldate in header:
+        irel_value = header[kw_ireldate]
+        if not drs_text.null_text(irel_value, NULL_TEXT):
+            try:
+                if drs_text.null_text(kw_ireldate_datatype, NULL_TEXT):
+                    ireldate = Time(irel_value)
+                else:
+                    ireldate = Time(irel_value, format=kw_ireldate_datatype)
+            except Exception:
+                ireldate = None
+    if ireldate is None:
+        kw_acqtime = params['KW_ACQTIME'][0]
+        kw_acqtime_datatype = params.instances['KW_ACQTIME'].datatype
+        ireldate = Time(header[kw_acqtime], format=kw_acqtime_datatype)
+
+    areldate = ireldate + time_delta
+    if return_value:
+        return areldate.iso
+    header[kw_areldate] = (areldate.iso, kw_areldate_comment)
+    hdict[kw_areldate] = (areldate.iso, kw_areldate_comment)
     return header, hdict
 
 

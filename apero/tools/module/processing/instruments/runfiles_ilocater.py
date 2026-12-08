@@ -62,6 +62,10 @@ def get_runfiles(params: ParamDict) -> List[RunIniFile]:
     mini_run_ilocater.modify('SKIP_LBLMASK_SCI', False)
     mini_run_ilocater.modify('SKIP_LBLCOMPUTE_SCI', False)
     mini_run_ilocater.modify('SKIP_LBLCOMPILE_SCI', False)
+    mini_run_ilocater.modify('DEBUG_BACKGROUND_FILE', True)
+    mini_run_ilocater.modify('DEBUG_E2DSLL_FILE', True)
+    mini_run_ilocater.modify('DEBUG_SHAPE_FILES', True)
+    mini_run_ilocater.modify('DEBUG_UNCORR_EXT_FILES', True)
     run_files.append(mini_run_ilocater)
     # quick run
     quick_run_ilocater = RunIniFile(params, 'ILOCATER', 'quick_run')

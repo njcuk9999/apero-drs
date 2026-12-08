@@ -35,6 +35,12 @@ KW_MJDATE.set(key='MJDSTART', datatype='mjd', dataformat=float,
               comment='Observation Start (Modified Julian Date)',
               combine_method='minimum', group='raw')
 
+# Define the acquisition time used as the release-date fallback.
+KW_ACQTIME = KW_ACQTIME.copy(__NAME__)
+KW_ACQTIME.set(key='MJDSTART', datatype='mjd', dataformat=float,
+               comment='Observation Start (Modified Julian Date)',
+               combine_method='maximum', group='raw')
+
 # define the observation date HEADER key
 KW_DATE_OBS = KW_DATE_OBS.copy(__NAME__)
 KW_DATE_OBS.set(key='DATE-OBS', datatype='fits', dataformat=str,
@@ -439,6 +445,19 @@ KW_MID_OBS_TIME.set(key='MJDMID',
                     comment='APERO calculated Mid Observation time [mjd]',
                     datatype='mjd', dataformat=float,
                     combine_method='mean', group='ppraw')
+
+# iLocater has no separate instrument release date; use acquisition time as
+# the raw release-date baseline and apply the configured delay.
+KW_IRELDATE = KW_IRELDATE.copy(__NAME__)
+KW_IRELDATE.set(key='MJDSTART', comment='raw acquisition date baseline',
+                group='raw', datatype='mjd', dataformat=float,
+                combine_method='maximum')
+
+# Define the APERO public release date.
+KW_ARELDATE = KW_ARELDATE.copy(__NAME__)
+KW_ARELDATE.set(key='ARELDATE', combine_method='maximum',
+                comment='APERO determined public release date',
+                group='ppraw')
 
 # Define the method by which the MJD was calculated
 KW_MID_OBSTIME_METHOD = KW_MID_OBSTIME_METHOD.copy(__NAME__)

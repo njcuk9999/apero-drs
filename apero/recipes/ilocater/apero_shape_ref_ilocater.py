@@ -170,8 +170,14 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             emsg += '\n\t - "{0}"'.format(allowedtype)
         WLOG(params, 'error', emsg)
     # get all "filetype" filenames
+    start_date = params['REF_FIND_START_DATE']
+    end_date = params['REF_FIND_END_DATE']
+    find_time_col = params['REF_FIND_TIME_COL']
     filenames = drs_utils.find_files(params, block_kind='tmp',
-                                     filters=dict(KW_DPRTYPE=filetype))
+                                     filters=dict(KW_DPRTYPE=filetype),
+                                     start_date=start_date,
+                                     end_date=end_date,
+                                     time_column=find_time_col)
     # convert to numpy array
     filenames = np.array(filenames)
 

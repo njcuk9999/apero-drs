@@ -142,6 +142,36 @@ DO_CALIB_DTIME_CHECK.value = True
 MAX_CALIB_DTIME = MAX_CALIB_DTIME.copy(__NAME__)
 MAX_CALIB_DTIME.value = 60.0
 
+# Define the time column (in the database) to use for filtering reference
+# files by
+REF_FIND_TIME_COL = REF_FIND_TIME_COL.copy(__NAME__)
+REF_FIND_TIME_COL.value = 'KW_MID_OBS_TIME'
+REF_FIND_TIME_COL.author = base.AUTHORS['NJC']
+
+# Leave reference-file date limits open until iLocater-specific boundaries
+# are known. None is supported by drs_utils.find_files.
+REF_FIND_START_DATE = REF_FIND_START_DATE.copy(__NAME__)
+REF_FIND_START_DATE.value = None
+REF_FIND_START_DATE.author = base.AUTHORS['NJC']
+
+REF_FIND_END_DATE = REF_FIND_END_DATE.copy(__NAME__)
+REF_FIND_END_DATE.value = None
+REF_FIND_END_DATE.author = base.AUTHORS['NJC']
+
+# Define the time delta (in years) to add to the raw acquisition time for
+# default public release dates when no per-run release date is configured.
+AREL_RDELTA = AREL_RDELTA.copy(__NAME__)
+AREL_RDELTA.value = 0.0
+AREL_RDELTA.author = base.AUTHORS['NJC']
+
+AREL_ADELTA = AREL_ADELTA.copy(__NAME__)
+AREL_ADELTA.value = 0.0
+AREL_ADELTA.author = base.AUTHORS['NJC']
+
+AREL_LDELTA = AREL_LDELTA.copy(__NAME__)
+AREL_LDELTA.value = 1.0
+AREL_LDELTA.author = base.AUTHORS['NJC']
+
 # define whether the user wants to bin the calibration times to a specific
 #   day fraction (i.e. midnight, midday) using CALIB_DB_DAYFRAC
 CALIB_BIN_IN_TIME = CALIB_BIN_IN_TIME.copy(__NAME__)

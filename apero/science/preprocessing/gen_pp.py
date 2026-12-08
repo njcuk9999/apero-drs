@@ -595,12 +595,14 @@ def get_areldate(params: ParamDict, header: drs_fits.Header,
     # option 1: Check the google sheet for an entry
     # -------------------------------------------------------------------------
     # if we have no run id we can't do this
-    if run_id is not None:
+    gsheet_url = params['ARELDATE_GSHEET_URL']
+    gsheet_id = params['ARELDATE_GSHEET_ID']
+    has_gsheet = (not drs_text.null_text(gsheet_url, ['', 'None', 'Null', None])
+                  and not drs_text.null_text(gsheet_id,
+                                             ['', 'None', 'Null', None]))
+    if (run_id is not None) and has_gsheet:
         # clean run id
         run_id = str(run_id).strip()
-        # get parameters from params
-        gsheet_url = params['ARELDATE_GSHEET_URL']
-        gsheet_id = params['ARELDATE_GSHEET_ID']
         # get areldate list google sheets
         try:
             adate_table = drs_database.get_google_sheet(params, gsheet_url,
