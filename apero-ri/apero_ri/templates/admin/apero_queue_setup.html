@@ -75,8 +75,7 @@
                     shell, then start the dashboard <em>inside that same
                     shell</em>. This pins the queue to the login node used
                     by the master.
-                    2) Fill in that SSH config host, the remote port and a
-                    free local port.
+                    {{ _('2) Fill in the SSH host and ports. Use a free local port, or reuse the same local port for profiles sharing one GUI.') }}
                     3) Link the queue to an APERO profile - monitors who can
                     access that profile will see the queue.
                     4) Save, then click <strong>Start / Verify Tunnel</strong>
@@ -97,9 +96,20 @@
                     {{ _('If the tunnel is active but the dashboard is not answering, Retry Dashboard restarts the queue GUI worker without restarting SSH or active queue tasks. It works while the remote queue supervisor is still listening.') }}
                 </div>
                 <div>
+                    <strong>{{ _('Multiple APERO 0.8 profiles') }}</strong>
+                    <ol>
+                        <li>{{ _('Start one queue GUI with --allprofiles on the remote machine. Copy Command provides the commands; run the GUI only once per shared port.') }}</li>
+                        <li>{{ _('Create a separate queue definition for each APERO 0.8 profile. Enter that profile\'s absolute DRS_UCONFIG directory on the remote machine.') }}</li>
+                        <li>{{ _('Use the same SSH host, remote host, remote port, local port, and tunnel mode for all profiles sharing the GUI. Start or verify the tunnel once.') }}</li>
+                        <li>{{ _('ARI checks each queue against its linked profile and hides profile switching. Closing the shared tunnel disconnects every queue using it.') }}</li>
+                    </ol>
+                    {{ _('For an existing single-profile GUI without --allprofiles, leave DRS_UCONFIG empty and keep its existing ports.') }}
+                </div>
+                <div>
                     <strong>Monitor restrictions:</strong> users with this
                     page's permission can use every dashboard action;
                     monitors cannot use the actions ticked below.
+                    {{ _('For security, monitors cannot save batch templates. On shared servers they cannot shut down the GUI. Some generation options are restricted.') }}
                 </div>
             </div>
         </div>
@@ -112,6 +122,16 @@
             <div class="aqs-help aqs-profile-help">
                 The linked instrument/profile supplies the queue name and
                 monitor-card label.
+            </div>
+            <div class="ari-ae-field">
+                <label class="ari-ae-label" for="aqsDrsUconfig">
+                    {{ _('Remote DRS_UCONFIG directory') }}
+                </label>
+                <input id="aqsDrsUconfig" class="ari-ap-input"
+                       placeholder="/absolute/path/to/profile">
+                <div class="aqs-help">
+                    {{ _('Required for --allprofiles; leave empty for an existing single-profile GUI. The final directory name must match the linked profile ID.') }}
+                </div>
             </div>
             <div class="ari-ae-field">
                 <label class="ari-ae-label" for="aqsSshHost">SSH config host</label>
@@ -162,7 +182,7 @@
                 <input id="aqsRemotePort" class="ari-ap-input" value="8090">
             </div>
             <div class="ari-ae-field">
-                <label class="ari-ae-label" for="aqsLocalPort">Local forward port (unique)</label>
+                <label class="ari-ae-label" for="aqsLocalPort">Local forward port</label>
                 <input id="aqsLocalPort" class="ari-ap-input" placeholder="e.g. 18090">
             </div>
             <div class="ari-ae-field">
@@ -273,6 +293,7 @@ window.ARI_DOC_STEP_HELP = {
     ],
     fieldAnchors: {
         aqsProfile: 'what-it-does',
+        aqsDrsUconfig: 'multiple-profiles',
         aqsSshHost: 'why-the-queue-needs-a-special-connection',
         aqsRemoteHost: 'why-the-queue-needs-a-special-connection',
         aqsRemotePort: 'standard-ssh-mode',
@@ -284,6 +305,7 @@ window.ARI_DOC_STEP_HELP = {
 };
 const AQS_API = {{ url_for('api_apero_queue_admin', action='ACTION')|tojson }};
 const AQS_RETRY_LABEL = {{ _('Retry Dashboard')|tojson }};
+const AQS_SHARED_COMMAND_COMMENT = {{ _('# Start this shared GUI once for all profiles on this port.')|tojson }};
 const AQS_RETRY_BUSY = {{
     _('Requesting queue dashboard worker restart...')|tojson
 }};
@@ -327,8 +349,10 @@ function aqsRenderBlocked(selected) {
     box.innerHTML = '';
     aqsActions.forEach((act) => {
         const label = document.createElement('label');
+        const locked = act.key === 'template';
         label.innerHTML = '<input type="checkbox" value="' + aqsEsc(act.key) + '"'
-            + (chosen.has(act.key) ? ' checked' : '') + '> ' + aqsEsc(act.label);
+            + (chosen.has(act.key) || locked ? ' checked' : '')
+            + (locked ? ' disabled' : '') + '> ' + aqsEsc(act.label);
         box.appendChild(label);
     });
 }
@@ -406,6 +430,7 @@ function aqsRenderRows() {
             </div>
             <div class="aqs-detail">
                 <div><strong>Profile:</strong> ${aqsEsc(def.instrument)} / ${aqsEsc(def.profile_id)}</div>
+                ${def.drs_uconfig ? `<div><strong>DRS_UCONFIG:</strong> ${aqsEsc(def.drs_uconfig)}</div>` : ''}
                 <div><strong>Network:</strong> ${def.network_mode === 'alliance' ? 'Alliance [Duo]' : 'Standard SSH'}</div>
                 <div><strong>Tunnel:</strong> ${aqsEsc(def.local_port)} &rarr; ${aqsEsc(def.remote_host)}:${aqsEsc(def.remote_port)} via ${aqsEsc(def.ssh_config_host)} (${def.ssh_mode === 'simple' || def.network_mode === 'alliance' ? 'Simple / docs-style' : 'APERO-managed'})</div>
                 <div><strong>Blocked for monitors:</strong> ${blocked.length ? aqsEsc(blocked.join(', ')) : 'none'}</div>
@@ -474,6 +499,7 @@ function aqsPayload() {
         remote_host: val('aqsRemoteHost'),
         remote_port: val('aqsRemotePort'),
         local_port: val('aqsLocalPort'),
+        drs_uconfig: val('aqsDrsUconfig'),
         ssh_mode: val('aqsSshMode') || 'apero',
         network_mode: selectedNetwork
             ? selectedNetwork.value
@@ -487,7 +513,7 @@ function aqsPayload() {
 
 function aqsResetForm() {
     aqsEditingName = '';
-    ['aqsSshHost', 'aqsLocalPort', 'aqsNotes']
+    ['aqsSshHost', 'aqsLocalPort', 'aqsNotes', 'aqsDrsUconfig']
         .forEach((id) => { document.getElementById(id).value = ''; });
     document.getElementById('aqsProfile').value = '';
     document.getElementById('aqsRemoteHost').value = 'localhost';
@@ -513,6 +539,7 @@ function aqsEdit(index) {
     document.getElementById('aqsRemoteHost').value = def.remote_host || 'localhost';
     document.getElementById('aqsRemotePort').value = def.remote_port || '8090';
     document.getElementById('aqsLocalPort').value = def.local_port || '';
+    document.getElementById('aqsDrsUconfig').value = def.drs_uconfig || '';
     document.getElementById('aqsSshMode').value = def.ssh_mode || 'apero';
     document.getElementById('aqsPreGuiCommands').value = (
         def.pre_gui_commands || []
@@ -602,9 +629,20 @@ function aqsShowCommand(index) {
     (alliance ? (def.pre_gui_commands || []) : []).forEach((command) => {
         lines.push(command);
     });
+    let profilePath = '';
+    if (def.drs_uconfig) {
+        const quote = (value) => "'" + value.replace(/'/g, "'\"'\"'") + "'";
+        const bytes = new TextEncoder().encode(def.drs_uconfig);
+        const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+        const token = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        profilePath = '/profiles/' + token;
+        lines.push(AQS_SHARED_COMMAND_COMMENT);
+        lines.push('export DRS_UCONFIG=' + quote(def.drs_uconfig));
+    }
     lines.push(
         '',
-        'apero_queue.py gui --headless --port ' + def.remote_port,
+        'apero_queue.py gui --headless --port ' + def.remote_port
+            + (def.drs_uconfig ? ' --allprofiles' : ''),
         '',
         '############################################################################',
         '# TERMINAL 3 - NEW LOCAL TERMINAL ON THE ARI HOST',
@@ -616,7 +654,7 @@ function aqsShowCommand(index) {
         '# Verify the dashboard on that exact remote login node:',
         'ssh ' + def.ssh_config_host
             + " 'curl -s http://127.0.0.1:"
-            + def.remote_port + "/api/state'",
+            + def.remote_port + profilePath + "/api/state'",
         '',
         '############################################################################',
         '# TERMINAL 4 - NEW LOCAL TERMINAL ON THE ARI HOST',
@@ -629,7 +667,7 @@ function aqsShowCommand(index) {
         'ssh -f -N -o ExitOnForwardFailure=yes -L ' + fwd + ' ' + def.ssh_config_host,
         '',
         '# Verify from any local terminal on the ARI host:',
-        'curl -s http://127.0.0.1:' + def.local_port + '/api/state'
+        'curl -s http://127.0.0.1:' + def.local_port + profilePath + '/api/state'
     );
     document.getElementById('aqsCmdText').value = lines.join('\n');
     document.getElementById('aqsCmdOverlay').style.display = 'flex';

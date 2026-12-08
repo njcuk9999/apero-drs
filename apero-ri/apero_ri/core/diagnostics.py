@@ -497,7 +497,8 @@ def _queues(instrument: str, profile_id: str) -> dict:
             continue
         entry = dict(connection=common.redact(queue))
         try:
-            remote = diagnostic_api.queue_snapshot(queue['local_port'])
+            prefix = apero_queues.profile_prefix(queue)
+            remote = diagnostic_api.queue_snapshot(queue['local_port'], prefix)
             matches = (remote.get('instrument') == instrument
                        and remote.get('profile_id') == profile_id)
             entry['identity_match'] = matches

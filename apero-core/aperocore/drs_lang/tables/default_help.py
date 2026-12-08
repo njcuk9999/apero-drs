@@ -3977,6 +3977,17 @@ item.comment = ''
 langlist.add(item)
 
 # =============================================================================
+# QUEUE_RECIPE_ALLPROFILES_HELP
+# =============================================================================
+item = langlist.create('QUEUE_RECIPE_ALLPROFILES_HELP', kind='HELP')
+item.value['ENG'] = 'Allow the queue GUI to open multiple DRS_UCONFIG profiles'
+item.value['FR'] = 'Permettre au tableau de file d ouvrir plusieurs profils'
+item.value['ES'] = 'Permitir al panel de cola abrir varios perfiles'
+item.arguments = 'None'
+item.comment = 'Used by apero_queue.py gui --allprofiles.'
+langlist.add(item)
+
+# =============================================================================
 # QUEUE_RECIPE_HEADLESS_HELP
 # =============================================================================
 item = langlist.create('QUEUE_RECIPE_HEADLESS_HELP', kind='HELP')

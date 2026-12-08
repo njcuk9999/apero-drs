@@ -966,6 +966,14 @@ def render_dashboard(params: ParamDict,
     html = html.replace('XX_APP_ICON_BODY_XX', icon['body'])
     html = html.replace('XX_QPATH_XX',
                         drs_queue.get_queue_path(params))
+    config = os.environ.get('DRS_UCONFIG', '')
+    html = html.replace('XX_UCONFIG_XX', html_mod.escape(config, quote=True))
+    enabled = os.environ.get('APERO_QUEUE_ALL_PROFILES') == '1'
+    html = html.replace('XX_PROFILE_DISABLED_XX', '' if enabled else 'disabled')
+    html = html.replace('XX_PROFILE_LABEL_XX',
+                        html_mod.escape(textentry('40-513-00055')))
+    html = html.replace('XX_PROFILE_ERROR_XX',
+                        json.dumps(textentry('40-513-00056')))
     html = html.replace('XX_ROWS_XX', str(rows))
     html = html.replace('XX_TPLFIELDS_XX',
                         json.dumps(GUI_TEMPLATE_FIELDS))
@@ -1030,6 +1038,8 @@ def action_run(params: ParamDict, state: GuiState,
     if len(ntasks) == 0:
         ntasks = None
     if qid is not None:
+        if _split_qid(qid) is None:
+            return dict(started=False, message=textentry('40-513-00060'))
         cores, mpmode, ntasks = 1, 'linear', '1'
 
     # define the run action (executed in the worker thread)
@@ -1245,6 +1255,9 @@ def action_queue(params: ParamDict, state: GuiState,
     qid = str(qid or '').strip()
     if len(qid) == 0:
         qid = None
+    if qid is not None and _split_qid(qid) is None:
+        return dict(success=False, moved=0, stopped=0, failed=0,
+                    message=textentry('40-513-00060'))
     # do not mix with a running background action except stop requests
     stop_actions = ['stop_all_running', 'stop_to_pending',
                     'stop_to_complete', 'stop_to_failed',
@@ -2055,6 +2068,12 @@ def _make_handler(
                 self._send(json.dumps(data))
             elif route == '/api/runtime_info':
                 self._send(json.dumps(runtime_info))
+            elif route == '/api/profile_identity':
+                config = os.environ.get('DRS_UCONFIG', '')
+                profile_id = os.path.basename(os.path.normpath(config))
+                identity = dict(instrument=params['OBS.INSTRUMENT'],
+                                profile_id=profile_id, config=config)
+                self._send(json.dumps(identity))
             elif route == '/api/diagnostics':
                 if not drs_queue_diagnostics.loopback_allowed(
                         self.client_address[0]):
@@ -2258,7 +2277,12 @@ def queue_gui(params: ParamDict) -> None:
             address = (host, port + p_it)
             if supervised:
                 command = [sys.executable] + sys.orig_argv[1:]
-                server = drs_queue_server.QueueServer(address, command)
+                if params['INPUTS'].get('ALLPROFILES', False):
+                    config = os.environ.get('DRS_UCONFIG', '')
+                    server = drs_queue_server.MultiProfileServer(
+                        address, command, config)
+                else:
+                    server = drs_queue_server.QueueServer(address, command)
             else:
                 server = ThreadingHTTPServer(address, handler)
             port = port + p_it

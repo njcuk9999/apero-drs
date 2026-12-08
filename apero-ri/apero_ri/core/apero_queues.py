@@ -14,12 +14,15 @@ Created on 2026-10-28
 """
 from __future__ import annotations
 
+import base64
+import posixpath
 import re
 from pathlib import Path
 from typing import Any, Dict, List
 
 import yaml
 
+from aperocore.drs_lang import textentry
 from apero_ri.core import auth
 
 # =============================================================================
@@ -151,6 +154,7 @@ def normalize_queue(raw: Dict[str, Any]) -> Dict[str, Any]:
         remote_host=_str('remote_host', 'localhost'),
         remote_port=_str('remote_port', DEFAULT_REMOTE_PORT),
         local_port=_str('local_port'),
+        drs_uconfig=_str('drs_uconfig'),
         ssh_mode=ssh_mode if ssh_mode in SSH_MODES else 'apero',
         network_mode=network_mode,
         pre_gui_commands=pre_gui_commands,
@@ -196,11 +200,36 @@ def validate_queue(name: str, qdef: Dict[str, Any],
             return '{0} must be a port number'.format(key)
     if '/' in qdef['remote_host'] or ':' in qdef['remote_host']:
         return 'remote_host must be a host name only'
+    config = qdef.get('drs_uconfig', '')
+    invalid_config = (not posixpath.isabs(config) or '\x00' in config
+                      or posixpath.basename(posixpath.normpath(config))
+                      != qdef['profile_id'])
+    if config and invalid_config:
+        return str(textentry('40-513-00059'))
     for other, odef in queues.items():
         if other != name and odef.get('local_port') == qdef['local_port']:
+            fields = ('ssh_config_host', 'remote_host', 'remote_port',
+                      'ssh_mode', 'network_mode')
+            same_tunnel = all(odef.get(key) == qdef.get(key)
+                              for key in fields)
+            if config and odef.get('drs_uconfig') and same_tunnel:
+                continue
             return 'local_port {0} is already used by "{1}"'.format(
                 qdef['local_port'], other)
     return ''
+
+
+def profile_prefix(qdef: Dict[str, Any]) -> str:
+    """Return the fixed remote profile URL prefix for a queue definition.
+
+    :param qdef: Administrator-configured queue definition.
+    :return: Profile prefix, or an empty string for a legacy dashboard.
+    """
+    config = qdef.get('drs_uconfig', '')
+    if not config:
+        return ''
+    token = base64.urlsafe_b64encode(config.encode('utf-8')).decode()
+    return '/profiles/' + token.rstrip('=')
 
 
 def tunnel_params(qdef: Dict[str, Any], local_data_dir: str) -> dict:

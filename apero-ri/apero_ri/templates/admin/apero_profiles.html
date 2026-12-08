@@ -183,7 +183,7 @@
                     <option value="{{ instrument }}">{{ instrument }}</option>
                     {% endfor %}
                 </select>
-                <small>{{ _('Changing the instrument moves this profile; it does not create a copy.') }}</small>
+                <small>{{ profile_editor_labels.INSTRUMENT_HINT }}</small>
             </div>
             <div class="ari-ap-form__field">
                 <label for="profile-name">Profile Name <span class="ari-required">*</span></label>
@@ -626,5 +626,5 @@ window.ARI_APERO_PROFILES = {
     sciProfileData: {{ sci_profiles|tojson }}
 };
 </script>
-<script src="{{ url_for('static', filename='js/admin_apero_profiles.js') }}?v=20261117b"></script>
+<script src="{{ url_for('static', filename='js/admin_apero_profiles.js') }}?v=20261207a"></script>
 {% endblock %}

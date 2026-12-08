@@ -12,6 +12,46 @@ ARI opens that dashboard through an SSH local forward and proxies it in the
 Monitor Portal. This lets authorized users inspect and, where permitted,
 control queue jobs without exposing the queue HTTP server publicly.
 
+## Multiple profiles
+
+Only APERO 0.8 profiles are supported. On the remote machine, activate APERO
+and start **one** dashboard for the machine and port:
+
+```bash
+export DRS_UCONFIG=/absolute/path/to/first_profile
+apero_queue.py gui --headless --port 8090 --allprofiles
+```
+
+Leave this command running. In ARI's **APERO Queue Setup**:
+
+1. Select the first linked APERO 0.8 profile.
+2. Set **Remote DRS_UCONFIG directory** to that profile's absolute directory
+   on the queue host. Its final directory name must match the linked profile
+   ID; use the actual directory rather than a differently named symbolic link.
+3. Configure the SSH host, remote host and port, local forward port, and tunnel
+   mode. Save the definition and start or verify the tunnel.
+4. Create another definition for each remaining profile, changing the linked
+   profile and remote DRS_UCONFIG directory. Reuse exactly the same SSH host,
+   remote host, remote port, local port, and tunnel mode.
+
+The page's **Copy Command** generates the startup, tunnel, and profile-specific
+verification commands. Start the dashboard and tunnel only once for the shared
+port. Closing a shared tunnel disconnects every definition using it; deleting a
+definition leaves it open while other definitions still use it.
+
+ARI checks the linked profile and worker identity on proxied requests and does
+not expose profile switching through the embedded dashboard. For shared
+servers, monitors cannot shut down the server. On all RI queue dashboards,
+their Slurm view is limited to jobs registered to that profile, monitors
+cannot edit executable batch templates, and unsafe generation options are
+restricted to prevent access outside their profile.
+The queue server itself has no profile authentication: anyone with direct
+access to its local URL can open profiles accessible to its OS user. Keep it
+on localhost and use SSH forwarding.
+
+For an existing single-profile queue without `--allprofiles`, leave the remote
+DRS_UCONFIG field empty and retain its existing tunnel settings.
+
 ## Why the queue needs a special connection
 
 The queue GUI binds to loopback on the remote machine:

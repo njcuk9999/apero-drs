@@ -1,3 +1,24 @@
+## Multiple profiles
+
+By default the dashboard uses the `DRS_UCONFIG` environment variable from
+startup. To manage multiple APERO 0.8 profiles through one local port, start:
+
+```bash
+export DRS_UCONFIG=/absolute/path/to/first_profile
+apero_queue.py gui --headless --port 8090 --allprofiles
+```
+
+Enter another profile's absolute `DRS_UCONFIG` directory in the box at the top
+and select **Open profile**. Each profile has its own worker and URL; switching
+does not stop actions in the previous profile. Restart replaces only the
+selected worker, while Shutdown GUI stops the shared server. Queue tasks and
+submitted Slurm jobs remain independent of the dashboard.
+
+Anyone who can reach the queue server directly can open any profile accessible
+to its operating-system user. Keep it on localhost and use an SSH tunnel.
+APERO RI administrators can configure separate, permission-checked profile
+definitions that share the same tunnel.
+
 ## Queue dashboard tabs
 
 The queue dashboard (`apero_queue.py gui`) has four main tabs: **Control**

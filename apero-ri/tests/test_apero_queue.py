@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """Coverage for APERO queue definitions, access and dashboard proxy."""
 
+import base64
 import json
 import sys
 import threading
@@ -11,7 +12,7 @@ from typing import Any, Iterator
 from unittest.mock import Mock
 
 import pytest
-from flask import Flask
+from flask import Flask, render_template
 
 from apero import dev
 from apero_ri.application import apero_queue_api_helpers as aq
@@ -36,7 +37,23 @@ class _FakeQueueGui(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802
-        if self.path in ('/', '/index.html'):
+        if self.path.endswith('/api/profile_identity'):
+            token = self.path.split('/')[2]
+            encoded = token + '=' * (-len(token) % 4)
+            config = base64.urlsafe_b64decode(encoded).decode('utf-8')
+            data = dict(instrument='SPIROU', profile_id=Path(config).name)
+            self._send(json.dumps(data).encode(), 'application/json')
+        elif self.path.endswith('/api/slurm'):
+            data = dict(available=True, jobs=[dict(job_id='10_1'),
+                                              dict(job_id='20')])
+            self._send(json.dumps(data).encode(), 'application/json')
+        elif self.path.endswith('/api/processes'):
+            data = dict(processes=[dict(slurm_jobs=['10'])])
+            self._send(json.dumps(data).encode(), 'application/json')
+        elif self.path.endswith('/api/processing_options'):
+            data = dict(options=[dict(name='to_file'), dict(name='obs_dir')])
+            self._send(json.dumps(data).encode(), 'application/json')
+        elif self.path in ('/', '/index.html') or self.path.endswith('/'):
             page = b'<html><head></head><body>queue</body></html>'
             self._send(page, 'text/html; charset=utf-8')
         else:
@@ -129,6 +146,18 @@ def test_normalize_and_validate() -> None:
     assert params['TUNNEL_STATE_SUBDIR'] == 'queue_tunnels'
 
 
+def test_queue_setup_template_compiles(app: Any) -> None:
+    """The queue setup page including its translations compiles.
+
+    :param app: Isolated ARI app.
+    :return: None.
+    """
+    with app.test_request_context('/'):
+        page = render_template('admin/apero_queue_setup.html')
+    assert 'aqsDrsUconfig' in page
+    assert '--allprofiles' in page
+
+
 def test_normalize_alliance_queue_commands() -> None:
     """Alliance queues should force simple SSH and preserve setup commands."""
     qdef = apero_queues.normalize_queue(dict(
@@ -154,6 +183,8 @@ def test_profile_named_save_renames_queue(app: Any,
                                           monkeypatch: pytest.MonkeyPatch
                                           ) -> None:
     """Use the linked APERO profile as the queue name and card label."""
+    monkeypatch.setattr(auth, 'load_apero_profiles', lambda **kw: dict(
+        SPIROU=dict(spirou_main=dict(apero_version='0.8.001'))))
     legacy = apero_queues.normalize_queue(dict(
         ssh_config_host='narval1', local_port='18090',
         instrument='SPIROU', profile_id='spirou_main', label='old label'))
@@ -174,7 +205,7 @@ def test_profile_named_save_renames_queue(app: Any,
     saved = apero_queues.load_queues()
     assert list(saved) == [expected_name]
     assert saved[expected_name]['label'] == 'spirou_main'
-    assert len(closed) == 1
+    assert closed == []
 
     duplicate = dict(body, previous_name='')
     response = app.test_client().post(
@@ -197,6 +228,97 @@ def test_monitor_access_follows_profile(app: Any,
     _as_user(monkeypatch, {aq.PERMISSION}, set())
     user, perms = aq._user_perms(app)
     assert list(aq.accessible_queues(app, user, perms)) == ['q1']
+
+
+def test_multi_profile_proxy_is_pinned(app: Any, fake_gui: int,
+                                       monkeypatch: pytest.MonkeyPatch
+                                       ) -> None:
+    """RI cannot switch profiles or expose other profiles' Slurm jobs.
+
+    :param app: Isolated ARI app.
+    :param fake_gui: Fake queue server port.
+    :param monkeypatch: Runtime overrides.
+    :return: None.
+    """
+    _save_queue(fake_gui, drs_uconfig='/remote/spirou_main')
+    _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'spirou_main')})
+    client = app.test_client()
+    base = '/monitor_portal/apero_queue/q1/proxy/'
+    response = client.get(base + 'api/state')
+    assert response.status_code == 200
+    prefix = apero_queues.profile_prefix(apero_queues.load_queues()['q1'])
+    assert response.get_json()['path'] == prefix + '/api/state'
+    asset = client.get(base + 'static/core/gui_summary.js')
+    assert asset.get_json()['path'] == prefix + '/static/core/gui_summary.js'
+    assert client.get(base + 'static/core/other.js').status_code == 404
+    assert client.post(base + 'api/profile', json=dict(
+        config='/remote/other')).status_code == 404
+    assert client.post(base + 'api/template', json=dict()).status_code == 403
+    assert client.post(base + 'api/shutdown', json=dict()).status_code == 403
+    generate = base + 'api/generate'
+    assert client.post(generate, json=dict(options=dict(
+        to_file='/remote/other/file'))).status_code == 403
+    assert client.post(generate, json=dict(options=dict(
+        obs_dir='x; touch /tmp/file'))).status_code == 403
+    assert client.post(generate, json=dict(options=dict(
+        obs_dir='2026-01-01'))).status_code == 200
+    options = client.get(base + 'api/processing_options').get_json()['options']
+    assert options == [dict(name='obs_dir')]
+    assert client.get(base + 'api/slurm').get_json()['jobs'] == [
+        dict(job_id='10_1')]
+    assert b'#profile-box' in client.get(base).data
+    _save_queue(fake_gui, drs_uconfig='/remote/other')
+    assert client.get(base + 'api/state').status_code == 502
+    _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'other')})
+    assert client.get(base + 'api/state').status_code == 404
+
+
+def test_shared_tunnel_and_version_validation(
+    app: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Share matching tunnels and retain them until the last queue is gone.
+
+    :param app: Isolated ARI app.
+    :param monkeypatch: Runtime overrides.
+    :return: None.
+    """
+    profiles = dict(SPIROU=dict(
+        first=dict(apero_version='0.8.001'),
+        second=dict(apero_version='0.8.002'),
+        old=dict(apero_version='0.7.300')))
+    monkeypatch.setattr(auth, 'load_apero_profiles', lambda **kw: profiles)
+    _as_user(monkeypatch, {aq.PERMISSION}, set())
+    closed = []
+    monkeypatch.setattr(aq.apero_async, 'close_db_tunnel',
+                        lambda params: closed.append(params))
+    client = app.test_client()
+    common = dict(ssh_config_host='host', local_port='18090',
+                  instrument='SPIROU', profile_name=True)
+    for profile in ('first', 'second'):
+        body = dict(common, profile_id=profile,
+                    drs_uconfig='/remote/' + profile)
+        assert client.post('/api/admin/apero-queue/save',
+                           json=body).status_code == 200
+    old = dict(common, profile_id='old', drs_uconfig='/remote/old')
+    response = client.post('/api/admin/apero-queue/save', json=old)
+    assert response.status_code == 400
+    assert {item['profile_id'] for item in aq._profile_options()} == {
+        'first', 'second'}
+    changed = dict(common, profile_id='first', drs_uconfig='/remote/first',
+                   previous_name='SPIROU_first', local_port='18091')
+    assert client.post('/api/admin/apero-queue/save',
+                       json=changed).status_code == 200
+    assert closed == []
+    changed['local_port'] = '18090'
+    assert client.post('/api/admin/apero-queue/save',
+                       json=changed).status_code == 200
+    assert len(closed) == 1
+    closed.clear()
+    url = '/api/admin/apero-queue/delete'
+    assert client.post(url, json=dict(name='SPIROU_first')).status_code == 200
+    assert closed == []
+    assert client.post(url, json=dict(name='SPIROU_second')).status_code == 200
+    assert len(closed) == 1
 
 
 def test_server_start_reconnects_enabled_queue_tunnels(
@@ -394,6 +516,8 @@ def test_admin_api_requires_permission(app: Any,
                                        monkeypatch: pytest.MonkeyPatch
                                        ) -> None:
     """Only users with the setup permission can manage definitions."""
+    monkeypatch.setattr(auth, 'load_apero_profiles', lambda **kw: dict(
+        SPIROU=dict(p=dict(apero_version='0.8.001'))))
     client = app.test_client()
     _as_user(monkeypatch, {'monitor.SPIROU'}, set())
     assert client.get('/api/admin/apero-queue/list').status_code == 403

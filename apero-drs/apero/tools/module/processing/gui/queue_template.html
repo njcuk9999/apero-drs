@@ -26,6 +26,12 @@ body { font-family: sans-serif; margin: 0; background: #f1f4f8;
             min-width: 0; }
 .brand { font-size: 18px; font-weight: 700; letter-spacing: 0.2px; }
 .meta { color: #c7d3e5; font-size: 12px; margin: 0; }
+.profile-box { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.profile-box input { flex: 1 1 220px; min-width: 0; max-width: 420px;
+                     box-sizing: border-box; padding: 6px 8px;
+                     border: 1px solid #415674; border-radius: 4px;
+                     background: #fff; color: #253045; font-size: 13px; }
+.profile-error { color: #ffb4a9; }
 .main-wrap { padding: 16px 20px 24px 20px; }
 #topbar { display: flex; align-items: flex-end;
           justify-content: space-between; gap: 12px; margin: 0; }
@@ -570,6 +576,7 @@ html[data-theme="dark"] .slurm-only-note { background: #13233a; }
 .badge.s-unknown { background: #6e7681; }
 /* info tab */
 .info-md { max-width: 900px; line-height: 1.55; }
+.info-md pre { max-width: 100%; overflow-x: auto; }
 .info-md h2, .info-md h3 { margin: 4px 0 8px 0; }
 .info-md ul { padding-left: 22px; margin: 8px 0; }
 .info-md li { margin-bottom: 6px; }
@@ -697,6 +704,14 @@ XX_APP_ICON_BODY_XX
 <div id="topbar">
 <div class="nav-left">
     <div class="brand">APERO Queue</div>
+    <div id="profile-box" class="profile-box">
+        <label for="profile-config">DRS_UCONFIG</label>
+        <input id="profile-config" value="XX_UCONFIG_XX"
+               XX_PROFILE_DISABLED_XX>
+        <button type="button" onclick="openProfile()"
+                XX_PROFILE_DISABLED_XX>XX_PROFILE_LABEL_XX</button>
+        <span id="profile-error" class="profile-error" role="alert"></span>
+    </div>
     <div class="meta">Queue path: XX_QPATH_XX</div>
     <div id="tabbar">
         <button id="tab-btn-info" class="active"
@@ -1392,6 +1407,7 @@ var defaultMpmode = XX_MPMODE_XX;
 var singleRunLabel = XX_SINGLE_RUN_LABEL_XX;
 var singleRunPrompt = XX_SINGLE_RUN_PROMPT_XX;
 var runtimeError = XX_RUNTIME_ERROR_XX;
+var profileError = XX_PROFILE_ERROR_XX;
 
 // relative urls keep the api working behind a path prefix (e.g. apero_ri)
 function apiUrl(url) {
@@ -1426,6 +1442,19 @@ function apiFetch(url, options) {
         if (!resp.ok) { throw new Error('HTTP ' + resp.status); }
         return resp.json();
     }).finally(function () { clearTimeout(timer); });
+}
+
+function openProfile() {
+    var config = document.getElementById('profile-config').value.trim();
+    var error = document.getElementById('profile-error');
+    error.textContent = '';
+    apiFetch('/api/profile', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({config: config})
+    }).then(function (result) {
+        window.location.assign(result.path);
+    }).catch(function () { error.textContent = profileError; });
 }
 
 var pendingGets = {};

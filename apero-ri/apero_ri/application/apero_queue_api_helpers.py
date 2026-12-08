@@ -17,6 +17,7 @@ Created on 2026-10-28
 from __future__ import annotations
 
 import html as html_mod
+import json
 import re
 import threading
 import urllib.error
@@ -42,7 +43,10 @@ __NAME__ = 'apero_ri.application.apero_queue_api_helpers'
 # permission required for the setup page (and unrestricted dashboard use)
 PERMISSION = 'manage.admin.apero_queue_setup'
 # dashboard paths that may be proxied (page + json api only)
-PROXY_PATH = re.compile(r'^(|index\.html|api/[a-z_]+)$')
+PROXY_PATH = re.compile(
+    r'^(|index\.html|api/[a-z_]+|static/apero_icon\.ico|'
+    r'static/core/gui_summary\.(?:css|js))$')
+SAFE_QUEUE_OPTION = re.compile(r'^[\w.,:+@ *?\[\]-]*$')
 # proxied request timeout (seconds) - dashboard actions start in background
 PROXY_TIMEOUT = 60
 # quick probe timeout (seconds) for the setup page health column
@@ -131,13 +135,14 @@ def _tunnel_params(app: Any, qdef: dict) -> dict:
     return apero_queues.tunnel_params(qdef, app._resolve_local_data_dir())
 
 
-def _probe_gui_detail(local_port: str) -> Tuple[bool, str]:
+def _probe_gui_detail(local_port: str, prefix: str = '') -> Tuple[bool, str]:
     """Probe the queue dashboard and retain the useful failure reason.
 
     :param local_port: Local SSH-forward port.
+    :param prefix: Administrator-configured remote profile URL prefix.
     :return: Whether ``/api/state`` returned 200 plus an error detail.
     """
-    url = 'http://127.0.0.1:{0}/api/state'.format(local_port)
+    url = 'http://127.0.0.1:{0}{1}/api/state'.format(local_port, prefix)
     try:
         with _OPENER.open(url, timeout=PROBE_TIMEOUT) as resp:
             if resp.status == 200:
@@ -159,6 +164,24 @@ def _probe_gui(local_port: str) -> bool:
     return _probe_gui_detail(local_port)[0]
 
 
+def _profile_identity_matches(qdef: dict) -> bool:
+    """Verify the remote worker matches its administrator-linked profile.
+
+    :param qdef: Normalized queue definition.
+    :return: True only when the remote identity matches.
+    """
+    prefix = apero_queues.profile_prefix(qdef)
+    url = 'http://127.0.0.1:{0}{1}/api/profile_identity'.format(
+        qdef['local_port'], prefix)
+    try:
+        with _OPENER.open(url, timeout=PROXY_TIMEOUT) as resp:
+            identity = json.loads(resp.read())
+        return (identity.get('instrument') == qdef['instrument']
+                and identity.get('profile_id') == qdef['profile_id'])
+    except (urllib.error.URLError, OSError, ValueError, AttributeError):
+        return False
+
+
 def queue_status(app: Any, qdef: dict) -> Dict[str, Any]:
     """
     Return tunnel and dashboard health for one definition.
@@ -173,7 +196,11 @@ def queue_status(app: Any, qdef: dict) -> Dict[str, Any]:
     except Exception as exc:
         return dict(active=False, gui_alive=False, error=str(exc))
     if status.get('local_port_open'):
-        gui_alive, gui_error = _probe_gui_detail(qdef['local_port'])
+        prefix = apero_queues.profile_prefix(qdef)
+        gui_alive, gui_error = _probe_gui_detail(qdef['local_port'], prefix)
+        if gui_alive and prefix and not _profile_identity_matches(qdef):
+            gui_alive = False
+            gui_error = str(textentry('40-513-00057'))
     else:
         gui_alive = False
         gui_error = ''
@@ -198,7 +225,8 @@ def restore_tunnels(app: Any) -> None:
     for name, qdef in queues.items():
         if not qdef['enabled']:
             continue
-        lock = _RECONNECT_LOCKS.setdefault(name, threading.Lock())
+        lock_key = qdef['local_port']
+        lock = _RECONNECT_LOCKS.setdefault(lock_key, threading.Lock())
         if not lock.acquire(blocking=False):
             continue
         try:
@@ -223,8 +251,13 @@ def _profile_options() -> List[Dict[str, str]]:
         if not isinstance(inst_profiles, dict):
             continue
         for profile_id in sorted(inst_profiles):
-            options.append(dict(instrument=str(instrument),
-                                profile_id=str(profile_id)))
+            profile = inst_profiles[profile_id]
+            if not isinstance(profile, dict):
+                continue
+            version = str(profile.get('apero_version', '')).strip()
+            if re.match(r'^0\.8(?:\.|$)', version):
+                options.append(dict(instrument=str(instrument),
+                                    profile_id=str(profile_id)))
     return options
 
 
@@ -264,14 +297,30 @@ def save_queue(app: Any, user: dict) -> Any:
         return _fail('Queue being edited no longer exists', 404)
     if name in queues and name != previous_name:
         return _fail('A queue with this APERO profile name already exists')
+    profiles = auth.load_apero_profiles(hydrate=False)
+    profile = profiles.get(qdef['instrument'], {}).get(qdef['profile_id'])
+    if not isinstance(profile, dict):
+        profile = dict()
+    version = str(profile.get('apero_version', '')).strip()
+    if not re.match(r'^0\.8(?:\.|$)', version):
+        return _fail(str(textentry('40-513-00058')))
     checked_queues = dict(queues)
     checked_queues.pop(previous_name, None)
     error = apero_queues.validate_queue(name, qdef, checked_queues)
     if error:
         return _fail(error)
-    if previous_name and previous_name != name:
-        old_qdef = queues.pop(previous_name)
-        apero_async.close_db_tunnel(_tunnel_params(app, old_qdef))
+    old_qdef = queues.get(previous_name)
+    if old_qdef:
+        fields = ('ssh_config_host', 'remote_host', 'remote_port',
+                  'local_port', 'ssh_mode', 'network_mode')
+        same_tunnel = all(old_qdef[key] == qdef[key] for key in fields)
+        shared = any(other != previous_name
+                     and item['local_port'] == old_qdef['local_port']
+                     for other, item in queues.items())
+        if not same_tunnel and not shared:
+            apero_async.close_db_tunnel(_tunnel_params(app, old_qdef))
+        if previous_name != name:
+            queues.pop(previous_name)
     queues[name] = qdef
     apero_queues.save_queues(queues)
     return jsonify(success=True, name=name)
@@ -289,9 +338,11 @@ def delete_queue(app: Any, user: dict) -> Any:
     name, qdef = _named_queue(_body())
     if qdef is None:
         return _fail('Queue not found', 404)
-    apero_async.close_db_tunnel(_tunnel_params(app, qdef))
     queues = apero_queues.load_queues()
     queues.pop(name, None)
+    if not any(item['local_port'] == qdef['local_port']
+               for item in queues.values()):
+        apero_async.close_db_tunnel(_tunnel_params(app, qdef))
     apero_queues.save_queues(queues)
     return jsonify(success=True)
 
@@ -354,7 +405,9 @@ def retry_dashboard(app: Any, user: dict) -> Any:
             status=status,
         )
 
-    url = 'http://127.0.0.1:{0}/api/shutdown'.format(qdef['local_port'])
+    prefix = apero_queues.profile_prefix(qdef)
+    url = 'http://127.0.0.1:{0}{1}/api/shutdown'.format(
+        qdef['local_port'], prefix)
     payload = b'{"restart":true}'
     proxied = urllib.request.Request(
         url,
@@ -545,7 +598,7 @@ def monitor_reconnect(app: Any, name: str) -> Any:
     qdef = accessible_queues(app, user_info, perms).get(name)
     if qdef is None:
         return _fail('Not found', 404)
-    lock = _RECONNECT_LOCKS.setdefault(name, threading.Lock())
+    lock = _RECONNECT_LOCKS.setdefault(qdef['local_port'], threading.Lock())
     if not lock.acquire(blocking=False):
         return _fail('A reconnect is already in progress', 409)
     try:
@@ -613,11 +666,20 @@ def proxy_view(app: Any, name: str, subpath: str = '') -> Any:
     if not user_info:
         return _fail('Login required', 401)
     qdef = accessible_queues(app, user_info, perms).get(name)
-    if qdef is None or not PROXY_PATH.match(subpath or ''):
+    if qdef is None or not PROXY_PATH.fullmatch(subpath or ''):
+        return _fail('Not found', 404)
+    if subpath == 'api/profile':
+        return _fail('Not found', 404)
+    if subpath.startswith('static/') and request.method != 'GET':
         return _fail('Not found', 404)
     is_admin = PERMISSION in perms
     blocked = [] if is_admin else (list(qdef['blocked_actions'])
                                    + list(apero_queues.ADMIN_ONLY_ACTIONS))
+    prefix = apero_queues.profile_prefix(qdef)
+    if not is_admin:
+        blocked.append('template')
+        if prefix:
+            blocked.append('shutdown')
     data = None
     headers = dict()
     if request.method == 'POST':
@@ -629,9 +691,27 @@ def proxy_view(app: Any, name: str, subpath: str = '') -> Any:
             msg = 'The "{0}" action is disabled for monitors on this queue.'
             return jsonify(error=msg.format(action),
                            message=msg.format(action)), 403
+        if not is_admin and action == 'generate':
+            form = request.get_json(silent=True)
+            options = None
+            if isinstance(form, dict):
+                options = form.get('options', {})
+            if not isinstance(options, dict) or 'to_file' in options:
+                return _fail(str(textentry('40-513-00060')), 403)
+            for value in options.values():
+                if not isinstance(value, (str, int, float, bool)):
+                    return _fail(str(textentry('40-513-00060')), 403)
+                text = str(value)
+                if len(text) > 4096 or '..' in text:
+                    return _fail(str(textentry('40-513-00060')), 403)
+                if not SAFE_QUEUE_OPTION.fullmatch(text):
+                    return _fail(str(textentry('40-513-00060')), 403)
         data = request.get_data()
         headers['Content-Type'] = 'application/json'
-    url = 'http://127.0.0.1:{0}/{1}'.format(qdef['local_port'], subpath)
+    base_url = 'http://127.0.0.1:{0}{1}'.format(qdef['local_port'], prefix)
+    if prefix and not _profile_identity_matches(qdef):
+        return _fail(str(textentry('40-513-00057')), 502)
+    url = base_url + '/' + subpath
     query = request.query_string.decode('utf-8', errors='replace')
     if query:
         url += '?' + query
@@ -649,8 +729,32 @@ def proxy_view(app: Any, name: str, subpath: str = '') -> Any:
             return _offline_page(qdef, str(exc))
         emsg = 'Queue dashboard unreachable: {0}'.format(exc)
         return jsonify(error=emsg), 502
+    if not is_admin and subpath == 'api/slurm' and status == 200:
+        try:
+            with _OPENER.open(base_url + '/api/processes',
+                              timeout=PROXY_TIMEOUT) as resp:
+                processes = json.loads(resp.read())['processes']
+            jobs = {str(job).split('_')[0] for process in processes
+                    for job in process.get('slurm_jobs', [])}
+            result = json.loads(body)
+            result['jobs'] = [job for job in result['jobs']
+                              if str(job['job_id']).split('_')[0] in jobs]
+            body = json.dumps(result).encode('utf-8')
+        except (urllib.error.URLError, OSError, ValueError, KeyError,
+                TypeError, AttributeError):
+            return _fail(str(textentry('40-513-00057')), 502)
+    if not is_admin and subpath == 'api/processing_options' and status == 200:
+        try:
+            result = json.loads(body)
+            result['options'] = [option for option in result['options']
+                                 if option['name'] != 'to_file']
+            body = json.dumps(result).encode('utf-8')
+        except (ValueError, KeyError, TypeError):
+            return _fail(str(textentry('40-513-00060')), 502)
     if ctype.startswith('text/html'):
         body = _hide_blocked(body, blocked)
+        body = body.replace(b'</head>', b'<style>#profile-box { display: '
+                            b'none !important; }</style></head>', 1)
     response = Response(body, status=status, content_type=ctype)
     response.headers['Cache-Control'] = 'no-store'
     return response

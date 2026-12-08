@@ -23,6 +23,8 @@ function setup() {
             dispatchEvent(event) { this.lastEvent = event.type; },
             setAttribute(name, next) { this[name] = next; },
             focus() { document.activeElement = this; },
+            select() { this.selectionRequested = true; },
+            scrollIntoView() { this.scrolledIntoView = true; },
         };
     }
     const document = {
@@ -49,6 +51,10 @@ function setup() {
     assert.ok(end > 0);
     const instrumented = source.slice(0, end) + `
         updateWorkflowState = function () {};
+        renderDraftGroups = function () {};
+        loadDbDefinitionOptions = function () {};
+        syncTunnelVisibility = function () {};
+        updateSciPreview = function () {};
         showFieldValidation = function (el, valid, message) {
             el.result = {valid: valid, message: message};
         };
@@ -58,7 +64,11 @@ function setup() {
             previewDataPaths, invalidatePathReplacementPreview,
             openPathReplacement, closePathReplacement,
             validatePathNow, testPaths, resetPathTools, PATH_FIELDS,
-            tableFilterEdited,
+            tableFilterEdited, enterDuplicateMode, collectFormData,
+            setCurrentInstrument(value) {
+                currentInstrument = value;
+                profileInstrumentSelect.value = value;
+            },
             setPassed() { tablesTestPassed = true; },
             passed() { return tablesTestPassed; },
         };
@@ -204,6 +214,21 @@ test('creation is opt-in and never sent for the optional log file', async () => 
         {path: '/red', create: true});
     assert.equal(requests[2].url, '/validate?path=%2Flog.txt&kind=file');
     assert.equal(requests[2].options, undefined);
+});
+
+test('duplicate mode can target another instrument', () => {
+    const {editor, get} = setup();
+    const profile = {
+        name: 'default', groups: ['staff'], apero_version: '0.8.001',
+        reduction_server: 'maestria', DATABASE_SOURCE: 'local',
+        DATABASE_LOCAL_NAME: 'main', DATABASE_USERNAME: 'user',
+        DATABASE_PASSWORD: 'secret', DATABASE_NAME: 'database',
+    };
+    editor.setCurrentInstrument('SPIROU');
+    editor.enterDuplicateMode(profile, 'default_copy');
+    assert.equal(get('profile-instrument-field').style.display, '');
+    get('profile-instrument').value = 'NIRPS';
+    assert.equal(editor.collectFormData().instrument, 'NIRPS');
 });
 
 test('incomplete forms never begin creating directories', () => {

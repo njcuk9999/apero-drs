@@ -14,6 +14,25 @@ related:
 
 The APERO queue management tool - run, batch, monitor and reset the processing queue (created by apero_processing in queue mode)
 
+## Multiple profiles
+
+The dashboard defaults to the `DRS_UCONFIG` inherited at startup. To open
+several APERO 0.8 profiles through one listener, run:
+
+```bash
+export DRS_UCONFIG=/absolute/path/to/first_profile
+apero_queue.py gui --headless --port 8090 --allprofiles
+```
+
+Enter another absolute `DRS_UCONFIG` directory in the dashboard and select
+**Open profile**. Each profile has its own worker and URL. Restart affects
+only that profile; Shutdown GUI stops the shared server. Running queue tasks
+and submitted Slurm jobs are not stopped by shutting down the dashboard.
+
+Direct access to this server permits access to every profile accessible to
+its operating-system user. Keep it on localhost and use SSH forwarding. ARI
+can expose separately configured profiles through its permission checks.
+
 ## Queue dashboard tabs
 
 The queue dashboard (`apero_queue.py gui`) has four main tabs: **Control**
@@ -73,6 +92,7 @@ apero_queue.py {mode}[STRING] {options}
 | `--rows[STRING]` | Number of rows to show per page in status mode (cli pager page size) and gui mode (table page size, default 100) |
 | `--host[STRING]` | The host address for the gui dashboard server (gui mode only, default 127.0.0.1 i.e. localhost only) |
 | `--port[STRING]` | The port for the gui dashboard server (gui mode only, default 8090 - tries the next ports if taken) |
+| `--allprofiles` | Allow the GUI to open multiple APERO 0.8 profiles on one listener. |
 | `--qpath[STRING]` | The absolute path to the queue directory (system mode only - allows the fast path to avoid loading the APERO runtime) |
 | `--qid[STRING]` | The queue id of a task, i.e. "{group}/{run_file}" (action mode per-run actions and system mode) |
 | `--qresult[success,failed,None]` | The result of a task (system mode only) |
