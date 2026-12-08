@@ -110,3 +110,9 @@ __version_tuple__ = version_tuple = {version_tuple}
 __date__ = "{scm_version.node_date:%Y-%m-%d}"
 """
 local_scheme = "node-and-date"
+
+[tool.setuptools.package-data]
+apero_ri = ["**/*"]
+
+[tool.setuptools.exclude-package-data]
+apero_ri = ["**/*.pyc", "**/*.pyo", "**/*.bak", "**/*.new"]

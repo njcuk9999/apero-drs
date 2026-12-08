@@ -2,8 +2,5 @@ include tools/images/*.png
 include tools/setup/apero.*
 include */README.md
 include */*/README.md
-include apero/info.yaml
-include apero/tools/module/processing/gui/*.html
-include apero/tools/module/processing/gui/*.md
-include apero/tools/module/processing/gui/static/*
-include apero/setup/gui/static/*
+recursive-include apero *
+global-exclude *.py[cod] __pycache__ *.bak *.new
