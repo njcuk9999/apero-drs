@@ -81,6 +81,10 @@ Examples:
 [APERO+APEROCORE.EXTRACT] Add flat-response calibDB round trip
 ```
 
+Please keep git commit messages concise, clear, and grammatically correct. Avoid
+excessive detail in the commit message itself. Keep to under 500 characters
+in the commit body unless the changes cannot be summerised in that space.
+
 ## Changing a function's inputs or outputs
 
 - When you change a function's parameters (added/removed/reordered/retyped)
