@@ -27,6 +27,58 @@ def test_queue_action_rejects_traversal() -> None:
     assert result['stopped'] == 0
 
 
+def test_headless_profile_listing_handles_missing_registry(
+    tmp_path: Any, monkeypatch: Any,
+) -> None:
+    """Explain an empty registry without preventing startup.
+
+    :param tmp_path: Temporary profile registry directory.
+    :param monkeypatch: Isolated registry and logger.
+    :return: None.
+    """
+    from apero.setup.gui import commands
+
+    dev.get_base_params('SPIROU')
+    registry = tmp_path / 'missing.ini'
+    monkeypatch.setattr(commands, 'PROFILE_FILE', str(registry))
+    messages = []
+    monkeypatch.setattr(drs_queue_gui, 'WLOG',
+                        lambda params, level, message, **kw:
+                        messages.append((level, str(message))))
+    drs_queue_gui.log_headless_profiles(drs_queue_gui.ParamDict())
+    assert len(messages) == 1
+    assert str(registry) in messages[0][1]
+    assert 'No registered profiles found' in messages[0][1]
+    assert 'Queue host DRS_UCONFIG' in messages[0][1]
+
+
+def test_headless_profile_listing_handles_unreadable_registry(
+    monkeypatch: Any,
+) -> None:
+    """Warn when the registry cannot be read instead of stopping the GUI.
+
+    :param monkeypatch: Failing registry and isolated logger.
+    :return: None.
+    """
+    from apero.setup.gui import commands
+
+    dev.get_base_params('SPIROU')
+
+    def fail() -> dict:
+        """Simulate a registry that cannot be read."""
+        raise PermissionError('denied')
+
+    messages = []
+    monkeypatch.setattr(commands, 'read_profiles', fail)
+    monkeypatch.setattr(drs_queue_gui, 'WLOG',
+                        lambda params, level, message, **kw:
+                        messages.append((level, str(message))))
+    drs_queue_gui.log_headless_profiles(drs_queue_gui.ParamDict())
+    assert len(messages) == 1
+    assert messages[0][0] == 'warning'
+    assert 'denied' in messages[0][1]
+
+
 def test_runtime_info_reports_git_snapshot(monkeypatch: Any) -> None:
     """Report the checkout and whether its queue sources were modified.
 
@@ -184,22 +236,29 @@ def test_queue_state_reset_releases_busy_on_error(monkeypatch: Any) -> None:
     assert state.active_action is None
 
 
-@pytest.mark.parametrize(('headless', 'worker_port', 'open_count'), [
-    (False, None, 1),
-    (True, None, 0),
-    (False, '63307', 0),
-    (True, '63307', 0),
+@pytest.mark.parametrize(('headless', 'worker_port', 'allprofiles',
+                          'open_count', 'list_count'), [
+    (False, None, False, 1, 0),
+    (True, None, False, 0, 0),
+    (False, None, True, 1, 0),
+    (True, None, True, 0, 1),
+    (False, '63307', False, 0, 0),
+    (True, '63307', False, 0, 0),
+    (False, '63307', True, 0, 0),
+    (True, '63307', True, 0, 0),
 ])
 def test_queue_gui_headless_suppresses_browser(
     monkeypatch: Any, headless: bool, worker_port: str | None,
-    open_count: int,
+    allprofiles: bool, open_count: int, list_count: int,
 ) -> None:
     """Keep the dashboard running without opening a browser when requested.
 
     :param monkeypatch: Pytest monkeypatch fixture.
     :param headless: Whether browser launching should be suppressed.
     :param worker_port: Private worker port, or None for the public server.
+    :param allprofiles: Whether multiple profiles are enabled.
     :param open_count: Expected number of browser launch calls.
+    :param list_count: Expected number of profile listing calls.
     :return: None.
     """
     dev.get_base_params('SPIROU')
@@ -213,6 +272,7 @@ def test_queue_gui_headless_suppresses_browser(
             self,
             address: tuple[str, int],
             command: Any,
+            config: Any = None,
         ) -> None:
             self.server_address = address
 
@@ -233,11 +293,13 @@ def test_queue_gui_headless_suppresses_browser(
             pass
 
     opened = []
+    listed = []
     params = dict(INPUTS=dict(
         HOST='None',
         PORT='None',
         ROWS='None',
         HEADLESS=headless,
+        ALLPROFILES=allprofiles,
     ))
     monkeypatch.delenv(
         drs_queue_gui.drs_queue_server.WORKER_PORT_ENV,
@@ -257,6 +319,10 @@ def test_queue_gui_headless_suppresses_browser(
         'QueueServer',
         FakeServer,
     )
+    monkeypatch.setattr(drs_queue_gui.drs_queue_server,
+                        'MultiProfileServer', FakeServer)
+    monkeypatch.setattr(drs_queue_gui, 'log_headless_profiles',
+                        lambda params: listed.append(True))
     monkeypatch.setattr(
         drs_queue_gui,
         '_make_handler',
@@ -270,6 +336,7 @@ def test_queue_gui_headless_suppresses_browser(
     drs_queue_gui.queue_gui(params)
 
     assert len(opened) == open_count
+    assert len(listed) == list_count
     assert served == [True]
     message_key = '40-513-00028' if worker_port is None else '40-513-00047'
     port = drs_queue_gui.GUI_DEFAULT_PORT if worker_port is None else worker_port

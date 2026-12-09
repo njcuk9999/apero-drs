@@ -1,6 +1,7 @@
 """APERO profile API helper functions for ARIApp."""
 
 import os
+import posixpath
 import re
 from copy import deepcopy
 from pathlib import Path
@@ -621,6 +622,7 @@ def api_apero_profiles_list(
             "groups": cfg.get("groups", []),
             "apero_version": cfg.get("apero_version", ""),
             "reduction_server": cfg.get("reduction_server", ""),
+            "queue_drs_uconfig": cfg.get("queue_drs_uconfig", ""),
             "disabled": disabled,
             "temporary": temporary,
         }
@@ -1187,6 +1189,16 @@ def api_apero_profiles_save(
         )
         return jsonify(success=False, error=error), 409
     existing_profile = source_profiles.get(name, {})
+    queue_config = data.get('queue_drs_uconfig',
+                            existing_profile.get('queue_drs_uconfig', ''))
+    values['queue_drs_uconfig'] = str(queue_config or '').strip()
+    queue_config = values['queue_drs_uconfig']
+    invalid_queue_config = (not posixpath.isabs(queue_config)
+                            or '\x00' in queue_config
+                            or posixpath.basename(posixpath.normpath(
+                                queue_config)) != name)
+    if queue_config and invalid_queue_config:
+        return jsonify(success=False, error=str(textentry('40-513-00059'))), 400
 
     if name in inst_profiles:
         order = inst_profiles[name].get("DISPLAY_ORDER", 999)

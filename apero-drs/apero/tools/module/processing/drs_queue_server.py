@@ -212,6 +212,18 @@ class MultiProfileHandler(gui_server.RecoveryHandler):
         except (ValueError, OSError):
             self._send(404, b'{}', 'application/json')
             return
+        if urlsplit(self.path).path == '/api/profiles':
+            from apero.setup.gui import commands
+            try:
+                profiles = commands.read_profiles()
+            except (OSError, UnicodeError):
+                self._send(503, b'{}', 'application/json')
+                return
+            rows = [dict(name=name, config=path)
+                    for name, path in profiles.items()]
+            self._send(200, json.dumps(dict(profiles=rows)).encode('utf-8'),
+                       'application/json')
+            return
         self._proxy()
 
     def do_POST(self) -> None:

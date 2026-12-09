@@ -221,12 +221,17 @@ test('duplicate mode can target another instrument', () => {
     const profile = {
         name: 'default', groups: ['staff'], apero_version: '0.8.001',
         reduction_server: 'maestria', DATABASE_SOURCE: 'local',
+        queue_drs_uconfig: '/remote/default',
         DATABASE_LOCAL_NAME: 'main', DATABASE_USERNAME: 'user',
         DATABASE_PASSWORD: 'secret', DATABASE_NAME: 'database',
     };
     editor.setCurrentInstrument('SPIROU');
     editor.enterDuplicateMode(profile, 'default_copy');
     assert.equal(get('profile-instrument-field').style.display, '');
+    assert.equal(get('profile-queue-uconfig').value, '');
+    get('profile-queue-uconfig').value = '/remote/default_copy';
+    assert.equal(editor.collectFormData().queue_drs_uconfig,
+        '/remote/default_copy');
     get('profile-instrument').value = 'NIRPS';
     assert.equal(editor.collectFormData().instrument, 'NIRPS');
 });

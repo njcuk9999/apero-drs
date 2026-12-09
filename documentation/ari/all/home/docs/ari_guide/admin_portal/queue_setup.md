@@ -22,16 +22,24 @@ export DRS_UCONFIG=/absolute/path/to/first_profile
 apero_queue.py gui --headless --port 8090 --allprofiles
 ```
 
-Leave this command running. In ARI's **APERO Queue Setup**:
+Leave this command running. Headless startup prints the registered profiles
+and their paths; the standalone dashboard also shows them under **Available
+profiles and DRS_UCONFIG paths**.
+In ARI's **Admin Portal > APERO Profiles**, edit each linked profile and set
+**Queue host DRS_UCONFIG** to its absolute directory on the machine running
+`apero_queue`. This is not an SSHFS path or a path on the ARI server. The final
+directory name must match the linked profile ID; use the actual directory
+rather than a differently named symbolic link.
+
+Then, in **APERO Queue Setup**:
 
 1. Select the first linked APERO 0.8 profile.
-2. Set **Remote DRS_UCONFIG directory** to that profile's absolute directory
-   on the queue host. Its final directory name must match the linked profile
-   ID; use the actual directory rather than a differently named symbolic link.
+2. Select **Shared --allprofiles**. The profile's configured queue-host path
+   appears read-only; edit it in APERO Profiles when needed.
 3. Configure the SSH host, remote host and port, local forward port, and tunnel
    mode. Save the definition and start or verify the tunnel.
 4. Create another definition for each remaining profile, changing the linked
-   profile and remote DRS_UCONFIG directory. Reuse exactly the same SSH host,
+   profile. Reuse exactly the same SSH host,
    remote host, remote port, local port, and tunnel mode.
 
 The page's **Copy Command** generates the startup, tunnel, and profile-specific
@@ -49,8 +57,9 @@ The queue server itself has no profile authentication: anyone with direct
 access to its local URL can open profiles accessible to its OS user. Keep it
 on localhost and use SSH forwarding.
 
-For an existing single-profile queue without `--allprofiles`, leave the remote
-DRS_UCONFIG field empty and retain its existing tunnel settings.
+For an existing single-profile queue without `--allprofiles`, select **Single
+profile** and retain its existing tunnel settings. Existing shared definitions
+with an old queue-level path continue to work until moved to profile metadata.
 
 ## Why the queue needs a special connection
 

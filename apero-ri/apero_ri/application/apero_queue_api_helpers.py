@@ -196,11 +196,14 @@ def queue_status(app: Any, qdef: dict) -> Dict[str, Any]:
     except Exception as exc:
         return dict(active=False, gui_alive=False, error=str(exc))
     if status.get('local_port_open'):
-        prefix = apero_queues.profile_prefix(qdef)
-        gui_alive, gui_error = _probe_gui_detail(qdef['local_port'], prefix)
-        if gui_alive and prefix and not _profile_identity_matches(qdef):
-            gui_alive = False
-            gui_error = str(textentry('40-513-00057'))
+        try:
+            prefix = apero_queues.profile_prefix(qdef)
+            gui_alive, gui_error = _probe_gui_detail(qdef['local_port'], prefix)
+            if gui_alive and prefix and not _profile_identity_matches(qdef):
+                gui_alive = False
+                gui_error = str(textentry('40-513-00057'))
+        except ValueError as exc:
+            gui_alive, gui_error = False, str(exc)
     else:
         gui_alive = False
         gui_error = ''
@@ -257,7 +260,10 @@ def _profile_options() -> List[Dict[str, str]]:
             version = str(profile.get('apero_version', '')).strip()
             if re.match(r'^0\.8(?:\.|$)', version):
                 options.append(dict(instrument=str(instrument),
-                                    profile_id=str(profile_id)))
+                                    profile_id=str(profile_id),
+                                    queue_drs_uconfig=str(
+                                        profile.get('queue_drs_uconfig')
+                                        or '')))
     return options
 
 
@@ -304,6 +310,9 @@ def save_queue(app: Any, user: dict) -> Any:
     version = str(profile.get('apero_version', '')).strip()
     if not re.match(r'^0\.8(?:\.|$)', version):
         return _fail(str(textentry('40-513-00058')))
+    if qdef['use_profile_uconfig']:
+        value = profile.get('queue_drs_uconfig') or ''
+        qdef['drs_uconfig'] = str(value).strip()
     checked_queues = dict(queues)
     checked_queues.pop(previous_name, None)
     error = apero_queues.validate_queue(name, qdef, checked_queues)
@@ -405,7 +414,10 @@ def retry_dashboard(app: Any, user: dict) -> Any:
             status=status,
         )
 
-    prefix = apero_queues.profile_prefix(qdef)
+    try:
+        prefix = apero_queues.profile_prefix(qdef)
+    except ValueError as exc:
+        return _fail(str(exc), 400)
     url = 'http://127.0.0.1:{0}{1}/api/shutdown'.format(
         qdef['local_port'], prefix)
     payload = b'{"restart":true}'
@@ -668,14 +680,17 @@ def proxy_view(app: Any, name: str, subpath: str = '') -> Any:
     qdef = accessible_queues(app, user_info, perms).get(name)
     if qdef is None or not PROXY_PATH.fullmatch(subpath or ''):
         return _fail('Not found', 404)
-    if subpath == 'api/profile':
+    if subpath in ('api/profile', 'api/profiles'):
         return _fail('Not found', 404)
     if subpath.startswith('static/') and request.method != 'GET':
         return _fail('Not found', 404)
     is_admin = PERMISSION in perms
     blocked = [] if is_admin else (list(qdef['blocked_actions'])
                                    + list(apero_queues.ADMIN_ONLY_ACTIONS))
-    prefix = apero_queues.profile_prefix(qdef)
+    try:
+        prefix = apero_queues.profile_prefix(qdef)
+    except ValueError as exc:
+        return _fail(str(exc), 502)
     if not is_admin:
         blocked.append('template')
         if prefix:

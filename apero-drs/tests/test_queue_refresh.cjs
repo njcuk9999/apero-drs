@@ -36,6 +36,46 @@ function makeContext() {
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+test('standalone profile list shows paths and selects a configuration', async () => {
+    const nodes = {
+        'profile-discovery': {hidden: false},
+        'profile-box': {},
+        'profile-config': {value: '/config/first'},
+        'profile-error': {textContent: ''},
+        'profile-select': {value: '', children: [],
+            appendChild(item) { this.children.push(item); }},
+        'profile-list': {children: [],
+            appendChild(item) { this.children.push(item); }},
+    };
+    let calls = 0;
+    const context = {
+        document: {getElementById: id => nodes[id],
+            createElement: () => ({})},
+        window: {getComputedStyle: () => ({display: 'flex'})},
+        profileEmpty: 'No profiles', profileListError: 'List unavailable',
+        apiFetch: async url => {
+            assert.equal(url, '/api/profiles');
+            calls++;
+            return {profiles: [{name: 'first', config: '/config/first'},
+                {name: 'second', config: '/config/second'}]};
+        },
+    };
+    vm.createContext(context);
+    vm.runInContext(template.slice(template.indexOf('function selectProfile('),
+        template.indexOf('var pendingGets =')), context);
+    context.loadQueueProfiles();
+    await settle();
+    assert.equal(calls, 1);
+    assert.equal(nodes['profile-list'].children[1].textContent,
+        'second : /config/second');
+    nodes['profile-select'].value = '/config/second';
+    context.selectProfile();
+    assert.equal(nodes['profile-config'].value, '/config/second');
+    context.window.getComputedStyle = () => ({display: 'none'});
+    context.loadQueueProfiles();
+    assert.equal(calls, 1);
+});
+
 test('pending row runs the selected task once in linear mode', () => {
     const calls = [];
     const context = {

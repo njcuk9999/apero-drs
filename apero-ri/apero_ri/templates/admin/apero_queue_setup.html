@@ -99,11 +99,11 @@
                     <strong>{{ _('Multiple APERO 0.8 profiles') }}</strong>
                     <ol>
                         <li>{{ _('Start one queue GUI with --allprofiles on the remote machine. Copy Command provides the commands; run the GUI only once per shared port.') }}</li>
-                        <li>{{ _('Create a separate queue definition for each APERO 0.8 profile. Enter that profile\'s absolute DRS_UCONFIG directory on the remote machine.') }}</li>
+                        <li>{{ _('Set the queue host DRS_UCONFIG in each APERO 0.8 profile, then create a separate queue definition for each profile.') }}</li>
                         <li>{{ _('Use the same SSH host, remote host, remote port, local port, and tunnel mode for all profiles sharing the GUI. Start or verify the tunnel once.') }}</li>
                         <li>{{ _('ARI checks each queue against its linked profile and hides profile switching. Closing the shared tunnel disconnects every queue using it.') }}</li>
                     </ol>
-                    {{ _('For an existing single-profile GUI without --allprofiles, leave DRS_UCONFIG empty and keep its existing ports.') }}
+                    {{ _('For an existing single-profile GUI without --allprofiles, select Single profile and keep its existing ports.') }}
                 </div>
                 <div>
                     <strong>Monitor restrictions:</strong> users with this
@@ -117,20 +117,33 @@
         <div class="aqs-grid">
             <div class="ari-ae-field">
                 <label class="ari-ae-label" for="aqsProfile">Linked APERO profile</label>
-                <select id="aqsProfile" class="ari-ap-input"></select>
+                <select id="aqsProfile" class="ari-ap-input"
+                    onchange="aqsProfileChanged()"></select>
             </div>
             <div class="aqs-help aqs-profile-help">
                 The linked instrument/profile supplies the queue name and
                 monitor-card label.
             </div>
             <div class="ari-ae-field">
-                <label class="ari-ae-label" for="aqsDrsUconfig">
-                    {{ _('Remote DRS_UCONFIG directory') }}
-                </label>
+                <label class="ari-ae-label">{{ _('Queue server mode') }}</label>
+                <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <label><input type="radio" name="aqsQueueMode"
+                                  value="single" checked
+                                  onchange="aqsUpdateProfileConfig()">
+                        {{ _('Single profile') }}</label>
+                    <label><input type="radio" name="aqsQueueMode"
+                                  value="shared"
+                                  onchange="aqsUpdateProfileConfig()">
+                        {{ _('Shared --allprofiles') }}</label>
+                </div>
+            </div>
+            <div class="ari-ae-field" id="aqsDrsUconfigField" hidden>
+                <label class="ari-ae-label" for="aqsDrsUconfig">{{ _('Queue host DRS_UCONFIG') }}</label>
                 <input id="aqsDrsUconfig" class="ari-ap-input"
-                       placeholder="/absolute/path/to/profile">
+                       placeholder="/absolute/path/to/profile" readonly>
                 <div class="aqs-help">
-                    {{ _('Required for --allprofiles; leave empty for an existing single-profile GUI. The final directory name must match the linked profile ID.') }}
+                    {{ _('Set this path in the linked APERO profile. It is the path on the machine running apero_queue, not an SSHFS path or a path on the ARI server.') }}
+                    <a href="{{ url_for('home_admin_portal_apero_profiles') }}">{{ _('Manage APERO profiles') }}</a>
                 </div>
             </div>
             <div class="ari-ae-field">
@@ -305,17 +318,24 @@ window.ARI_DOC_STEP_HELP = {
 };
 const AQS_API = {{ url_for('api_apero_queue_admin', action='ACTION')|tojson }};
 const AQS_RETRY_LABEL = {{ _('Retry Dashboard')|tojson }};
+const AQS_MODE_LABEL = {{ _('Queue server mode')|tojson }};
+const AQS_SINGLE_LABEL = {{ _('Single profile')|tojson }};
+const AQS_SHARED_LABEL = {{ _('Shared --allprofiles')|tojson }};
+const AQS_PROFILE_REQUIRED = {{ _('Set Queue host DRS_UCONFIG in the linked APERO profile before generating commands.')|tojson }};
 const AQS_SHARED_COMMAND_COMMENT = {{ _('# Start this shared GUI once for all profiles on this port.')|tojson }};
 const AQS_RETRY_BUSY = {{
     _('Requesting queue dashboard worker restart...')|tojson
 }};
 let aqsRows = [];
+let aqsProfiles = [];
 let aqsActions = [];
 let aqsDefaultBlocked = [];
 let aqsToken = null;
 let aqsPoll = null;
 let aqsAuthName = '';
 let aqsEditingName = '';
+let aqsLegacyConfig = '';
+let aqsLegacyProfile = '';
 
 function aqsUrl(action) { return AQS_API.replace('ACTION', action); }
 
@@ -358,16 +378,42 @@ function aqsRenderBlocked(selected) {
 }
 
 function aqsRenderProfiles(profiles) {
+    aqsProfiles = profiles || [];
     const sel = document.getElementById('aqsProfile');
     const current = sel.value;
     sel.innerHTML = '<option value="">Select an APERO profile...</option>';
-    (profiles || []).forEach((prof) => {
+    aqsProfiles.forEach((prof) => {
         const opt = document.createElement('option');
         opt.value = prof.instrument + '|' + prof.profile_id;
         opt.textContent = prof.instrument + ' / ' + prof.profile_id;
         sel.appendChild(opt);
     });
     sel.value = current;
+    aqsUpdateProfileConfig();
+}
+
+function aqsSelectedProfile() {
+    const key = document.getElementById('aqsProfile').value;
+    return aqsProfiles.find((profile) =>
+        profile.instrument + '|' + profile.profile_id === key) || {};
+}
+
+function aqsUpdateProfileConfig() {
+    const shared = document.querySelector(
+        'input[name="aqsQueueMode"]:checked').value === 'shared';
+    const key = document.getElementById('aqsProfile').value;
+    const current = aqsSelectedProfile().queue_drs_uconfig || '';
+    const legacy = key === aqsLegacyProfile ? aqsLegacyConfig : '';
+    document.getElementById('aqsDrsUconfigField').hidden = !shared;
+    document.getElementById('aqsDrsUconfig').value = current || legacy;
+}
+
+function aqsProfileChanged() {
+    if (!aqsEditingName && aqsSelectedProfile().queue_drs_uconfig) {
+        document.querySelector(
+            'input[name="aqsQueueMode"][value="shared"]').checked = true;
+    }
+    aqsUpdateProfileConfig();
 }
 
 function aqsRenderHosts(hosts) {
@@ -430,6 +476,7 @@ function aqsRenderRows() {
             </div>
             <div class="aqs-detail">
                 <div><strong>Profile:</strong> ${aqsEsc(def.instrument)} / ${aqsEsc(def.profile_id)}</div>
+                <div><strong>${aqsEsc(AQS_MODE_LABEL)}:</strong> ${aqsEsc(def.use_profile_uconfig || def.drs_uconfig ? AQS_SHARED_LABEL : AQS_SINGLE_LABEL)}</div>
                 ${def.drs_uconfig ? `<div><strong>DRS_UCONFIG:</strong> ${aqsEsc(def.drs_uconfig)}</div>` : ''}
                 <div><strong>Network:</strong> ${def.network_mode === 'alliance' ? 'Alliance [Duo]' : 'Standard SSH'}</div>
                 <div><strong>Tunnel:</strong> ${aqsEsc(def.local_port)} &rarr; ${aqsEsc(def.remote_host)}:${aqsEsc(def.remote_port)} via ${aqsEsc(def.ssh_config_host)} (${def.ssh_mode === 'simple' || def.network_mode === 'alliance' ? 'Simple / docs-style' : 'APERO-managed'})</div>
@@ -488,6 +535,11 @@ function aqsPayload() {
         .split(/\r?\n/)
         .map((command) => command.trim())
         .filter(Boolean);
+    const shared = document.querySelector(
+        'input[name="aqsQueueMode"]:checked').value === 'shared';
+    const profileConfig = aqsSelectedProfile().queue_drs_uconfig || '';
+    const legacy = shared && !profileConfig && aqsLegacyConfig
+        && document.getElementById('aqsProfile').value === aqsLegacyProfile;
     return {
         name: profileName,
         label: profileId,
@@ -499,7 +551,8 @@ function aqsPayload() {
         remote_host: val('aqsRemoteHost'),
         remote_port: val('aqsRemotePort'),
         local_port: val('aqsLocalPort'),
-        drs_uconfig: val('aqsDrsUconfig'),
+        drs_uconfig: legacy ? aqsLegacyConfig : '',
+        use_profile_uconfig: shared && !legacy,
         ssh_mode: val('aqsSshMode') || 'apero',
         network_mode: selectedNetwork
             ? selectedNetwork.value
@@ -513,9 +566,13 @@ function aqsPayload() {
 
 function aqsResetForm() {
     aqsEditingName = '';
+    aqsLegacyConfig = '';
+    aqsLegacyProfile = '';
     ['aqsSshHost', 'aqsLocalPort', 'aqsNotes', 'aqsDrsUconfig']
         .forEach((id) => { document.getElementById(id).value = ''; });
     document.getElementById('aqsProfile').value = '';
+    document.querySelector(
+        'input[name="aqsQueueMode"][value="single"]').checked = true;
     document.getElementById('aqsRemoteHost').value = 'localhost';
     document.getElementById('aqsRemotePort').value = '8090';
     document.getElementById('aqsSshMode').value = 'apero';
@@ -526,6 +583,7 @@ function aqsResetForm() {
     if (standard) standard.checked = true;
     document.getElementById('aqsEnabled').checked = true;
     aqsUpdateNetworkMode();
+    aqsUpdateProfileConfig();
     aqsRenderBlocked(aqsDefaultBlocked);
 }
 
@@ -535,11 +593,16 @@ function aqsEdit(index) {
     const def = row.definition || {};
     aqsEditingName = row.name || '';
     document.getElementById('aqsProfile').value = (def.instrument || '') + '|' + (def.profile_id || '');
+    aqsLegacyConfig = def.use_profile_uconfig ? '' : (def.drs_uconfig || '');
+    aqsLegacyProfile = document.getElementById('aqsProfile').value;
+    const mode = def.use_profile_uconfig || def.drs_uconfig ? 'shared' : 'single';
+    document.querySelector(
+        `input[name="aqsQueueMode"][value="${mode}"]`).checked = true;
     document.getElementById('aqsSshHost').value = def.ssh_config_host || '';
     document.getElementById('aqsRemoteHost').value = def.remote_host || 'localhost';
     document.getElementById('aqsRemotePort').value = def.remote_port || '8090';
     document.getElementById('aqsLocalPort').value = def.local_port || '';
-    document.getElementById('aqsDrsUconfig').value = def.drs_uconfig || '';
+    aqsUpdateProfileConfig();
     document.getElementById('aqsSshMode').value = def.ssh_mode || 'apero';
     document.getElementById('aqsPreGuiCommands').value = (
         def.pre_gui_commands || []
@@ -597,6 +660,10 @@ function aqsDelete(index) {
 
 function aqsShowCommand(index) {
     const def = (aqsRows[index] || {}).definition || {};
+    if (def.use_profile_uconfig && !def.drs_uconfig) {
+        aqsMsg(AQS_PROFILE_REQUIRED, false);
+        return;
+    }
     const fwd = def.local_port + ':' + def.remote_host + ':' + def.remote_port;
     const alliance = def.network_mode === 'alliance';
     const lines = alliance ? [

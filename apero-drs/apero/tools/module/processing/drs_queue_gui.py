@@ -970,6 +970,17 @@ def render_dashboard(params: ParamDict,
     html = html.replace('XX_UCONFIG_XX', html_mod.escape(config, quote=True))
     enabled = os.environ.get('APERO_QUEUE_ALL_PROFILES') == '1'
     html = html.replace('XX_PROFILE_DISABLED_XX', '' if enabled else 'disabled')
+    html = html.replace('XX_PROFILE_HIDE_XX', '' if enabled else 'hidden')
+    html = html.replace('XX_PROFILE_SELECT_XX',
+                        html_mod.escape(textentry('40-513-00061')))
+    html = html.replace('XX_PROFILE_LIST_XX',
+                        html_mod.escape(textentry('40-513-00062')))
+    html = html.replace('XX_PROFILE_GUIDE_XX',
+                        html_mod.escape(textentry('40-513-00063')))
+    html = html.replace('XX_PROFILE_EMPTY_XX',
+                        json.dumps(textentry('40-513-00064')))
+    html = html.replace('XX_PROFILE_LIST_ERROR_XX',
+                        json.dumps(textentry('40-513-00065')))
     html = html.replace('XX_PROFILE_LABEL_XX',
                         html_mod.escape(textentry('40-513-00055')))
     html = html.replace('XX_PROFILE_ERROR_XX',
@@ -2213,6 +2224,31 @@ def _make_handler(
     return QueueGuiHandler
 
 
+def log_headless_profiles(params: ParamDict) -> None:
+    """Log registered profile names and paths on the queue host.
+
+    :param params: APERO parameters for logging.
+    :return: None.
+    """
+    from apero.setup.gui import commands
+
+    try:
+        profiles = commands.read_profiles()
+    except (OSError, UnicodeError) as error:
+        wargs = [commands.PROFILE_FILE, str(error)]
+        WLOG(params, 'warning', textentry('40-513-00067', args=wargs))
+        return
+    margs = [commands.PROFILE_FILE]
+    lines = [str(textentry('40-513-00066', args=margs))]
+    if profiles:
+        lines.extend('  {0} = {1}'.format(name, path)
+                     for name, path in profiles.items())
+    else:
+        lines.append('  ' + str(textentry('40-513-00064')))
+    lines.append(str(textentry('40-513-00063')))
+    WLOG(params, '', '\n'.join(lines), wrap=False)
+
+
 def queue_gui(params: ParamDict) -> None:
     """
     Gui mode: start the queue dashboard web server and optionally open it
@@ -2295,6 +2331,10 @@ def queue_gui(params: ParamDict) -> None:
         # error: Queue: Could not find a free port (tried {0}-{1})
         WLOG(params, 'error', textentry('09-513-00003', args=eargs))
         return
+    headless = params['INPUTS'].get('HEADLESS', False)
+    allprofiles = params['INPUTS'].get('ALLPROFILES', False)
+    if supervised and headless and allprofiles:
+        log_headless_profiles(params)
     if supervised:
         server.start_worker()
     # -------------------------------------------------------------------------
@@ -2305,7 +2345,6 @@ def queue_gui(params: ParamDict) -> None:
     WLOG(params, 'info', textentry(message_key, args=margs))
     # try to open the dashboard in a browser (ignore failures - e.g. on
     #   a headless machine the user can open the url manually)
-    headless = params['INPUTS'].get('HEADLESS', False)
     if supervised and not headless:
         try:
             import webbrowser

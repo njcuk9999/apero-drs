@@ -24,14 +24,20 @@ export DRS_UCONFIG=/absolute/path/to/first_profile
 apero_queue.py gui --headless --port 8090 --allprofiles
 ```
 
-Enter another absolute `DRS_UCONFIG` directory in the dashboard and select
-**Open profile**. Each profile has its own worker and URL. Restart affects
-only that profile; Shutdown GUI stops the shared server. Running queue tasks
-and submitted Slurm jobs are not stopped by shutting down the dashboard.
+Headless startup prints the registered profile names and paths to the terminal.
+Choose a registered profile from the dashboard's **Select profile** dropdown,
+or enter another absolute `DRS_UCONFIG` directory, then select **Open
+profile**. The expandable list shows the names and paths from the queue host's
+`~/.apero/profiles.ini`. Each profile has its own worker and URL. Restart
+affects only that profile; Shutdown GUI stops the shared server. Running queue
+tasks and submitted Slurm jobs are not stopped by shutting down the dashboard.
 
 Direct access to this server permits access to every profile accessible to
 its operating-system user. Keep it on localhost and use SSH forwarding. ARI
-can expose separately configured profiles through its permission checks.
+can expose separately configured profiles through its permission checks. Enter
+the queue-host path in **Admin Portal > APERO Profiles > Queue host
+DRS_UCONFIG**; this is not an SSHFS or ARI-server path. RI does not expose the
+profile selector or registry list to embedded dashboard users.
 
 ## Queue dashboard tabs
 

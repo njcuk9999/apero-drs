@@ -72,6 +72,7 @@
     var profileInstrumentSelect = document.getElementById('profile-instrument');
     var profileVersionInput = document.getElementById('profile-version');
     var profileServerInput = document.getElementById('profile-server');
+    var profileQueueUconfig = document.getElementById('profile-queue-uconfig');
     var profileDbSource = document.getElementById('profile-db-source');
     var profileDbDefinitionName = document.getElementById('profile-db-definition-name');
 
@@ -1118,6 +1119,7 @@
         profileNameInput.disabled = false;
         profileVersionInput.value = '';
         profileServerInput.value = '';
+        profileQueueUconfig.value = '';
         if (profileDbSource) profileDbSource.value = 'local';
         if (profileDbDefinitionName) profileDbDefinitionName.value = '';
         DB_TEXT_FIELDS.forEach(function (f) { dbInputs[f.id].value = ''; });
@@ -1162,6 +1164,7 @@
         profileNameInput.disabled = true;
         profileVersionInput.value = profile.apero_version || '';
         profileServerInput.value = profile.reduction_server || '';
+        profileQueueUconfig.value = profile.queue_drs_uconfig || '';
         setDefaultTableFilters(profile.name);
         if (profileDbSource) {
             profileDbSource.value = profile.DATABASE_SOURCE || 'local';
@@ -1271,6 +1274,7 @@
         profileNameInput.disabled = false;
         profileVersionInput.value = profile.apero_version || '';
         profileServerInput.value = profile.reduction_server || '';
+        profileQueueUconfig.value = '';
         setDefaultTableFilters(newName);
 
         if (profileDbSource) {
@@ -2228,6 +2232,7 @@
             name: profileNameInput.value.trim(),
             apero_version: profileVersionInput.value.trim(),
             reduction_server: profileServerInput.value.trim(),
+            queue_drs_uconfig: profileQueueUconfig.value.trim(),
         };
         if (editingProfile) payload.original_instrument = currentInstrument;
         var dbPayload = buildDbPayload();
@@ -2775,7 +2780,8 @@
 
     /* -- Event listeners ------------------------------------------------- */
     profileInstrumentSelect.addEventListener('change', markDirty);
-    [profileNameInput, profileVersionInput, profileServerInput].forEach(function (el) {
+    [profileNameInput, profileVersionInput, profileServerInput,
+        profileQueueUconfig].forEach(function (el) {
         el.addEventListener('input', function () {
             markDirty();
             if (el === profileNameInput) updateDefaultTableSuffixes();

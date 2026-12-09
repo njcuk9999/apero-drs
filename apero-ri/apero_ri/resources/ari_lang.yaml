@@ -627,6 +627,36 @@ For an existing single-profile GUI without --allprofiles, leave DRS_UCONFIG empt
 Remote DRS_UCONFIG directory:
   ES: Directorio DRS_UCONFIG remoto
   FR: Répertoire DRS_UCONFIG distant
+Queue host DRS_UCONFIG:
+  ES: DRS_UCONFIG del servidor de la cola
+  FR: DRS_UCONFIG de la machine de la file
+Queue server mode:
+  ES: Modo del servidor de cola
+  FR: Mode du serveur de file
+Single profile:
+  ES: Perfil único
+  FR: Profil unique
+Shared --allprofiles:
+  ES: Compartido --allprofiles
+  FR: Partagé --allprofiles
+Set the queue host DRS_UCONFIG in each APERO 0.8 profile, then create a separate queue definition for each profile.:
+  ES: Configure DRS_UCONFIG del servidor de cola en cada perfil APERO 0.8 y luego cree una definición de cola para cada perfil.
+  FR: Définissez DRS_UCONFIG de la machine de file dans chaque profil APERO 0.8, puis créez une définition de file pour chaque profil.
+For an existing single-profile GUI without --allprofiles, select Single profile and keep its existing ports.:
+  ES: Para una interfaz existente sin --allprofiles, seleccione Perfil único y conserve sus puertos.
+  FR: Pour une interface existante sans --allprofiles, sélectionnez Profil unique et conservez ses ports.
+Set this path in the linked APERO profile. It is the path on the machine running apero_queue, not an SSHFS path or a path on the ARI server.:
+  ES: Configure esta ruta en el perfil APERO asociado. Es la ruta de la máquina que ejecuta apero_queue, no una ruta SSHFS ni una ruta del servidor ARI.
+  FR: Définissez ce chemin dans le profil APERO associé. C'est le chemin sur la machine exécutant apero_queue, pas un chemin SSHFS ni un chemin sur le serveur ARI.
+Manage APERO profiles:
+  ES: Administrar perfiles APERO
+  FR: Gérer les profils APERO
+Set Queue host DRS_UCONFIG in the linked APERO profile before generating commands.:
+  ES: Configure DRS_UCONFIG del servidor de cola en el perfil APERO asociado antes de generar comandos.
+  FR: Définissez DRS_UCONFIG de la machine de file dans le profil APERO associé avant de générer les commandes.
+Absolute DRS_UCONFIG directory on the machine running apero_queue. This is not an SSHFS path or a path on the ARI server. The final directory name must match this profile name.:
+  ES: Directorio DRS_UCONFIG absoluto en la máquina que ejecuta apero_queue. No es una ruta SSHFS ni una ruta en el servidor ARI. El nombre final del directorio debe coincidir con el nombre de este perfil.
+  FR: Répertoire DRS_UCONFIG absolu sur la machine exécutant apero_queue. Ce n'est pas un chemin SSHFS ni un chemin sur le serveur ARI. Le dernier nom du répertoire doit correspondre au nom de ce profil.
 For security, monitors cannot save batch templates. On shared servers they cannot shut down the GUI. Some generation options are restricted.:
   ES: Por seguridad, los monitores no pueden guardar plantillas de lotes. En servidores compartidos no pueden apagar la interfaz. Algunas opciones de generación están restringidas.
   FR: Pour des raisons de sécurité, les moniteurs ne peuvent pas enregistrer les modèles de traitement. Sur les serveurs partagés, ils ne peuvent pas arrêter l'interface. Certaines options de génération sont limitées.

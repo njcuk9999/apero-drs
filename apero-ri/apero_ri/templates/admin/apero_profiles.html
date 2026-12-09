@@ -202,6 +202,12 @@
                            placeholder="e.g. maestria.astro.umontreal.ca" autocomplete="off">
                 </div>
             </div>
+            <div class="ari-ap-form__field">
+                <label for="profile-queue-uconfig">{{ _('Queue host DRS_UCONFIG') }}</label>
+                <input type="text" id="profile-queue-uconfig" class="ari-ap-input"
+                       placeholder="/absolute/path/to/profile" autocomplete="off">
+                <small>{{ _('Absolute DRS_UCONFIG directory on the machine running apero_queue. This is not an SSHFS path or a path on the ARI server. The final directory name must match this profile name.') }}</small>
+            </div>
 
             <!-- Database settings -->
             <h4 class="ari-ap-form__heading"><i class="fa-solid fa-database"></i> Database Settings</h4>
@@ -626,5 +632,5 @@ window.ARI_APERO_PROFILES = {
     sciProfileData: {{ sci_profiles|tojson }}
 };
 </script>
-<script src="{{ url_for('static', filename='js/admin_apero_profiles.js') }}?v=20261207a"></script>
+<script src="{{ url_for('static', filename='js/admin_apero_profiles.js') }}?v=20261209a"></script>
 {% endblock %}

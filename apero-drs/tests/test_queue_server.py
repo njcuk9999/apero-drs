@@ -124,10 +124,13 @@ def test_profile_workers_have_isolated_environments(tmp_path: Path) -> None:
             thread.join(timeout=2)
 
 
-def test_multi_profile_routes_select_workers(tmp_path: Path) -> None:
+def test_multi_profile_routes_select_workers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """One listener routes each profile to its own worker.
 
     :param tmp_path: Temporary profile directory.
+    :param monkeypatch: Isolated profile registry.
     :return: None.
     """
     dev.get_base_params('SPIROU')
@@ -135,6 +138,10 @@ def test_multi_profile_routes_select_workers(tmp_path: Path) -> None:
     second = tmp_path / 'second'
     first.mkdir()
     second.mkdir()
+    from apero.setup.gui import commands
+    registry = tmp_path / 'profiles.ini'
+    registry.write_text('first={0}\nsecond={1}\n'.format(first, second))
+    monkeypatch.setattr(commands, 'PROFILE_FILE', str(registry))
     command = [sys.executable, '-u', '-c', WORKER_CODE]
     server = queue_server.MultiProfileServer(('127.0.0.1', 0), command,
                                              str(first))
@@ -150,6 +157,15 @@ def test_multi_profile_routes_select_workers(tmp_path: Path) -> None:
         assert first_result['config'] == str(first)
         assert second_result['config'] == str(second)
         assert first_result['pid'] != second_result['pid']
+        profiles = json.loads(_request(server, '/api/profiles')[3])['profiles']
+        assert profiles == [dict(name='first', config=str(first)),
+                    dict(name='second', config=str(second))]
+        profiles = json.loads(_request(server,
+                          '/profiles/' + token + '/api/profiles')[3])
+        assert len(profiles['profiles']) == 2
+        registry.unlink()
+        profiles = json.loads(_request(server, '/api/profiles')[3])['profiles']
+        assert profiles == []
         assert _request(server, '/profiles/invalid!/api/state')[0] == 404
         status, _, _, body = _request(server, '/api/profile',
                                       dict(config=str(second)))
@@ -196,7 +212,12 @@ def test_real_cli_with_development_profiles(
                '--allprofiles', '--port', str(port)]
     environment = os.environ.copy()
     environment['DRS_UCONFIG'] = first
+    environment['HOME'] = str(tmp_path)
     environment.pop(queue_server.WORKER_PORT_ENV, None)
+    registry_dir = tmp_path / '.apero'
+    registry_dir.mkdir()
+    registry = registry_dir / 'profiles.ini'
+    registry.write_text('first={0}\nsecond={1}\n'.format(first, second))
     logfile = tmp_path / 'queue.log'
     with logfile.open('w') as output:
         process = subprocess.Popen(command, env=environment,
@@ -221,6 +242,12 @@ def test_real_cli_with_development_profiles(
                 pytest.fail('Queue GUI did not start: ' + logfile.read_text())
             assert data['config'] == first
             assert data['instrument'] == 'SPIROU'
+            startup = logfile.read_text()
+            assert startup.count('Queue: Registered profiles from') == 1
+            assert str(registry) in startup
+            assert 'first = ' + first in startup
+            assert 'second = ' + second in startup
+            assert 'APERO Profiles > Queue host DRS_UCONFIG' in startup
             token = queue_server.profile_token(second)
             connection = http.client.HTTPConnection('127.0.0.1', port,
                                                      timeout=90)
@@ -230,6 +257,16 @@ def test_real_cli_with_development_profiles(
             assert response.status == 200
             assert 'value="{0}"'.format(first) in page
             assert 'id="profile-config"' in page
+            assert 'id="profile-select"' in page
+            assert 'APERO Profiles' in page
+            connection.close()
+            connection = http.client.HTTPConnection('127.0.0.1', port,
+                                                     timeout=90)
+            connection.request('GET', '/api/profiles')
+            response = connection.getresponse()
+            discovered = json.loads(response.read())['profiles']
+            assert discovered == [dict(name='first', config=first),
+                                  dict(name='second', config=second)]
             connection.close()
             connection = http.client.HTTPConnection('127.0.0.1', port,
                                                      timeout=90)
@@ -249,6 +286,8 @@ def test_real_cli_with_development_profiles(
             assert response.status == 200, logfile.read_text()
             assert data['config'] == second
             assert data['instrument'] == 'SPIROU'
+            assert logfile.read_text().count(
+                'Queue: Registered profiles from') == 1
         finally:
             if process.poll() is None:
                 process.send_signal(signal.SIGINT)

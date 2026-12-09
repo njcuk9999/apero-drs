@@ -92,8 +92,20 @@ def load_queues() -> Dict[str, dict]:
     queues = data.get('queues', dict()) if isinstance(data, dict) else None
     if not isinstance(queues, dict):
         return dict()
-    return {str(name): normalize_queue(qdef)
-            for name, qdef in queues.items() if isinstance(qdef, dict)}
+    result = {str(name): normalize_queue(qdef)
+              for name, qdef in queues.items() if isinstance(qdef, dict)}
+    if any(qdef['use_profile_uconfig'] for qdef in result.values()):
+        profiles = auth.load_apero_profiles(hydrate=False)
+        for qdef in result.values():
+            if not qdef['use_profile_uconfig']:
+                continue
+            profile = profiles.get(qdef['instrument'], {}).get(
+                qdef['profile_id'], {})
+            if not isinstance(profile, dict):
+                profile = dict()
+            value = profile.get('queue_drs_uconfig', '')
+            qdef['drs_uconfig'] = str(value or '').strip()
+    return result
 
 
 def save_queues(queues: Dict[str, dict]) -> None:
@@ -105,8 +117,12 @@ def save_queues(queues: Dict[str, dict]) -> None:
     :return: None
     """
     auth.ensure_ari_directory()
+    stored = {name: dict(qdef) for name, qdef in queues.items()}
+    for qdef in stored.values():
+        if qdef.get('use_profile_uconfig'):
+            qdef['drs_uconfig'] = ''
     with open(_queues_file(), 'w', encoding='utf-8') as qfile:
-        yaml.safe_dump(dict(queues=queues), qfile, default_flow_style=False,
+        yaml.safe_dump(dict(queues=stored), qfile, default_flow_style=False,
                        sort_keys=True)
 
 
@@ -155,6 +171,7 @@ def normalize_queue(raw: Dict[str, Any]) -> Dict[str, Any]:
         remote_port=_str('remote_port', DEFAULT_REMOTE_PORT),
         local_port=_str('local_port'),
         drs_uconfig=_str('drs_uconfig'),
+        use_profile_uconfig=bool(raw.get('use_profile_uconfig', False)),
         ssh_mode=ssh_mode if ssh_mode in SSH_MODES else 'apero',
         network_mode=network_mode,
         pre_gui_commands=pre_gui_commands,
@@ -204,7 +221,7 @@ def validate_queue(name: str, qdef: Dict[str, Any],
     invalid_config = (not posixpath.isabs(config) or '\x00' in config
                       or posixpath.basename(posixpath.normpath(config))
                       != qdef['profile_id'])
-    if config and invalid_config:
+    if (config or qdef.get('use_profile_uconfig')) and invalid_config:
         return str(textentry('40-513-00059'))
     for other, odef in queues.items():
         if other != name and odef.get('local_port') == qdef['local_port']:
@@ -212,7 +229,10 @@ def validate_queue(name: str, qdef: Dict[str, Any],
                       'ssh_mode', 'network_mode')
             same_tunnel = all(odef.get(key) == qdef.get(key)
                               for key in fields)
-            if config and odef.get('drs_uconfig') and same_tunnel:
+            shared = config or qdef.get('use_profile_uconfig')
+            other_shared = (odef.get('drs_uconfig')
+                            or odef.get('use_profile_uconfig'))
+            if shared and other_shared and same_tunnel:
                 continue
             return 'local_port {0} is already used by "{1}"'.format(
                 qdef['local_port'], other)
@@ -226,6 +246,12 @@ def profile_prefix(qdef: Dict[str, Any]) -> str:
     :return: Profile prefix, or an empty string for a legacy dashboard.
     """
     config = qdef.get('drs_uconfig', '')
+    if qdef.get('use_profile_uconfig'):
+        invalid = (not posixpath.isabs(config) or '\x00' in config
+                   or posixpath.basename(posixpath.normpath(config))
+                   != qdef['profile_id'])
+        if invalid:
+            raise ValueError(str(textentry('40-513-00059')))
     if not config:
         return ''
     token = base64.urlsafe_b64encode(config.encode('utf-8')).decode()

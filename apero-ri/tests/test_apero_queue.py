@@ -12,6 +12,7 @@ from typing import Any, Iterator
 from unittest.mock import Mock
 
 import pytest
+import yaml
 from flask import Flask, render_template
 
 from apero import dev
@@ -253,6 +254,7 @@ def test_multi_profile_proxy_is_pinned(app: Any, fake_gui: int,
     assert client.get(base + 'static/core/other.js').status_code == 404
     assert client.post(base + 'api/profile', json=dict(
         config='/remote/other')).status_code == 404
+    assert client.get(base + 'api/profiles').status_code == 404
     assert client.post(base + 'api/template', json=dict()).status_code == 403
     assert client.post(base + 'api/shutdown', json=dict()).status_code == 403
     generate = base + 'api/generate'
@@ -267,10 +269,48 @@ def test_multi_profile_proxy_is_pinned(app: Any, fake_gui: int,
     assert client.get(base + 'api/slurm').get_json()['jobs'] == [
         dict(job_id='10_1')]
     assert b'#profile-box' in client.get(base).data
+    _as_user(monkeypatch, {aq.PERMISSION}, set())
+    assert client.get(base + 'api/profiles').status_code == 404
+    _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'spirou_main')})
     _save_queue(fake_gui, drs_uconfig='/remote/other')
     assert client.get(base + 'api/state').status_code == 502
     _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'other')})
     assert client.get(base + 'api/state').status_code == 404
+
+
+def test_shared_queue_uses_live_profile_path(
+    app: Any, fake_gui: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Use the current profile path and fail closed when it is cleared.
+
+    :param app: Isolated ARI app.
+    :param fake_gui: Fake queue server port.
+    :param monkeypatch: Runtime overrides.
+    :return: None.
+    """
+    profile = dict(apero_version='0.8.001',
+                   queue_drs_uconfig='/remote/spirou_main')
+    profiles = dict(SPIROU=dict(spirou_main=profile))
+    monkeypatch.setattr(auth, 'load_apero_profiles', lambda **kw: profiles)
+    _as_user(monkeypatch, {aq.PERMISSION}, set())
+    client = app.test_client()
+    body = dict(profile_name=True, ssh_config_host='host',
+                local_port=str(fake_gui), instrument='SPIROU',
+                profile_id='spirou_main', use_profile_uconfig=True)
+    response = client.post('/api/admin/apero-queue/save', json=body)
+    assert response.status_code == 200
+    stored = yaml.safe_load(apero_queues._queues_file().read_text())
+    assert stored['queues']['SPIROU_spirou_main']['drs_uconfig'] == ''
+    _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'spirou_main')})
+    base = '/monitor_portal/apero_queue/SPIROU_spirou_main/proxy/'
+    result = client.get(base + 'api/state').get_json()
+    assert result['path'] == apero_queues.profile_prefix(
+        apero_queues.load_queues()['SPIROU_spirou_main']) + '/api/state'
+    old_path = result['path']
+    profile['queue_drs_uconfig'] = '/different/spirou_main'
+    assert client.get(base + 'api/state').get_json()['path'] != old_path
+    profile['queue_drs_uconfig'] = ''
+    assert client.get(base + 'api/state').status_code == 502
 
 
 def test_shared_tunnel_and_version_validation(

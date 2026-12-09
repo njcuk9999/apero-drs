@@ -26591,6 +26591,88 @@ item.comment = ('Used in: tools/module/processing/drs_queue_gui.py and '
 langlist.add(item)
 
 # =============================================================================
+# 40-513-00061
+# =============================================================================
+item = langlist.create('40-513-00061', kind='all-code')
+item.value['ENG'] = 'Select profile'
+item.value['FR'] = 'Choisir un profil'
+item.value['ES'] = 'Seleccionar perfil'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00062
+# =============================================================================
+item = langlist.create('40-513-00062', kind='all-code')
+item.value['ENG'] = 'Available profiles and DRS_UCONFIG paths'
+item.value['FR'] = 'Profils disponibles et chemins DRS_UCONFIG'
+item.value['ES'] = 'Perfiles disponibles y rutas DRS_UCONFIG'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00063
+# =============================================================================
+item = langlist.create('40-513-00063', kind='all-code')
+item.value['ENG'] = ('In APERO RI, enter the queue host path in Admin Portal '
+                     '> APERO Profiles > Queue host DRS_UCONFIG.')
+item.value['FR'] = ('Dans APERO RI, saisir le chemin de la machine de file '
+                    'dans Admin Portal > APERO Profiles > Queue host '
+                    'DRS_UCONFIG.')
+item.value['ES'] = ('En APERO RI, introduzca la ruta del servidor de cola '
+                    'en Admin Portal > APERO Profiles > Queue host '
+                    'DRS_UCONFIG.')
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00064
+# =============================================================================
+item = langlist.create('40-513-00064', kind='all-code')
+item.value['ENG'] = 'No registered profiles found'
+item.value['FR'] = 'Aucun profil enregistre'
+item.value['ES'] = 'No se encontraron perfiles registrados'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00065
+# =============================================================================
+item = langlist.create('40-513-00065', kind='all-code')
+item.value['ENG'] = 'Could not load the profile list'
+item.value['FR'] = 'Impossible de charger la liste des profils'
+item.value['ES'] = 'No se pudo cargar la lista de perfiles'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00066
+# =============================================================================
+item = langlist.create('40-513-00066', kind='all-code')
+item.value['ENG'] = 'Queue: Registered profiles from {0}:'
+item.value['FR'] = 'File : profils enregistres dans {0} :'
+item.value['ES'] = 'Cola: perfiles registrados en {0}:'
+item.arguments = '{0}=profile registry path'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00067
+# =============================================================================
+item = langlist.create('40-513-00067', kind='all-code')
+item.value['ENG'] = 'Queue: Could not read profile registry {0}: {1}'
+item.value['FR'] = 'File : impossible de lire le registre {0} : {1}'
+item.value['ES'] = 'Cola: no se pudo leer el registro {0}: {1}'
+item.arguments = '{0}=profile registry path, {1}=error detail'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
 # 40-514-00001
 # =============================================================================
 item = langlist.create('40-514-00001', kind='all-code')
