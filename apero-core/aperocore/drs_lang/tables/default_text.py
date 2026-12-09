@@ -26670,6 +26670,17 @@ item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
 langlist.add(item)
 
 # =============================================================================
+# 40-513-00068
+# =============================================================================
+item = langlist.create('40-513-00068', kind='all-code')
+item.value['ENG'] = 'Queue: Client {0} connected to DRS_UCONFIG {1}'
+item.value['FR'] = 'File : client {0} connecte a DRS_UCONFIG {1}'
+item.value['ES'] = 'Cola: cliente {0} conectado a DRS_UCONFIG {1}'
+item.arguments = '{0}=client IP address, {1}=worker DRS_UCONFIG'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
 # 40-514-00001
 # =============================================================================
 item = langlist.create('40-514-00001', kind='all-code')

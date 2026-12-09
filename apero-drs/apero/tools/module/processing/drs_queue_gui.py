@@ -2333,6 +2333,21 @@ def queue_gui(params: ParamDict) -> None:
         return
     headless = params['INPUTS'].get('HEADLESS', False)
     allprofiles = params['INPUTS'].get('ALLPROFILES', False)
+    if supervised and headless:
+        def log_connection(host: str, config: str) -> None:
+            """Log one client and configuration pair.
+
+            :param host: Socket IP and optional RI-reported hostname.
+            :param config: Worker DRS_UCONFIG directory.
+            :return: None.
+            """
+            margs = [host, config]
+            WLOG(params, '', textentry('40-513-00068', args=margs),
+                 wrap=False)
+
+        tracker = getattr(server, 'connection_tracker', None)
+        if tracker is not None:
+            tracker.callback = log_connection
     if supervised and headless and allprofiles:
         log_headless_profiles(params)
     if supervised:

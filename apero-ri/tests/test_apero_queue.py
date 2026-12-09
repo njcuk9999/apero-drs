@@ -3,6 +3,7 @@
 """Coverage for APERO queue definitions, access and dashboard proxy."""
 
 import base64
+import http.client
 import json
 import sys
 import threading
@@ -16,6 +17,7 @@ import yaml
 from flask import Flask, render_template
 
 from apero import dev
+from apero.tools.module.processing import drs_queue_server
 from apero_ri.application import apero_queue_api_helpers as aq
 from apero_ri.application import ariapp_impls
 from apero_ri.core import apero_queues
@@ -26,6 +28,7 @@ class _FakeQueueGui(BaseHTTPRequestHandler):
     """Minimal stand-in for the apero_queue.py gui server."""
 
     posted = []
+    received = []
     identity_override: dict[str, str] | None = None
 
     def log_message(self, fmt: str, *args: Any) -> None:
@@ -39,6 +42,7 @@ class _FakeQueueGui(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802
+        self.received.append((self.path, self.headers.get('X-Apero-Ri-Host')))
         if self.path.endswith('/api/profile_identity'):
             token = self.path.split('/')[2]
             encoded = token + '=' * (-len(token) % 4)
@@ -66,6 +70,7 @@ class _FakeQueueGui(BaseHTTPRequestHandler):
                        'application/json')
 
     def do_POST(self) -> None:  # noqa: N802
+        self.received.append((self.path, self.headers.get('X-Apero-Ri-Host')))
         length = int(self.headers.get('Content-Length', 0))
         _FakeQueueGui.posted.append((self.path, self.rfile.read(length)))
         self._send(b'{"started": true}', 'application/json')
@@ -78,6 +83,7 @@ def fake_gui() -> Iterator[int]:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     _FakeQueueGui.posted = []
+    _FakeQueueGui.received = []
     _FakeQueueGui.identity_override = None
     try:
         yield server.server_address[1]
@@ -567,6 +573,89 @@ def test_proxy_forwards_and_blocks(app: Any, fake_gui: int,
     _as_user(monkeypatch, {aq.PERMISSION}, set())
     assert client.post(base + 'api/reset_data', json=dict()).status_code == 200
     assert b'#btn-shutdown' not in client.get(base).data
+
+
+def test_ri_marks_health_and_proxy_requests(
+    app: Any, fake_gui: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Identify RI without forwarding a browser-supplied host header.
+
+    :param app: Isolated ARI app.
+    :param fake_gui: Fake queue server port.
+    :param monkeypatch: Isolated permissions and host identity.
+    :return: None.
+    """
+    monkeypatch.setattr(aq.socket, 'gethostname', lambda: 'ari.example')
+    _save_queue(fake_gui, drs_uconfig='/remote/spirou_main')
+    _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'spirou_main')})
+    prefix = apero_queues.profile_prefix(apero_queues.load_queues()['q1'])
+    assert aq._probe_gui_detail(str(fake_gui), prefix)[0]
+    base = '/monitor_portal/apero_queue/q1/proxy/'
+    response = app.test_client().get(
+        base + 'api/state', headers={'X-Apero-Ri-Host': 'spoofed'})
+    assert response.status_code == 200
+    requests = _FakeQueueGui.received
+    assert all(host == 'ari.example' for _, host in requests)
+    assert any(path.endswith('/api/profile_identity') for path, _ in requests)
+    assert sum(path.endswith('/api/state') for path, _ in requests) == 2
+
+
+def test_ri_and_local_connections_log_each_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Report RI health checks even after a local client used the same IP.
+
+    :param tmp_path: Isolated queue profile directories.
+    :param monkeypatch: Isolated RI hostname.
+    :return: None.
+    """
+    dev.get_base_params('SPIROU')
+    monkeypatch.setattr(aq.socket, 'gethostname', lambda: 'ari.example')
+    first = tmp_path / 'first'
+    second = tmp_path / 'second'
+    first.mkdir()
+    second.mkdir()
+    worker_code = (
+        'import os\n'
+        'from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n'
+        'class Handler(BaseHTTPRequestHandler):\n'
+        ' def log_message(self, *args): pass\n'
+        ' def do_GET(self):\n'
+        '  self.send_response(200)\n'
+        '  self.end_headers()\n'
+        '  self.wfile.write(b"{}")\n'
+        'port = int(os.environ["APERO_QUEUE_GUI_WORKER_PORT"])\n'
+        'ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()\n'
+    )
+    command = [sys.executable, '-u', '-c', worker_code]
+    server = drs_queue_server.MultiProfileServer(('127.0.0.1', 0), command,
+                                                  str(first))
+    events = []
+    server.connection_tracker.callback = lambda host, config: (
+        events.append((host, config)))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        for path in (first, second):
+            assert server.profile(str(path)).wait_worker_ready()
+        port = str(server.server_address[1])
+        connection = http.client.HTTPConnection('127.0.0.1', int(port))
+        connection.request('GET', '/api/state')
+        assert connection.getresponse().status == 200
+        connection.close()
+        for path in (first, second, first, second):
+            prefix = apero_queues.profile_prefix(dict(drs_uconfig=str(path)))
+            assert aq._probe_gui_detail(port, prefix)[0]
+        assert events == [
+            ('127.0.0.1', str(first)),
+            ('127.0.0.1 [APERO RI: ari.example]', str(first)),
+            ('127.0.0.1 [APERO RI: ari.example]', str(second)),
+        ]
+    finally:
+        server.shutdown()
+        server.finish_worker()
+        server.server_close()
+        thread.join(timeout=2)
 
 
 def test_monitor_status_and_reconnect(app: Any, fake_gui: int,

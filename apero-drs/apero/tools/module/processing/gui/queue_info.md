@@ -24,6 +24,17 @@ Profiles > Queue host DRS_UCONFIG**, then configure separate queue definitions
 that share the tunnel. This is not an SSHFS or ARI-server path. RI does not
 expose the selector or profile list through its embedded dashboards.
 
+## Headless connections
+
+In headless mode, the queue logs the client IP and `DRS_UCONFIG` after a
+successful dashboard response. APERO RI also reports its host name, which is
+shown for loopback connections. The queue logs each IP, profile and reported
+host combination once until the server stops; worker restarts do not reset it.
+SSH forwards generally appear as `127.0.0.1`. The RI host label is informational
+and can be supplied by a local client; it is not authentication. The message
+confirms the worker answered, not that RI accepted its identity or granted
+access.
+
 ## Queue dashboard tabs
 
 The queue dashboard (`apero_queue.py gui`) has four main tabs: **Control**

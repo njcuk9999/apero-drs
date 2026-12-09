@@ -19,6 +19,7 @@ from __future__ import annotations
 import html as html_mod
 import json
 import re
+import socket
 import threading
 import urllib.error
 import urllib.request
@@ -47,6 +48,8 @@ PROXY_PATH = re.compile(
     r'^(|index\.html|api/[a-z_]+|static/apero_icon\.ico|'
     r'static/core/gui_summary\.(?:css|js))$')
 SAFE_QUEUE_OPTION = re.compile(r'^[\w.,:+@ *?\[\]-]*$')
+RI_HOST_HEADER = 'X-Apero-Ri-Host'
+RI_HOST_PATTERN = re.compile(r'^[A-Za-z0-9._-]{1,253}$')
 # proxied request timeout (seconds) - dashboard actions start in background
 PROXY_TIMEOUT = 60
 # quick probe timeout (seconds) for the setup page health column
@@ -135,6 +138,17 @@ def _tunnel_params(app: Any, qdef: dict) -> dict:
     return apero_queues.tunnel_params(qdef, app._resolve_local_data_dir())
 
 
+def _ri_headers() -> Dict[str, str]:
+    """Identify the RI host in queue connection logs.
+
+    :return: Safe informational header, or an empty dict if invalid.
+    """
+    hostname = socket.gethostname().strip()
+    if not RI_HOST_PATTERN.fullmatch(hostname):
+        return dict()
+    return {RI_HOST_HEADER: hostname}
+
+
 def _probe_gui_detail(local_port: str, prefix: str = '') -> Tuple[bool, str]:
     """Probe the queue dashboard and retain the useful failure reason.
 
@@ -144,7 +158,8 @@ def _probe_gui_detail(local_port: str, prefix: str = '') -> Tuple[bool, str]:
     """
     url = 'http://127.0.0.1:{0}{1}/api/state'.format(local_port, prefix)
     try:
-        with _OPENER.open(url, timeout=PROBE_TIMEOUT) as resp:
+        probe = urllib.request.Request(url, headers=_ri_headers())
+        with _OPENER.open(probe, timeout=PROBE_TIMEOUT) as resp:
             if resp.status == 200:
                 return True, ''
             message = textentry(
@@ -174,7 +189,8 @@ def _profile_identity_matches(qdef: dict) -> bool:
     url = 'http://127.0.0.1:{0}{1}/api/profile_identity'.format(
         qdef['local_port'], prefix)
     try:
-        with _OPENER.open(url, timeout=PROXY_TIMEOUT) as resp:
+        probe = urllib.request.Request(url, headers=_ri_headers())
+        with _OPENER.open(probe, timeout=PROXY_TIMEOUT) as resp:
             identity = json.loads(resp.read())
         identity_args = [qdef, identity.get('instrument'),
                  identity.get('config'), identity.get('profile_id')]
@@ -697,7 +713,7 @@ def proxy_view(app: Any, name: str, subpath: str = '') -> Any:
         if prefix:
             blocked.append('shutdown')
     data = None
-    headers = dict()
+    headers = _ri_headers()
     if request.method == 'POST':
         # json-only posts cannot be forged by cross-site html forms
         if not request.is_json:

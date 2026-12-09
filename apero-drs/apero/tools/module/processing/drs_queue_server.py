@@ -9,13 +9,15 @@ adds the APERO queue worker variable and the recovery page texts from the
 language database.
 """
 import base64
+import ipaddress
 import json
 import os
+import re
 import socket
 import subprocess
 import threading
 from http.server import ThreadingHTTPServer
-from typing import List, Tuple, cast
+from typing import Callable, List, Optional, Tuple, cast
 from urllib.parse import urlsplit
 
 from aperocore.base import base
@@ -31,6 +33,8 @@ __date__ = base.__date__
 __authors__ = base.__authors__
 # environment variable telling the dashboard worker its private port
 WORKER_PORT_ENV = 'APERO_QUEUE_GUI_WORKER_PORT'
+RI_HOST_HEADER = 'X-Apero-Ri-Host'
+RI_HOST_PATTERN = re.compile(r'^[A-Za-z0-9._-]{1,253}$')
 # the shared supervisor settings (see aperocore.gui.server)
 REQUEST_TIMEOUT = gui_server.REQUEST_TIMEOUT
 WORKER_STOP_TIMEOUT = gui_server.WORKER_STOP_TIMEOUT
@@ -42,6 +46,33 @@ textentry = drs_lang.textentry
 # =============================================================================
 # Define classes
 # =============================================================================
+class ConnectionTracker:
+    """Report each successful client and profile pair once per server."""
+
+    def __init__(self) -> None:
+        """Initialize an inactive, thread-safe connection tracker.
+
+        :return: None.
+        """
+        self.callback: Optional[Callable[[str, str], None]] = None
+        self.seen: set[Tuple[str, str]] = set()
+        self.lock = threading.Lock()
+
+    def record(self, host: str, config: str) -> None:
+        """Report a new client and configuration pair.
+
+        :param host: Socket IP and optional RI-reported hostname.
+        :param config: Worker DRS_UCONFIG directory.
+        :return: None.
+        """
+        with self.lock:
+            key = (host, config)
+            if self.callback is None or key in self.seen:
+                return
+            self.callback(host, config)
+            self.seen.add(key)
+
+
 class QueueServer(gui_server.SupervisorServer):
     """Supervise a disposable dashboard behind a stable public HTTP port."""
 
@@ -58,6 +89,9 @@ class QueueServer(gui_server.SupervisorServer):
                        restart_label=textentry('40-513-00045'),
                        restart_prompt=textentry('40-513-00046'))
         super().__init__(address, command, **skwargs)
+        self.RequestHandlerClass = QueueRecoveryHandler
+        self.config = os.environ.get('DRS_UCONFIG', '')
+        self.connection_tracker = ConnectionTracker()
 
 
 class ProfileWorker(QueueServer):
@@ -121,6 +155,7 @@ class MultiProfileServer(ThreadingHTTPServer):
         self.profiles = dict()
         self.profiles_lock = threading.Lock()
         self.closing = False
+        self.connection_tracker = ConnectionTracker()
 
     def profile(self, config: str) -> ProfileWorker:
         """Get or start the worker for a configuration directory.
@@ -174,7 +209,57 @@ class MultiProfileServer(ThreadingHTTPServer):
             worker.server_close()
 
 
-class MultiProfileHandler(gui_server.RecoveryHandler):
+class QueueRecoveryHandler(gui_server.RecoveryHandler):
+    """Track successful dashboard responses without logging polling."""
+
+    def _client_label(self) -> str:
+        """Describe the socket peer and an optional RI-reported hostname.
+
+        :return: Client label for connection logging, not authentication.
+        """
+        peer = self.client_address[0]
+        hostname = self.headers.get(RI_HOST_HEADER, '')
+        try:
+            loopback = ipaddress.ip_address(peer).is_loopback
+        except ValueError:
+            loopback = False
+        if loopback and RI_HOST_PATTERN.fullmatch(hostname):
+            return '{0} [APERO RI: {1}]'.format(peer, hostname)
+        return peer
+
+    def _proxy(self, body: bytes = b'') -> None:
+        """Forward a request and track a successful worker response.
+
+        :param body: Encoded POST body, empty for GET.
+        :return: None.
+        """
+        self._tracking_response = True
+        try:
+            super()._proxy(body)
+        finally:
+            self._tracking_response = False
+
+    def _send(self, code: int, body: bytes, ctype: str) -> None:
+        """Send a response and record a successful proxied connection.
+
+        :param code: HTTP response status.
+        :param body: Encoded response body.
+        :param ctype: Response content type.
+        :return: None.
+        """
+        if getattr(self, '_tracking_response', False) and 200 <= code < 300:
+            worker = cast(QueueServer, self.server)
+            tracker = getattr(self, '_connection_tracker', None)
+            if tracker is None:
+                tracker = worker.connection_tracker
+            try:
+                tracker.record(self._client_label(), worker.config)
+            except Exception:
+                pass
+        super()._send(code, body, ctype)
+
+
+class MultiProfileHandler(QueueRecoveryHandler):
     """Select a profile before forwarding to its existing recovery handler."""
 
     def _select_profile(self) -> Tuple[MultiProfileServer, ProfileWorker]:
@@ -208,7 +293,8 @@ class MultiProfileHandler(gui_server.RecoveryHandler):
         :return: None.
         """
         try:
-            _, self.server = self._select_profile()
+            public, self.server = self._select_profile()
+            self._connection_tracker = public.connection_tracker
         except (ValueError, OSError):
             self._send(404, b'{}', 'application/json')
             return
@@ -261,6 +347,7 @@ class MultiProfileHandler(gui_server.RecoveryHandler):
             self._send(200, json.dumps(result).encode(), 'application/json')
             return
         self.server = worker
+        self._connection_tracker = public.connection_tracker
         if path == '/api/shutdown':
             if form.get('restart') is True:
                 with worker.worker_lock:

@@ -65,6 +65,14 @@ For an existing single-profile queue without `--allprofiles`, select **Single
 profile** and retain its existing tunnel settings. Existing shared definitions
 with an old queue-level path continue to work until moved to profile metadata.
 
+In headless mode, the queue logs one successful connection per client IP,
+`DRS_UCONFIG` and RI-reported host until the server stops. An SSH forward
+usually appears as `127.0.0.1`; RI also reports its host name for loopback
+connections. That label is informational and can be supplied by a local
+client, so it is not authentication. The message confirms the worker answered,
+not that RI accepted its identity or granted access. Worker restarts do not
+reset the logged entries.
+
 ## Why the queue needs a special connection
 
 The queue GUI binds to loopback on the remote machine:

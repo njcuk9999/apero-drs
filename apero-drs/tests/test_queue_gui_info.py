@@ -264,6 +264,7 @@ def test_queue_gui_headless_suppresses_browser(
     dev.get_base_params('SPIROU')
     served = []
     messages = []
+    instances = []
 
     class FakeServer:
         """Minimal server stand-in for the dashboard lifecycle."""
@@ -275,6 +276,9 @@ def test_queue_gui_headless_suppresses_browser(
             config: Any = None,
         ) -> None:
             self.server_address = address
+            self.connection_tracker = (
+                drs_queue_gui.drs_queue_server.ConnectionTracker())
+            instances.append(self)
 
         def start_worker(self) -> None:
             pass
@@ -330,13 +334,19 @@ def test_queue_gui_headless_suppresses_browser(
     )
     monkeypatch.setattr(
         drs_queue_gui, 'WLOG',
-        lambda params, level, message: messages.append(message))
+        lambda params, level, message, **kw: messages.append(message))
     monkeypatch.setattr(webbrowser, 'open', lambda url: opened.append(url))
 
     drs_queue_gui.queue_gui(params)
 
     assert len(opened) == open_count
     assert len(listed) == list_count
+    callback = instances[0].connection_tracker.callback
+    assert (callback is not None) == (headless and worker_port is None)
+    if callback is not None:
+        callback('192.0.2.1', '/profile')
+        assert '192.0.2.1' in str(messages[-1])
+        assert '/profile' in str(messages[-1])
     assert served == [True]
     message_key = '40-513-00028' if worker_port is None else '40-513-00047'
     port = drs_queue_gui.GUI_DEFAULT_PORT if worker_port is None else worker_port

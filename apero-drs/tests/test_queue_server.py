@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Iterator
 
@@ -34,7 +35,7 @@ class Handler(BaseHTTPRequestHandler):
             threading.Event().wait()
         body = json.dumps(dict(pid=os.getpid(), busy=False,
                        config=os.environ.get('DRS_UCONFIG'))).encode()
-        self.send_response(200)
+        self.send_response(503 if self.path == '/fail' else 200)
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -90,6 +91,38 @@ def _wait_worker(server: queue_server.QueueServer, old_pid: int = 0) -> int:
             return json.loads(body)['pid']
         threading.Event().wait(0.02)
     pytest.fail('Queue worker did not become ready')
+
+
+def test_connection_tracker_distinguishes_hosts_and_profiles() -> None:
+    """Count each host and configuration pair only once.
+
+    :return: None.
+    """
+    tracker = queue_server.ConnectionTracker()
+    events = []
+    tracker.record('192.0.2.1', '/profile/a')
+    tracker.callback = lambda host, config: events.append((host, config))
+    tracker.record('192.0.2.1', '/profile/a')
+    tracker.record('192.0.2.1', '/profile/a')
+    tracker.record('192.0.2.2', '/profile/a')
+    tracker.record('192.0.2.1', '/profile/b')
+    assert events == [('192.0.2.1', '/profile/a'),
+                      ('192.0.2.2', '/profile/a'),
+                      ('192.0.2.1', '/profile/b')]
+
+
+def test_connection_tracker_deduplicates_concurrent_requests() -> None:
+    """Concurrent requests from one client generate just one event.
+
+    :return: None.
+    """
+    tracker = queue_server.ConnectionTracker()
+    events = []
+    tracker.callback = lambda host, config: events.append((host, config))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda index: tracker.record('192.0.2.1', '/profile'),
+                      range(100)))
+    assert events == [('192.0.2.1', '/profile')]
 
 
 def test_profile_workers_have_isolated_environments(tmp_path: Path) -> None:
@@ -148,8 +181,13 @@ def test_multi_profile_routes_select_workers(
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
+        connections = []
+        server.connection_tracker.callback = lambda host, config: (
+            connections.append((host, config)))
         for path in (first, second):
             assert server.profile(str(path)).wait_worker_ready()
+        assert _request(server, '/fail')[0] == 503
+        assert connections == []
         first_result = json.loads(_request(server, '/api/state')[3])
         token = queue_server.profile_token(str(second))
         route = '/profiles/{0}/api/state'.format(token)
@@ -157,12 +195,17 @@ def test_multi_profile_routes_select_workers(
         assert first_result['config'] == str(first)
         assert second_result['config'] == str(second)
         assert first_result['pid'] != second_result['pid']
+        assert connections == [('127.0.0.1', str(first)),
+                       ('127.0.0.1', str(second))]
+        _request(server, route)
+        assert len(connections) == 2
         profiles = json.loads(_request(server, '/api/profiles')[3])['profiles']
         assert profiles == [dict(name='first', config=str(first)),
                     dict(name='second', config=str(second))]
         profiles = json.loads(_request(server,
                           '/profiles/' + token + '/api/profiles')[3])
         assert len(profiles['profiles']) == 2
+        assert len(connections) == 2
         registry.unlink()
         profiles = json.loads(_request(server, '/api/profiles')[3])['profiles']
         assert profiles == []
@@ -183,6 +226,9 @@ def test_multi_profile_routes_select_workers(
             threading.Event().wait(0.02)
         assert selected.worker.pid != second_result['pid']
         assert server.profile(str(first)).worker.pid == first_result['pid']
+        assert selected.wait_worker_ready()
+        _request(server, route)
+        assert len(connections) == 2
     finally:
         server.shutdown()
         server.finish_worker()
@@ -248,6 +294,9 @@ def test_real_cli_with_development_profiles(
             assert 'first = ' + first in startup
             assert 'second = ' + second in startup
             assert 'APERO Profiles > Queue host DRS_UCONFIG' in startup
+            first_message = ('Queue: Client 127.0.0.1 connected to '
+                             'DRS_UCONFIG ' + first)
+            assert startup.count(first_message) == 1
             token = queue_server.profile_token(second)
             connection = http.client.HTTPConnection('127.0.0.1', port,
                                                      timeout=90)
@@ -286,8 +335,25 @@ def test_real_cli_with_development_profiles(
             assert response.status == 200, logfile.read_text()
             assert data['config'] == second
             assert data['instrument'] == 'NIRPS_HE'
-            assert logfile.read_text().count(
-                'Queue: Registered profiles from') == 1
+            startup = logfile.read_text()
+            second_message = ('Queue: Client 127.0.0.1 connected to '
+                              'DRS_UCONFIG ' + second)
+            assert startup.count(second_message) == 1
+            assert startup.count(first_message) == 1
+            assert startup.count('Queue: Registered profiles from') == 1
+            paths = ['/api/state', '/profiles/' + token + '/api/state']
+            for path in paths + paths:
+                connection = http.client.HTTPConnection(
+                    '127.0.0.1', port, timeout=30)
+                connection.request('GET', path,
+                                   headers={'X-Apero-Ri-Host': 'ari.example'})
+                assert connection.getresponse().status == 200
+                connection.close()
+            startup = logfile.read_text()
+            prefix = ('Queue: Client 127.0.0.1 [APERO RI: ari.example] '
+                      'connected to DRS_UCONFIG ')
+            assert startup.count(prefix + first) == 1
+            assert startup.count(prefix + second) == 1
         finally:
             if process.poll() is None:
                 process.send_signal(signal.SIGINT)
@@ -319,6 +385,115 @@ def server() -> Iterator[queue_server.QueueServer]:
         with instance.worker_lock:
             instance.stop_worker()
         thread.join(timeout=2)
+
+
+def test_single_profile_reports_success_once(
+    server: queue_server.QueueServer,
+) -> None:
+    """Count successful single-profile requests, not failures or polling.
+
+    :param server: Isolated running queue supervisor.
+    :return: None.
+    """
+    events = []
+    server.connection_tracker.callback = lambda host, config: (
+        events.append((host, config)))
+    assert _request(server, '/fail')[0] == 503
+    assert events == []
+    assert _request(server, '/api/state')[0] == 200
+    assert _request(server, '/api/state')[0] == 200
+    assert events == [('127.0.0.1', server.config)]
+
+
+def test_ri_and_local_connections_are_reported_separately(
+    server: queue_server.QueueServer,
+) -> None:
+    """Do not suppress RI when a local connection used the same IP.
+
+    :param server: Isolated running queue supervisor.
+    :return: None.
+    """
+    events = []
+    server.connection_tracker.callback = lambda host, config: (
+        events.append((host, config)))
+    assert _request(server, '/api/state')[0] == 200
+    for _ in range(2):
+        connection = http.client.HTTPConnection(*server.server_address,
+                                                 timeout=2)
+        try:
+            headers = {'X-Apero-Ri-Host': 'ari.example'}
+            connection.request('GET', '/api/state', headers=headers)
+            assert connection.getresponse().status == 200
+        finally:
+            connection.close()
+    assert events == [('127.0.0.1', server.config),
+                      ('127.0.0.1 [APERO RI: ari.example]', server.config)]
+
+
+def test_ri_host_label_requires_loopback_and_valid_hostname() -> None:
+    """Ignore untrusted or malformed RI hostname headers.
+
+    :return: None.
+    """
+    handler = queue_server.QueueRecoveryHandler.__new__(
+        queue_server.QueueRecoveryHandler)
+    handler.client_address = ('192.0.2.1', 1234)
+    handler.headers = http.client.HTTPMessage()
+    handler.headers['X-Apero-Ri-Host'] = 'ari.example'
+    assert handler._client_label() == '192.0.2.1'
+    handler.client_address = ('127.0.0.1', 1234)
+    handler.headers.replace_header('X-Apero-Ri-Host', 'invalid hostname')
+    assert handler._client_label() == '127.0.0.1'
+
+
+def test_single_profile_reports_distinct_client_ips(
+    server: queue_server.QueueServer,
+) -> None:
+    """Use the actual peer IP rather than a forwarded request header.
+
+    :param server: Isolated running queue supervisor.
+    :return: None.
+    """
+    events = []
+    server.connection_tracker.callback = lambda host, config: (
+        events.append((host, config)))
+    assert _request(server, '/api/state')[0] == 200
+    address = ('127.0.0.2', 0)
+    connection = http.client.HTTPConnection(*server.server_address, timeout=2,
+                                             source_address=address)
+    try:
+        try:
+            connection.request('GET', '/api/state',
+                               headers={'X-Forwarded-For': '192.0.2.1'})
+        except OSError:
+            pytest.skip('A second loopback address is unavailable')
+        assert connection.getresponse().status == 200
+        assert events == [('127.0.0.1', server.config),
+                          ('127.0.0.2', server.config)]
+    finally:
+        connection.close()
+
+
+def test_logging_failure_does_not_break_queue(
+    server: queue_server.QueueServer,
+) -> None:
+    """Keep the queue responsive if reporting a connection fails.
+
+    :param server: Isolated running queue supervisor.
+    :return: None.
+    """
+    def fail(host: str, config: str) -> None:
+        """Simulate a logging failure."""
+        raise OSError('logging unavailable')
+
+    server.connection_tracker.callback = fail
+    assert _request(server, '/api/state')[0] == 200
+    assert not server.connection_tracker.seen
+    events = []
+    server.connection_tracker.callback = lambda host, config: (
+        events.append((host, config)))
+    assert _request(server, '/api/state')[0] == 200
+    assert events == [('127.0.0.1', server.config)]
 
 
 def test_restart_after_crash(server: queue_server.QueueServer,
