@@ -11,8 +11,11 @@ const profileTemplate = fs.readFileSync(path.join(__dirname,
 
 function setup() {
     const elements = new Map();
+    const windowListeners = {};
+    let confirmations = 0;
     function element(id = '') {
         let value = '';
+        const listeners = {};
         return {
             id, style: {}, disabled: false, checked: false, options: [],
             classList: {contains: () => false, toggle() {}},
@@ -21,8 +24,13 @@ function setup() {
             set innerHTML(html) { this.options = []; this.html = html; },
             get innerHTML() { return this.html || ''; },
             appendChild(child) { this.options.push(child); },
-            addEventListener() {},
-            dispatchEvent(event) { this.lastEvent = event.type; },
+            addEventListener(type, callback) {
+                (listeners[type] ||= []).push(callback);
+            },
+            dispatchEvent(event) {
+                this.lastEvent = event.type;
+                (listeners[event.type] || []).forEach(callback => callback(event));
+            },
             setAttribute(name, next) { this[name] = next; },
             focus() { document.activeElement = this; },
             select() { this.selectionRequested = true; },
@@ -39,7 +47,9 @@ function setup() {
         createTextNode: text => ({textContent: text}),
         body: {style: {overflow: 'auto'}},
     };
-    const window = {ARI_APERO_PROFILES: {
+    const window = {addEventListener(type, callback) {
+        windowListeners[type] = callback;
+    }, ARI_APERO_PROFILES: {
         labels: {
             FIND_REQUIRED: 'Enter search text', BEFORE: 'Before', AFTER: 'After',
             NO_CHANGES: 'No matching paths', PREVIEW_STALE: 'Preview again',
@@ -51,6 +61,14 @@ function setup() {
     const marker = '    /* -- Event listeners';
     const end = source.indexOf(marker);
     assert.ok(end > 0);
+    const inputStart = source.indexOf('    profileInstrumentSelect.addEventListener');
+    const inputEnd = source.indexOf('    DB_TEXT_FIELDS.forEach(', inputStart);
+    const unloadStart = source.indexOf("    window.addEventListener('beforeunload'");
+    const unloadEnd = source.indexOf('    /* -- Init ', unloadStart);
+    assert.ok(inputStart > 0 && inputEnd > inputStart);
+    assert.ok(unloadStart > 0 && unloadEnd > unloadStart);
+    const handlers = source.slice(inputStart, inputEnd)
+        + source.slice(unloadStart, unloadEnd);
     const instrumented = source.slice(0, end) + `
         updateWorkflowState = function () {};
         renderDraftGroups = function () {};
@@ -60,6 +78,7 @@ function setup() {
         showFieldValidation = function (el, valid, message) {
             el.result = {valid: valid, message: message};
         };
+        ${handlers}
         window.editor = {
             updateDefaultTableSuffixes, refreshTablesFromProfileName,
             setDefaultTableFilters, setTableOptions, replaceDataPaths,
@@ -67,6 +86,8 @@ function setup() {
             openPathReplacement, closePathReplacement,
             validatePathNow, testPaths, resetPathTools, PATH_FIELDS,
             tableFilterEdited, enterDuplicateMode, collectFormData,
+            markDirty, guardUnsaved,
+            isDirty() { return formDirty; },
             setCurrentInstrument(value) {
                 currentInstrument = value;
                 profileInstrumentSelect.value = value;
@@ -77,6 +98,7 @@ function setup() {
     })();`;
     vm.runInNewContext(instrumented, {
         window, document, Event, setTimeout, clearTimeout,
+        confirm() { confirmations++; return false; },
         fetch(url, options) {
             requests.push({url, options});
             return Promise.resolve({json: () => Promise.resolve({
@@ -86,8 +108,30 @@ function setup() {
         },
     });
     return {editor: window.editor, elements, requests,
+        confirmations: () => confirmations,
+        beforeUnload: windowListeners.beforeunload,
         get: document.getElementById};
 }
+
+test('only an open profile editor tracks unsaved changes', () => {
+    const {editor, get, confirmations, beforeUnload} = setup();
+    get('form-section').style.display = 'none';
+    get('profile-name').dispatchEvent(new Event('input'));
+    assert.equal(editor.isDirty(), false);
+    assert.equal(editor.guardUnsaved(), true);
+    assert.equal(confirmations(), 0);
+    const event = {preventDefault() { this.prevented = true; }};
+    beforeUnload(event);
+    assert.equal(event.prevented, undefined);
+
+    get('form-section').style.display = '';
+    get('profile-name').dispatchEvent(new Event('input'));
+    assert.equal(editor.isDirty(), true);
+    assert.equal(editor.guardUnsaved(), false);
+    assert.equal(confirmations(), 1);
+    beforeUnload(event);
+    assert.equal(event.prevented, true);
+});
 
 test('queue-host path guidance allows a distinct RI profile name', () => {
     assert.match(profileTemplate, /RI profile name may differ/);

@@ -368,6 +368,82 @@ def test_same_remote_path_on_two_machines_has_separate_access(
         thread.join(timeout=2)
 
 
+def test_ri_instrument_group_uses_configured_apero_preset(
+    app: Any, fake_gui: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify NIRPS_HE using the profile preset under RI's NIRPS group.
+
+    :param app: Isolated ARI app.
+    :param fake_gui: Fake queue server port.
+    :param monkeypatch: Isolated profile and permission state.
+    :return: None.
+    """
+    profile_id = 'nirps_xxs_08_jupiter'
+    config = '/scratch2/nirps/drs-settings/nirps_he_xxs_08'
+    raw = dict(queue_drs_uconfig=config,
+               APERO_INSTRUMENT_PROFILE='nirps_he_v8.yaml')
+    profile = auth._hydrate_profile_data(raw, 'NIRPS')
+    monkeypatch.setattr(auth, 'load_apero_profiles',
+                        lambda **kw: dict(NIRPS={profile_id: profile}))
+    qdef = apero_queues.normalize_queue(dict(
+        instrument='NIRPS', profile_id=profile_id,
+        ssh_config_host='pjupiter', local_port=str(fake_gui),
+        use_profile_uconfig=True))
+    apero_queues.save_queues(dict(nirps=qdef))
+    loaded = apero_queues.load_queues()
+    assert loaded['nirps']['instrument'] == 'NIRPS'
+    assert loaded['nirps']['apero_instrument'] == 'NIRPS_HE'
+    apero_queues.save_queues(loaded)
+    stored = yaml.safe_load(apero_queues._queues_file().read_text())
+    assert 'apero_instrument' not in stored['queues']['nirps']
+    _as_user(monkeypatch, {'monitor.NIRPS'}, {('NIRPS', profile_id)})
+    _FakeQueueGui.identity_override = dict(instrument='NIRPS_HE')
+    try:
+        base = '/monitor_portal/apero_queue/nirps/proxy/api/state'
+        assert app.test_client().get(base).status_code == 200
+        _FakeQueueGui.identity_override = dict(instrument='NIRPS_HA')
+        assert app.test_client().get(base).status_code == 502
+        _FakeQueueGui.identity_override = dict(
+            instrument='NIRPS_HE', config='/different/profile')
+        assert app.test_client().get(base).status_code == 502
+    finally:
+        _FakeQueueGui.identity_override = None
+
+
+@pytest.mark.parametrize(('preset', 'group', 'expected'), [
+    ('nirps_he_v7.yaml', 'NIRPS', 'NIRPS_HE'),
+    ('nirps_he_v8.yaml', 'NIRPS', 'NIRPS_HE'),
+    ('nirps_ha_v7.yaml', 'NIRPS', 'NIRPS_HA'),
+    ('nirps_ha_v8.yaml', 'NIRPS', 'NIRPS_HA'),
+    ('spirou_v7.yaml', 'SPIROU', 'SPIROU'),
+    ('spirou_v8.yaml', 'SPIROU', 'SPIROU'),
+])
+def test_queue_reads_instrument_from_profile_preset(
+    app: Any, monkeypatch: pytest.MonkeyPatch, preset: str, group: str,
+    expected: str,
+) -> None:
+    """Resolve the real APERO instrument independently of RI's group.
+
+    :param app: Isolated ARI app.
+    :param monkeypatch: Isolated profile state.
+    :param preset: Instrument profile resource name.
+    :param group: RI instrument group.
+    :param expected: APERO instrument declared by the resource.
+    :return: None.
+    """
+    _ = app
+    raw = dict(APERO_INSTRUMENT_PROFILE=preset)
+    profile = auth._hydrate_profile_data(raw, group)
+    monkeypatch.setattr(auth, 'load_apero_profiles',
+                        lambda **kw: {group: dict(example=profile)})
+    qdef = apero_queues.normalize_queue(dict(
+        instrument=group, profile_id='example', local_port='18091'))
+    apero_queues.save_queues(dict(example=qdef))
+    loaded = apero_queues.load_queues()['example']
+    assert loaded['instrument'] == group
+    assert loaded['apero_instrument'] == expected
+
+
 def test_shared_tunnel_and_version_validation(
     app: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

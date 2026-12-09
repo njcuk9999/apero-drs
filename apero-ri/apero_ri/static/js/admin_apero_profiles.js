@@ -529,7 +529,9 @@
     }
 
     /* -- Mark form dirty ------------------------------------------------- */
-    function markDirty() { formDirty = true; }
+    function markDirty() {
+        if (formSection.style.display !== 'none') formDirty = true;
+    }
 
     function setTableOptions(tableNames, preserveCurrent) {
         availableDbTables = Array.isArray(tableNames)

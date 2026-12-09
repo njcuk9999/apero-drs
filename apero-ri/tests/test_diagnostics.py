@@ -745,6 +745,34 @@ def test_linked_queue_diagnostics_accept_profile_alias(
     assert not report['identity_match']
 
 
+def test_linked_queue_diagnostics_use_apero_instrument_preset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify a NIRPS_HE worker linked to RI's broader NIRPS group.
+
+    :param monkeypatch: Isolated queue definitions and remote responses.
+    :return: None.
+    """
+    from apero_ri.core import diagnostics
+
+    config = '/remote/nirps_he_xxs_08'
+    queue = dict(enabled=True, instrument='NIRPS', local_port='8090',
+                 apero_instrument='NIRPS_HE', profile_id='nirps_jupiter',
+                 drs_uconfig=config)
+    monkeypatch.setattr(diagnostics.apero_queues, 'load_queues',
+                        lambda: dict(shared=queue))
+    remote = dict(instrument='NIRPS_HE', profile_id='nirps_he_xxs_08',
+                  drs_uconfig=config)
+    monkeypatch.setattr(diagnostics.diagnostic_api, 'queue_snapshot',
+                        lambda port, prefix: dict(remote))
+    result = diagnostics._queues('NIRPS', 'nirps_jupiter')['shared']
+    assert result['identity_match']
+    remote['instrument'] = 'NIRPS_HA'
+    result = diagnostics._queues('NIRPS', 'nirps_jupiter')['shared']
+    assert not result['identity_match']
+    assert 'report' not in result
+
+
 def test_queue_loopback_boundary() -> None:
     """Queue diagnostics cannot be fetched directly by remote clients.
 

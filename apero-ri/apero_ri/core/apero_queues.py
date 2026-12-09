@@ -94,17 +94,22 @@ def load_queues() -> Dict[str, dict]:
         return dict()
     result = {str(name): normalize_queue(qdef)
               for name, qdef in queues.items() if isinstance(qdef, dict)}
-    if any(qdef['use_profile_uconfig'] for qdef in result.values()):
-        profiles = auth.load_apero_profiles(hydrate=False)
+    if result:
+        profiles = auth.load_apero_profiles(hydrate=True)
         for qdef in result.values():
-            if not qdef['use_profile_uconfig']:
-                continue
             profile = profiles.get(qdef['instrument'], {}).get(
                 qdef['profile_id'], {})
             if not isinstance(profile, dict):
                 profile = dict()
-            value = profile.get('queue_drs_uconfig', '')
-            qdef['drs_uconfig'] = str(value or '').strip()
+            if qdef['use_profile_uconfig']:
+                value = profile.get('queue_drs_uconfig', '')
+                qdef['drs_uconfig'] = str(value or '').strip()
+            preset = profile.get('APERO_INSTRUMENT_PROFILE_DATA', {})
+            if isinstance(preset, dict):
+                general = preset.get('general', {})
+                if isinstance(general, dict):
+                    qdef['apero_instrument'] = str(
+                        general.get('instrument') or '').strip().upper()
     return result
 
 
@@ -119,6 +124,7 @@ def save_queues(queues: Dict[str, dict]) -> None:
     auth.ensure_ari_directory()
     stored = {name: dict(qdef) for name, qdef in queues.items()}
     for qdef in stored.values():
+        qdef.pop('apero_instrument', None)
         if qdef.get('use_profile_uconfig'):
             qdef['drs_uconfig'] = ''
     with open(_queues_file(), 'w', encoding='utf-8') as qfile:
@@ -263,7 +269,8 @@ def matches_profile_identity(qdef: Dict[str, Any], instrument: Any,
     :param profile_id: Worker profile name, used for legacy queues only.
     :return: Whether the worker identity matches the queue definition.
     """
-    if instrument != qdef['instrument']:
+    expected_instrument = qdef.get('apero_instrument') or qdef['instrument']
+    if instrument != expected_instrument:
         return False
     expected = qdef.get('drs_uconfig', '')
     if expected:

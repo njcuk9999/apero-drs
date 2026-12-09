@@ -49,9 +49,11 @@ verification commands. Start the dashboard and tunnel only once for the shared
 port. Closing a shared tunnel disconnects every definition using it; deleting a
 definition leaves it open while other definitions still use it.
 
-ARI checks the worker's instrument and configured remote directory on proxied
-requests and does not expose profile switching through the embedded dashboard. For shared
-servers, monitors cannot shut down the server. On all RI queue dashboards,
+ARI checks the worker's instrument against `general.instrument` in the linked
+profile's **Instrument Profile** and checks its configured remote directory.
+The RI group may be broader, for example `NIRPS` with a `NIRPS_HE` instrument
+profile. RI does not expose profile switching through the embedded dashboard.
+For shared servers, monitors cannot shut down the server. On all RI queue dashboards,
 their Slurm view is limited to jobs registered to that profile, monitors
 cannot edit executable batch templates, and unsafe generation options are
 restricted to prevent access outside their profile.

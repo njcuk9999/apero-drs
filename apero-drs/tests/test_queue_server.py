@@ -202,7 +202,7 @@ def test_real_cli_with_development_profiles(
     monkeypatch.delenv('DRS_UCONFIG', raising=False)
     first = dev.get_uconfig_path('SPIROU')
     monkeypatch.delenv('DRS_UCONFIG', raising=False)
-    second = dev.get_uconfig_path('SPIROU')
+    second = dev.get_uconfig_path('NIRPS_HE')
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
@@ -285,7 +285,7 @@ def test_real_cli_with_development_profiles(
             connection.close()
             assert response.status == 200, logfile.read_text()
             assert data['config'] == second
-            assert data['instrument'] == 'SPIROU'
+            assert data['instrument'] == 'NIRPS_HE'
             assert logfile.read_text().count(
                 'Queue: Registered profiles from') == 1
         finally:
