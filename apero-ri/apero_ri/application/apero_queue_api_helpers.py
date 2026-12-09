@@ -54,6 +54,7 @@ RI_HOST_PATTERN = re.compile(r'^[A-Za-z0-9._-]{1,253}$')
 PROXY_TIMEOUT = 60
 # quick probe timeout (seconds) for the setup page health column
 PROBE_TIMEOUT = 2
+CONNECTION_PROBE_INTERVAL = 60
 # worker restart request timeout (seconds)
 RESTART_TIMEOUT = 10
 # never route localhost requests through http(s)_proxy environment settings
@@ -260,6 +261,39 @@ def restore_tunnels(app: Any) -> None:
             app.logger.warning(str(message))
         finally:
             lock.release()
+
+
+def _refresh_queue_connections(app: Any) -> None:
+    """Probe enabled queues whose existing tunnels have open ports.
+
+    :param app: ARIApp supplying the data directory.
+    :return: None.
+    """
+    try:
+        queues = apero_queues.load_queues()
+    except (OSError, ValueError, yaml.YAMLError):
+        return
+    for qdef in queues.values():
+        if not qdef['enabled']:
+            continue
+        try:
+            status = apero_async.get_db_tunnel_status(_tunnel_params(app, qdef))
+            if status.get('local_port_open'):
+                prefix = apero_queues.profile_prefix(qdef)
+                _probe_gui_detail(qdef['local_port'], prefix)
+        except (OSError, RuntimeError, ValueError):
+            continue
+
+
+def monitor_queue_connections(app: Any) -> None:
+    """Periodically probe enabled queue tunnels while RI is running.
+
+    :param app: ARIApp supplying the data directory.
+    :return: None.
+    """
+    timer = threading.Event()
+    while not timer.wait(CONNECTION_PROBE_INTERVAL):
+        _refresh_queue_connections(app)
 
 
 def _profile_options() -> List[Dict[str, str]]:

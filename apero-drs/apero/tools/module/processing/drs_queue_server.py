@@ -16,8 +16,9 @@ import re
 import socket
 import subprocess
 import threading
+import time
 from http.server import ThreadingHTTPServer
-from typing import Callable, List, Optional, Tuple, cast
+from typing import Callable, Dict, List, Optional, Tuple, cast
 from urllib.parse import urlsplit
 
 from aperocore.base import base
@@ -35,6 +36,7 @@ __authors__ = base.__authors__
 WORKER_PORT_ENV = 'APERO_QUEUE_GUI_WORKER_PORT'
 RI_HOST_HEADER = 'X-Apero-Ri-Host'
 RI_HOST_PATTERN = re.compile(r'^[A-Za-z0-9._-]{1,253}$')
+CONNECTION_REPORT_INTERVAL = 5 * 60
 # the shared supervisor settings (see aperocore.gui.server)
 REQUEST_TIMEOUT = gui_server.REQUEST_TIMEOUT
 WORKER_STOP_TIMEOUT = gui_server.WORKER_STOP_TIMEOUT
@@ -47,7 +49,7 @@ textentry = drs_lang.textentry
 # Define classes
 # =============================================================================
 class ConnectionTracker:
-    """Report each successful client and profile pair once per server."""
+    """Periodically report successful client and profile pairs."""
 
     def __init__(self) -> None:
         """Initialize an inactive, thread-safe connection tracker.
@@ -55,11 +57,11 @@ class ConnectionTracker:
         :return: None.
         """
         self.callback: Optional[Callable[[str, str], None]] = None
-        self.seen: set[Tuple[str, str]] = set()
+        self.seen: Dict[Tuple[str, str], float] = dict()
         self.lock = threading.Lock()
 
     def record(self, host: str, config: str) -> None:
-        """Report a new client and configuration pair.
+        """Report a client and configuration pair at most every five minutes.
 
         :param host: Socket IP and optional RI-reported hostname.
         :param config: Worker DRS_UCONFIG directory.
@@ -67,10 +69,15 @@ class ConnectionTracker:
         """
         with self.lock:
             key = (host, config)
-            if self.callback is None or key in self.seen:
+            now = time.monotonic()
+            last_report = self.seen.get(key)
+            if self.callback is None:
                 return
+            if last_report is not None:
+                if now - last_report < CONNECTION_REPORT_INTERVAL:
+                    return
             self.callback(host, config)
-            self.seen.add(key)
+            self.seen[key] = now
 
 
 class QueueServer(gui_server.SupervisorServer):

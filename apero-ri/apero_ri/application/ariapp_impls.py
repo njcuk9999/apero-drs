@@ -457,6 +457,10 @@ def ariapp_run(
                              args=(self,), daemon=True,
                              name='ari-queue-tunnel-restore')
         threading.Thread(**worker_kwargs).start()
+        monitor_kwargs = dict(
+            target=apero_queue_api_helpers.monitor_queue_connections,
+            args=(self,), daemon=True, name='ari-queue-monitor')
+        threading.Thread(**monitor_kwargs).start()
 
     # Production mode: serve with waitress (multi-threaded, no dev-server
     # warnings, robust connection handling) instead of the Flask dev server.

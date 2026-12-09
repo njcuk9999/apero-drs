@@ -125,6 +125,37 @@ def test_connection_tracker_deduplicates_concurrent_requests() -> None:
     assert events == [('192.0.2.1', '/profile')]
 
 
+def test_connection_tracker_reports_active_clients_periodically(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Report each active origin and profile after its own interval.
+
+    :param monkeypatch: Control the monotonic clock.
+    :return: None.
+    """
+    clock = [0.0]
+    monkeypatch.setattr(queue_server.time, 'monotonic', lambda: clock[0])
+    tracker = queue_server.ConnectionTracker()
+    events = []
+    tracker.callback = lambda host, config: events.append((host, config))
+    tracker.record('ri-a', '/profile/a')
+    clock[0] = 100.0
+    tracker.record('ri-b', '/profile/b')
+    clock[0] = 299.0
+    tracker.record('ri-a', '/profile/a')
+    assert events == [('ri-a', '/profile/a'), ('ri-b', '/profile/b')]
+    clock[0] = 300.0
+    tracker.record('ri-a', '/profile/a')
+    tracker.record('ri-a', '/profile/a')
+    tracker.record('ri-b', '/profile/b')
+    assert events == [('ri-a', '/profile/a'), ('ri-b', '/profile/b'),
+                      ('ri-a', '/profile/a')]
+    clock[0] = 400.0
+    tracker.record('ri-b', '/profile/b')
+    assert events[-1] == ('ri-b', '/profile/b')
+    assert len(events) == 4
+
+
 def test_profile_workers_have_isolated_environments(tmp_path: Path) -> None:
     """Workers use independent profile environments.
 

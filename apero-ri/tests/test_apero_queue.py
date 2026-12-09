@@ -158,6 +158,30 @@ def test_normalize_and_validate() -> None:
     assert params['TUNNEL_STATE_SUBDIR'] == 'queue_tunnels'
 
 
+def test_connection_monitor_probes_enabled_open_tunnels(
+    fake_gui: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Probe enabled open tunnels without reconnecting disabled ones.
+
+    :param fake_gui: Port of the test queue server.
+    :param monkeypatch: Isolated queue definitions and tunnel state.
+    :return: None.
+    """
+    monkeypatch.setattr(aq.socket, 'gethostname', lambda: 'ari.example')
+    queues = dict(
+        enabled=dict(enabled=True, local_port=str(fake_gui)),
+        disabled=dict(enabled=False, local_port=str(fake_gui)),
+        closed=dict(enabled=True, local_port='closed'))
+    monkeypatch.setattr(apero_queues, 'load_queues', lambda: queues)
+    monkeypatch.setattr(apero_queues, 'profile_prefix', lambda qdef: '')
+    monkeypatch.setattr(aq, '_tunnel_params', lambda app, qdef: qdef)
+    status = lambda params: dict(local_port_open=params['local_port']
+                                != 'closed')
+    monkeypatch.setattr(aq.apero_async, 'get_db_tunnel_status', status)
+    aq._refresh_queue_connections(None)
+    assert _FakeQueueGui.received == [('/api/state', 'ari.example')]
+
+
 def test_queue_setup_template_compiles(app: Any) -> None:
     """The queue setup page including its translations compiles.
 
@@ -516,6 +540,7 @@ def test_server_start_reconnects_enabled_queue_tunnels(
     apero_queues.save_queues(queues)
     serving = threading.Event()
     finished = threading.Event()
+    monitor_started = threading.Event()
     attempted = []
 
     def status(params: dict) -> dict:
@@ -539,6 +564,8 @@ def test_server_start_reconnects_enabled_queue_tunnels(
 
     monkeypatch.setattr(aq.apero_async, 'get_db_tunnel_status', status)
     monkeypatch.setattr(aq.apero_async, '_ensure_ssh_tunnel', ensure)
+    monkeypatch.setattr(aq, 'monitor_queue_connections',
+                        lambda app: monitor_started.set())
     monkeypatch.setattr(ariapp_impls, '_start_issue_monitor', lambda app: None)
     monkeypatch.setattr(app, 'shutdown', lambda: None)
     warning = Mock()
@@ -547,6 +574,7 @@ def test_server_start_reconnects_enabled_queue_tunnels(
     app.run(host='127.0.0.1', port=0, debug=False)
 
     assert attempted == ['fails', 'restored']
+    assert monitor_started.wait(timeout=3)
     warning.assert_called_once()
     assert 'SSH test failure' in warning.call_args.args[0]
 
@@ -651,6 +679,22 @@ def test_ri_and_local_connections_log_each_profile(
             ('127.0.0.1 [APERO RI: ari.example]', str(first)),
             ('127.0.0.1 [APERO RI: ari.example]', str(second)),
         ]
+        queues = dict()
+        for path in (first, second):
+            queues[str(path)] = dict(enabled=True, local_port=port,
+                                     drs_uconfig=str(path))
+        monkeypatch.setattr(apero_queues, 'load_queues', lambda: queues)
+        monkeypatch.setattr(aq, '_tunnel_params', lambda app, qdef: qdef)
+        monkeypatch.setattr(aq.apero_async, 'get_db_tunnel_status',
+                            lambda params: dict(local_port_open=True))
+        for key in server.connection_tracker.seen:
+            server.connection_tracker.seen[key] -= 300
+        aq._refresh_queue_connections(None)
+        assert events[-2:] == [
+            ('127.0.0.1 [APERO RI: ari.example]', str(first)),
+            ('127.0.0.1 [APERO RI: ari.example]', str(second)),
+        ]
+        assert len(events) == 5
     finally:
         server.shutdown()
         server.finish_worker()

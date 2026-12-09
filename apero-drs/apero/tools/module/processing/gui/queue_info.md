@@ -29,7 +29,10 @@ expose the selector or profile list through its embedded dashboards.
 In headless mode, the queue logs the client IP and `DRS_UCONFIG` after a
 successful dashboard response. APERO RI also reports its host name, which is
 shown for loopback connections. The queue logs each IP, profile and reported
-host combination once until the server stops; worker restarts do not reset it.
+host combination again on its first successful request after five minutes;
+worker restarts do not reset the interval. RI periodically probes enabled
+queue definitions with open tunnels, even when no queue page is open. A probe
+can start the corresponding profile worker.
 SSH forwards generally appear as `127.0.0.1`. The RI host label is informational
 and can be supplied by a local client; it is not authentication. The message
 confirms the worker answered, not that RI accepted its identity or granted
