@@ -176,8 +176,9 @@ def _profile_identity_matches(qdef: dict) -> bool:
     try:
         with _OPENER.open(url, timeout=PROXY_TIMEOUT) as resp:
             identity = json.loads(resp.read())
-        return (identity.get('instrument') == qdef['instrument']
-                and identity.get('profile_id') == qdef['profile_id'])
+        identity_args = [qdef, identity.get('instrument'),
+                 identity.get('config'), identity.get('profile_id')]
+        return apero_queues.matches_profile_identity(*identity_args)
     except (urllib.error.URLError, OSError, ValueError, AttributeError):
         return False
 

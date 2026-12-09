@@ -499,8 +499,18 @@ def _queues(instrument: str, profile_id: str) -> dict:
         try:
             prefix = apero_queues.profile_prefix(queue)
             remote = diagnostic_api.queue_snapshot(queue['local_port'], prefix)
-            matches = (remote.get('instrument') == instrument
-                       and remote.get('profile_id') == profile_id)
+            identity_queue = queue
+            if not prefix:
+                profiles = auth.load_apero_profiles(hydrate=False)
+                profile = profiles.get(instrument, {}).get(profile_id, {})
+                if isinstance(profile, dict):
+                    config = str(profile.get('queue_drs_uconfig') or '')
+                    if config:
+                        identity_queue = dict(queue, drs_uconfig=config)
+            identity_args = [identity_queue, remote.get('instrument'),
+                             remote.get('drs_uconfig'),
+                             remote.get('profile_id')]
+            matches = apero_queues.matches_profile_identity(*identity_args)
             entry['identity_match'] = matches
             if matches:
                 entry['report'] = remote

@@ -1194,9 +1194,7 @@ def api_apero_profiles_save(
     values['queue_drs_uconfig'] = str(queue_config or '').strip()
     queue_config = values['queue_drs_uconfig']
     invalid_queue_config = (not posixpath.isabs(queue_config)
-                            or '\x00' in queue_config
-                            or posixpath.basename(posixpath.normpath(
-                                queue_config)) != name)
+                            or '\x00' in queue_config)
     if queue_config and invalid_queue_config:
         return jsonify(success=False, error=str(textentry('40-513-00059'))), 400
 

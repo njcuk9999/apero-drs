@@ -654,15 +654,12 @@ Manage APERO profiles:
 Set Queue host DRS_UCONFIG in the linked APERO profile before generating commands.:
   ES: Configure DRS_UCONFIG del servidor de cola en el perfil APERO asociado antes de generar comandos.
   FR: Définissez DRS_UCONFIG de la machine de file dans le profil APERO associé avant de générer les commandes.
-Absolute DRS_UCONFIG directory on the machine running apero_queue. This is not an SSHFS path or a path on the ARI server. The final directory name must match this profile name.:
-  ES: Directorio DRS_UCONFIG absoluto en la máquina que ejecuta apero_queue. No es una ruta SSHFS ni una ruta en el servidor ARI. El nombre final del directorio debe coincidir con el nombre de este perfil.
-  FR: Répertoire DRS_UCONFIG absolu sur la machine exécutant apero_queue. Ce n'est pas un chemin SSHFS ni un chemin sur le serveur ARI. Le dernier nom du répertoire doit correspondre au nom de ce profil.
+Absolute DRS_UCONFIG directory on the machine running apero_queue. This is not an SSHFS path or a path on the ARI server. The RI profile name may differ from the directory name.:
+  ES: Directorio DRS_UCONFIG absoluto en la máquina que ejecuta apero_queue. No es una ruta SSHFS ni una ruta en el servidor ARI. El nombre del perfil RI puede diferir del nombre del directorio.
+  FR: Répertoire DRS_UCONFIG absolu sur la machine exécutant apero_queue. Ce n'est pas un chemin SSHFS ni un chemin sur le serveur ARI. Le nom du profil RI peut différer du nom du répertoire.
 For security, monitors cannot save batch templates. On shared servers they cannot shut down the GUI. Some generation options are restricted.:
   ES: Por seguridad, los monitores no pueden guardar plantillas de lotes. En servidores compartidos no pueden apagar la interfaz. Algunas opciones de generación están restringidas.
   FR: Pour des raisons de sécurité, les moniteurs ne peuvent pas enregistrer les modèles de traitement. Sur les serveurs partagés, ils ne peuvent pas arrêter l'interface. Certaines options de génération sont limitées.
-Required for --allprofiles; leave empty for an existing single-profile GUI. The final directory name must match the linked profile ID.:
-  ES: Obligatorio para --allprofiles; déjelo vacío para una interfaz existente de un solo perfil. El nombre final del directorio debe coincidir con el identificador del perfil asociado.
-  FR: Obligatoire pour --allprofiles ; laissez vide pour une interface existante à profil unique. Le dernier nom du répertoire doit correspondre à l'identifiant du profil associé.
 ? APERO is a pipeline designed to reduce astrophysical observations (specifically
   from echelle spectrographs). This is the APERO data portal where you can view
   documentation, install and with permission access some of our reductions.

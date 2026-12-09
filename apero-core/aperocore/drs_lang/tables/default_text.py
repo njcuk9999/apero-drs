@@ -26568,12 +26568,9 @@ langlist.add(item)
 # 40-513-00059
 # =============================================================================
 item = langlist.create('40-513-00059', kind='all-code')
-item.value['ENG'] = ('DRS_UCONFIG must be an absolute remote directory '
-                     'whose name matches the linked profile ID.')
-item.value['FR'] = ('DRS_UCONFIG doit etre un repertoire distant absolu '
-                    'dont le nom correspond au profil associe.')
-item.value['ES'] = ('DRS_UCONFIG debe ser un directorio remoto absoluto '
-                    'cuyo nombre coincida con el perfil asociado.')
+item.value['ENG'] = 'DRS_UCONFIG must be an absolute remote directory.'
+item.value['FR'] = 'DRS_UCONFIG doit etre un repertoire distant absolu.'
+item.value['ES'] = 'DRS_UCONFIG debe ser un directorio remoto absoluto.'
 item.arguments = 'None'
 item.comment = 'Used in: apero_ri/core/apero_queues.py'
 langlist.add(item)

@@ -107,30 +107,30 @@ def test_queue_config_round_trip(profile_api: SimpleNamespace) -> None:
     :param profile_api: Isolated profile save API.
     :return: None.
     """
-    profile_api.payload['queue_drs_uconfig'] = '/remote/default_v08'
+    profile_api.payload['queue_drs_uconfig'] = '/remote/actual_profile'
     response = profile_api.client.post('/save', json=profile_api.payload)
     assert response.status_code == 200
     stored = yaml.safe_load(profile_api.path.read_text())
     assert stored['NIRPS']['default_v08']['queue_drs_uconfig'] == (
-        '/remote/default_v08')
+        '/remote/actual_profile')
     profile_api.payload['original_instrument'] = 'NIRPS'
     profile_api.payload.pop('queue_drs_uconfig')
     response = profile_api.client.post('/save', json=profile_api.payload)
     assert response.status_code == 200
     stored = yaml.safe_load(profile_api.path.read_text())
     assert stored['NIRPS']['default_v08']['queue_drs_uconfig'] == (
-        '/remote/default_v08')
+        '/remote/actual_profile')
 
 
 def test_queue_config_requires_remote_absolute_profile_path(
     profile_api: SimpleNamespace,
 ) -> None:
-    """Reject non-absolute or differently named remote profile directories.
+    """Reject non-absolute or malformed remote profile directories.
 
     :param profile_api: Isolated profile save API.
     :return: None.
     """
-    for path in ('relative/default_v08', '/remote/other'):
+    for path in ('relative/default_v08', '/remote/invalid\x00path'):
         profile_api.payload['queue_drs_uconfig'] = path
         response = profile_api.client.post('/save', json=profile_api.payload)
         assert response.status_code == 400

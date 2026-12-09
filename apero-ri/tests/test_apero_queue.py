@@ -26,6 +26,7 @@ class _FakeQueueGui(BaseHTTPRequestHandler):
     """Minimal stand-in for the apero_queue.py gui server."""
 
     posted = []
+    identity_override: dict[str, str] | None = None
 
     def log_message(self, fmt: str, *args: Any) -> None:
         _ = fmt, args
@@ -42,7 +43,10 @@ class _FakeQueueGui(BaseHTTPRequestHandler):
             token = self.path.split('/')[2]
             encoded = token + '=' * (-len(token) % 4)
             config = base64.urlsafe_b64decode(encoded).decode('utf-8')
-            data = dict(instrument='SPIROU', profile_id=Path(config).name)
+            data = dict(instrument='SPIROU', profile_id=Path(config).name,
+                        config=config)
+            if self.identity_override is not None:
+                data.update(self.identity_override)
             self._send(json.dumps(data).encode(), 'application/json')
         elif self.path.endswith('/api/slurm'):
             data = dict(available=True, jobs=[dict(job_id='10_1'),
@@ -74,6 +78,7 @@ def fake_gui() -> Iterator[int]:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     _FakeQueueGui.posted = []
+    _FakeQueueGui.identity_override = None
     try:
         yield server.server_address[1]
     finally:
@@ -272,8 +277,13 @@ def test_multi_profile_proxy_is_pinned(app: Any, fake_gui: int,
     _as_user(monkeypatch, {aq.PERMISSION}, set())
     assert client.get(base + 'api/profiles').status_code == 404
     _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'spirou_main')})
-    _save_queue(fake_gui, drs_uconfig='/remote/other')
+    _FakeQueueGui.identity_override = dict(config='/remote/other')
     assert client.get(base + 'api/state').status_code == 502
+    _FakeQueueGui.identity_override = dict(instrument='NIRPS_HE')
+    assert client.get(base + 'api/state').status_code == 502
+    _FakeQueueGui.identity_override = dict(config='')
+    assert client.get(base + 'api/state').status_code == 502
+    _FakeQueueGui.identity_override = None
     _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'other')})
     assert client.get(base + 'api/state').status_code == 404
 
@@ -290,27 +300,72 @@ def test_shared_queue_uses_live_profile_path(
     """
     profile = dict(apero_version='0.8.001',
                    queue_drs_uconfig='/remote/spirou_main')
-    profiles = dict(SPIROU=dict(spirou_main=profile))
+    profiles = dict(SPIROU=dict(spirou_main_jupiter=profile))
     monkeypatch.setattr(auth, 'load_apero_profiles', lambda **kw: profiles)
     _as_user(monkeypatch, {aq.PERMISSION}, set())
     client = app.test_client()
     body = dict(profile_name=True, ssh_config_host='host',
                 local_port=str(fake_gui), instrument='SPIROU',
-                profile_id='spirou_main', use_profile_uconfig=True)
+                profile_id='spirou_main_jupiter', use_profile_uconfig=True)
     response = client.post('/api/admin/apero-queue/save', json=body)
     assert response.status_code == 200
     stored = yaml.safe_load(apero_queues._queues_file().read_text())
-    assert stored['queues']['SPIROU_spirou_main']['drs_uconfig'] == ''
-    _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'spirou_main')})
-    base = '/monitor_portal/apero_queue/SPIROU_spirou_main/proxy/'
+    assert stored['queues']['SPIROU_spirou_main_jupiter']['drs_uconfig'] == ''
+    permitted = {('SPIROU', 'spirou_main_jupiter')}
+    _as_user(monkeypatch, {'monitor.SPIROU'}, permitted)
+    base = '/monitor_portal/apero_queue/SPIROU_spirou_main_jupiter/proxy/'
     result = client.get(base + 'api/state').get_json()
     assert result['path'] == apero_queues.profile_prefix(
-        apero_queues.load_queues()['SPIROU_spirou_main']) + '/api/state'
+        apero_queues.load_queues()['SPIROU_spirou_main_jupiter']) + '/api/state'
     old_path = result['path']
     profile['queue_drs_uconfig'] = '/different/spirou_main'
     assert client.get(base + 'api/state').get_json()['path'] != old_path
     profile['queue_drs_uconfig'] = ''
     assert client.get(base + 'api/state').status_code == 502
+
+
+def test_same_remote_path_on_two_machines_has_separate_access(
+    app: Any, fake_gui: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep RI access distinct when different hosts use the same path.
+
+    :param app: Isolated ARI app.
+    :param fake_gui: First fake queue server port.
+    :param monkeypatch: Runtime overrides.
+    :return: None.
+    """
+    server = ThreadingHTTPServer(('127.0.0.1', 0), _FakeQueueGui)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    remote_path = '/scratch2/nirps/drs-settings/nirps_he_xxs_08'
+    ids = ['nirps_he_08xxx_jupiter', 'nirps_he_08xxx_other']
+    profiles = {profile_id: dict(queue_drs_uconfig=remote_path)
+                for profile_id in ids}
+    monkeypatch.setattr(auth, 'load_apero_profiles',
+                        lambda **kw: dict(NIRPS_HE=profiles))
+    queues = dict()
+    for profile_id, host, port in zip(ids, ['jupiter', 'other'],
+                                      [fake_gui, server.server_address[1]]):
+        raw = dict(ssh_config_host=host, local_port=str(port),
+                   instrument='NIRPS_HE', profile_id=profile_id,
+                   use_profile_uconfig=True)
+        queues[profile_id] = apero_queues.normalize_queue(raw)
+    apero_queues.save_queues(queues)
+    _FakeQueueGui.identity_override = dict(instrument='NIRPS_HE')
+    try:
+        _as_user(monkeypatch, {'monitor.NIRPS_HE'}, {('NIRPS_HE', ids[0])})
+        client = app.test_client()
+        base = '/monitor_portal/apero_queue/{0}/proxy/api/state'
+        assert client.get(base.format(ids[0])).status_code == 200
+        assert client.get(base.format(ids[1])).status_code == 404
+        _as_user(monkeypatch, {'monitor.NIRPS_HE'}, {('NIRPS_HE', ids[1])})
+        assert client.get(base.format(ids[0])).status_code == 404
+        assert client.get(base.format(ids[1])).status_code == 200
+    finally:
+        _FakeQueueGui.identity_override = None
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
 
 
 def test_shared_tunnel_and_version_validation(

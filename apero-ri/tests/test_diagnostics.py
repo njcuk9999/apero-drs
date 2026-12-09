@@ -681,6 +681,8 @@ def test_linked_queue_scope_and_identity(
                   private=dict(enabled=True, instrument='SPIROU',
                                profile_id='private', local_port='8091'))
     monkeypatch.setattr(diagnostics.apero_queues, 'load_queues', lambda: queues)
+    monkeypatch.setattr(diagnostics.auth, 'load_apero_profiles',
+                        lambda **kw: dict())
     calls = []
 
     def snapshot(port: str, prefix: str = '') -> dict:
@@ -702,6 +704,45 @@ def test_linked_queue_scope_and_identity(
     report = diagnostics._queues('SPIROU', 'alias')
     assert not report['allowed']['identity_match']
     assert 'report' not in report['allowed']
+
+
+def test_linked_queue_diagnostics_accept_profile_alias(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify a shared queue by remote path, not its RI profile label.
+
+    :param monkeypatch: Isolated queue definitions and remote responses.
+    :return: None.
+    """
+    from apero_ri.core import diagnostics
+
+    profile_id = 'nirps_he_08xxx_jupiter'
+    queue = dict(enabled=True, instrument='NIRPS_HE', local_port='8090',
+                 profile_id=profile_id,
+                 drs_uconfig='/scratch2/nirps/drs-settings/nirps_he_xxs_08')
+    monkeypatch.setattr(diagnostics.apero_queues, 'load_queues',
+                        lambda: dict(shared=queue))
+    remote = dict(instrument='NIRPS_HE', profile_id='nirps_he_xxs_08',
+                  drs_uconfig=queue['drs_uconfig'])
+    monkeypatch.setattr(diagnostics.diagnostic_api, 'queue_snapshot',
+                        lambda port, prefix: dict(remote))
+    report = diagnostics._queues('NIRPS_HE', profile_id)['shared']
+    assert report['identity_match']
+    assert report['report'] == remote
+    remote['drs_uconfig'] = '/different/nirps_he_xxs_08'
+    report = diagnostics._queues('NIRPS_HE', profile_id)['shared']
+    assert not report['identity_match']
+    assert 'report' not in report
+    remote['drs_uconfig'] = queue.pop('drs_uconfig')
+    profile = dict(queue_drs_uconfig=remote['drs_uconfig'])
+    profiles = {'NIRPS_HE': {profile_id: profile}}
+    monkeypatch.setattr(diagnostics.auth, 'load_apero_profiles',
+                        lambda **kw: profiles)
+    report = diagnostics._queues('NIRPS_HE', profile_id)['shared']
+    assert report['identity_match']
+    remote['drs_uconfig'] = '/different/nirps_he_xxs_08'
+    report = diagnostics._queues('NIRPS_HE', profile_id)['shared']
+    assert not report['identity_match']
 
 
 def test_queue_loopback_boundary() -> None:

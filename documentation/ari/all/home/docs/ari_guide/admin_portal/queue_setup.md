@@ -27,9 +27,10 @@ and their paths; the standalone dashboard also shows them under **Available
 profiles and DRS_UCONFIG paths**.
 In ARI's **Admin Portal > APERO Profiles**, edit each linked profile and set
 **Queue host DRS_UCONFIG** to its absolute directory on the machine running
-`apero_queue`. This is not an SSHFS path or a path on the ARI server. The final
-directory name must match the linked profile ID; use the actual directory
-rather than a differently named symbolic link.
+`apero_queue`. This is not an SSHFS path or a path on the ARI server. The RI
+profile ID can differ from the directory name, so profiles on different
+machines can have distinct RI IDs even when their paths are identical. Use
+the actual directory rather than a symbolic link.
 
 Then, in **APERO Queue Setup**:
 
@@ -39,16 +40,17 @@ Then, in **APERO Queue Setup**:
 3. Configure the SSH host, remote host and port, local forward port, and tunnel
    mode. Save the definition and start or verify the tunnel.
 4. Create another definition for each remaining profile, changing the linked
-   profile. Reuse exactly the same SSH host,
-   remote host, remote port, local port, and tunnel mode.
+   profile. For profiles on the same queue server, reuse exactly the same SSH
+   host, remote host, remote port, local port, and tunnel mode. Use a separate
+   SSH tunnel and local port for each different queue host.
 
 The page's **Copy Command** generates the startup, tunnel, and profile-specific
 verification commands. Start the dashboard and tunnel only once for the shared
 port. Closing a shared tunnel disconnects every definition using it; deleting a
 definition leaves it open while other definitions still use it.
 
-ARI checks the linked profile and worker identity on proxied requests and does
-not expose profile switching through the embedded dashboard. For shared
+ARI checks the worker's instrument and configured remote directory on proxied
+requests and does not expose profile switching through the embedded dashboard. For shared
 servers, monitors cannot shut down the server. On all RI queue dashboards,
 their Slurm view is limited to jobs registered to that profile, monitors
 cannot edit executable batch templates, and unsafe generation options are

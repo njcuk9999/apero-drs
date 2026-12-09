@@ -6,6 +6,8 @@ const {test} = require('node:test');
 
 const source = fs.readFileSync(path.join(__dirname,
     '../apero_ri/static/js/admin_apero_profiles.js'), 'utf8');
+const profileTemplate = fs.readFileSync(path.join(__dirname,
+    '../apero_ri/templates/admin/apero_profiles.html'), 'utf8');
 
 function setup() {
     const elements = new Map();
@@ -86,6 +88,11 @@ function setup() {
     return {editor: window.editor, elements, requests,
         get: document.getElementById};
 }
+
+test('queue-host path guidance allows a distinct RI profile name', () => {
+    assert.match(profileTemplate, /RI profile name may differ/);
+    assert.doesNotMatch(profileTemplate, /directory name must match/);
+});
 
 test('name changes clear stale selections but preserve custom filters', () => {
     const {editor, get} = setup();

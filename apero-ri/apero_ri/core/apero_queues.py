@@ -218,9 +218,7 @@ def validate_queue(name: str, qdef: Dict[str, Any],
     if '/' in qdef['remote_host'] or ':' in qdef['remote_host']:
         return 'remote_host must be a host name only'
     config = qdef.get('drs_uconfig', '')
-    invalid_config = (not posixpath.isabs(config) or '\x00' in config
-                      or posixpath.basename(posixpath.normpath(config))
-                      != qdef['profile_id'])
+    invalid_config = not posixpath.isabs(config) or '\x00' in config
     if (config or qdef.get('use_profile_uconfig')) and invalid_config:
         return str(textentry('40-513-00059'))
     for other, odef in queues.items():
@@ -246,16 +244,35 @@ def profile_prefix(qdef: Dict[str, Any]) -> str:
     :return: Profile prefix, or an empty string for a legacy dashboard.
     """
     config = qdef.get('drs_uconfig', '')
-    if qdef.get('use_profile_uconfig'):
-        invalid = (not posixpath.isabs(config) or '\x00' in config
-                   or posixpath.basename(posixpath.normpath(config))
-                   != qdef['profile_id'])
-        if invalid:
+    if config or qdef.get('use_profile_uconfig'):
+        if not posixpath.isabs(config) or '\x00' in config:
             raise ValueError(str(textentry('40-513-00059')))
     if not config:
         return ''
     token = base64.urlsafe_b64encode(config.encode('utf-8')).decode()
     return '/profiles/' + token.rstrip('=')
+
+
+def matches_profile_identity(qdef: Dict[str, Any], instrument: Any,
+                             config: Any, profile_id: Any) -> bool:
+    """Verify a worker against its configured remote path and instrument.
+
+    :param qdef: Administrator-linked queue definition.
+    :param instrument: Instrument reported by the queue worker.
+    :param config: DRS_UCONFIG directory reported by the worker.
+    :param profile_id: Worker profile name, used for legacy queues only.
+    :return: Whether the worker identity matches the queue definition.
+    """
+    if instrument != qdef['instrument']:
+        return False
+    expected = qdef.get('drs_uconfig', '')
+    if expected:
+        if not isinstance(config, str) or not posixpath.isabs(config):
+            return False
+        return posixpath.normpath(config) == posixpath.normpath(expected)
+    if qdef.get('use_profile_uconfig'):
+        return False
+    return profile_id == qdef['profile_id']
 
 
 def tunnel_params(qdef: Dict[str, Any], local_data_dir: str) -> dict:
