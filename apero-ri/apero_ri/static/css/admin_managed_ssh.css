@@ -9,6 +9,68 @@
 [data-theme="dark"] #msSetup pre, [data-theme="dark"] #msPreviewOutput, [data-theme="dark"] #msTerminal { background: var(--ari-surface-muted); color: var(--ari-text); }
 #msSetup label { display: block; margin: 12px 0; }
 .ms-help-label { display: inline-flex; gap: 5px; align-items: center; }
+.ms-workflow-dialog { width: min(820px, 94vw); max-width: 96vw; max-height: 90vh; overflow: auto; box-sizing: border-box; border: 1px solid var(--ari-border); border-radius: 6px; background: var(--ari-card-bg); color: var(--ari-text); }
+.ms-dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ms-dialog-heading h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
+.ms-dialog-heading > button { flex-shrink: 0; }
+.ms-check { display: flex; align-items: baseline; gap: 8px; margin: 12px 0; }
+#msSetup.ms-setup-dialog { padding: 0; width: min(880px, 94vw); }
+.ms-setup-header { position: sticky; top: 0; z-index: 1; padding: 20px 24px; border-bottom: 1px solid var(--ari-border); background: var(--ari-card-bg); align-items: flex-start; }
+.ms-setup-identity { min-width: 0; }
+.ms-setup-eyebrow { color: var(--ari-text-muted); font-size: 0.8rem; }
+.ms-setup-header h2 { font-size: 1.3rem; margin: 4px 0; }
+#msSetupDestination { margin: 0; font-size: 0.85rem; color: var(--ari-text-muted); overflow-wrap: anywhere; }
+.ms-setup-header-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ms-setup-status { max-width: 250px; font-size: 0.8rem; padding: 6px 9px; border: 1px solid var(--ari-border); border-radius: 4px; background: var(--ari-surface-muted); color: var(--ari-text-muted); overflow-wrap: anywhere; }
+.ms-setup-status[data-state="passed"] { color: var(--ari-success); border-color: var(--ari-success); }
+.ms-setup-status[data-state="failed"] { color: var(--ari-danger); border-color: var(--ari-danger); }
+#msSetup .ms-setup-close { width: 36px; height: 36px; padding: 0; flex: 0 0 36px; }
+.ms-setup-body { padding: 0 24px; }
+.ms-setup-jump:empty { display: none; }
+.ms-setup-jump { padding: 14px 0 0; }
+.ms-setup-steps { list-style: none; padding: 0; margin: 0; }
+.ms-setup-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--ari-border); align-items: start; }
+.ms-setup-step:last-child { border-bottom: 0; }
+.ms-step-number { display: flex; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; background: var(--ari-primary-light); color: var(--ari-text); border: 1px solid var(--ari-border); }
+.ms-step-content { min-width: 0; }
+.ms-step-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 32px; }
+.ms-setup-step h3 { font-size: 0.95rem; margin: 4px 0; }
+#msKeyStatus { font-size: 0.8rem; color: var(--ari-text-muted); }
+#msSetup .ms-actions { margin: 0; }
+#msSetup .ari-btn { max-width: 100%; white-space: normal; }
+.ms-key-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin: 14px 0 10px; }
+#msKeyActions:empty { display: none; }
+#msSetup .ms-key-upload { display: flex; flex-direction: column; flex: 1 1 260px; gap: 7px; margin: 0; font-size: 0.8rem; color: var(--ari-text-muted); min-width: 0; }
+#msKeyFile { width: 100%; max-width: 100%; box-sizing: border-box; font-size: 0.8rem; color: var(--ari-text); border: 1px solid var(--ari-border); border-radius: 4px; background: var(--ari-bg); }
+#msKeyFile::file-selector-button { padding: 9px 12px; margin-right: 10px; border: 0; border-right: 1px solid var(--ari-border); background: var(--ari-surface-muted); color: var(--ari-text); cursor: pointer; }
+.ms-setup-note { font-size: 0.8rem; color: var(--ari-text-muted); line-height: 1.55; margin: 0; }
+.ms-setup-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; padding: 8px 24px; border-top: 1px solid var(--ari-border); background: var(--ari-surface-muted); }
+.ms-setup-extras summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+.ms-setup-extras details { min-width: 0; }
+.ms-setup-extras details[open] { grid-column: 1 / -1; }
+[data-theme="dark"] .ms-setup-header { background: var(--ari-card-bg); border-color: var(--ari-border); }
+[data-theme="dark"] .ms-setup-status { background: var(--ari-surface-muted); color: var(--ari-text-muted); border-color: var(--ari-border); }
+[data-theme="dark"] .ms-setup-status[data-state="passed"] { color: var(--ari-success); border-color: var(--ari-success); }
+[data-theme="dark"] .ms-setup-status[data-state="failed"] { color: var(--ari-danger); border-color: var(--ari-danger); }
+[data-theme="dark"] .ms-step-number { background: var(--ari-primary-light); color: var(--ari-text); border-color: var(--ari-border); }
+[data-theme="dark"] .ms-setup-extras { background: var(--ari-surface-muted); border-color: var(--ari-border); }
+[data-theme="dark"] #msKeyFile { background: var(--ari-bg); color: var(--ari-text); border-color: var(--ari-border); }
+[data-theme="dark"] #msKeyFile::file-selector-button { background: var(--ari-surface-muted); color: var(--ari-text); border-color: var(--ari-border); }
+.ms-workflow-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 42vh; }
+.ms-workflow-dialog details { margin: 12px 0; }
+.ms-usage { display: flex; gap: 6px; flex-wrap: wrap; }
+#msMachines .ms-icon-action { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; }
+#msMachines td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; max-width: 290px; }
+#msMachines .ms-status-link { white-space: normal; max-width: 230px; }
+.ms-usage-badge { display: inline-flex; width: 32px; height: 32px; flex: 0 0 32px; border: 1px solid currentColor; border-radius: 50%; align-items: center; justify-content: center; text-decoration: none; font-weight: 700; }
+.ms-usage-badge--mount { color: var(--ari-success); background: color-mix(in srgb, var(--ari-success) 12%, var(--ari-card-bg)); }
+.ms-usage-badge--database { color: var(--ari-primary); background: color-mix(in srgb, var(--ari-primary) 12%, var(--ari-card-bg)); }
+.ms-usage-badge--queue { color: var(--ari-accent); background: color-mix(in srgb, var(--ari-accent) 12%, var(--ari-card-bg)); }
+[data-theme="dark"] .ms-workflow-dialog { background: var(--ari-card-bg); color: var(--ari-text); border-color: var(--ari-border); }
+[data-theme="dark"] .ms-setup-step { border-color: var(--ari-border); }
+[data-theme="dark"] .ms-usage-badge--mount { color: var(--ari-success); background: color-mix(in srgb, var(--ari-success) 12%, var(--ari-card-bg)); }
+[data-theme="dark"] .ms-usage-badge--database { color: var(--ari-primary); background: color-mix(in srgb, var(--ari-primary) 12%, var(--ari-card-bg)); }
+[data-theme="dark"] .ms-usage-badge--queue { color: var(--ari-accent); background: color-mix(in srgb, var(--ari-accent) 12%, var(--ari-card-bg)); }
 .ms-log-dialog { width: min(1000px, 94vw); max-width: 96vw; max-height: 90vh; overflow: auto; box-sizing: border-box; border: 1px solid var(--ari-border); border-radius: 6px; background: var(--ari-card-bg); color: var(--ari-text); }
 #msLogText { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 62vh; overflow: auto; padding: 12px; background: var(--ari-surface-muted); color: var(--ari-text); }
 #msMachines .ms-status-link { border: 0; background: transparent; padding: 4px; color: var(--ari-primary); text-decoration: underline; text-align: left; overflow-wrap: anywhere; }
@@ -25,4 +87,16 @@
     .ms-actions .ari-btn, #msMachines .ari-btn, #msMigrate { min-height: 44px; }
     .ms-grid input, .ms-grid select { min-height: 44px; }
     .ms-help { width: 44px; height: 44px; flex-basis: 44px; }
+    .ms-usage-badge { width: 44px; height: 44px; flex-basis: 44px; }
+    #msMachines .ms-icon-action { width: 44px; height: 44px; }
+    .ms-workflow-dialog .ari-btn { min-height: 44px; }
+    .ms-setup-header { padding: 16px; }
+    #msSetup .ms-setup-close { width: 44px; height: 44px; flex-basis: 44px; }
+    .ms-setup-header-actions { flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
+    .ms-setup-status { max-width: 140px; }
+    .ms-setup-body { padding: 0 16px; }
+    .ms-setup-step { grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 16px 0; }
+    .ms-step-number { width: 26px; height: 26px; }
+    .ms-setup-extras { grid-template-columns: 1fr; padding: 8px 16px; }
+    #msKeyFile::file-selector-button { min-height: 44px; }
 }

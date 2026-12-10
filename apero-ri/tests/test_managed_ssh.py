@@ -185,8 +185,14 @@ def test_admin_api_permissions_and_secure_key_entry(
     monkeypatch.setattr(helper.permissions, 'resolve_user_permissions',
                         lambda *args: set())
     assert client.get('/api/admin/ssh/list').status_code == 403
+    assert client.get('/api/admin/ssh/aliases').status_code == 403
     monkeypatch.setattr(helper.permissions, 'resolve_user_permissions',
                         lambda *args: {helper.PERMISSION})
+    monkeypatch.setattr(helper.machines, 'legacy_aliases',
+                        lambda: ['sctitan', 'venus'])
+    aliases = client.get('/api/admin/ssh/aliases')
+    assert aliases.status_code == 200
+    assert aliases.get_json()['aliases'] == ['sctitan', 'venus']
     saved = client.post('/api/admin/ssh/save', json=dict(
         name='titan', machine=dict(hostname='host', user='client')))
     assert saved.status_code == 200
@@ -234,6 +240,14 @@ def test_managed_pages_render(
     response = client.get('/admin_portal/manage_ssh')
     assert response.status_code == 200
     assert b'msMachines' in response.data
+    assert b'<dialog id="msMachineDialog"' in response.data
+    assert b'<dialog id="msMigrationDialog"' in response.data
+    assert b'<dialog id="msSetup"' in response.data
+    assert b'<dialog id="msTerminalPanel"' in response.data
+    assert b'<select id="msLegacy"' in response.data
+    assert b'id="msConsumers"' not in response.data
+    assert b'id="msAddManual"' in response.data
+    assert b'id="msAddConfig"' in response.data
     response = client.get('/admin_portal/sshfs_management')
     assert response.status_code == 200
     assert b'mmMachine' in response.data
@@ -321,3 +335,32 @@ def test_legacy_mount_key_is_a_migration_candidate(
     key.parent.mkdir(parents=True)
     key.write_text('test-only')
     assert managed_ssh._mount_identities('sctitan') == [str(key)]
+
+
+def test_alias_discovery_reads_includes_without_executing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Discovery lists literal aliases, handles includes, and skips patterns.
+
+    :param tmp_path: Isolated SSH configuration root.
+    :param monkeypatch: Fixture blocking subprocess execution.
+    :return: None.
+    """
+    config = tmp_path / 'config'
+    extra = tmp_path / 'hosts'
+    extra.mkdir()
+    config.write_text('Host venus sctitan * !blocked\n'
+                      'Include hosts/*.conf\n'
+                      'Match exec "do-not-execute"\n'
+                      'Host=pcosmos\n')
+    (extra / 'lab.conf').write_text('Host pjupiter ncrali\n'
+                                    'Include config\n'
+                                    'Host = nctitan\n')
+
+    def forbidden(*args: Any, **kwargs: Any) -> None:
+        """Fail if discovery tries to run SSH or a Match command."""
+        raise AssertionError('Discovery must not execute commands')
+
+    monkeypatch.setattr(managed_ssh.subprocess, 'run', forbidden)
+    assert managed_ssh.legacy_aliases(config) == [
+        'ncrali', 'nctitan', 'pcosmos', 'pjupiter', 'sctitan', 'venus']

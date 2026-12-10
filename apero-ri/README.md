@@ -43,13 +43,15 @@ It does not rewrite the account's existing `~/.ssh/config`.
 
 To migrate a working ARI server:
 
-1. Open Manage SSH on that server and preview an existing SSH alias. The
+1. Open Manage SSH on that server, choose **Add new machine from SSH config**,
+   and select an existing SSH alias. The
     preview includes its jump chain and reports readable candidate keys.
 2. Explicitly approve copying existing validated private keys and, optionally,
     matching trusted host keys. Import the machine and jump chain. Original
     configuration, credentials, mounts, and tunnels are not changed.
-3. Test the imported machine, then link existing mounts, database tunnels,
-    and queues using the consumer inventory. Linking changes saved settings;
+3. Test the imported machine in its setup overlay, then link existing mounts,
+   database tunnels, and queues on their respective admin pages. Round M/D/Q
+   badges show current usage and link to those pages. Linking changes settings;
     it does not restart an existing mount or tunnel.
 4. Enable **SSH machines** and the relevant consumer categories in Server
     Sync. **APERO queue definitions** is a separate sync category.

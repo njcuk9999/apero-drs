@@ -16,6 +16,7 @@
         if (!target) return;
         hideHelp(); helpTarget = target;
         const tooltip = element('msTooltip');
+        (target.closest('dialog') || document.body).append(tooltip);
         tooltip.textContent = target.dataset.msHelp; tooltip.hidden = false;
         target.setAttribute('aria-describedby', 'msTooltip');
         const box = target.getBoundingClientRect();
@@ -46,7 +47,18 @@
         if (!response.ok || !result.ok) throw new Error(result.message || result.error || response.statusText);
         return result;
     }
-    function report(error) { element('msMessage').textContent = error.message || String(error); }
+    function report(error) {
+        const dialog = Array.from(document.querySelectorAll('dialog[open]')).pop();
+        const target = dialog && dialog.querySelector('[data-ms-message]');
+        (target || element('msMessage')).textContent = error.message || String(error);
+    }
+    function openDialog(id) {
+        hideHelp();
+        const dialog = element(id);
+        dialog.querySelectorAll('[data-ms-message]').forEach(node => { node.textContent = ''; });
+        if (!dialog.open) dialog.showModal();
+        dialog.scrollTop = 0;
+    }
     function button(label, icon, action) {
         const node = document.createElement('button');
         node.type = 'button'; node.className = 'ari-btn ari-btn--secondary';
@@ -63,6 +75,12 @@
         if (!machine.key_valid) return text('NEEDS_KEY');
         if (!machine.last_test) return text('NOT_TESTED');
         return text(machine.last_test.ok ? 'PASSED' : 'FAILED') + ': ' + machine.last_test.timestamp;
+    }
+    function toolButton(label, icon, action) {
+        const node = button('', icon, action);
+        node.classList.add('ms-icon-action');
+        node.title = label; node.setAttribute('aria-label', label);
+        return node;
     }
     function showLog(machine) {
         const result = machine.last_test;
@@ -98,11 +116,24 @@
                 state.append(link);
             } else state.textContent = status(machine);
             row.append(state);
-            const actions = document.createElement('td'); actions.className = 'ot-cell';
-            actions.append(button(text('EDIT'), 'fa-pen', () => edit(machine)),
-                           button(text('SETUP'), 'fa-key', () => setup(machine.name)),
-                           button(text('TEST'), 'fa-stethoscope', () => test(machine.name)));
-            actions.append(button(text('DELETE'), 'fa-trash', async () => {
+            const usage = document.createElement('td'); usage.className = 'ot-cell';
+            const badges = document.createElement('div'); badges.className = 'ms-usage';
+            for (const [kind, letter, label] of [['mount', 'M', 'MOUNTS'], ['database', 'D', 'DATABASES'], ['queue', 'Q', 'QUEUES']]) {
+                const used = result.consumers.filter(consumer => consumer.kind === kind && consumer.host === machine.alias);
+                if (!used.length) continue;
+                const badge = document.createElement('a');
+                badge.className = 'ms-usage-badge ms-usage-badge--' + kind;
+                badge.href = window.managedSshLinks[kind]; badge.textContent = letter;
+                badge.title = text(label) + ': ' + used.map(consumer => consumer.name).join(', ');
+                badge.setAttribute('aria-label', badge.title); badges.append(badge);
+            }
+            usage.append(badges.childElementCount ? badges : document.createTextNode('-'));
+            row.append(usage);
+            const actions = document.createElement('td'); actions.className = 'ot-cell ms-row-actions';
+            actions.append(toolButton(text('EDIT'), 'fa-pen', () => edit(machine)),
+                           toolButton(text('SETUP'), 'fa-key', () => setup(machine.name)),
+                           toolButton(text('TEST'), 'fa-stethoscope', () => test(machine.name)));
+            actions.append(toolButton(text('DELETE'), 'fa-trash', async () => {
                 if (!window.confirm(text('DELETE') + ': ' + machine.name + '?')) return;
                 await api('delete', {name: machine.name});
                 if (selected === machine.name) selected = '';
@@ -114,54 +145,40 @@
         element('msJump').replaceChildren(new Option('-', ''));
         for (const machine of rows) element('msJump').add(new Option(machine.name, machine.name));
         element('msJump').value = current;
-        const consumers = element('msConsumers'); consumers.replaceChildren();
-        for (const consumer of result.consumers) {
-            const line = document.createElement('div'); line.className = 'ms-actions';
-            const label = document.createElement('span');
-            label.textContent = consumer.kind + ': ' + consumer.name + ' (' + (consumer.host || consumer.hostname || '-') + ')';
-            const select = document.createElement('select'); select.className = 'ari-ae-input';
-            select.add(new Option('-', ''));
-            for (const machine of rows) select.add(new Option(machine.name, machine.name));
-            select.value = String(consumer.host).startsWith('ari-') ? consumer.host.slice(4) : '';
-            line.append(label, select, button(text('LINK'), 'fa-link', async () => {
-                if (!select.value) return;
-                await api('link', {name: select.value, kind: consumer.kind, consumer: consumer.name});
-                await refresh();
-            }));
-            if (consumer.host && !consumer.host.startsWith('ari-')) {
-                line.append(button(text('SETUP'), 'fa-file-import', async () => {
-                    element('msLegacy').value = consumer.host;
-                    await preview(consumer.host);
-                    element('msPreviewOutput').scrollIntoView({block: 'center'});
-                }));
-            }
-            consumers.append(line);
-        }
         if (selected) showSetup();
     }
     function edit(machine) {
         element('msName').value = machine.name; element('msHost').value = machine.hostname;
         element('msUser').value = machine.user; element('msPort').value = machine.port;
         element('msJump').value = machine.jump; element('msMultiplex').checked = machine.multiplex;
-        element('msForm').scrollIntoView({block: 'center', behavior: 'smooth'});
+        element('msName').readOnly = true;
+        element('msMachineTitle').textContent = text('EDIT') + ': ' + machine.name;
+        openDialog('msMachineDialog');
     }
-    async function setup(name) { selected = name; showSetup(); }
+    async function setup(name) { selected = name; showSetup(); openDialog('msSetup'); }
     function showSetup() {
         const machine = rows.find(row => row.name === selected);
         if (!machine) return;
-        element('msSetup').hidden = false;
-        element('msSelected').textContent = selected + ' - ' + status(machine);
-        const actions = element('msSetupActions'); actions.replaceChildren();
-        if (!machine.key_valid) actions.append(button(text('GENERATE'), 'fa-key', async () => {
+        element('msSelected').textContent = selected;
+        element('msSetupDestination').textContent = machine.remote_account + ':' + machine.port;
+        element('msSetupStatus').textContent = status(machine);
+        element('msSetupStatus').dataset.state = !machine.key_valid || !machine.last_test ? 'pending' : machine.last_test.ok ? 'passed' : 'failed';
+        element('msKeyStatus').textContent = text(machine.key_valid ? 'KEY_READY' : 'NEEDS_KEY');
+        const notice = element('msJumpNotice'); notice.replaceChildren();
+        if (machine.jump) notice.append(button(text('JUMP_FIRST') + ': ' + machine.jump, 'fa-route', () => setup(machine.jump)));
+        const keys = element('msKeyActions'); keys.replaceChildren();
+        if (!machine.key_valid) keys.append(button(text('GENERATE'), 'fa-key', async () => {
             await api('generate', {name: selected}); await refresh();
         }));
+        element('msTrustActions').replaceChildren(); element('msAuthorizeActions').replaceChildren();
         for (const [action, label, icon] of [
             ['trust', text('TRUST'), 'fa-fingerprint'],
             ['authorize', text('AUTHORIZE'), 'fa-user-shield'],
             ['master', text('MASTER'), 'fa-terminal']]) {
             if (action !== 'master' || machine.multiplex)
-                actions.append(button(label, icon, () => interactive(action)));
+                element(action === 'trust' ? 'msTrustActions' : 'msAuthorizeActions').append(button(label, icon, () => interactive(action)));
         }
+        const actions = element('msTestActions'); actions.replaceChildren();
         actions.append(button(text('TEST_BATCH'), 'fa-stethoscope', () => test(selected)));
         if (machine.last_test) actions.append(button(text('VERBOSE_LOG'), 'fa-file-lines', () => showLog(machine)));
         element('msRemoteTitle').textContent = text('REMOTE') + ' ' + machine.remote_account;
@@ -179,7 +196,7 @@
     async function close() {
         clearTimeout(timer);
         if (token) await api('close', {token});
-        token = ''; element('msInput').value = ''; element('msTerminalPanel').hidden = true;
+        token = ''; element('msInput').value = ''; element('msTerminalPanel').close();
         await refresh();
     }
     async function poll() {
@@ -197,7 +214,7 @@
     async function interactive(action) {
         if (token) await close();
         const result = await api(action, {name: selected}); token = result.token;
-        element('msTerminalPanel').hidden = false; element('msTerminal').textContent = '';
+        openDialog('msTerminalPanel'); element('msTerminal').textContent = '';
         element('msInput').disabled = false; element('msInput').focus(); await poll();
     }
     function bind(id, event, callback) {
@@ -207,27 +224,60 @@
         });
     }
     bind('msRefresh', 'click', refresh);
+    bind('msAddManual', 'click', () => {
+        element('msForm').reset(); element('msName').readOnly = false;
+        element('msMachineTitle').textContent = text('ADD_MANUAL');
+        openDialog('msMachineDialog');
+    });
+    async function loadAliases() {
+        element('msLegacy').replaceChildren(new Option('-', ''));
+        element('msMigrate').disabled = true; element('msPreviewOutput').textContent = '';
+        element('msAliasStatus').textContent = text('LOADING_ALIASES');
+        element('msPreview').disabled = true;
+        const result = await api('aliases');
+        for (const alias of result.aliases) element('msLegacy').add(new Option(alias, alias));
+        element('msAliasStatus').textContent = result.aliases.length ? '' : text('NO_ALIASES');
+        element('msPreview').disabled = !result.aliases.length;
+    }
+    bind('msAddConfig', 'click', async () => {
+        openDialog('msMigrationDialog'); await loadAliases();
+    });
+    bind('msReloadAliases', 'click', loadAliases);
+    document.querySelectorAll('[data-ms-close]').forEach(node => {
+        node.addEventListener('click', () => element(node.dataset.msClose).close());
+    });
+    element('msTerminalPanel').addEventListener('cancel', event => {
+        event.preventDefault(); close().catch(report);
+    });
     bind('msTestAll', 'click', async () => { for (const machine of [...rows]) await test(machine.name); });
     bind('msForm', 'submit', async () => {
         const name = element('msName').value;
         const machine = {hostname: element('msHost').value, user: element('msUser').value,
             port: Number(element('msPort').value), jump: element('msJump').value,
             multiplex: element('msMultiplex').checked};
-        await api('save', {name, machine}); selected = name; await refresh();
+        await api('save', {name, machine}); element('msMachineDialog').close();
+        await refresh(); await setup(name);
     });
     async function preview(name) {
+        if (!name) return;
         previewName = name;
+        element('msMigrate').disabled = true;
         const result = await api('preview', {name});
+        if (element('msLegacy').value !== name) return;
         element('msPreviewOutput').textContent = JSON.stringify(result.preview, null, 2);
         element('msMigrate').disabled = result.preview.manual_proxy;
     }
     bind('msPreview', 'click', () => preview(element('msLegacy').value));
-    element('msLegacy').addEventListener('input', () => { element('msMigrate').disabled = true; });
+    bind('msLegacy', 'change', async () => {
+        element('msMigrate').disabled = true;
+        await preview(element('msLegacy').value);
+    });
     bind('msMigrate', 'click', async () => {
         if (previewName !== element('msLegacy').value) return;
         await api('migrate', {name: previewName, copy_key: element('msCopyKey').checked,
                       copy_trust: element('msCopyTrust').checked});
-        selected = previewName; await refresh();
+        element('msMigrationDialog').close();
+        await refresh(); await setup(previewName);
     });
     bind('msKeyFile', 'change', async () => {
         const file = element('msKeyFile').files[0];
@@ -243,5 +293,8 @@
     bind('msClose', 'click', close);
     bind('msCopyRemote', 'click', () => navigator.clipboard.writeText(element('msRemote').textContent));
     bind('msCopyLog', 'click', () => navigator.clipboard.writeText(element('msLogText').textContent));
+    element('msSetup').addEventListener('close', () => {
+        element('msKeyFile').value = '';
+    });
     refresh().catch(report);
 })();

@@ -10,6 +10,51 @@
 "Manage SSH guide":
   FR: Guide de gestion SSH
   ES: Guía de gestión SSH
+"Currently used":
+  FR: Utilisation actuelle
+  ES: Uso actual
+"M: mounts. D: database tunnels. Q: queues. Open the corresponding admin page to change machine links.":
+  FR: M : montages. D : tunnels de base de données. Q : files. Ouvrez la page correspondante pour modifier les associations.
+  ES: M : montajes. D : túneles de base de datos. Q : colas. Abra la página correspondiente para cambiar vínculos.
+"Add new machine manually":
+  FR: Ajouter une machine manuellement
+  ES: Añadir una máquina manualmente
+"Add new machine from SSH config":
+  FR: Ajouter une machine depuis la configuration SSH
+  ES: Añadir una máquina desde la configuración SSH
+"Save and set up":
+  FR: Enregistrer et configurer
+  ES: Guardar y configurar
+"1. Local key":
+  FR: 1. Clé locale
+  ES: 1. Clave local
+"Local key":
+  FR: Clé locale
+  ES: Clave local
+"Verify the remote host":
+  FR: Vérifier l’hôte distant
+  ES: Verificar el host remoto
+"Authorize access":
+  FR: Autoriser l’accès
+  ES: Autorizar el acceso
+"Test this server":
+  FR: Tester ce serveur
+  ES: Probar este servidor
+"2. Verify the remote host":
+  FR: 2. Vérifier l’hôte distant
+  ES: 2. Verificar el host remoto
+"3. Authorize access":
+  FR: 3. Autoriser l’accès
+  ES: 3. Autorizar el acceso
+"4. Test this server":
+  FR: 4. Tester ce serveur
+  ES: 4. Probar este servidor
+"Remote authorization commands":
+  FR: Commandes d’autorisation distante
+  ES: Comandos de autorización remota
+"Advanced diagnostics":
+  FR: Diagnostics avancés
+  ES: Diagnósticos avanzados
 "Verbose log":
   FR: Journal détaillé
   ES: Registro detallado

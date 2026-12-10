@@ -13,6 +13,31 @@ maintaining their own host alias and private-key choice.
 the ARI web process. Setup actions run there, not on the computer displaying
 the browser. The page identifies that server above the machine list.
 
+## Page workflow
+
+The machine table is the main view. The two buttons below it open focused
+overlays:
+
+- **Add new machine manually** opens an empty machine definition. Save it
+   to continue into local setup.
+- **Add new machine from SSH config** lists concrete aliases found in this
+   server's user and system SSH configuration, including `Include` files.
+   Select an alias to preview its destination, jump chain, and candidate keys
+   before explicitly importing it. Discovery does not execute SSH commands
+   or `Match exec` rules, and wildcard patterns are not offered as machines.
+
+**Edit** opens the definition overlay. **Set up** opens an ordered local
+setup overlay: local key, remote-host verification, authorization, then
+unattended testing. If a jump machine is configured, its setup is linked at
+the top. Optional command blocks and raw diagnostic details are collapsed.
+
+The **Currently used** column shows round **M**, **D**, and **Q** links for
+managed-machine references in mounts, database tunnels, and queues. Hover
+to see the linked definition names. Each link opens its corresponding
+admin page; create or change machine links there, not on Manage SSH.
+An imported legacy alias is not automatically a managed consumer link:
+select its managed machine on the relevant consumer page after testing.
+
 ## Terms and columns
 
 | Term | Meaning |
@@ -25,6 +50,7 @@ the browser. The page identifies that server above the machine list.
 | SSH port | The destination SSH daemon's port, commonly `22` or a site-specific value such as `5822`. It is not a MySQL, database-forwarding, or queue-dashboard port. |
 | Jump machine | An intermediary machine ARI connects through before reaching the destination. Leave it empty for a direct connection. |
 | This server | Local key readiness and the timestamp/result of this ARI server's most recent test. It is not the other ARI server's status. |
+| Currently used | M means mounts, D means database tunnels, and Q means queues. Only actual managed-machine links are counted. Click a badge to open that setup page. |
 | Actions | Edit the shared definition, configure access locally, run diagnostics, or delete an unused machine. A linked machine cannot be deleted until its consumers and jump dependencies are changed. |
 
 Help icons beside the page's columns and fields show short definitions on
@@ -154,17 +180,18 @@ database, or queue page to test its resource after machine access works.
 
 You do not need to regenerate its working keys or start over.
 
-1. Open Manage SSH **on the old server**. Its consumer inventory lists
-   existing mounts, database tunnels, and queues with their current aliases.
-2. Preview an existing alias, either from the inventory or by entering its
-   name. Review the resolved host, username, port, jump chain, and candidate
+1. Open Manage SSH **on the old server**, then choose **Add new machine
+   from SSH config**.
+2. Select an existing alias from the discovered list. Review the resolved
+   host, username, port, jump chain, and candidate
    key validation results. Existing mount-specific ARI key overrides are
    included, not just keys named in the user's SSH configuration.
 3. Explicitly approve copying existing validated private keys locally.
    Optionally approve reuse of matching trusted host keys from that same
    server. Import the machine and jump chain.
 4. Test the imported machine using ARI's isolated configuration.
-5. Link existing consumers to it. Original user aliases and original key
+5. Link existing consumers to it on SSHFS Management, Database Setup, or
+   APERO Queue Setup. Original user aliases and original key
    files are untouched. Linking updates saved consumer definitions; it does
    not restart live mounts or tunnels. A future restart uses the new link.
 
@@ -174,8 +201,8 @@ credentials automatically. In these cases, securely import a usable key,
 or generate a dedicated key and authorize its public half. Migration
 reports the problem instead of generating replacement keys silently.
 
-Direct-host mounts without an existing alias can be recreated as a machine
-using the inventory's hostname and remote account, then linked without
+Direct-host mounts without an existing alias can be added manually as a
+machine using their current hostname and remote account, then linked without
 recreating the mount itself.
 
 ## Sync to another ARI server

@@ -46,7 +46,8 @@ def api(app: Any, action: str) -> Any:
     allowed = PERMISSION in granted
     if not allowed and not (action == 'options' and consumer & set(granted)):
         return jsonify(ok=False, error='ssh_forbidden'), 403
-    if action not in ('list', 'options') and request.method != 'POST':
+    read_actions = ('list', 'options', 'aliases')
+    if action not in read_actions and request.method != 'POST':
         return jsonify(ok=False, error='ssh_post_required'), 405
     body = request.get_json(silent=True) or dict()
     if not isinstance(body, dict):
@@ -74,6 +75,8 @@ def _dispatch(action: str, body: dict, username: str) -> Any:
     :return: JSON response.
     """
     name = str(body.get('name', ''))
+    if action == 'aliases':
+        return jsonify(ok=True, aliases=machines.legacy_aliases())
     if action == 'options':
         rows = [dict(name=name, alias=machines.alias(name))
                 for name in sorted(machines.load()['connections'])]
@@ -102,7 +105,9 @@ def _dispatch(action: str, body: dict, username: str) -> Any:
     if action == 'migrate':
         result = machines.migrate(name, copy_key=bool(body.get('copy_key')))
         if body.get('copy_trust'):
-            for machine in result['machines']:
+            preview = machines.migration_preview(name)
+            for record in preview['machines']:
+                machine = record['source_alias']
                 machines.reuse_local_trust(machine)
         return jsonify(ok=True, **result)
     if action == 'test':

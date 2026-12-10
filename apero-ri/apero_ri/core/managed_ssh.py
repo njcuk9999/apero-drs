@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import glob
 import os
 from pathlib import Path
 import re
@@ -189,6 +190,61 @@ def command(name: str, batch: bool = True) -> list[str]:
         raise ValueError('ssh_connection_required')
     return ['ssh', '-F', str(render()), '-o',
             'BatchMode=' + ('yes' if batch else 'no'), alias(name)]
+
+
+def legacy_aliases(config: Path | None = None) -> list[str]:
+    """List concrete importable aliases without executing SSH configuration.
+
+    :param config: Optional config path for isolated inspection and tests.
+    :return: Sorted unique aliases from config files and Include patterns.
+    """
+    names = set()
+    visited = set()
+
+    def read_config(path: Path, root: Path) -> None:
+        """Read path and included files relative to the SSH config root.
+
+        :param path: Configuration file to inspect.
+        :param root: OpenSSH root for relative Include paths.
+        :return: None. Updates the local alias and visited-file sets.
+        """
+        resolved = path.expanduser().resolve()
+        if resolved in visited or len(visited) >= 256:
+            return
+        visited.add(resolved)
+        try:
+            lines = resolved.read_text(encoding='utf-8').splitlines()
+        except (OSError, UnicodeError):
+            return
+        for line in lines:
+            try:
+                tokens = shlex.split(line, comments=True)
+            except ValueError:
+                continue
+            if not tokens:
+                continue
+            key, separator, initial = tokens[0].partition('=')
+            values = ([initial] if separator and initial else []) + tokens[1:]
+            if values and values[0] == '=':
+                values = values[1:]
+            if key.lower() == 'host':
+                names.update(value for value in values
+                             if _NAME.fullmatch(value))
+            elif key.lower() == 'include':
+                for value in values:
+                    pattern = Path(value).expanduser()
+                    if not pattern.is_absolute():
+                        pattern = root / pattern
+                    for filename in sorted(glob.glob(str(pattern))):
+                        read_config(Path(filename), root)
+
+    if config is not None:
+        read_config(config, config.parent)
+    else:
+        home = Path.home() / '.ssh'
+        read_config(home / 'config', home)
+        read_config(Path('/etc/ssh/ssh_config'), Path('/etc/ssh'))
+    return sorted(names)
 
 
 def inspect_alias(host: str) -> dict:

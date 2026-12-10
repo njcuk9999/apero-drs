@@ -9,7 +9,7 @@
 </span>
 {%- endmacro %}
 {% block doc_content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210c">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210e">
 <h1><i class="fa-solid fa-server"></i> {{ _('Manage SSH') }}</h1>
 <p id="msServer"></p>
 <div id="msMessage" role="status" aria-live="polite"></div>
@@ -27,51 +27,120 @@
       <th class="ot-th">{{ ssh_label(_('Destination'), _('The remote SSH account, hostname and SSH port. This is not the ARI server.')) }}</th>
       <th class="ot-th">{{ ssh_label(_('Jump machine'), _('An intermediary SSH machine used to reach the destination. Configure and test it first.')) }}</th>
       <th class="ot-th">{{ ssh_label(_('This server'), _('Key readiness and the last test on this ARI server only. Credentials and test results are not synced.')) }}</th>
+      <th class="ot-th">{{ ssh_label(_('Currently used'), _('M: mounts. D: database tunnels. Q: queues. Open the corresponding admin page to change machine links.')) }}</th>
       <th class="ot-th">{{ ssh_label(_('Actions'), _('Edit the shared definition, configure local access, test this server or delete an unused machine.')) }}</th>
     </tr></thead><tbody id="msMachines"></tbody>
   </table></div>
 </section>
-<section class="ari-ae-section">
-  <h2>{{ _('Machine definition') }}</h2>
+<div class="ms-actions">
+  <button id="msAddManual" class="ari-btn"><i class="fa-solid fa-plus"></i> {{ _('Add new machine manually') }}</button>
+  <button id="msAddConfig" class="ari-btn"><i class="fa-solid fa-file-import"></i> {{ _('Add new machine from SSH config') }}</button>
+</div>
+<dialog id="msMachineDialog" class="ms-workflow-dialog" aria-labelledby="msMachineTitle">
+  <div class="ms-dialog-heading">
+    <h2 id="msMachineTitle">{{ _('Machine definition') }}</h2>
+    <button class="ari-btn" type="button" data-ms-close="msMachineDialog" aria-label="{{ _('Close') }}"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div data-ms-message role="status" aria-live="polite"></div>
   <form id="msForm" class="ms-grid">
-    <label for="msName">{{ ssh_label(_('Machine alias'), _('A stable name shared between ARI servers. ARI creates its own isolated SSH alias; existing user aliases are unchanged.')) }}<input class="ari-ae-input" id="msName" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}"></label>
+    <label for="msName">{{ ssh_label(_('Machine alias'), _('A stable name shared between ARI servers. ARI creates its own isolated SSH alias; existing user aliases are unchanged.')) }}<input class="ari-ae-input" id="msName" required autofocus pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,63}"></label>
     <label for="msHost">{{ ssh_label(_('Hostname'), _('The destination DNS name or IP address. A jump machine can provide access to an internal host.')) }}<input class="ari-ae-input" id="msHost" required></label>
     <label for="msUser">{{ ssh_label(_('Remote user'), _('The login account on the destination machine, which may differ from your ARI username.')) }}<input class="ari-ae-input" id="msUser" required></label>
     <label for="msPort">{{ ssh_label(_('SSH port'), _('The destination SSH service port, not the database or queue dashboard port.')) }}<input class="ari-ae-input" id="msPort" type="number" min="1" max="65535" value="22" required></label>
     <label for="msJump">{{ ssh_label(_('Jump machine'), _('An intermediary SSH machine used to reach the destination. Configure and test it first.')) }}<select class="ari-ae-input" id="msJump"></select></label>
     <label for="msMultiplex"><input id="msMultiplex" type="checkbox"> {{ ssh_label(_('Reuse interactive login (MFA / Duo)'), _('Keep an authenticated SSH master for reuse after password or MFA login. Sessions can expire and need reauthentication.')) }}</label>
-    <div class="ms-actions"><button class="ari-btn" type="submit"><i class="fa-solid fa-floppy-disk"></i> {{ _('Save machine') }}</button></div>
+    <div class="ms-actions">
+      <button class="ari-btn" type="submit"><i class="fa-solid fa-floppy-disk"></i> {{ _('Save and set up') }}</button>
+      <button class="ari-btn" type="button" data-ms-close="msMachineDialog">{{ _('Cancel') }}</button>
+    </div>
   </form>
-</section>
-<section class="ari-ae-section">
-  <h2>{{ _('Migrate existing SSH setup on this server') }}</h2>
+</dialog>
+<dialog id="msMigrationDialog" class="ms-workflow-dialog" aria-labelledby="msMigrationTitle">
+  <div class="ms-dialog-heading">
+    <h2 id="msMigrationTitle">{{ _('Add new machine from SSH config') }}</h2>
+    <button class="ari-btn" type="button" data-ms-close="msMigrationDialog" aria-label="{{ _('Close') }}"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div data-ms-message role="status" aria-live="polite"></div>
+  <label for="msLegacy">{{ _('Existing SSH alias') }}</label>
   <div class="ms-actions">
-    <input id="msLegacy" class="ari-ae-input" aria-label="{{ _('Existing SSH alias') }}" placeholder="sctitan">
+    <select id="msLegacy" class="ari-ae-input"></select>
+    <button id="msReloadAliases" class="ari-btn" type="button" title="{{ _('Refresh') }}"><i class="fa-solid fa-rotate"></i></button>
     <button id="msPreview" class="ari-btn"><i class="fa-solid fa-magnifying-glass"></i> {{ _('Preview migration') }}</button>
   </div>
+  <p id="msAliasStatus" role="status"></p>
   <pre id="msPreviewOutput"></pre>
-  <label><input id="msCopyKey" type="checkbox"> {{ _('Copy existing validated private keys on this server; keep originals unchanged') }}</label>
-  <label><input id="msCopyTrust" type="checkbox"> {{ _('Reuse matching trusted host keys from this server only') }}</label>
+  <label class="ms-check"><input id="msCopyKey" type="checkbox"> {{ _('Copy existing validated private keys on this server; keep originals unchanged') }}</label>
+  <label class="ms-check"><input id="msCopyTrust" type="checkbox"> {{ _('Reuse matching trusted host keys from this server only') }}</label>
   <button id="msMigrate" class="ari-btn" disabled><i class="fa-solid fa-file-import"></i> {{ _('Import machine and jump chain') }}</button>
-</section>
-<section class="ari-ae-section">
-  <h2>{{ _('Existing mounts, database tunnels and queues') }}</h2>
-  <div id="msConsumers"></div>
-</section>
-<section class="ari-ae-section" id="msSetup" hidden>
-  <h2 id="msSelected"></h2>
-  <div class="ms-actions" id="msSetupActions"></div>
-  <label>{{ _('Import private key securely on this ARI server') }}<input id="msKeyFile" type="file" autocomplete="off"></label>
-  <p>{{ _('Generated keys are dedicated to this ARI server and have no passphrase for unattended access. Private keys and test results are not synced.') }}</p>
+</dialog>
+<dialog id="msSetup" class="ms-workflow-dialog ms-setup-dialog" aria-labelledby="msSelected">
+  <div class="ms-dialog-heading ms-setup-header">
+    <div class="ms-setup-identity">
+      <span class="ms-setup-eyebrow">{{ _('Set up') }}</span>
+      <h2 id="msSelected"></h2>
+      <p id="msSetupDestination"></p>
+    </div>
+    <div class="ms-setup-header-actions">
+      <span id="msSetupStatus" class="ms-setup-status"></span>
+      <button class="ari-btn ms-setup-close" type="button" data-ms-close="msSetup" aria-label="{{ _('Close') }}"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  </div>
+  <div class="ms-setup-body">
+    <div data-ms-message role="status" aria-live="polite"></div>
+    <div id="msJumpNotice" class="ms-setup-jump"></div>
+    <ol class="ms-setup-steps" role="list">
+      <li class="ms-setup-step">
+        <span class="ms-step-number" aria-hidden="true">1</span>
+        <div class="ms-step-content">
+          <div class="ms-step-line"><h3>{{ _('Local key') }}</h3><span id="msKeyStatus"></span></div>
+          <div class="ms-key-options">
+            <div class="ms-actions" id="msKeyActions"></div>
+            <label class="ms-key-upload" for="msKeyFile">{{ _('Import private key securely on this ARI server') }}<input id="msKeyFile" type="file" autocomplete="off"></label>
+          </div>
+          <p class="ms-setup-note">{{ _('Generated keys are dedicated to this ARI server and have no passphrase for unattended access. Private keys and test results are not synced.') }}</p>
+        </div>
+      </li>
+      <li class="ms-setup-step">
+        <span class="ms-step-number" aria-hidden="true">2</span>
+        <div class="ms-step-content ms-step-line">
+          <h3>{{ _('Verify the remote host') }}</h3>
+          <div class="ms-actions" id="msTrustActions"></div>
+        </div>
+      </li>
+      <li class="ms-setup-step">
+        <span class="ms-step-number" aria-hidden="true">3</span>
+        <div class="ms-step-content ms-step-line">
+          <h3>{{ _('Authorize access') }}</h3>
+          <div class="ms-actions" id="msAuthorizeActions"></div>
+        </div>
+      </li>
+      <li class="ms-setup-step">
+        <span class="ms-step-number" aria-hidden="true">4</span>
+        <div class="ms-step-content ms-step-line">
+          <h3>{{ _('Test this server') }}</h3>
+          <div class="ms-actions" id="msTestActions"></div>
+        </div>
+      </li>
+    </ol>
+  </div>
+  <div class="ms-setup-extras">
+  <details>
+  <summary>{{ _('Remote authorization commands') }}</summary>
   <h3 id="msRemoteTitle"></h3>
   <p>{{ _('When automatic authorization is unavailable, run these public-key commands on the remote account. For Alliance, register the public key in CCDB instead.') }}</p>
   <pre id="msRemote"></pre>
   <button id="msCopyRemote" class="ari-btn"><i class="fa-solid fa-copy"></i> {{ _('Copy commands') }}</button>
+  </details>
+  <details>
+  <summary>{{ _('Advanced diagnostics') }}</summary>
   <h3>{{ _('Run on this ARI server') }}</h3><pre id="msLocal"></pre>
   <h3>{{ _('Connection diagnostics') }}</h3><pre id="msDiagnostics"></pre>
-</section>
-<section id="msTerminalPanel" class="ari-ae-section" hidden>
-  <h2>{{ _('Interactive SSH') }}</h2>
+</details>
+  </div>
+</dialog>
+<dialog id="msTerminalPanel" class="ms-workflow-dialog" aria-labelledby="msTerminalTitle">
+  <h2 id="msTerminalTitle">{{ _('Interactive SSH') }}</h2>
+  <div data-ms-message role="status" aria-live="polite"></div>
   <p>{{ _('Verify host fingerprints with a trusted source before accepting. Configure jump machines first. Passwords and MFA responses are used only for this session.') }}</p>
   <pre id="msTerminal" role="log" aria-live="polite"></pre>
   <form id="msSend" class="ms-actions">
@@ -79,8 +148,15 @@
     <button class="ari-btn"><i class="fa-solid fa-paper-plane"></i> {{ _('Send') }}</button>
     <button class="ari-btn" type="button" id="msClose"><i class="fa-solid fa-xmark"></i> {{ _('Close') }}</button>
   </form>
-</section>
-<script>window.managedSshUrl = {{ url_for('api_managed_ssh', action='list')|tojson }};</script>
+</dialog>
+<script>
+window.managedSshUrl = {{ url_for('api_managed_ssh', action='list')|tojson }};
+window.managedSshLinks = {
+  mount: {{ url_for('home_admin_portal_sshfs_management')|tojson }},
+  database: {{ url_for('home_admin_portal_database_setup')|tojson }},
+  queue: {{ url_for('home_admin_portal_apero_queue_setup')|tojson }}
+};
+</script>
 <dialog id="msLogDialog" class="ms-log-dialog" aria-labelledby="msLogTitle">
   <h2 id="msLogTitle">{{ _('Verbose log') }}</h2>
   <pre id="msLogText" tabindex="0"></pre>
@@ -90,5 +166,5 @@
   </div>
 </dialog>
 <div id="msTooltip" class="ms-tooltip" role="tooltip" hidden></div>
-<script src="{{ url_for('static', filename='js/admin_managed_ssh.js') }}?v=20261210c"></script>
+<script src="{{ url_for('static', filename='js/admin_managed_ssh.js') }}?v=20261210e"></script>
 {% endblock %}
