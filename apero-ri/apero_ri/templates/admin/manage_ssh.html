@@ -9,7 +9,7 @@
 </span>
 {%- endmacro %}
 {% block doc_content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210b">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210c">
 <h1><i class="fa-solid fa-server"></i> {{ _('Manage SSH') }}</h1>
 <p id="msServer"></p>
 <div id="msMessage" role="status" aria-live="polite"></div>
@@ -81,6 +81,14 @@
   </form>
 </section>
 <script>window.managedSshUrl = {{ url_for('api_managed_ssh', action='list')|tojson }};</script>
+<dialog id="msLogDialog" class="ms-log-dialog" aria-labelledby="msLogTitle">
+  <h2 id="msLogTitle">{{ _('Verbose log') }}</h2>
+  <pre id="msLogText" tabindex="0"></pre>
+  <div class="ms-actions">
+    <button id="msCopyLog" type="button" class="ari-btn"><i class="fa-solid fa-copy"></i> {{ _('Copy log') }}</button>
+    <form method="dialog"><button class="ari-btn"><i class="fa-solid fa-xmark"></i> {{ _('Close') }}</button></form>
+  </div>
+</dialog>
 <div id="msTooltip" class="ms-tooltip" role="tooltip" hidden></div>
-<script src="{{ url_for('static', filename='js/admin_managed_ssh.js') }}?v=20261210b"></script>
+<script src="{{ url_for('static', filename='js/admin_managed_ssh.js') }}?v=20261210c"></script>
 {% endblock %}

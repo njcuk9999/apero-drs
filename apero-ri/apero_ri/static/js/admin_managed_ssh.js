@@ -64,6 +64,22 @@
         if (!machine.last_test) return text('NOT_TESTED');
         return text(machine.last_test.ok ? 'PASSED' : 'FAILED') + ': ' + machine.last_test.timestamp;
     }
+    function showLog(machine) {
+        const result = machine.last_test;
+        const lines = [text('SERVER') + ': ' + machine.server,
+            machine.name + ': ' + machine.remote_account + ':' + machine.port,
+            status(machine), ''];
+        for (const step of (result && result.steps) || []) {
+            lines.push('[' + step.machine + ' / ' + step.stage + '] ' + text(step.ok ? 'PASSED' : 'FAILED'));
+            if (step.command) lines.push('$ ' + step.command);
+            if (step.returncode !== undefined) lines.push(text('EXIT') + ': ' + step.returncode);
+            if (step.output) lines.push(ui[step.output] || step.output);
+            lines.push('');
+        }
+        element('msLogTitle').textContent = text('VERBOSE_LOG') + ': ' + machine.name;
+        element('msLogText').textContent = lines.join('\n');
+        element('msLogDialog').showModal();
+    }
     async function refresh() {
         const result = await api('list'); rows = result.machines; ui = result.ui;
         element('msServer').textContent = text('SERVER') + ': ' + result.server;
@@ -71,10 +87,17 @@
         for (const machine of rows) {
             const row = document.createElement('tr'); row.className = 'ot-row';
             for (const value of [machine.name, machine.remote_account + ':' + machine.port,
-                                 machine.jump || '-', status(machine)]) {
+                                 machine.jump || '-']) {
                 const cell = document.createElement('td'); cell.className = 'ot-cell';
                 cell.textContent = value; row.append(cell);
             }
+            const state = document.createElement('td'); state.className = 'ot-cell';
+            if (machine.last_test) {
+                const link = button(status(machine), 'fa-file-lines', () => showLog(machine));
+                link.classList.add('ms-status-link'); link.title = text('VERBOSE_LOG');
+                state.append(link);
+            } else state.textContent = status(machine);
+            row.append(state);
             const actions = document.createElement('td'); actions.className = 'ot-cell';
             actions.append(button(text('EDIT'), 'fa-pen', () => edit(machine)),
                            button(text('SETUP'), 'fa-key', () => setup(machine.name)),
@@ -140,6 +163,7 @@
                 actions.append(button(label, icon, () => interactive(action)));
         }
         actions.append(button(text('TEST_BATCH'), 'fa-stethoscope', () => test(selected)));
+        if (machine.last_test) actions.append(button(text('VERBOSE_LOG'), 'fa-file-lines', () => showLog(machine)));
         element('msRemoteTitle').textContent = text('REMOTE') + ' ' + machine.remote_account;
         element('msRemote').textContent = machine.remote_commands || text('KEY_FIRST');
         element('msLocal').textContent = machine.local_test;
@@ -148,7 +172,9 @@
     async function test(name) {
         element('msMessage').textContent = text('TESTING') + ' ' + name + '...';
         await api('test', {name}); selected = name; await refresh();
-        element('msMessage').textContent = status(rows.find(row => row.name === name));
+        const machine = rows.find(row => row.name === name);
+        element('msMessage').textContent = status(machine);
+        if (machine.last_test && !machine.last_test.ok) showLog(machine);
     }
     async function close() {
         clearTimeout(timer);
@@ -216,5 +242,6 @@
     });
     bind('msClose', 'click', close);
     bind('msCopyRemote', 'click', () => navigator.clipboard.writeText(element('msRemote').textContent));
+    bind('msCopyLog', 'click', () => navigator.clipboard.writeText(element('msLogText').textContent));
     refresh().catch(report);
 })();

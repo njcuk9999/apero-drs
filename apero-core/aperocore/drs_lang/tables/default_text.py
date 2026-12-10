@@ -115,6 +115,7 @@ SSH_MACHINE_UI_TEXT = dict(
                'Primero genere o importe una clave local.'),
     TESTING=('Testing', 'Test en cours', 'Probando'),
     EXIT=('Exit status', 'Code de sortie', 'Código de salida'),
+    VERBOSE_LOG=('Verbose log', 'Journal détaillé', 'Registro detallado'),
     MACHINE_PENDING=(
         'Open Manage SSH to configure and test this machine on this server.',
         'Ouvrez Gérer SSH pour configurer et tester cette machine ici.',

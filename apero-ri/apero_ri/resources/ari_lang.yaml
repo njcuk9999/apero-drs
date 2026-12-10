@@ -10,6 +10,12 @@
 "Manage SSH guide":
   FR: Guide de gestion SSH
   ES: Guía de gestión SSH
+"Verbose log":
+  FR: Journal détaillé
+  ES: Registro detallado
+"Copy log":
+  FR: Copier le journal
+  ES: Copiar registro
 "Machine":
   FR: Machine
   ES: Máquina

@@ -434,6 +434,21 @@ def test_machine(name: str) -> dict:
         _TEST_LOCK.release()
 
 
+def _diagnostic_output(*parts: str | bytes | None) -> str:
+    """Normalize bounded subprocess output, including timeout byte streams.
+
+    :param parts: Captured stdout and stderr fragments.
+    :return: Up to 64 KiB of readable diagnostic output.
+    """
+    output = []
+    for part in parts:
+        if isinstance(part, bytes):
+            output.append(part.decode('utf-8', errors='replace'))
+        elif part:
+            output.append(part)
+    return '\n'.join(output)[-65536:]
+
+
 def _test_machine(name: str) -> dict:
     """Check jump-chain keys, SSH authentication and SFTP without prompts.
 
@@ -458,34 +473,46 @@ def _test_machine(name: str) -> dict:
         steps.append(dict(machine=machine, stage='key', ok=True, output=''))
         try:
             ssh = command(machine)
-            result = subprocess.run(ssh[:-1] + ['-v', ssh[-1], 'true'],
+            test_command = ssh[:-1] + ['-vvv', ssh[-1], 'true']
+            result = subprocess.run(test_command,
                                     capture_output=True, text=True, timeout=25)
-            output = (result.stderr + result.stdout)[-12000:]
+            output = _diagnostic_output(result.stderr, result.stdout)
             stage = 'authentication'
-            if 'Host key verification failed' in output:
-                stage = 'host_trust'
-            elif 'IDENTIFICATION HAS CHANGED' in output:
+            if 'IDENTIFICATION HAS CHANGED' in output:
                 stage = 'host_changed'
+            elif 'Host key verification failed' in output:
+                stage = 'host_trust'
             elif 'Could not resolve hostname' in output:
                 stage = 'dns'
             elif 'Connection timed out' in output:
                 stage = 'network'
             steps.append(dict(machine=machine, stage=stage,
-                              ok=result.returncode == 0, output=output))
+                              ok=result.returncode == 0, output=output,
+                              command=shlex.join(test_command),
+                              returncode=result.returncode))
             if result.returncode:
                 break
             if machine != name:
                 continue
-            sftp = ['sftp', '-F', str(config_path()), '-o', 'BatchMode=yes',
+                sftp = ['sftp', '-vvv', '-F', str(config_path()),
+                    '-o', 'BatchMode=yes',
                     '-b', '-', alias(machine)]
+                test_command = sftp
             result = subprocess.run(sftp, input='pwd\nquit\n',
                                     capture_output=True, text=True, timeout=25)
             steps.append(dict(machine=machine, stage='sftp',
                               ok=result.returncode == 0,
-                              output=(result.stderr + result.stdout)[-4000:]))
-        except subprocess.TimeoutExpired:
+                              command=shlex.join(sftp),
+                              returncode=result.returncode,
+                              output=_diagnostic_output(result.stderr,
+                                                        result.stdout)))
+        except subprocess.TimeoutExpired as error:
             steps.append(dict(machine=machine, stage='network', ok=False,
-                              output='ssh_timeout'))
+                              command=shlex.join(test_command),
+                              timed_out=True,
+                              output=_diagnostic_output('ssh_timeout',
+                                                        error.stderr,
+                                                        error.stdout)))
             break
     result = dict(ok=bool(steps) and all(step['ok'] for step in steps),
                   steps=steps, server=socket.gethostname(),

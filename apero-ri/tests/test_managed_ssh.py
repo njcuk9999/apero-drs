@@ -159,6 +159,9 @@ def test_diagnostics_attribute_jump_failure(
     assert not result['ok']
     assert result['steps'][-1]['machine'] == 'venus'
     assert result['steps'][-1]['stage'] == 'host_trust'
+    assert '-vvv' in result['steps'][-1]['command']
+    assert result['steps'][-1]['returncode'] == 255
+    assert 'Host key verification failed' in result['steps'][-1]['output']
     assert len(commands) == 1
     assert managed_ssh.load()['bindings']['titan']['ok'] is False
     changed = managed_ssh.load()['connections']
@@ -291,12 +294,16 @@ def test_diagnostics_timeout_is_local_and_actionable(
     monkeypatch.setattr(managed_ssh, 'public_key', lambda name: 'ssh-ed25519 x')
 
     def timeout(command: list[str], **kwargs: Any) -> None:
-        raise subprocess.TimeoutExpired(command, 25)
+        raise subprocess.TimeoutExpired(command, 25,
+                                        stderr=b'debug1: Connecting to host')
 
     monkeypatch.setattr(managed_ssh.subprocess, 'run', timeout)
     result = managed_ssh.test_machine('titan')
     assert not result['ok']
     assert result['steps'][-1]['stage'] == 'network'
+    assert result['steps'][-1]['timed_out'] is True
+    assert 'debug1: Connecting to host' in result['steps'][-1]['output']
+    assert '-vvv' in result['steps'][-1]['command']
 
 
 def test_legacy_mount_key_is_a_migration_candidate(

@@ -133,6 +133,15 @@ as the consumers. Jump machines are checked before the destination.
 
 The diagnostic output identifies the machine where a failure occurred.
 For example, a Venus host-trust failure is not a Titan key failure.
+Click the timestamped **Failed** or **Passed** status to open its saved
+verbose log. Failed tests also open the log automatically. **Copy log**
+copies the report for troubleshooting. Tests now capture SSH/SFTP `-vvv`
+output, executed commands, exit codes, and partial output when a command
+times out. Older saved results remain readable; rerun Test to collect the
+expanded trace. These noninteractive logs contain no private-key contents
+or password responses, but can reveal account names, hostnames, and paths;
+review them before sharing outside your team.
+
 Changing a definition or importing a replacement credential invalidates
 saved local results. Test again after any setup change.
 

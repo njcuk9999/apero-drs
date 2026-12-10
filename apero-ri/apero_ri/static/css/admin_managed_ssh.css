@@ -9,6 +9,12 @@
 [data-theme="dark"] #msSetup pre, [data-theme="dark"] #msPreviewOutput, [data-theme="dark"] #msTerminal { background: var(--ari-surface-muted); color: var(--ari-text); }
 #msSetup label { display: block; margin: 12px 0; }
 .ms-help-label { display: inline-flex; gap: 5px; align-items: center; }
+.ms-log-dialog { width: min(1000px, 94vw); max-width: 96vw; max-height: 90vh; overflow: auto; box-sizing: border-box; border: 1px solid var(--ari-border); border-radius: 6px; background: var(--ari-card-bg); color: var(--ari-text); }
+#msLogText { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 62vh; overflow: auto; padding: 12px; background: var(--ari-surface-muted); color: var(--ari-text); }
+#msMachines .ms-status-link { border: 0; background: transparent; padding: 4px; color: var(--ari-primary); text-decoration: underline; text-align: left; overflow-wrap: anywhere; }
+[data-theme="dark"] .ms-log-dialog { background: var(--ari-card-bg); color: var(--ari-text); border-color: var(--ari-border); }
+[data-theme="dark"] #msLogText { background: var(--ari-surface-muted); color: var(--ari-text); }
+[data-theme="dark"] #msMachines .ms-status-link { background: transparent; color: var(--ari-primary); }
 .ms-help { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: 0 0 26px; padding: 0; border: 0; background: transparent; color: var(--ari-text-muted); cursor: help; }
 .ms-help:focus-visible { outline: 2px solid var(--ari-primary); outline-offset: 2px; }
 .ms-tooltip { position: fixed; z-index: 10000; max-width: min(320px, calc(100vw - 24px)); padding: 10px 12px; border: 1px solid var(--ari-border); border-radius: 6px; background: var(--ari-card-bg); color: var(--ari-text); font-size: 0.88rem; line-height: 1.5; overflow-wrap: anywhere; pointer-events: none; }
