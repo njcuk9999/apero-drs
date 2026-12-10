@@ -21,6 +21,9 @@ from typing import Any, Callable, Dict, List, Tuple
 
 from apero_ri.core import auth
 from apero_ri.core import sshfs_backend
+from apero_ri.core import managed_ssh
+from apero_ri.core import apero_queues
+from aperocore.drs_lang import textentry
 from apero_ri.core.server_sync import adapters
 
 # =============================================================================
@@ -34,6 +37,8 @@ EDITABLE = dict(
     local_db=('DATABASE_HOST', 'DATABASE_PORT'),
     sshfs=('connection_mode', 'ssh_config_host', 'local_mount'),
     profile=(),
+    machine=(),
+    queue=('local_port',),
 )
 # strict patterns: values end up in ssh commands / ssh config
 _ALIAS = r'[A-Za-z0-9][A-Za-z0-9._\-]{0,62}'
@@ -68,6 +73,16 @@ def pending_items() -> List[Dict[str, Any]]:
     :rtype: list
     """
     rows = []
+    for name in managed_ssh.load()['connections']:
+        info = managed_ssh.setup_details(name)
+        result = info.get('last_test') or dict()
+        if not info['key_valid'] or not result.get('ok'):
+            hint = str(textentry('SSH_MACHINE_MACHINE_PENDING'))
+            rows.append(_row('machine', name, dict(), hint))
+    for name, info in apero_queues.load_queues().items():
+        if not info.get('local_port'):
+            hint = str(textentry('SSH_MACHINE_QUEUE_PORT_PENDING'))
+            rows.append(_row('queue', name, info, hint))
     kwargs = dict(hydrate=False, include_temporary=True)
     for inst, profiles in auth.load_apero_profiles(**kwargs).items():
         for pid, cfg in (profiles or {}).items():
@@ -125,6 +140,8 @@ def update_item(kind: str, name: str, values: Dict[str, Any],
     """
     if kind not in EDITABLE:
         raise ValueError(f'Unknown kind {kind!r}')
+    if kind == 'machine':
+        raise ValueError('ssh_connection_required')
     clean = dict()
     for field in EDITABLE[kind]:
         if field not in values:
@@ -157,6 +174,9 @@ def _locate(
         if not isinstance(record, dict):
             raise ValueError(f'Unknown profile {name!r}')
         return record, lambda: auth.save_apero_profiles(profiles)
+    if kind == 'queue':
+        records = apero_queues.load_queues()
+        return records[name], lambda: apero_queues.save_queues(records)
     if kind in ('tunnel', 'local_db'):
         data = auth.load_db_tunnels() or dict()
         section = 'tunnels' if kind == 'tunnel' else 'local_databases'
@@ -191,18 +211,8 @@ def ssh_hosts() -> List[str]:
     :return: sorted list of aliases
     :rtype: list
     """
-    path = ssh_config_path()
-    if not path.is_file():
-        return []
-    hosts = set()
-    for raw in path.read_text(encoding='utf-8', errors='replace').splitlines():
-        line = raw.strip()
-        if not line.lower().startswith('host '):
-            continue
-        for token in line.split()[1:]:
-            if not any(ch in token for ch in '*?!'):
-                hosts.add(token)
-    return sorted(hosts)
+    return [managed_ssh.alias(name)
+            for name in sorted(managed_ssh.load()['connections'])]
 
 
 def build_host_block(fields: Dict[str, Any]) -> str:

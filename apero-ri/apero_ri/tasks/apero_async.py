@@ -477,13 +477,25 @@ def _tunnel_control_paths(
     return state_root / f"{signature}.sock", state_root / f"{signature}.meta"
 
 
+def _ssh_prefix(ssh_host: str) -> List[str]:
+    """Resolve a machine selector to isolated SSH invocation options.
+
+    :param ssh_host: Stored machine alias.
+    :return: SSH executable and config options.
+    """
+    from apero_ri.core import managed_ssh
+
+    return managed_ssh.ssh_prefix(ssh_host)
+
+
 def _check_existing_tunnel(control_path: Path, ssh_host: str) -> bool:
     """Return whether the SSH control socket still represents a live tunnel."""
     if not control_path.exists():
         return False
     try:
         result = subprocess.run(
-            ["ssh", "-S", str(control_path), "-O", "check", ssh_host],
+            _ssh_prefix(ssh_host)
+            + ['-S', str(control_path), '-O', 'check', ssh_host],
             capture_output=True,
             text=True,
             timeout=6,
@@ -499,7 +511,8 @@ def _close_tunnel_control(control_path: Path, ssh_host: str) -> bool:
         return False
     try:
         result = subprocess.run(
-            ["ssh", "-S", str(control_path), "-O", "exit", ssh_host],
+            _ssh_prefix(ssh_host)
+            + ['-S', str(control_path), '-O', 'exit', ssh_host],
             capture_output=True,
             text=True,
             timeout=6,
@@ -713,7 +726,7 @@ def _ensure_ssh_tunnel(params: Dict[str, Any]) -> Tuple[str, int]:
 
     _cleanup_tunnel_state(control_path, meta_path)
 
-    cmd = ["ssh", "-f", "-N"]
+    cmd = _ssh_prefix(ssh_host) + ['-f', '-N']
     if simple_mode:
         cmd.extend(
             [
@@ -751,6 +764,9 @@ def _ensure_ssh_tunnel(params: Dict[str, Any]) -> Tuple[str, int]:
                 ssh_host,
             ]
         )
+    if ssh_host.startswith('ari-'):
+        cmd = [part.replace('StrictHostKeyChecking=accept-new',
+                            'StrictHostKeyChecking=yes') for part in cmd]
     # Allow startup timeout to be tuned per profile; keep a conservative
     # default that is longer than SSH's own ConnectTimeout.
     startup_timeout = _coerce_int(

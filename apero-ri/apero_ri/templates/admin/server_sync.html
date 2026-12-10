@@ -4,7 +4,7 @@
 
 {% block extra_head %}
 {{ super() }}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_server_sync.css', v='20261022a') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_server_sync.css', v='20261210a') }}">
 {% endblock %}
 
 {% block doc_content %}
@@ -308,40 +308,7 @@
             <h3 class="ss-h3"><i class="fa-solid fa-terminal" aria-hidden="true"></i> SSH config on this server</h3>
             <p class="ss-muted">Aliases in <code id="ss-ssh-path">~/.ssh/config</code>:</p>
             <div id="ss-ssh-hosts" class="ss-chips"></div>
-            <form id="ss-ssh-form" class="ss-grid" autocomplete="off">
-                <label class="ss-field">Alias (Host)
-                    <input name="alias" class="ari-ap-input" type="text" required>
-                </label>
-                <label class="ss-field">HostName
-                    <input name="hostname" class="ari-ap-input" type="text" required>
-                </label>
-                <label class="ss-field">User
-                    <input name="user" class="ari-ap-input" type="text">
-                </label>
-                <label class="ss-field">Port
-                    <input name="port" class="ari-ap-input" type="text" inputmode="numeric">
-                </label>
-                <label class="ss-field">IdentityFile
-                    <input name="identity_file" class="ari-ap-input" type="text" placeholder="~/.ssh/id_ed25519">
-                </label>
-                <label class="ss-field">ProxyJump
-                    <input name="proxy_jump" class="ari-ap-input" type="text" placeholder="user@gateway">
-                </label>
-                <div class="ss-actions ss-field--wide">
-                    <button id="ss-ssh-preview" type="button" class="ari-btn ari-btn--secondary ari-btn--sm">
-                        <i class="fa-solid fa-eye" aria-hidden="true"></i> Preview
-                    </button>
-                    <button id="ss-ssh-append" type="button" class="ari-btn ari-btn--primary ari-btn--sm" disabled>
-                        <i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i> Append to ~/.ssh/config
-                    </button>
-                </div>
-            </form>
-            <p class="ss-muted">Or add it yourself on the server:</p>
-            <pre id="ss-ssh-block" class="ss-pre">(fill the form and click Preview)</pre>
-            <button type="button" class="ari-btn ari-btn--secondary ari-btn--sm" data-ss-copy="ss-ssh-command">
-                <i class="fa-solid fa-copy" aria-hidden="true"></i> Copy shell command
-            </button>
-            <pre id="ss-ssh-command" class="ss-pre" hidden></pre>
+            <a class="ari-btn" href="{{ url_for('home_admin_portal_manage_ssh') }}"><i class="fa-solid fa-server"></i> {{ _('Manage SSH') }}</a>
         </div>
     </div>
 
@@ -375,8 +342,9 @@
 window.ARI_SERVER_SYNC = {
     apiUrl: {{ url_for('api_server_sync_admin', action='__ACTION__') | tojson }},
     asyncTasksUrl: {{ url_for('home_admin_portal_async_tasks') | tojson }},
-    profilesUrl: {{ url_for('home_admin_portal_apero_profiles') | tojson }}
+    profilesUrl: {{ url_for('home_admin_portal_apero_profiles') | tojson }},
+    sshUrl: {{ url_for('home_admin_portal_manage_ssh') | tojson }}
 };
 </script>
-<script src="{{ url_for('static', filename='js/admin_server_sync.js', v='20261027b') }}"></script>
+<script src="{{ url_for('static', filename='js/admin_server_sync.js', v='20261210a') }}"></script>
 {% endblock %}

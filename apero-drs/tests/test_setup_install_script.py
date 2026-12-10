@@ -112,6 +112,8 @@ def test_install_sh_only_regenerates_current_profile(
     params = _setup_params(tmp_path)
     config_path = params['CONFIG_PATH']
     drs_setup.create_yamls(params)
+    install = drs_setup.base.load_yaml(str(config_path / 'install.yaml'))
+    assert install['VERSION'] == str(drs_setup.base.__version__)
     drs_setup.create_user_configs(params, setup_constants.SARGS)
     yaml_before = {
         path.name: path.read_bytes() for path in config_path.glob('*.yaml')

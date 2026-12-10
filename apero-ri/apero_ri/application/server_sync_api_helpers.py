@@ -289,6 +289,9 @@ def run(app: Any, user: dict) -> Any:
         with store.sync_lock():
             (store.peer_dir(peer['peer_id']) / 'cancel.json').unlink(
                 missing_ok=True)
+            store.write_json(store.peer_dir(peer['peer_id']) / 'progress.json',
+                             dict(message='Starting sync', completed=0,
+                                  total=None))
             store.write_json(path, status)
     except store.SyncBusy as exc:
         return _fail(str(exc), 409)
@@ -394,7 +397,9 @@ def setup_list(app: Any, user: dict) -> Any:
     out = dict(success=True)
     out['items'] = local_setup.pending_items()
     out['ssh_hosts'] = local_setup.ssh_hosts()
-    out['ssh_config'] = str(local_setup.ssh_config_path())
+    from apero_ri.core import managed_ssh
+
+    out['ssh_config'] = str(managed_ssh.config_path())
     return jsonify(out)
 
 
@@ -451,8 +456,6 @@ ADMIN_ACTIONS = dict(
     task_update=(task_update, 'POST'),
     setup_list=(setup_list, 'GET'),
     setup_update=(setup_update, 'POST'),
-    ssh_preview=(ssh_preview, 'POST'),
-    ssh_append=(ssh_append, 'POST'),
 )
 
 

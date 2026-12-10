@@ -835,6 +835,7 @@ def create_yamls(params: ParamDict) -> None:
     install_dict[base.USER_ENV] = str(userconfig)
     install_dict['OBS.INSTRUMENT'] = instrument
     install_dict['GLOBAL.LANGUAGE'] = params['GLOBAL.LANGUAGE']
+    install_dict['VERSION'] = str(base.__version__)
     install_dict['USE_TQDM'] = True
     install_dict['SETUP_ARGUMENTS'] = {
         key: params[key] for key in SETUP_STATE_KEYS

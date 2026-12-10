@@ -37,6 +37,7 @@ from apero_ri.application import (
 )
 from apero_ri.application import ariapp_impls as _impls
 from apero_ri.application import apero_queue_api_helpers
+from apero_ri.application import managed_ssh_api_helpers
 from apero_ri.application import astrometrics_api_helpers
 from apero_ri.application import astrometrics_history
 from apero_ri.application import rejection_list_api_helpers
@@ -482,6 +483,14 @@ class ARIApp(Flask):
     def _api_server_sync_admin(self, action: str) -> Any:
         """Handle an administrator request to synchronize servers."""
         return server_sync_api_helpers.admin_api(self, action)
+
+    def _api_managed_ssh(self, action: str) -> Any:
+        """Handle a central SSH machine administration action.
+
+        :param action: Fixed API action name.
+        :return: Authorized JSON response.
+        """
+        return managed_ssh_api_helpers.api(self, action)
 
     def _api_server_sync_peer(self, action: str) -> Any:
         """Handle a peer-to-peer server synchronization request."""
@@ -2898,6 +2907,10 @@ class ARIApp(Flask):
     def _api_apero_profiles_browse(self) -> Any:
         """Browse paths while configuring an APERO profile."""
         return _impls.ariapp_api_apero_profiles_browse(self)
+
+    def _api_apero_profiles_resolve(self) -> Any:
+        """Preview settings from an accessible APERO profile."""
+        return apero_profiles_api_helpers.api_apero_profiles_resolve(self)
 
     def _api_apero_profiles_update_groups(self) -> Any:
         """Update groups associated with APERO profiles."""

@@ -1,0 +1,22 @@
+.ms-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ms-grid label { display: flex; flex-direction: column; gap: 6px; }
+.ms-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
+.ms-actions input { max-width: 100%; }
+#msSetupActions .ari-btn, #msMachines .ari-btn { margin: 3px; }
+#msMessage { color: var(--ari-text); overflow-wrap: anywhere; }
+[data-theme="dark"] #msMessage { color: var(--ari-text); }
+#msSetup pre, #msPreviewOutput, #msTerminal { background: var(--ari-surface-muted); color: var(--ari-text); padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 420px; }
+[data-theme="dark"] #msSetup pre, [data-theme="dark"] #msPreviewOutput, [data-theme="dark"] #msTerminal { background: var(--ari-surface-muted); color: var(--ari-text); }
+#msSetup label { display: block; margin: 12px 0; }
+.ms-help-label { display: inline-flex; gap: 5px; align-items: center; }
+.ms-help { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: 0 0 26px; padding: 0; border: 0; background: transparent; color: var(--ari-text-muted); cursor: help; }
+.ms-help:focus-visible { outline: 2px solid var(--ari-primary); outline-offset: 2px; }
+.ms-tooltip { position: fixed; z-index: 10000; max-width: min(320px, calc(100vw - 24px)); padding: 10px 12px; border: 1px solid var(--ari-border); border-radius: 6px; background: var(--ari-card-bg); color: var(--ari-text); font-size: 0.88rem; line-height: 1.5; overflow-wrap: anywhere; pointer-events: none; }
+[data-theme="dark"] .ms-help { background: transparent; color: var(--ari-text-muted); }
+[data-theme="dark"] .ms-tooltip { background: var(--ari-card-bg); color: var(--ari-text); border-color: var(--ari-border); }
+@media (max-width: 768px) {
+    .ms-grid { grid-template-columns: 1fr; }
+    .ms-actions .ari-btn, #msMachines .ari-btn, #msMigrate { min-height: 44px; }
+    .ms-grid input, .ms-grid select { min-height: 44px; }
+    .ms-help { width: 44px; height: 44px; flex-basis: 44px; }
+}

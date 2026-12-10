@@ -1257,6 +1257,8 @@ def make_page_view(
     page_def = app.ari_pages[page_id]
     view_perm = str(page_def.get("view-permission", "") or "").strip()
     template = page_id_to_template(page_id, app.ari_pages)
+    if page_id == 'home.admin_portal.sshfs_management':
+        template = 'admin/managed_mounts.html'
     is_parent = is_parent_page(page_id, app.ari_pages) or template.endswith(
         "/index.html"
     )
@@ -1768,6 +1770,13 @@ def make_page_view(
 
         if page_id == "home.admin_portal.database_setup":
             context.update(app._build_admin_db_tunnel_context(user_info, perms))
+
+        ssh_pages = ('home.admin_portal.database_setup',
+                     'home.admin_portal.apero_queue_setup')
+        if page_id in ssh_pages:
+            from apero_ri.core import managed_ssh
+
+            context['managed_ssh_config'] = str(managed_ssh.config_path())
 
         if page_id == 'home.monitor_portal.apero_queue':
             from apero_ri.application import apero_queue_api_helpers as _aq

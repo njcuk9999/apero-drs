@@ -173,6 +173,14 @@
             <button id="btn-cancel-edit" class="ari-btn ari-btn--secondary ari-btn--sm">Cancel</button>
         </div>
         <div class="ari-ap-form">
+            <div class="ari-ap-form__field" id="resolve-profile-action">
+                <button id="btn-resolve-profile" type="button"
+                        class="ari-btn ari-btn--secondary">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    {{ profile_editor_labels.RESOLVE }}
+                </button>
+                <div id="resolve-summary" role="status" aria-live="polite"></div>
+            </div>
 
             <!-- Profile identity -->
             <h4 class="ari-ap-form__heading"><i class="fa-solid fa-tag"></i> Profile Identity</h4>
@@ -507,6 +515,60 @@
     </div>
 </div>
 
+<div id="resolve-modal" class="ari-modal-backdrop" style="display:none;">
+    <div class="ari-modal ari-modal--wide" role="dialog" aria-modal="true"
+         aria-labelledby="resolve-title"
+         style="max-width:96vw; max-height:90vh; overflow-y:auto;">
+        <div class="ari-modal__header" id="resolve-title">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            {{ profile_editor_labels.RESOLVE }}
+        </div>
+        <div class="ari-modal__body">
+            <div class="ari-ap-form__field">
+                <label for="resolve-mount">{{ profile_editor_labels.RESOLVE_MOUNT }}</label>
+                <select id="resolve-mount" class="ari-ap-input">
+                    <option value="">{{ profile_editor_labels.RESOLVE_MOUNT_NONE }}</option>
+                </select>
+            </div>
+            <div class="ari-ap-form__field">
+                <label for="resolve-directory">{{ profile_editor_labels.RESOLVE_DIRECTORY }}</label>
+                <div class="ari-ap-path-row">
+                    <input id="resolve-directory" class="ari-ap-input ari-ap-input--path"
+                           autocomplete="off">
+                    <button id="btn-resolve-browse" type="button"
+                            class="ari-btn ari-btn--secondary ari-btn--sm"
+                            title="{{ profile_editor_labels.RESOLVE_BROWSE }}"
+                            aria-label="{{ profile_editor_labels.RESOLVE_BROWSE }}">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="resolve-mappings"></div>
+            <button id="btn-resolve-add" type="button"
+                    class="ari-btn ari-btn--secondary ari-btn--sm">
+                <i class="fa-solid fa-plus"></i> {{ profile_editor_labels.RESOLVE_ADD }}
+            </button>
+            <div class="ari-ap-form__field">
+                <label for="resolve-server">{{ profile_editor_labels.RESOLVE_SERVER }}</label>
+                <input id="resolve-server" class="ari-ap-input" autocomplete="off">
+            </div>
+            <div class="ari-ap-form__field">
+                <label><input id="resolve-queue" type="checkbox">
+                    {{ profile_editor_labels.RESOLVE_QUEUE }}</label>
+            </div>
+            <div id="resolve-status" role="status" aria-live="polite"></div>
+        </div>
+        <div class="ari-modal__footer" style="flex-wrap:wrap;">
+            <button id="btn-resolve-cancel" type="button" class="ari-btn ari-btn--secondary">
+                {{ profile_editor_labels.CANCEL }}
+            </button>
+            <button id="btn-resolve-apply" type="button" class="ari-btn ari-btn--primary">
+                <i class="fa-solid fa-check"></i> {{ profile_editor_labels.RESOLVE_APPLY }}
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- File browser modal -->
 <div id="browse-modal" class="ari-modal-backdrop" style="display:none;">
     <div class="ari-modal ari-modal--wide">
@@ -612,6 +674,8 @@ window.ARI_APERO_PROFILES = {
     reorderUrl: {{ url_for('api_apero_profiles_reorder')|tojson }},
     validateUrl: {{ url_for('api_apero_profiles_validate')|tojson }},
     browseUrl: {{ url_for('api_apero_profiles_browse')|tojson }},
+    resolveUrl: {{ url_for('api_apero_profiles_resolve')|tojson }},
+    mountsUrl: {{ url_for('api_admin_sshfs_mounts_status')|tojson }},
     updateGroupsUrl: {{ url_for('api_apero_profiles_update_groups')|tojson }},
     toggleDisabledUrl: {{ url_for('api_apero_profiles_toggle_disabled')|tojson }},
     saveTemporaryUrl: {{ url_for('api_apero_profiles_save_temporary')|tojson }},
@@ -632,5 +696,5 @@ window.ARI_APERO_PROFILES = {
     sciProfileData: {{ sci_profiles|tojson }}
 };
 </script>
-<script src="{{ url_for('static', filename='js/admin_apero_profiles.js') }}?v=20261209b"></script>
+<script src="{{ url_for('static', filename='js/admin_apero_profiles.js') }}?v=20261209c"></script>
 {% endblock %}

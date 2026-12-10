@@ -3243,32 +3243,14 @@ def ariapp_build_db_tunnel_runtime_params(
 
 
 def ariapp_list_ssh_config_hosts() -> list[dict[str, Any]]:
-    """Return host aliases from ~/.ssh/config (excluding wildcards)."""
-    cfg_path = Path.home() / ".ssh" / "config"
-    if not cfg_path.exists() or not cfg_path.is_file():
-        return []
+    """Return ARI-owned machine selectors, never user-created aliases.
 
-    hosts: set = set()
-    try:
-        with open(cfg_path, "r", encoding="utf-8", errors="replace") as fobj:
-            for raw_line in fobj:
-                line = str(raw_line).strip()
-                if not line or line.startswith("#"):
-                    continue
-                if not line.lower().startswith("host "):
-                    continue
-                parts = line.split()[1:]
-                for token in parts:
-                    tval = str(token or "").strip()
-                    if not tval:
-                        continue
-                    if any(ch in tval for ch in ["*", "?", "!"]):
-                        continue
-                    hosts.add(tval)
-    except Exception:
-        return []
+    :return: Namespaced machine aliases for consumer forms.
+    """
+    from apero_ri.core import managed_ssh
 
-    return sorted(hosts)
+    return [managed_ssh.alias(name)
+            for name in sorted(managed_ssh.load()['connections'])]
 
 
 def ariapp_api_user_object_sections_toggle(self: Any) -> Any:

@@ -2337,7 +2337,7 @@ def queue_gui(params: ParamDict) -> None:
         def log_connection(host: str, config: str) -> None:
             """Log one client and configuration pair.
 
-            :param host: Socket IP and optional RI-reported hostname.
+            :param host: Client IP address observed by the listener.
             :param config: Worker DRS_UCONFIG directory.
             :return: None.
             """

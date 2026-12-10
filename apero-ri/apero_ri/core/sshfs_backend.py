@@ -28,6 +28,8 @@ from typing import Any, Dict, List
 
 import yaml
 
+from apero_ri.core import managed_ssh
+
 # =============================================================================
 # Define variables
 # =============================================================================
@@ -174,6 +176,15 @@ def _build_sshfs_mount_command(
     remote_target = target_info["sshfs_target"]
     if not remote_target:
         raise ValueError("Mount target is incomplete.")
+
+    host = str(mount.get('ssh_config_host') or '')
+    if host.startswith('ari-'):
+        managed_ssh.command(host[4:])
+        if not local_mount.is_absolute():
+            raise ValueError('ssh_absolute_mount_required')
+        return ['sshfs', '-F', str(managed_ssh.render()),
+                '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+                remote_target, str(local_mount)]
 
     network_mode = _normalize_network_mode(mount.get("network_mode"))
     if network_mode == "alliance":
@@ -509,7 +520,9 @@ def add_mount(mount_config: Dict[str, Any]) -> Dict[str, Any]:
     # UI policy: mounting is command-only (never executed inside the UI).
     mount_config["manual_mode"] = True
 
-    required = ["name", "remote_path", "local_mount", "ssh_key"]
+    required = ["name", "remote_path", "local_mount"]
+    if not str(mount_config.get('ssh_config_host', '')).startswith('ari-'):
+        required.append('ssh_key')
     for field in required:
         if not mount_config.get(field):
             return {"ok": False, "error": f"Missing required field: {field}"}
@@ -630,7 +643,9 @@ def update_mount(
     # UI policy: mounting is command-only (never executed inside the UI).
     mount_config["manual_mode"] = True
 
-    required = ["name", "remote_path", "local_mount", "ssh_key"]
+    required = ["name", "remote_path", "local_mount"]
+    if not str(mount_config.get('ssh_config_host', '')).startswith('ari-'):
+        required.append('ssh_key')
     for field in required:
         if not mount_config.get(field):
             return {"ok": False, "error": f"Missing required field: {field}"}
@@ -793,6 +808,10 @@ def mount_sshfs(mount_name: str) -> Dict[str, Any]:
         ssh_key = mount.get("ssh_key")
         ssh_keys_dir = _get_ssh_keys_dir()
         key_path = ssh_keys_dir / f"{ssh_key}.key"
+
+        host = str(mount.get('ssh_config_host') or '')
+        if host.startswith('ari-'):
+            key_path = managed_ssh.key_path(host[4:])
 
         if not key_path.exists():
             return {
@@ -1151,6 +1170,10 @@ def get_mounts_status() -> Dict[str, Any]:
             target_info = _resolve_connection_target(mount)
             key_name = str(mount.get("ssh_key") or "").strip()
             key_path = _get_ssh_keys_dir() / f"{key_name}.key"
+            host = str(mount.get('ssh_config_host') or '')
+            if host.startswith('ari-'):
+                key_name = host[4:]
+                key_path = managed_ssh.key_path(key_name)
             mount_cmd = ""
             if key_name and key_path.exists():
                 try:

@@ -32,6 +32,42 @@ Then you just need to forward the port you select, and it should work.
 
 The web-server will only work while `apero_ri_run` is running.
 
+## Managed SSH machines
+
+Use **Admin Portal > Manage SSH** as the source of machine definitions for
+SSHFS mounts, remote database tunnels, and APERO queues. Each machine defines
+its destination, remote account, port, optional jump machine, and optional
+interactive-login reuse. ARI generates a separate protected SSH configuration
+under `ARI_DIR/secret/managed_ssh/` and invokes it explicitly with `ssh -F`.
+It does not rewrite the account's existing `~/.ssh/config`.
+
+To migrate a working ARI server:
+
+1. Open Manage SSH on that server and preview an existing SSH alias. The
+    preview includes its jump chain and reports readable candidate keys.
+2. Explicitly approve copying existing validated private keys and, optionally,
+    matching trusted host keys. Import the machine and jump chain. Original
+    configuration, credentials, mounts, and tunnels are not changed.
+3. Test the imported machine, then link existing mounts, database tunnels,
+    and queues using the consumer inventory. Linking changes saved settings;
+    it does not restart an existing mount or tunnel.
+4. Enable **SSH machines** and the relevant consumer categories in Server
+    Sync. **APERO queue definitions** is a separate sync category.
+5. On the receiving server, open **Local Setup > Manage SSH**. Generate or
+    securely import a local key, verify jump-machine host fingerprints first,
+    authorize the public key, and run the unattended test. Set this server's
+    mount directories and forwarding ports separately.
+
+Machine definitions and machine links sync; managed private keys, host trust,
+and diagnostic results do not. The legacy SSH-key sync category does not
+transfer managed-machine credentials. Generated keys have no passphrase for
+unattended use. Imports require readable, unencrypted OpenSSH-compatible
+private keys; encrypted or agent-only credentials and custom ProxyCommand
+routes need explicit administrator attention. Remote authorization commands
+contain only the public key and identify the remote account where they run.
+For Alliance, register public keys in CCDB rather than authorized_keys.
+Browser credential entry requires HTTPS, except on localhost.
+
 ## Object file browser
 
 The Data Portal object page offers spectrum presets for extracted 2D
@@ -54,6 +90,23 @@ the selected layout and sort direction per user and page in the existing
 preferences file, alongside theme and timezone settings.
 
 ## Profile editor
+
+**Add Profile → Attempt to resolve APERO profile** reads an existing
+configuration directory on the ARI server. Add ARI-local to APERO-local
+directory mappings, or start with an SSHFS mount; the longest matching
+directory prefix is used in each direction. Unmapped paths are reported and
+can be resolved by adding mappings and running autofill again. An explicit
+version in `install.yaml` or `install.ini` takes precedence over format and
+legacy database-layout detection.
+
+Review the suggested reduction server and database definition. Localhost is
+not assumed to refer to the ARI server, and a queue-host configuration path
+is filled only when explicitly confirmed. Set `PATH.RAW` yourself: linked
+observation directories and files can point outside the profile's raw path.
+The suggested `PATH.CHECK` defaults to `PATH.OTHER/acheck` and honors a
+configured checks path in `user_constants`. Directories are not
+created until explicitly requested during path testing. Autofill does not
+save a profile, grant groups, or pass any of its required tests.
 
 On **Admin Portal → APERO Profiles**, changing a draft profile name updates
 the default table suffix filters and clears selections that no longer match.

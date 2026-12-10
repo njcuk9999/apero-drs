@@ -57,6 +57,7 @@ admin:
     - manage.admin.email_setup
     - manage.admin.backup_setup
     - manage.admin.sshfs_setup
+    - manage.admin.ssh_setup
     - manage.admin.database_setup
     # define APERO queue dashboards (unrestricted dashboard actions)
     - manage.admin.apero_queue_setup

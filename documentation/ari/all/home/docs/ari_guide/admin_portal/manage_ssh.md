@@ -1,0 +1,196 @@
+---
+card_label: Manage SSH
+card_icon: fa-solid fa-server
+---
+
+# Manage SSH
+
+Manage SSH defines the **machines that ARI connects to**. SSHFS mounts,
+database tunnels, and APERO queues select those definitions instead of each
+maintaining their own host alias and private-key choice.
+
+**This ARI server** means the machine and operating-system account running
+the ARI web process. Setup actions run there, not on the computer displaying
+the browser. The page identifies that server above the machine list.
+
+## Terms and columns
+
+| Term | Meaning |
+| --- | --- |
+| Machine | A reusable SSH destination, including its login account. Several mounts or tunnels can select the same machine. |
+| Machine alias | A stable name such as `sctitan`. ARI creates a separate alias such as `ari-sctitan` in its own protected SSH configuration. It does not replace your existing `sctitan` alias. Changing the name creates a different definition; edit the existing name to update a machine. |
+| Destination | The remote username, actual hostname, and SSH service port. For example, `spirou-client@titan.astro.umontreal.ca:5822`. |
+| Hostname | The destination DNS name or IP address, not the friendly machine alias. An internal hostname can be reachable through a jump machine. |
+| Remote user | The account used on the destination. It can differ from both your ARI login and the operating-system account running ARI. |
+| SSH port | The destination SSH daemon's port, commonly `22` or a site-specific value such as `5822`. It is not a MySQL, database-forwarding, or queue-dashboard port. |
+| Jump machine | An intermediary machine ARI connects through before reaching the destination. Leave it empty for a direct connection. |
+| This server | Local key readiness and the timestamp/result of this ARI server's most recent test. It is not the other ARI server's status. |
+| Actions | Edit the shared definition, configure access locally, run diagnostics, or delete an unused machine. A linked machine cannot be deleted until its consumers and jump dependencies are changed. |
+
+Help icons beside the page's columns and fields show short definitions on
+hover, keyboard focus, or tap. Press Escape to dismiss a description.
+
+## Jump machines
+
+A jump machine is also called a **jump host**, **gateway**, or **bastion**.
+It is useful when the ARI server can reach a gateway, but cannot connect
+directly to an internal data machine.
+
+For example:
+
+```text
+ARI server -> Venus as cook -> Titan as spirou-client
+```
+
+Create a `venus` machine with no jump machine. Create `sctitan` with Titan's
+hostname and account, and select `venus` as its jump machine. **Configure,
+authorize, trust, and test Venus first.** Then configure and test Titan.
+
+These are two separate SSH authentications. A key authorized for `cook` on
+Venus does not automatically authorize `spirou-client` on Titan. Each
+machine definition has its own local credential. Private keys remain on
+the ARI server; they do not need to be copied onto Venus to reach Titan.
+
+Jump chains are supported. Missing jump definitions and circular routes
+are rejected. An imported custom `ProxyCommand`, or a complex jump syntax
+that cannot be represented safely, requires manual administrator review;
+ARI does not silently replace it with a direct connection.
+
+## Keys and host trust are different
+
+**Your private key** proves your remote login identity. Keep it secret on
+the ARI server. **Your public key** is safe to provide to the remote account
+administrator and must be authorized for the exact remote account.
+
+**The remote host key** proves the server's identity to ARI. Its fingerprint
+is what SSH asks you to verify on first contact. Compare that fingerprint
+with a trusted administrator or a known-good existing connection before
+accepting it. A changed host key is a security event to investigate, not a
+reason to disable host-key checking or delete saved entries blindly.
+
+Each machine's **Set up** actions include:
+
+| Action | What happens |
+| --- | --- |
+| Generate local key | Generates a dedicated Ed25519 key on this ARI server. It refuses to overwrite an existing key. Generated keys have no passphrase for unattended use. |
+| Import private key | Securely uploads and validates an existing private key before replacing the local managed copy. Unreadable or encrypted keys are rejected without replacing the current key. Never paste a private key into chat or a diagnostic log. |
+| Verify host / interactive login | Opens a limited SSH session so you can verify a host fingerprint and respond to authentication prompts. Completing a password login does not itself prove that unattended key authentication works. |
+| Authorize public key | Runs `ssh-copy-id` from this ARI server. You may need the destination account's password or MFA approval. It installs the public key, not the private key. |
+| Start MFA master | Establishes a reusable authenticated connection for a machine with interactive-login reuse enabled. |
+| Test unattended access | Runs noninteractive diagnostics using this server's actual managed settings and credentials. |
+
+Browser credential entry and interactive sessions require HTTPS, except
+when accessing ARI through localhost. Password and MFA responses are used
+for the current interactive session, not stored as synced settings.
+
+### When authorization must happen elsewhere
+
+Some sites prohibit password login or manage SSH public keys centrally.
+The setup panel identifies the **remote account** and provides public-key
+authorization commands labelled **Run on remote machine as ...**.
+Run those through an existing trusted login or ask that account's
+administrator to do so. Do not run them in the ARI server's account instead.
+
+For Alliance, register the public key in **CCDB**, subject to the site's
+policy; do not assume that editing a login node's `authorized_keys` works.
+
+The separate **Run on this ARI server** command uses ARI's isolated SSH
+configuration. Copy it exactly: a bare `ssh ari-sctitan` does not normally
+know where ARI's configuration lives.
+
+## Interactive-login reuse and MFA
+
+**Reuse interactive login (MFA / Duo)** enables OpenSSH multiplexing:
+an authenticated master connection can carry later channels without
+another full login. ARI configures a 12-hour persistence period after the
+last channel closes. Site policy or a network interruption can end it sooner.
+
+This is not stored password authentication and does not make MFA disappear
+after a reboot. If the master is gone, an administrator must authenticate
+again unless the site grants unattended access.
+
+For database and queue tunnels that need to reuse an MFA master, choose
+their **Simple / docs-style** tunnel mode. The APERO-managed tunnel mode
+uses its own control socket and can require separate authentication.
+
+## Reading the tests
+
+Tests run from the ARI server, using the same managed machine definition
+as the consumers. Jump machines are checked before the destination.
+
+| Stage or result | Meaning and next step |
+| --- | --- |
+| Needs local key | This ARI server has no readable managed private key. Import a valid key or generate and authorize a dedicated one. |
+| Not tested on this server | A definition exists, but this server has no current saved diagnostic result. This is normal after sync. |
+| Key | Checks whether the local private key can be read without an interactive passphrase. A libcrypto error is a local key-format problem, before remote authorization. |
+| DNS | The SSH destination could not be resolved. Check the actual hostname and the route through any jump machine. |
+| Network | A connection timed out or could not be established. Check routing, VPN requirements, firewall policy, and SSH ports. |
+| Host trust | The destination's host key is not trusted locally. Use host verification, checking the fingerprint through a trusted source. |
+| Host changed | The server identity differs from the saved one. Stop and verify the change with the administrator. |
+| Authentication | Checks noninteractive login as the configured remote user. Permission denied usually means the wrong account, missing public-key authorization, or required interactive authentication. |
+| SFTP | Checks the destination's SFTP subsystem, which SSHFS needs. Shell login can work while SFTP is disabled. A database-only account may legitimately lack SFTP. |
+| Passed / Failed with a timestamp | The saved result of the last test here, not a continuous guarantee that the connection or an MFA master is still alive. |
+
+The diagnostic output identifies the machine where a failure occurred.
+For example, a Venus host-trust failure is not a Titan key failure.
+Changing a definition or importing a replacement credential invalidates
+saved local results. Test again after any setup change.
+
+**Test the consumer too.** SSH/SFTP success does not prove that `/cosmos99`
+exists, that the account can read it, that a database service is accepting
+connections, or that `apero_queue.py gui` is running. Use the mount,
+database, or queue page to test its resource after machine access works.
+
+## Migrate a working old ARI server
+
+You do not need to regenerate its working keys or start over.
+
+1. Open Manage SSH **on the old server**. Its consumer inventory lists
+   existing mounts, database tunnels, and queues with their current aliases.
+2. Preview an existing alias, either from the inventory or by entering its
+   name. Review the resolved host, username, port, jump chain, and candidate
+   key validation results. Existing mount-specific ARI key overrides are
+   included, not just keys named in the user's SSH configuration.
+3. Explicitly approve copying existing validated private keys locally.
+   Optionally approve reuse of matching trusted host keys from that same
+   server. Import the machine and jump chain.
+4. Test the imported machine using ARI's isolated configuration.
+5. Link existing consumers to it. Original user aliases and original key
+   files are untouched. Linking updates saved consumer definitions; it does
+   not restart live mounts or tunnels. A future restart uses the new link.
+
+An agent-only credential cannot be recovered as a private key from the
+agent. Encrypted or unreadable files cannot be cloned into unattended
+credentials automatically. In these cases, securely import a usable key,
+or generate a dedicated key and authorize its public half. Migration
+reports the problem instead of generating replacement keys silently.
+
+Direct-host mounts without an existing alias can be recreated as a machine
+using the inventory's hostname and remote account, then linked without
+recreating the mount itself.
+
+## Sync to another ARI server
+
+Enable **SSH machines** and the relevant consumer categories in Server
+Sync. Queue definitions have their own **APERO queue definitions** category.
+
+| Shared between servers | Remains local to each ARI server |
+| --- | --- |
+| Machine names, destination host/user/port, jump relationships, interactive-reuse setting | Managed private keys, trusted host keys, active SSH master sockets, diagnostic results |
+| Selected machine on mounts, database tunnels and queues; remote resource settings | Local mount directories and forwarded ports |
+
+The legacy **SSH keys** category does not transfer managed-machine private
+keys. After sync, use **Local Setup > Manage SSH** on the receiving server:
+configure jump-machine credentials first, verify host fingerprints,
+authorize that server's public keys, and test again. A successful old-server
+test is never copied as proof that the new server can connect.
+
+Choose the receiving server's local mount directories and free forwarding
+ports on the consumer pages. Never mount onto `.` from your home directory:
+use a dedicated empty absolute directory.
+
+## Related guides
+
+- [SSHFS management](sshfs)
+- [Database setup](database_setup)
+- [APERO Queue setup](queue_setup)

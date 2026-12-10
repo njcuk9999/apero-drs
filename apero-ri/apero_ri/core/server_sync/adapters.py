@@ -32,12 +32,14 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from apero_ri.core import api_tokens
+from apero_ri.core import apero_queues
 from apero_ri.core import apero_checks
 from apero_ri.core import auth
 from apero_ri.core import basket_funcs
 from apero_ri.core import email_backend
 from apero_ri.core import issues
 from apero_ri.core import known_errors
+from apero_ri.core import managed_ssh
 from apero_ri.core import notifications
 from apero_ri.core import object_comments
 from apero_ri.core import object_groups
@@ -1412,6 +1414,62 @@ class EmailAdapter(Adapter):
 # =============================================================================
 # Define external-connection adapters
 # =============================================================================
+def _ssh_local_fields(record: dict, fields: tuple) -> tuple:
+    """Keep managed machine links portable while legacy aliases stay local.
+
+    :param record: Consumer definition.
+    :param fields: Default server-local fields.
+    :return: Fields to preserve only on this server.
+    """
+    if str(record.get('ssh_config_host', '')).startswith('ari-'):
+        return tuple(key for key in fields
+                     if key not in ('ssh_config_host', 'connection_mode',
+                                    'ssh_mode'))
+    return fields
+
+
+class SshMachinesAdapter(Adapter):
+    """Portable machines; credentials and readiness always stay local."""
+
+    name = 'ssh_machines'
+    label = 'SSH machines'
+    description = 'Managed destinations and jump machines; no private keys.'
+    default_enabled = False
+    needs_setup = True
+
+    def export(self, ctx: SyncContext) -> Dict[str, Rec]:
+        """Export whitelisted definitions without local credential state.
+
+        :param ctx: Sync context.
+        :return: Machine records keyed by portable machine identifier.
+        """
+        records = managed_ssh.validate(managed_ssh.load()['connections'])
+        path = managed_ssh.directory() / 'connections.json'
+        return {make_key(name): Rec(record, mtime(path), (), name)
+                for name, record in records.items()}
+
+    def apply(self, ctx: SyncContext, upserts: Dict[str, Any],
+              deletes: List[str]) -> Dict[str, str]:
+        """Apply a complete change set before validating jump dependencies.
+
+        :param ctx: Sync context.
+        :param upserts: Incoming portable records.
+        :param deletes: Removed machine keys.
+        :return: Mapping of rejected record keys to errors.
+        """
+        records = managed_ssh.load()['connections']
+        for key, record in upserts.items():
+            name = split_key(key, 1)[0]
+            records[name] = record
+        for key in deletes:
+            records.pop(split_key(key, 1)[0], None)
+        try:
+            managed_ssh.save(records)
+        except (ValueError, TypeError) as error:
+            return {key: str(error) for key in list(upserts) + list(deletes)}
+        return dict()
+
+
 class SshKeysAdapter(Adapter):
     """Private SSH keys used for SSHFS mounts and DB tunnels."""
 
@@ -1467,7 +1525,7 @@ class SshfsMountsAdapter(Adapter):
         for mount in sshfs_backend.load_sshfs_config().get('mounts', []):
             name = str(mount.get('name') or '')
             if name:
-                data = split_local(mount, SSHFS_LOCAL)
+                data = split_local(mount, _ssh_local_fields(mount, SSHFS_LOCAL))
                 out[make_key(name)] = Rec(data, ts, (), f'mount {name}')
         return out
 
@@ -1478,7 +1536,8 @@ class SshfsMountsAdapter(Adapter):
         mounts = {m.get('name'): m for m in cfg.get('mounts', [])}
         for key, data in upserts.items():
             name = split_key(key, 1)[0]
-            record = merge_local(data, mounts.get(name), SSHFS_LOCAL)
+            fields = _ssh_local_fields(data, SSHFS_LOCAL)
+            record = merge_local(data, mounts.get(name), fields)
             if name not in mounts:
                 # never reuse another machine's mount point
                 record['local_mount'] = ''
@@ -1508,7 +1567,8 @@ class DbDefinitionsAdapter(Adapter):
         data = auth.load_db_tunnels() or dict()
         for name, info in (data.get('tunnels') or {}).items():
             out[make_key('tunnel', name)] = Rec(
-                split_local(info, TUNNEL_LOCAL), ts, (), f'tunnel {name}')
+                split_local(info, _ssh_local_fields(info, TUNNEL_LOCAL)),
+                ts, (), f'tunnel {name}')
         for name, info in (data.get('local_databases') or {}).items():
             out[make_key('local', name)] = Rec(
                 split_local(info, LOCALDB_LOCAL), ts, (), f'local db {name}')
@@ -1528,12 +1588,58 @@ class DbDefinitionsAdapter(Adapter):
                 continue
             section = data.setdefault(sections[kind], dict())
             if key in upserts:
-                args = [upserts[key], section.get(name), local[kind]]
+                fields = _ssh_local_fields(upserts[key], local[kind])
+                args = [upserts[key], section.get(name), fields]
                 section[name] = merge_local(*args)
             else:
                 section.pop(name, None)
         auth.save_db_tunnels(data)
         return errors
+
+
+class SshQueuesAdapter(Adapter):
+    """Queue definitions with portable machine links and local forward ports."""
+
+    name = 'apero_queues'
+    label = 'APERO queue definitions'
+    description = 'Queue machine links and remote settings; ports stay local.'
+    default_enabled = False
+    needs_setup = True
+
+    def export(self, ctx: SyncContext) -> Dict[str, Rec]:
+        """Export queue settings without the local forwarding port.
+
+        :param ctx: Sync context.
+        :return: Portable queue records.
+        """
+        output = dict()
+        for name, record in apero_queues.load_queues().items():
+            fields = ('local_port', 'apero_instrument', NEEDS_SETUP)
+            data = split_local(record, fields)
+            output[make_key(name)] = Rec(data, 0, (), name)
+        return output
+
+    def apply(self, ctx: SyncContext, upserts: Dict[str, Any],
+              deletes: List[str]) -> Dict[str, str]:
+        """Apply queues while requiring a receiving-server forwarding port.
+
+        :param ctx: Sync context.
+        :param upserts: Incoming queue definitions.
+        :param deletes: Removed queue keys.
+        :return: Empty error mapping after saving.
+        """
+        records = apero_queues.load_queues()
+        for key, record in upserts.items():
+            name = split_key(key, 1)[0]
+            fields = ('local_port', NEEDS_SETUP)
+            merged = merge_local(record, records.get(name), fields)
+            if name not in records:
+                merged['local_port'] = ''
+            records[name] = merged
+        for key in deletes:
+            records.pop(split_key(key, 1)[0], None)
+        apero_queues.save_queues(records)
+        return dict()
 
 
 # =============================================================================
@@ -1907,8 +2013,10 @@ for _cls in (UsersAdapter, UserFilesAdapter, ApiTokensAdapter,
              ObjectCommentsAdapter, ObjectGroupsAdapter,
              IssuesAdapter, KnownErrorsAdapter, DbAccessAdapter, VaultAdapter,
              NotificationsAdapter, ScheduleAdapter, AperoProfilesAdapter,
-             AsyncSettingsAdapter, EmailAdapter, SshKeysAdapter,
-             SshfsMountsAdapter, DbDefinitionsAdapter, TaskFilesAdapter):
+             AsyncSettingsAdapter, EmailAdapter, SshMachinesAdapter,
+             SshKeysAdapter,
+             SshfsMountsAdapter, DbDefinitionsAdapter, SshQueuesAdapter,
+             TaskFilesAdapter):
     ADAPTERS[_cls.name] = _cls()
 
 

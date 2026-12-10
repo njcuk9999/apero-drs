@@ -1,5 +1,6 @@
 """APERO profile API helper functions for ARIApp."""
 
+import configparser
 import os
 import posixpath
 import re
@@ -18,6 +19,194 @@ from apero_ri.core.permissions import load_parameters
 from apero_ri.application import profile_utils
 from apero_ri.tasks import apero_async
 from flask import Response, jsonify, request, url_for
+
+
+def _read_profile_config(directory: Path, name: str) -> tuple[dict, str]:
+    """Read an APERO YAML or INI configuration from a profile directory.
+
+    Args:
+        directory: ARI-local profile directory.
+        name: Configuration filename without an extension.
+
+    Returns:
+        Parsed mapping and selected extension, or an empty mapping and string.
+    """
+    for extension in ('yaml', 'ini'):
+        path = directory / (name + '.' + extension)
+        if not path.is_file():
+            continue
+        if extension == 'yaml':
+            data = yaml.safe_load(path.read_text(encoding='utf-8')) or {}
+            if not isinstance(data, dict):
+                raise ValueError('invalid_config')
+            return data, extension
+        parser = configparser.ConfigParser(interpolation=None)
+        content = path.read_text(encoding='utf-8')
+        try:
+            parser.read_string(content)
+        except configparser.MissingSectionHeaderError:
+            parser = configparser.ConfigParser(interpolation=None)
+            parser.read_string('[DEFAULT]\n' + content)
+        data: dict[str, Any] = {
+            key.upper(): value.strip().strip("'").strip('"')
+            for key, value in parser.defaults().items()
+        }
+        for section in parser.sections():
+            data[section.upper()] = {
+                key.upper(): value.strip().strip("'").strip('"')
+                for key, value in parser.items(section)
+            }
+            for key, value in data[section.upper()].items():
+                data.setdefault(key, value)
+        return data, extension
+    return dict(), ''
+
+
+def _mapped_profile_path(
+    path: str, mappings: list, reverse: bool = False,
+) -> str:
+    """Translate the longest matching directory prefix in either direction.
+
+    Args:
+        path: Absolute source path.
+        mappings: ARI-local and APERO-local prefix pairs.
+        reverse: Translate from ARI to APERO when true.
+
+    Returns:
+        Translated path or an empty string when no prefix matches.
+    """
+    if not os.path.isabs(path):
+        return ''
+    path = os.path.normpath(path)
+    matches = []
+    for mapping in mappings:
+        source = mapping['ari' if reverse else 'apero']
+        target = mapping['apero' if reverse else 'ari']
+        if not os.path.isabs(source) or not os.path.isabs(target):
+            continue
+        source = os.path.normpath(source)
+        if os.path.commonpath([source, path]) == source:
+            matches.append((len(source), source, target))
+    if not matches:
+        return ''
+    _, source, target = max(matches)
+    return os.path.normpath(os.path.join(target, os.path.relpath(path, source)))
+
+
+def api_apero_profiles_resolve(app: Any) -> Response | tuple[Response, int]:
+    """Read profile settings for an authorized, editable autofill preview.
+
+    Args:
+        app: ARI application providing the profile permission check.
+
+    Returns:
+        JSON preview or a sanitized error response.
+    """
+    user_info, _ = app._require_apero_profile_perm()
+    if not user_info:
+        return jsonify(success=False, error='unauthorized'), 401
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify(success=False, error='invalid_input'), 400
+    directory = str(data.get('directory') or '').strip()
+    mappings = data.get('mappings') or []
+    if not os.path.isabs(directory) or not isinstance(mappings, list):
+        return jsonify(success=False, error='invalid_input'), 400
+    clean_mappings = []
+    for item in mappings:
+        if not isinstance(item, dict):
+            return jsonify(success=False, error='invalid_input'), 400
+        ari = str(item.get('ari') or '').strip()
+        apero = str(item.get('apero') or '').strip()
+        if not os.path.isabs(ari) or not os.path.isabs(apero):
+            return jsonify(success=False, error='invalid_mapping'), 400
+        ari = os.path.normpath(ari)
+        apero = os.path.normpath(apero)
+        for existing in clean_mappings:
+            same_ari = existing['ari'] == ari
+            same_apero = existing['apero'] == apero
+            if same_ari != same_apero:
+                return jsonify(success=False, error='invalid_mapping'), 400
+        clean_mappings.append(dict(ari=ari, apero=apero))
+    remote_config = _mapped_profile_path(directory, clean_mappings, True)
+    if not remote_config:
+        return jsonify(success=False, error='unmapped_config'), 400
+    try:
+        install, extension = _read_profile_config(Path(directory), 'install')
+        config, _ = _read_profile_config(Path(directory), 'user_config')
+        constants, _ = _read_profile_config(Path(directory), 'user_constants')
+        database, _ = _read_profile_config(Path(directory), 'database')
+    except (OSError, ValueError, yaml.YAMLError, configparser.Error):
+        return jsonify(success=False, error='invalid_config'), 400
+    if not extension:
+        return jsonify(success=False, error='missing_install'), 400
+    version = str(install.get('VERSION') or install.get('version') or '')
+    if not version:
+        version = '0.7' if extension == 'ini' or 'MYSQL' in database else '0.8'
+    db = database.get('MYSQL', database)
+    if not isinstance(db, dict):
+        db = dict()
+    result: dict[str, Any] = dict(
+        name=Path(directory).name, version=version,
+        queue_drs_uconfig=remote_config, paths=dict(), tables=dict())
+    obs = install.get('OBS', {})
+    instrument = obs.get('INSTRUMENT', '') if isinstance(obs, dict) else ''
+    result['instrument'] = install.get('OBS.INSTRUMENT',
+                                       install.get('INSTRUMENT', instrument))
+    result['database'] = dict(username=db.get('USER', ''),
+                              password=db.get('PASSWD', ''),
+                              name=db.get('DATABASE', ''),
+                              host=db.get('HOST', ''))
+    for key in ('ASTROM', 'CALIB', 'FINDEX', 'LOG', 'TELLU', 'REJECT'):
+        table = db.get(key, database.get(key, {}))
+        if isinstance(table, dict):
+            result['tables'][key] = table.get('TABLE', table.get('NAME', ''))
+    path_config = config.get('PATH', {})
+    if not isinstance(path_config, dict):
+        path_config = dict()
+    legacy = dict(PP='DRS_DATA_WORKING', RED='DRS_DATA_REDUC',
+                  OUT='DRS_DATA_OUT', CALIB='DRS_CALIB_DB',
+                  TELLU='DRS_TELLU_DB', LOG='DRS_DATA_MSG',
+                  LBL='LBL_PATH', OTHER='DRS_DATA_OTHER')
+    unmapped = []
+    unmapped_paths = dict()
+    for key, old_key in legacy.items():
+        value = path_config.get(key, config.get('PATH.' + key,
+                                                config.get(old_key, '')))
+        if not isinstance(value, str) or not value.strip():
+            continue
+        mapped = _mapped_profile_path(value.strip(), clean_mappings)
+        if mapped:
+            result['paths'][key] = mapped
+        else:
+            unmapped.append(key)
+            unmapped_paths[key] = value.strip()
+    tools = constants.get('TOOLS', {})
+    checks = tools.get('APERO_CHECK', {}) if isinstance(tools, dict) else {}
+    if not checks:
+        checks = constants.get('TOOLS.APERO_CHECK', {})
+    check_path = ''
+    if isinstance(checks, dict):
+        check_path = checks.get('PATH', '')
+    if not check_path:
+        check_path = constants.get('TOOLS.APERO_CHECK.PATH', 'acheck')
+    if not isinstance(check_path, str) or not check_path:
+        check_path = 'acheck'
+    if os.path.isabs(check_path):
+        mapped = _mapped_profile_path(check_path, clean_mappings)
+        if mapped:
+            result['paths']['CHECK'] = mapped
+        else:
+            unmapped.append('CHECK')
+            unmapped_paths['CHECK'] = check_path
+    elif result['paths'].get('OTHER'):
+        result['paths']['CHECK'] = os.path.normpath(
+            os.path.join(result['paths']['OTHER'], check_path))
+    result['unmapped'] = unmapped
+    result['unmapped_paths'] = unmapped_paths
+    response = jsonify(success=True, profile=result)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 def profile_editor_labels() -> dict[str, str]:

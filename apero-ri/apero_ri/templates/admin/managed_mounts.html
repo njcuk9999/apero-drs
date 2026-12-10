@@ -1,0 +1,45 @@
+{% extends "general/sidebar_base.html" %}
+{% block title %}APERO RI - {{ _('SSHFS Management') }}{% endblock %}
+{% block body_class %}ari-has-sidebar ari-up-wide-page{% endblock %}
+{% block doc_content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210a">
+<h1><i class="fa-solid fa-hard-drive"></i> {{ _('SSHFS Management') }}</h1>
+<a class="ari-btn" href="{{ url_for('home_admin_portal_manage_ssh') }}"><i class="fa-solid fa-server"></i> {{ _('Manage SSH') }}</a>
+<div id="mmMessage" role="status" aria-live="polite"></div>
+<section class="ari-ae-section">
+  <h2>{{ _('Mounts') }}</h2>
+  <button class="ari-btn" id="mmRefresh"><i class="fa-solid fa-rotate"></i> {{ _('Refresh') }}</button>
+  <div class="ot-table-wrap"><table class="ot-table">
+    <thead><tr class="ot-header-row">
+      <th class="ot-th">{{ _('Name') }}</th><th class="ot-th">{{ _('Machine') }}</th>
+      <th class="ot-th">{{ _('Remote path') }}</th><th class="ot-th">{{ _('Local mount point') }}</th>
+      <th class="ot-th">{{ _('Status') }}</th><th class="ot-th">{{ _('Actions') }}</th>
+    </tr></thead><tbody id="mmMounts"></tbody>
+  </table></div>
+</section>
+<section class="ari-ae-section">
+  <h2>{{ _('Mount definition') }}</h2>
+  <form id="mmForm" class="ms-grid">
+    <label>{{ _('Name') }}<input id="mmName" class="ari-ae-input" required></label>
+    <label>{{ _('Machine') }}<select id="mmMachine" class="ari-ae-input" required></select></label>
+    <label>{{ _('Remote path') }}<input id="mmRemote" class="ari-ae-input" required pattern="/.*"></label>
+    <label>{{ _('Local mount point') }}<input id="mmLocal" class="ari-ae-input" required pattern="/.*"></label>
+    <div class="ms-actions">
+      <button class="ari-btn"><i class="fa-solid fa-floppy-disk"></i> {{ _('Save') }}</button>
+      <button type="reset" class="ari-btn"><i class="fa-solid fa-xmark"></i> {{ _('Cancel') }}</button>
+    </div>
+  </form>
+</section>
+<pre id="mmCommand"></pre>
+<script>
+window.managedMountsConfig = {
+  status: {{ url_for('api_admin_sshfs_mounts_status')|tojson }},
+  add: {{ url_for('api_admin_sshfs_mounts_add')|tojson }},
+  update: {{ url_for('api_admin_sshfs_mounts_update', mount_name='__NAME__')|tojson }},
+  remove: {{ url_for('api_admin_sshfs_mounts_delete', mount_name='__NAME__')|tojson }},
+  unmount: {{ url_for('api_admin_sshfs_mounts_unmount', mount_name='__NAME__')|tojson }},
+  options: {{ url_for('api_managed_ssh', action='options')|tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='js/admin_managed_mounts.js') }}?v=20261210a"></script>
+{% endblock %}

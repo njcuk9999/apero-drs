@@ -512,6 +512,9 @@ def run_peer(peer_id: str, dry_run: bool = True, kind: str = 'all',
             status = store.running_status()
             status.update(dry_run=dry_run, kind=kind, actor=actor,
                           started_at=store.now_iso(), started_ts=started)
+            progress_path = store.peer_dir(peer_id) / 'progress.json'
+            store.write_json(progress_path, dict(
+                message='Connecting to peer', completed=0, total=None))
             store.write_json(store.peer_dir(peer_id) / 'run.json', status)
             _run_locked(peer, dry_run, kind, summary, log)
             store.check_cancelled(peer_id)
@@ -539,6 +542,20 @@ def _run_locked(peer: Dict[str, Any], dry_run: bool, kind: str,
 
     :return: None (results are written into summary)
     """
+    progress_path = store.peer_dir(peer['peer_id']) / 'progress.json'
+
+    def progress(message: str, completed: int, total: int) -> None:
+        """Publish the current operation and completed category count.
+
+        :param message: Description of the current operation.
+        :param completed: Number of finished categories.
+        :param total: Number of categories in this run.
+        :return: None.
+        """
+        store.write_json(progress_path, dict(message=message,
+                                            completed=completed,
+                                            total=total))
+
     info = handshake(peer)
     peer = store.get_peer(peer['peer_id'])
     summary['warnings'] += info['warnings']
@@ -549,12 +566,14 @@ def _run_locked(peer: Dict[str, Any], dry_run: bool, kind: str,
     client.cancel_check = lambda: store.check_cancelled(peer['peer_id'])
     categories = categories_for(peer, kind)
     log(f'Categories: {", ".join(categories) or "(none)"}')
+    progress('Fetching peer manifest', 0, len(categories))
     remote_all = client.manifest(categories)
     state = store.load_state(peer['peer_id'])
     plans = dict()
-    for category in categories:
+    for index, category in enumerate(categories):
         store.check_cancelled(peer['peer_id'])
         log(f'Scanning {category}')
+        progress(f'Scanning {category}', index, len(categories))
         local = scan(category)
         store.check_cancelled(peer['peer_id'])
         remote = remote_all.get(category) or dict()
@@ -565,6 +584,11 @@ def _run_locked(peer: Dict[str, Any], dry_run: bool, kind: str,
         plan = plan_category(*plan_args)
         plans[category] = plan
         if not dry_run:
+            counts = (len(plan['pull']), len(plan['push']),
+                      len(plan['merge']))
+            message = (f'Syncing {category}: {counts[0]} to pull, '
+                       f'{counts[1]} to push, {counts[2]} to merge')
+            progress(message, index, len(categories))
             exec_args = [client, peer, category, plan, base_hashes, local,
                          remote]
             errors = _execute(*exec_args)
@@ -575,6 +599,8 @@ def _run_locked(peer: Dict[str, Any], dry_run: bool, kind: str,
                 resolutions.pop(item['key'], None)
         summary['categories'][category] = {k: len(v) for k, v in plan.items()}
         summary['conflicts'] += len(plan['conflicts'])
+        progress(f'Finished {category}', index + 1, len(categories))
+    progress('Saving sync results', len(categories), len(categories))
     state['last_plan'] = _plan_for_ui(plans)
     state['last_plan_at'] = store.now_iso()
     state['last_plan_dry_run'] = dry_run

@@ -1105,6 +1105,14 @@
     /* -- Add / Edit form ------------------------------------------------- */
     function resetForm() {
         resetPathTools();
+        document.getElementById('resolve-profile-action').style.display = '';
+        document.getElementById('resolve-summary').textContent = '';
+        document.getElementById('resolve-directory').value = '';
+        delete lastBrowsePaths['resolve-directory'];
+        document.getElementById('resolve-server').value = '';
+        document.getElementById('resolve-mappings').innerHTML = '';
+        document.getElementById('resolve-queue').checked = false;
+        document.getElementById('resolve-status').textContent = '';
         editingProfile = null;
         profileInstrumentField.style.display = 'none';
         profileInstrumentSelect.value = currentInstrument;
@@ -1158,6 +1166,7 @@
 
     function enterEditMode(profile) {
         resetPathTools();
+        document.getElementById('resolve-profile-action').style.display = 'none';
         editingProfile = profile.name;
         profileInstrumentSelect.value = currentInstrument;
         profileInstrumentField.style.display = '';
@@ -1264,6 +1273,7 @@
 
     function enterDuplicateMode(profile, newName) {
         resetPathTools();
+        document.getElementById('resolve-profile-action').style.display = 'none';
         editingProfile = null;
         profileInstrumentField.style.display = '';
         profileInstrumentSelect.value = currentInstrument;
@@ -2487,7 +2497,7 @@
             btnBrowseSelectLabel.textContent = browseFileMode
                 ? 'Select This File' : 'Select This Directory';
         }
-        var inputEl = pathInputs[targetFieldId];
+        var inputEl = pathInputs[targetFieldId] || document.getElementById(targetFieldId);
         var currentValue = (inputEl ? inputEl.value.trim() : '');
         // Use remembered path, or current field value, or /
         var startPath = lastBrowsePaths[targetFieldId] || currentValue || '/';
@@ -2623,6 +2633,12 @@
     function selectBrowsePath() {
         var chosen = (browseFileMode && browseSelectedFile)
             ? browseSelectedFile : currentBrowsePath;
+        var otherInput = document.getElementById(browseTargetId);
+        if (browseTargetId && !pathInputs[browseTargetId] && otherInput) {
+            otherInput.value = chosen;
+            lastBrowsePaths[browseTargetId] = chosen;
+            otherInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
         if (browseTargetId && pathInputs[browseTargetId]) {
             pathInputs[browseTargetId].value = chosen;
             lastBrowsePaths[browseTargetId] = chosen;
@@ -2634,6 +2650,192 @@
             updateWorkflowState();
         }
         closeBrowseModal();
+    }
+
+    /* -- Profile resolver ------------------------------------------------ */
+    var resolveMappingCount = 0;
+    var resolveMounts = [];
+    function loadResolveMounts() {
+        var select = document.getElementById('resolve-mount');
+        fetch(cfg.mountsUrl).then(function (response) { return response.json(); })
+            .then(function (data) {
+                resolveMounts = data.ok && Array.isArray(data.mounts) ? data.mounts : [];
+                select.innerHTML = '';
+                var empty = document.createElement('option');
+                empty.value = '';
+                empty.textContent = labels.RESOLVE_MOUNT_NONE;
+                select.appendChild(empty);
+                resolveMounts.forEach(function (mount, index) {
+                    var option = document.createElement('option');
+                    option.value = String(index);
+                    option.textContent = String(mount.name || mount.local_mount || '');
+                    select.appendChild(option);
+                });
+            }).catch(function () { resolveMounts = []; });
+    }
+
+    function addResolveMapping() {
+        var container = document.getElementById('resolve-mappings');
+        var row = document.createElement('div');
+        row.className = 'ari-ap-form__row';
+        var ariField = document.createElement('div');
+        ariField.className = 'ari-ap-form__field';
+        var aperoField = document.createElement('div');
+        aperoField.className = 'ari-ap-form__field';
+        var ariLabel = document.createElement('label');
+        var ariInput = document.createElement('input');
+        var aperoLabel = document.createElement('label');
+        var aperoInput = document.createElement('input');
+        var browse = document.createElement('button');
+        var remove = document.createElement('button');
+        var pathRow = document.createElement('div');
+        var id = 'resolve-ari-' + (++resolveMappingCount);
+        ariLabel.textContent = labels.RESOLVE_ARI;
+        ariLabel.htmlFor = id;
+        ariInput.id = id;
+        ariInput.className = 'ari-ap-input ari-ap-input--path';
+        ariInput.setAttribute('data-resolve-ari', '');
+        aperoLabel.textContent = labels.RESOLVE_APERO;
+        aperoInput.id = id + '-apero';
+        aperoLabel.htmlFor = aperoInput.id;
+        aperoInput.className = 'ari-ap-input';
+        aperoInput.setAttribute('data-resolve-apero', '');
+        pathRow.className = 'ari-ap-path-row';
+        browse.type = 'button';
+        browse.className = 'ari-btn ari-btn--secondary ari-btn--sm';
+        browse.title = labels.RESOLVE_BROWSE;
+        browse.setAttribute('aria-label', labels.RESOLVE_BROWSE);
+        browse.innerHTML = '<i class="fa-solid fa-folder-open"></i>';
+        browse.addEventListener('click', function () { openBrowseModal(id); });
+        remove.type = 'button';
+        remove.className = 'ari-btn ari-btn--secondary ari-btn--sm';
+        remove.title = labels.RESOLVE_REMOVE;
+        remove.setAttribute('aria-label', labels.RESOLVE_REMOVE);
+        remove.innerHTML = '<i class="fa-solid fa-trash"></i>';
+        remove.addEventListener('click', function () { row.remove(); });
+        pathRow.appendChild(ariInput);
+        pathRow.appendChild(browse);
+        pathRow.appendChild(remove);
+        ariField.appendChild(ariLabel);
+        ariField.appendChild(pathRow);
+        aperoField.appendChild(aperoLabel);
+        aperoField.appendChild(aperoInput);
+        row.appendChild(ariField);
+        row.appendChild(aperoField);
+        container.appendChild(row);
+    }
+
+    function selectResolvedDatabase(database) {
+        var host = String(database.host || '').trim().toLowerCase();
+        if (!host || ['localhost', '127.0.0.1', '::1'].indexOf(host) !== -1) return;
+        var candidates = [];
+        function consider(rows, source, hostKey) {
+            rows.forEach(function (row) {
+                var rowHost = String(row[hostKey] || '').trim().toLowerCase();
+                var rowName = String(row.DATABASE_NAME || '').trim();
+                if (rowHost === host && (!rowName || rowName === database.name)) {
+                    candidates.push({source: source, name: row.name});
+                }
+            });
+        }
+        consider(dbLocalOptions, 'local', 'DATABASE_HOST');
+        consider(dbTunnelOptions, 'db_ssh_tunnel', 'remote_host');
+        if (candidates.length !== 1 || !candidates[0].name) return;
+        profileDbSource.value = candidates[0].source;
+        populateDbDefinitionSelect(candidates[0].source, candidates[0].name);
+        syncTunnelVisibility();
+    }
+
+    function applyResolvedProfile(profile) {
+        var instrument = String(profile.instrument || '').toUpperCase();
+        var selectedInstrument = String(currentInstrument || '').toUpperCase();
+        if (instrument && instrument !== selectedInstrument
+            && instrument.split('_')[0] !== selectedInstrument) {
+            throw new Error(labels.RESOLVE_MISMATCH);
+        }
+        profileNameInput.value = profile.name || '';
+        profileVersionInput.value = profile.version || '';
+        profileServerInput.value = document.getElementById('resolve-server').value.trim();
+        if (document.getElementById('resolve-queue').checked) {
+            profileQueueUconfig.value = profile.queue_drs_uconfig || '';
+        }
+        var database = profile.database || {};
+        dbInputs['profile-db-user'].value = database.username || '';
+        dbInputs['profile-db-pass'].value = database.password || '';
+        dbInputs['profile-db-name'].value = database.name || '';
+        selectResolvedDatabase(database);
+        setDefaultTableFilters(profile.name || '');
+        TABLE_FIELDS.forEach(function (field) {
+            var name = field.key.replace('_TABLENAME', '');
+            setSingleTableValue(field.id, (profile.tables || {})[name] || '');
+        });
+        PATH_FIELDS.forEach(function (field) {
+            var name = field.key.replace('PATH_', '');
+            if (name !== 'RAW' && !field.optional) {
+                pathInputs[field.id].value = (profile.paths || {})[name] || '';
+            }
+        });
+        var version = String(profile.version || '').split('.');
+        var modern = parseInt(version[0], 10) > 0 || parseInt(version[1], 10) >= 8;
+        var presetInstrument = instrument || selectedInstrument;
+        var preset = presetInstrument.toLowerCase() + '_v' + (modern ? '8' : '7') + '.yaml';
+        if (presetInstrument && (cfg.sciProfileData || {})[preset]) {
+            aprofileSelect.value = preset;
+            updateSciPreview();
+        }
+        dbTestPassed = false;
+        tablesTestPassed = false;
+        pathsTestPassed = false;
+        dbTestResult.style.display = 'none';
+        tablesTestResult.style.display = 'none';
+        if (pathsTestResult) pathsTestResult.style.display = 'none';
+        var summary = labels.RESOLVE_DB;
+        if (database.host) summary += ' ' + labels.RESOLVE_HOST + ': ' + database.host + '.';
+        if ((profile.unmapped || []).length) {
+            var unmapped = profile.unmapped.map(function (key) {
+                var path = (profile.unmapped_paths || {})[key];
+                return path ? key + ' (' + path + ')' : key;
+            });
+            summary += ' ' + labels.RESOLVE_UNMAPPED + ': ' + unmapped.join(', ');
+        }
+        document.getElementById('resolve-summary').textContent = summary;
+        markDirty();
+        updateWorkflowState();
+    }
+
+    function resolveProfile() {
+        var container = document.getElementById('resolve-mappings');
+        var mappings = Array.prototype.map.call(container.children, function (row) {
+            return { ari: row.querySelector('[data-resolve-ari]').value.trim(),
+                apero: row.querySelector('[data-resolve-apero]').value.trim() };
+        });
+        var status = document.getElementById('resolve-status');
+        var button = document.getElementById('btn-resolve-apply');
+        button.disabled = true;
+        status.textContent = '';
+        fetch(cfg.resolveUrl, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ directory: document.getElementById('resolve-directory').value.trim(),
+                mappings: mappings })
+        }).then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (!data.success) {
+                    var message = data.error === 'unmapped_config'
+                        ? labels.RESOLVE_UNMAPPED_CONFIG
+                        : data.error === 'invalid_mapping'
+                            ? labels.RESOLVE_MAPPING_ERROR : labels.RESOLVE_ERROR;
+                    throw new Error(message);
+                }
+                applyResolvedProfile(data.profile);
+                closeResolveModal();
+            }).catch(function (error) {
+                status.textContent = error.message || labels.RESOLVE_ERROR;
+            }).finally(function () { button.disabled = false; });
+    }
+
+    function closeResolveModal() {
+        document.getElementById('resolve-modal').style.display = 'none';
+        document.getElementById('btn-resolve-profile').focus();
     }
 
     /* -- Profile groups -------------------------------------------------- */
@@ -2949,6 +3151,49 @@
         setTemporaryMode(true);
         renderDraftGroups();
         profileNameInput.focus();
+    });
+
+    document.getElementById('btn-resolve-profile').addEventListener('click', function () {
+        var mappings = document.getElementById('resolve-mappings');
+        if (!mappings.children.length) addResolveMapping();
+        loadResolveMounts();
+        document.getElementById('resolve-modal').style.display = 'flex';
+        document.getElementById('resolve-directory').focus();
+    });
+    document.getElementById('btn-resolve-add').addEventListener('click', addResolveMapping);
+    document.getElementById('resolve-mount').addEventListener('change', function (event) {
+        if (event.target.value === '') return;
+        var mount = resolveMounts[Number(event.target.value)];
+        if (!mount) return;
+        var rows = document.getElementById('resolve-mappings').children;
+        var row = Array.prototype.find.call(rows, function (item) {
+            return !item.querySelector('[data-resolve-ari]').value.trim()
+                && !item.querySelector('[data-resolve-apero]').value.trim();
+        });
+        if (!row) {
+            addResolveMapping();
+            row = rows[rows.length - 1];
+        }
+        row.querySelector('[data-resolve-ari]').value = mount.local_mount || '';
+        row.querySelector('[data-resolve-apero]').value = mount.remote_path || '';
+        if (mount.local_mount) lastBrowsePaths['resolve-directory'] = mount.local_mount;
+        var server = document.getElementById('resolve-server');
+        if (!server.value.trim()) server.value = mount.remote_host || '';
+        event.target.value = '';
+    });
+    document.getElementById('btn-resolve-browse').addEventListener('click', function () {
+        var firstRoot = document.querySelector('[data-resolve-ari]');
+        if (!lastBrowsePaths['resolve-directory'] && firstRoot && firstRoot.value.trim()) {
+            lastBrowsePaths['resolve-directory'] = firstRoot.value.trim();
+        }
+        openBrowseModal('resolve-directory');
+    });
+    document.getElementById('btn-resolve-cancel').addEventListener('click', function () {
+        closeResolveModal();
+    });
+    document.getElementById('btn-resolve-apply').addEventListener('click', resolveProfile);
+    document.getElementById('resolve-modal').addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') closeResolveModal();
     });
 
     btnTestDb.addEventListener('click', testDbConnection);

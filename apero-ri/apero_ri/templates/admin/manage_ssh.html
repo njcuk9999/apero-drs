@@ -1,0 +1,86 @@
+{% extends "general/sidebar_base.html" %}
+{% block title %}APERO RI - {{ _('Manage SSH') }}{% endblock %}
+{% block body_class %}ari-has-sidebar ari-up-wide-page{% endblock %}
+{% macro ssh_label(label, description) -%}
+<span class="ms-help-label">{{ label }}
+  <button type="button" class="ms-help" data-ms-help="{{ description }}" aria-label="{{ label }}: {{ description }}">
+    <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+  </button>
+</span>
+{%- endmacro %}
+{% block doc_content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210b">
+<h1><i class="fa-solid fa-server"></i> {{ _('Manage SSH') }}</h1>
+<p id="msServer"></p>
+<div id="msMessage" role="status" aria-live="polite"></div>
+<div class="ms-actions">
+  <button class="ari-btn" id="msRefresh"><i class="fa-solid fa-rotate"></i> {{ _('Refresh') }}</button>
+  <button class="ari-btn" id="msTestAll"><i class="fa-solid fa-stethoscope"></i> {{ _('Test all machines') }}</button>
+  <a class="ari-btn" href="{{ url_for('home_admin_portal_server_sync') }}"><i class="fa-solid fa-arrows-rotate"></i> {{ _('Server Sync') }}</a>
+  <a class="ari-btn" href="{{ url_for('doc_dynamic_view', page_ref='ari_guide/admin_portal/manage_ssh') }}"><i class="fa-solid fa-book-open"></i> {{ _('Manage SSH guide') }}</a>
+</div>
+<section class="ari-ae-section">
+  <h2>{{ _('Machines') }}</h2>
+  <div class="ot-table-wrap"><table class="ot-table">
+    <thead><tr class="ot-header-row">
+      <th class="ot-th">{{ ssh_label(_('Machine'), _('A reusable ARI machine definition selected by mounts, database tunnels and queues.')) }}</th>
+      <th class="ot-th">{{ ssh_label(_('Destination'), _('The remote SSH account, hostname and SSH port. This is not the ARI server.')) }}</th>
+      <th class="ot-th">{{ ssh_label(_('Jump machine'), _('An intermediary SSH machine used to reach the destination. Configure and test it first.')) }}</th>
+      <th class="ot-th">{{ ssh_label(_('This server'), _('Key readiness and the last test on this ARI server only. Credentials and test results are not synced.')) }}</th>
+      <th class="ot-th">{{ ssh_label(_('Actions'), _('Edit the shared definition, configure local access, test this server or delete an unused machine.')) }}</th>
+    </tr></thead><tbody id="msMachines"></tbody>
+  </table></div>
+</section>
+<section class="ari-ae-section">
+  <h2>{{ _('Machine definition') }}</h2>
+  <form id="msForm" class="ms-grid">
+    <label for="msName">{{ ssh_label(_('Machine alias'), _('A stable name shared between ARI servers. ARI creates its own isolated SSH alias; existing user aliases are unchanged.')) }}<input class="ari-ae-input" id="msName" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}"></label>
+    <label for="msHost">{{ ssh_label(_('Hostname'), _('The destination DNS name or IP address. A jump machine can provide access to an internal host.')) }}<input class="ari-ae-input" id="msHost" required></label>
+    <label for="msUser">{{ ssh_label(_('Remote user'), _('The login account on the destination machine, which may differ from your ARI username.')) }}<input class="ari-ae-input" id="msUser" required></label>
+    <label for="msPort">{{ ssh_label(_('SSH port'), _('The destination SSH service port, not the database or queue dashboard port.')) }}<input class="ari-ae-input" id="msPort" type="number" min="1" max="65535" value="22" required></label>
+    <label for="msJump">{{ ssh_label(_('Jump machine'), _('An intermediary SSH machine used to reach the destination. Configure and test it first.')) }}<select class="ari-ae-input" id="msJump"></select></label>
+    <label for="msMultiplex"><input id="msMultiplex" type="checkbox"> {{ ssh_label(_('Reuse interactive login (MFA / Duo)'), _('Keep an authenticated SSH master for reuse after password or MFA login. Sessions can expire and need reauthentication.')) }}</label>
+    <div class="ms-actions"><button class="ari-btn" type="submit"><i class="fa-solid fa-floppy-disk"></i> {{ _('Save machine') }}</button></div>
+  </form>
+</section>
+<section class="ari-ae-section">
+  <h2>{{ _('Migrate existing SSH setup on this server') }}</h2>
+  <div class="ms-actions">
+    <input id="msLegacy" class="ari-ae-input" aria-label="{{ _('Existing SSH alias') }}" placeholder="sctitan">
+    <button id="msPreview" class="ari-btn"><i class="fa-solid fa-magnifying-glass"></i> {{ _('Preview migration') }}</button>
+  </div>
+  <pre id="msPreviewOutput"></pre>
+  <label><input id="msCopyKey" type="checkbox"> {{ _('Copy existing validated private keys on this server; keep originals unchanged') }}</label>
+  <label><input id="msCopyTrust" type="checkbox"> {{ _('Reuse matching trusted host keys from this server only') }}</label>
+  <button id="msMigrate" class="ari-btn" disabled><i class="fa-solid fa-file-import"></i> {{ _('Import machine and jump chain') }}</button>
+</section>
+<section class="ari-ae-section">
+  <h2>{{ _('Existing mounts, database tunnels and queues') }}</h2>
+  <div id="msConsumers"></div>
+</section>
+<section class="ari-ae-section" id="msSetup" hidden>
+  <h2 id="msSelected"></h2>
+  <div class="ms-actions" id="msSetupActions"></div>
+  <label>{{ _('Import private key securely on this ARI server') }}<input id="msKeyFile" type="file" autocomplete="off"></label>
+  <p>{{ _('Generated keys are dedicated to this ARI server and have no passphrase for unattended access. Private keys and test results are not synced.') }}</p>
+  <h3 id="msRemoteTitle"></h3>
+  <p>{{ _('When automatic authorization is unavailable, run these public-key commands on the remote account. For Alliance, register the public key in CCDB instead.') }}</p>
+  <pre id="msRemote"></pre>
+  <button id="msCopyRemote" class="ari-btn"><i class="fa-solid fa-copy"></i> {{ _('Copy commands') }}</button>
+  <h3>{{ _('Run on this ARI server') }}</h3><pre id="msLocal"></pre>
+  <h3>{{ _('Connection diagnostics') }}</h3><pre id="msDiagnostics"></pre>
+</section>
+<section id="msTerminalPanel" class="ari-ae-section" hidden>
+  <h2>{{ _('Interactive SSH') }}</h2>
+  <p>{{ _('Verify host fingerprints with a trusted source before accepting. Configure jump machines first. Passwords and MFA responses are used only for this session.') }}</p>
+  <pre id="msTerminal" role="log" aria-live="polite"></pre>
+  <form id="msSend" class="ms-actions">
+    <input id="msInput" type="password" autocomplete="off" aria-label="{{ _('Terminal response') }}">
+    <button class="ari-btn"><i class="fa-solid fa-paper-plane"></i> {{ _('Send') }}</button>
+    <button class="ari-btn" type="button" id="msClose"><i class="fa-solid fa-xmark"></i> {{ _('Close') }}</button>
+  </form>
+</section>
+<script>window.managedSshUrl = {{ url_for('api_managed_ssh', action='list')|tojson }};</script>
+<div id="msTooltip" class="ms-tooltip" role="tooltip" hidden></div>
+<script src="{{ url_for('static', filename='js/admin_managed_ssh.js') }}?v=20261210b"></script>
+{% endblock %}

@@ -3,6 +3,7 @@
 {% block body_class %}ari-has-sidebar ari-up-wide-page{% endblock %}
 
 {% block doc_content %}
+<script defer src="{{ url_for('static', filename='js/managed_machine_select.js') }}?v=20261210a"></script>
 <div class="ari-up-shell sm-shell">
     <div class="ari-page-header">
         <h1><i class="fa-solid fa-database"></i> Database Setup</h1>
@@ -151,8 +152,9 @@
                     <input id="dbTunnelName" class="ari-ap-input" placeholder="e.g. spirou_main_tunnel">
                 </div>
                 <div class="ari-ae-field">
-                    <label class="ari-ae-label" for="dbTunnelSshHost">DATABASE_SSH_CONFIG_HOST</label>
-                    <input id="dbTunnelSshHost" class="ari-ap-input" list="dbTunnelSshHostList" placeholder="Select or type SSH config host alias">
+                    <label class="ari-ae-label" for="dbTunnelSshHost">{{ _('Machine') }}</label>
+                    <select id="dbTunnelSshHost" class="ari-ap-input"></select>
+                    <a href="{{ url_for('home_admin_portal_manage_ssh') }}">{{ _('Manage SSH') }}</a>
                     <datalist id="dbTunnelSshHostList"></datalist>
                 </div>
                 <div class="ari-ae-field">
@@ -879,6 +881,8 @@ function dbTunnelBuildCommandText(row) {
     const remotePort = String(status.remote_port || '3306').trim() || '3306';
     const localPort = String(status.local_port || '').trim();
     const simpleMode = String(def.ssh_mode || row.ssh_mode || 'apero') === 'simple';
+    const configPath = {{ managed_ssh_config|default('')|tojson }};
+    const ssh = sshHost.startsWith('ari-') ? 'ssh -F ' + "'" + configPath.replace(/'/g, "'\"'\"'") + "'" : 'ssh';
     const notes = [];
     if (!sshHost || !remoteHost || !localPort) {
         notes.push('# Incomplete tunnel definition - missing required fields.');
@@ -888,26 +892,26 @@ function dbTunnelBuildCommandText(row) {
     if (simpleMode) {
         notes.push('# Start (foreground / docs-style):');
         notes.push(
-            'ssh -L ' + localPort + ':' + remoteHost + ':' + remotePort
+            ssh + ' -L ' + localPort + ':' + remoteHost + ':' + remotePort
             + ' ' + sshHost
         );
         notes.push('');
         notes.push('# Start (background / simple mode):');
         notes.push(
-            'ssh -f -N -o ExitOnForwardFailure=yes -L '
+            ssh + ' -f -N -o ExitOnForwardFailure=yes -L '
             + localPort + ':' + remoteHost + ':' + remotePort
             + ' ' + sshHost
         );
     } else {
         notes.push('# Start (foreground):');
         notes.push(
-            'ssh -N -L ' + localPort + ':' + remoteHost + ':' + remotePort
+            ssh + ' -N -L ' + localPort + ':' + remoteHost + ':' + remotePort
             + ' ' + sshHost
         );
         notes.push('');
         notes.push('# Start (background):');
         notes.push(
-            'ssh -fN -L ' + localPort + ':' + remoteHost + ':' + remotePort
+            ssh + ' -fN -L ' + localPort + ':' + remoteHost + ':' + remotePort
             + ' ' + sshHost
         );
     }

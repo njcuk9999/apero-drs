@@ -53,8 +53,11 @@ function setup() {
         labels: {
             FIND_REQUIRED: 'Enter search text', BEFORE: 'Before', AFTER: 'After',
             NO_CHANGES: 'No matching paths', PREVIEW_STALE: 'Preview again',
+            RESOLVE_DB: 'Test all sections', RESOLVE_HOST: 'Host',
+            RESOLVE_UNMAPPED: 'Unmapped', RESOLVE_MISMATCH: 'Wrong instrument',
         }, validateUrl: '/validate',
         listTablesUrl: '/tables',
+        sciProfileData: {'spirou_v8.yaml': {}},
     }};
     const requests = [];
     // Keep the real editor logic, isolating workflow rendering and bootstrap.
@@ -87,13 +90,19 @@ function setup() {
             validatePathNow, testPaths, resetPathTools, PATH_FIELDS,
             tableFilterEdited, enterDuplicateMode, collectFormData,
             markDirty, guardUnsaved,
+            applyResolvedProfile,
             isDirty() { return formDirty; },
             setCurrentInstrument(value) {
                 currentInstrument = value;
                 profileInstrumentSelect.value = value;
             },
+            setDatabaseOptions(local, tunnels) {
+                dbLocalOptions = local;
+                dbTunnelOptions = tunnels;
+            },
             setPassed() { tablesTestPassed = true; },
             passed() { return tablesTestPassed; },
+            allPassed() { return [dbTestPassed, tablesTestPassed, pathsTestPassed]; },
         };
     })();`;
     vm.runInNewContext(instrumented, {
@@ -285,6 +294,49 @@ test('duplicate mode can target another instrument', () => {
         '/remote/default_copy');
     get('profile-instrument').value = 'NIRPS';
     assert.equal(editor.collectFormData().instrument, 'NIRPS');
+});
+
+test('resolver fills editable fields without bypassing tests or raw selection', () => {
+    const {editor, get} = setup();
+    editor.setCurrentInstrument('SPIROU');
+    get('form-section').style.display = '';
+    get('profile-path-raw').value = '/manual/raw';
+    editor.setPassed();
+    editor.applyResolvedProfile({
+        name: 'science', version: '0.9.1', instrument: 'SPIROU',
+        queue_drs_uconfig: '/remote/science',
+        database: {username: 'user', password: 'pass', name: 'db', host: 'dbhost'},
+        tables: {CALIB: 'calib_science'}, paths: {RAW: '/ignore', RED: '/local/red'},
+        unmapped: ['PP'],
+    });
+    assert.equal(get('profile-name').value, 'science');
+    assert.equal(get('profile-path-raw').value, '/manual/raw');
+    assert.equal(get('profile-path-red').value, '/local/red');
+    assert.equal(get('profile-tbl-calib').value, 'calib_science');
+    assert.equal(get('profile-queue-uconfig').value, '');
+    assert.equal(get('profile-instrument-profile').value, 'spirou_v8.yaml');
+    assert.deepEqual(Array.from(editor.allPassed()), [false, false, false]);
+    assert.match(get('resolve-summary').textContent, /Unmapped: PP/);
+    assert.equal(editor.isDirty(), true);
+    get('resolve-queue').checked = true;
+    editor.applyResolvedProfile({name: 'science', version: '0.8',
+        instrument: 'SPIROU', queue_drs_uconfig: '/remote/science'});
+    assert.equal(get('profile-queue-uconfig').value, '/remote/science');
+});
+
+test('resolver selects only an unambiguous non-local database definition', () => {
+    const {editor, get} = setup();
+    editor.setCurrentInstrument('SPIROU');
+    editor.setDatabaseOptions([
+        {name: 'main', DATABASE_HOST: 'dbhost', DATABASE_NAME: 'db'},
+    ], []);
+    editor.applyResolvedProfile({name: 'science', version: '0.8',
+        instrument: 'SPIROU', database: {host: 'dbhost', name: 'db'}});
+    assert.equal(get('profile-db-definition-name').value, 'main');
+    get('profile-db-definition-name').value = '';
+    editor.applyResolvedProfile({name: 'science', version: '0.8',
+        instrument: 'SPIROU', database: {host: 'localhost', name: 'db'}});
+    assert.equal(get('profile-db-definition-name').value, '');
 });
 
 test('incomplete forms never begin creating directories', () => {

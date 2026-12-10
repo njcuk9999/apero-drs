@@ -16,7 +16,7 @@ server.
 
 Most remote integrations follow the same sequence:
 
-1. establish an SSH identity and host alias;
+1. define or migrate a machine in Manage SSH;
 2. authenticate and validate the remote resource;
 3. create a stable local representation on the ARI server;
 4. test the final HTTP, filesystem, database, or forwarded-port behavior;
@@ -32,6 +32,7 @@ The local representation is either:
 
 | Guide | Admin page |
 | --- | --- |
+| [Manage SSH](manage_ssh) | Define machines, migrate existing access, test jump routes, and activate synced settings locally. |
 | [SSHFS management](sshfs) | Expose remote APERO directories as local paths. |
 | [Database setup](database_setup) | Reach a remote MySQL/MariaDB service through SSH. |
 | [APERO Queue setup](queue_setup) | Reach and monitor a remote APERO queue GUI. |

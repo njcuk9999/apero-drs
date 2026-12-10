@@ -4,6 +4,66 @@
 # ({{ _('...') }} or the |tl filter, e.g. page labels from pages.yaml).
 # Values: FR / ES translations. Missing entries fall back to English.
 # Keep {name} placeholders unchanged in every translation.
+"Manage SSH":
+  FR: Gérer SSH
+  ES: Gestionar SSH
+"Manage SSH guide":
+  FR: Guide de gestion SSH
+  ES: Guía de gestión SSH
+"Machine":
+  FR: Machine
+  ES: Máquina
+"Machines":
+  FR: Machines
+  ES: Máquinas
+"Jump machine":
+  FR: Machine de rebond
+  ES: Máquina de salto
+"This server":
+  FR: Ce serveur
+  ES: Este servidor
+"Machine alias":
+  FR: Alias de machine
+  ES: Alias de máquina
+"Machine definition":
+  FR: Définition de machine
+  ES: Definición de máquina
+"SSH port":
+  FR: Port SSH
+  ES: Puerto SSH
+"Test all machines":
+  FR: Tester toutes les machines
+  ES: Probar todas las máquinas
+"A reusable ARI machine definition selected by mounts, database tunnels and queues.":
+  FR: Une définition de machine ARI réutilisable par les montages, tunnels de base de données et files.
+  ES: Una definición de máquina ARI reutilizable por montajes, túneles de base de datos y colas.
+"The remote SSH account, hostname and SSH port. This is not the ARI server.":
+  FR: Le compte SSH distant, le nom d’hôte et le port SSH. Ce n’est pas le serveur ARI.
+  ES: La cuenta SSH remota, el nombre de host y el puerto SSH. No es el servidor ARI.
+"An intermediary SSH machine used to reach the destination. Configure and test it first.":
+  FR: Une machine SSH intermédiaire pour atteindre la destination. Configurez-la et testez-la en premier.
+  ES: Una máquina SSH intermediaria para alcanzar el destino. Configúrela y pruébela primero.
+"Key readiness and the last test on this ARI server only. Credentials and test results are not synced.":
+  FR: L’état de la clé et le dernier test sur ce serveur ARI uniquement. Identifiants et résultats ne sont pas synchronisés.
+  ES: El estado de la clave y la última prueba solo en este servidor ARI. Las credenciales y los resultados no se sincronizan.
+"Edit the shared definition, configure local access, test this server or delete an unused machine.":
+  FR: Modifier la définition partagée, configurer l’accès local, tester ce serveur ou supprimer une machine inutilisée.
+  ES: Editar la definición compartida, configurar el acceso local, probar este servidor o eliminar una máquina sin uso.
+"A stable name shared between ARI servers. ARI creates its own isolated SSH alias; existing user aliases are unchanged.":
+  FR: Un nom stable partagé entre serveurs ARI. ARI crée son propre alias SSH isolé sans modifier les alias existants.
+  ES: Un nombre estable compartido entre servidores ARI. ARI crea su propio alias SSH aislado sin cambiar los existentes.
+"The destination DNS name or IP address. A jump machine can provide access to an internal host.":
+  FR: Le nom DNS ou l’adresse IP de destination. Une machine de rebond peut donner accès à un hôte interne.
+  ES: El nombre DNS o la dirección IP del destino. Una máquina de salto permite acceder a un host interno.
+"The login account on the destination machine, which may differ from your ARI username.":
+  FR: Le compte de connexion sur la destination, qui peut différer de votre nom d’utilisateur ARI.
+  ES: La cuenta de acceso al destino, que puede diferir de su usuario ARI.
+"The destination SSH service port, not the database or queue dashboard port.":
+  FR: Le port du service SSH distant, pas celui de la base de données ou du tableau de bord de file.
+  ES: El puerto del servicio SSH del destino, no el de la base de datos ni del panel de cola.
+"Keep an authenticated SSH master for reuse after password or MFA login. Sessions can expire and need reauthentication.":
+  FR: Conserver une connexion SSH authentifiée après mot de passe ou MFA. Les sessions peuvent expirer et nécessiter une nouvelle authentification.
+  ES: Mantener una conexión SSH autenticada tras contraseña o MFA. Las sesiones pueden caducar y necesitar nueva autenticación.
 "A saved report may contain unavailable or failed checks. Copy or download it to review the details before sharing.":
   FR: Un rapport enregistré peut contenir des vérifications indisponibles ou échouées. Copiez-le ou téléchargez-le pour examiner les détails avant de le partager.
   ES: Un informe guardado puede contener comprobaciones no disponibles o fallidas. Cópielo o descárguelo para revisar los detalles antes de compartirlo.

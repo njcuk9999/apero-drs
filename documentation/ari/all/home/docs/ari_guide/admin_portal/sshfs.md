@@ -14,7 +14,24 @@ subsystem carried by SSH; it is not a separate network file protocol.
 Use SSHFS when an APERO profile's files exist on another host, but ARI needs
 to read them as local files.
 
-## What ARI manages
+## Current setup: managed machines
+
+First configure or migrate a machine in [Manage SSH](manage_ssh). That page
+owns its login account, SSH port, jump route, key, and host-trust setup.
+The SSHFS page selects the machine and stores only the remote directory and
+this server's absolute local mount directory. There is no separate key
+setup tab on the mount page.
+
+Existing mounts remain visible and can be linked to an imported machine
+without recreating them. Copy and run the generated mount command on the
+ARI server; it includes ARI's isolated SSH configuration. A bare user alias
+does not replace that configuration.
+
+The direct-host and user-alias examples below describe **legacy setups**
+that can be migrated. They are not instructions to recreate those aliases
+for new managed-machine mounts.
+
+## Legacy mount definitions
 
 ARI stores:
 

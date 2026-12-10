@@ -655,7 +655,9 @@ def start_interactive_ssh_tunnel(
     ).hexdigest()[:16]
     control_path = state_root / f"{signature}.sock"
 
-    cmd = ["ssh", "-f", "-N"]
+    from apero_ri.core import managed_ssh
+
+    cmd = managed_ssh.ssh_prefix(ssh_config_host) + ['-f', '-N']
 
     if not simple_ssh:
         # Remove stale socket so SSH can create a fresh one.
@@ -664,8 +666,7 @@ def start_interactive_ssh_tunnel(
                 import subprocess as _sp
 
                 chk = _sp.run(
-                    [
-                        "ssh",
+                    managed_ssh.ssh_prefix(ssh_config_host) + [
                         "-S",
                         str(control_path),
                         "-O",
@@ -712,6 +713,9 @@ def start_interactive_ssh_tunnel(
         ]
     )
 
+    if ssh_config_host.startswith('ari-'):
+        cmd = [part.replace('StrictHostKeyChecking=accept-new',
+                            'StrictHostKeyChecking=yes') for part in cmd]
     return start_session(kind="ssh_tunnel", cmd=cmd)
 
 

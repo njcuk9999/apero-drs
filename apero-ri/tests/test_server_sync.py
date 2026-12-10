@@ -197,6 +197,47 @@ def test_stop_prevents_next_push(pair: Any,
             store.check_cancelled(peer_id)
 
 
+def test_run_publishes_category_progress(
+    pair: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Active status reports real scan and sync checkpoints.
+
+    :param pair: Two configured servers and their peer.
+    :param monkeypatch: Fixture for inspecting the running worker.
+    :return: None.
+    """
+    server_a, _, peer_id, _ = pair
+    scans = []
+    executions = []
+    original_scan = engine.scan
+    original_execute = engine._execute
+
+    def scan(category: str, ctx: Any = None) -> dict:
+        """Capture the progress exposed while scanning a category."""
+        status = store.run_status(peer_id)
+        if status.get('status') == 'running':
+            scans.append(status['progress'])
+        return original_scan(category, ctx)
+
+    def execute(*args: Any, **kwargs: Any) -> dict:
+        """Capture the progress exposed while executing a category."""
+        executions.append(store.run_status(peer_id)['progress'])
+        return original_execute(*args, **kwargs)
+
+    monkeypatch.setattr(engine, 'scan', scan)
+    monkeypatch.setattr(engine, '_execute', execute)
+    summary = _run(server_a, peer_id)
+    assert summary['ok'] is True, summary
+    assert len(scans) == len(CATS)
+    assert [item['completed'] for item in scans] == list(range(len(CATS)))
+    assert all(item['total'] == len(CATS) for item in scans)
+    assert all(item['message'].startswith('Scanning ') for item in scans)
+    assert all(item['message'].startswith('Syncing ') for item in executions)
+    assert all('to pull' in item['message'] for item in executions)
+    with server_a.active():
+        assert 'progress' not in store.run_status(peer_id)
+
+
 def test_stop_clears_legacy_stale_marker(pair: Any) -> None:
     """A stale running marker can be stopped when no worker holds the lock."""
     server_a, _, peer_id, _ = pair

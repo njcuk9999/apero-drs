@@ -525,11 +525,6 @@
         $('ss-run-now').disabled = busy;
         $('ss-stop').disabled = run.status === 'cancelling';
         if (!run.status) { el.innerHTML = ''; return; }
-        if (run.status === 'cancelling') {
-            el.textContent = 'Stopping safely. Waiting for the current ' +
-                'operation to finish; automatic sync is off.';
-            return;
-        }
         if (run.status === 'cancelled' || run.status === 'interrupted') {
             el.textContent = run.status === 'cancelled' ?
                 'Sync stopped. Completed changes are kept. Automatic ' +
@@ -539,9 +534,22 @@
             return;
         }
         if (busy) {
-            el.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ' +
-                (run.dry_run ? 'Analysing' : 'Syncing') + ' since ' +
-                when(run.started_at) + '...';
+            var progress = run.progress || {};
+            var total = Number(progress.total);
+            var completed = Math.min(Math.max(Number(progress.completed) || 0,
+                                              0), total);
+            var determinate = total > 0;
+            var detail = run.status === 'cancelling' ?
+                'Stopping safely after the current operation; automatic ' +
+                'sync is off.' : (progress.message || 'Starting...');
+            var label = run.dry_run ? 'Analysing' : 'Syncing';
+            el.innerHTML = '<div class="ss-progress__heading"><strong>' +
+                label + '</strong><span>' + (determinate ? completed +
+                ' / ' + total + ' categories' : 'Preparing') + '</span>' +
+                '</div><progress class="ss-progress" aria-label="' + label +
+                ' progress"' + (determinate ? ' max="' + total +
+                '" value="' + completed + '"' : '') + '></progress>' +
+                '<div class="ss-progress__detail">' + esc(detail) + '</div>';
             return;
         }
         var s = run.summary || {};
@@ -555,16 +563,6 @@
         (s.errors || []).slice(0, 20).forEach(function (e) {
             lines.push('Error: ' + e);
         });
-        if (state.resolutionPeerId === state.peerId) {
-            if (s.ok) {
-                lines.push(s.conflicts ? s.conflicts +
-                    ' conflict(s) still need a decision.' :
-                    'Conflicts resolved. Run sync now to apply the changes.');
-            } else {
-                lines.push('Decisions saved, but conflict analysis failed. ' +
-                           'Retry Analyse to refresh the list.');
-            }
-        }
         el.innerHTML = '<div class="' + cls + '">' + lines.map(esc)
             .join('<br>') + '</div>';
     }
@@ -575,9 +573,12 @@
             api('overview').then(function (data) {
                 state.overview = data;
                 var peer = currentPeer();
-                if (peer && peer.run && ['running', 'cancelling'].includes(
-                    peer.run.status)) {
-                    renderRunStatus(peer.run);
+                var active = data.peers.some(function (item) {
+                    return item.run && ['running', 'cancelling'].includes(
+                        item.run.status);
+                });
+                if (active) {
+                    if (peer) { renderRunStatus(peer.run || {}); }
                     poll();
                 } else {
                     renderOverview();
@@ -717,15 +718,21 @@
             resolution: details.querySelector('[data-bulk-res]').value
         };
         btn.disabled = true;
-        return api('resolve', body).then(function () {
-            toast('Decisions saved. Refreshing conflict analysis...');
-            var request = { peer_id: body.peer_id, dry_run: true,
-                            kind: $('ss-run-kind').value };
-            return api('run', request);
-        }).then(function (data) {
-            state.resolutionPeerId = body.peer_id;
-            renderRunStatus(data.run);
-            poll();
+        return api('resolve', body).then(function (data) {
+            if (state.peerId === body.peer_id) {
+                if (state.plan) { state.plan.resolutions = data.resolutions; }
+                details.querySelectorAll('input[data-key]:checked')
+                    .forEach(function (input) {
+                        var cell = input.closest('tr')
+                            .querySelector('[data-label="Decision"]');
+                        cell.textContent = RES_LABELS[body.resolution] || '-';
+                        input.checked = false;
+                    });
+                details.querySelectorAll('input[data-all]')
+                    .forEach(function (input) { input.checked = false; });
+            }
+            btn.disabled = false;
+            toast('Decisions saved. Analyse again to refresh the plan.');
         }).catch(function (err) {
             btn.disabled = false;
             fail(err);
@@ -751,9 +758,15 @@
             return '<option value="' + esc(h) + '">';
         }).join('');
         var kinds = { profile: 'APERO profile', tunnel: 'DB SSH tunnel',
-                      local_db: 'Local database', sshfs: 'SSHFS mount' };
+                  local_db: 'Local database', sshfs: 'SSHFS mount',
+                  machine: 'SSH machine', queue: 'APERO queue' };
         $('ss-local-items').innerHTML = data.items.length ?
             data.items.map(function (it, idx) {
+                if (it.kind === 'machine') {
+                    return '<div class="ss-card"><strong>' + esc(it.name) +
+                        '</strong><p>' + esc(it.hint) + '</p><a href="' +
+                        esc(cfg.sshUrl) + '">Manage SSH</a></div>';
+                }
                 var fields = it.editable.map(function (f) {
                     var value = it.values[f] === null ||
                         it.values[f] === undefined ? '' : it.values[f];
@@ -905,7 +918,6 @@
     });
     $('ss-stop').addEventListener('click', function () {
         api('stop', { peer_id: state.peerId }).then(function (data) {
-            state.resolutionPeerId = null;
             renderRunStatus(data.run);
             toast('Stop requested. Automatic sync disabled for this peer.');
             poll();
@@ -913,16 +925,12 @@
     });
     $('ss-plan').addEventListener('click', onPlanClick);
     $('ss-local-items').addEventListener('click', onLocalSave);
-    $('ss-ssh-preview').addEventListener('click', onSshPreview);
-    $('ss-ssh-append').addEventListener('click', onSshAppend);
-    $('ss-ssh-form').addEventListener('input', function () {
-        $('ss-ssh-append').disabled = true;
-    });
     $('ss-history-refresh').addEventListener('click', loadHistory);
 
     loadOverview().then(function () {
-        var peer = currentPeer();
-        if (peer && peer.run && ['running', 'cancelling'].includes(
-            peer.run.status)) { poll(); }
+        if (state.overview && state.overview.peers.some(function (peer) {
+            return peer.run && ['running', 'cancelling'].includes(
+                peer.run.status);
+        })) { poll(); }
     });
 }());

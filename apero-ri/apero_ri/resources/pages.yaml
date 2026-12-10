@@ -709,6 +709,17 @@ home.admin_portal.backup_settings:
     top-level: False
     show: True
 
+home.admin_portal.manage_ssh:
+  label: Manage SSH
+  parent: home.admin_portal
+  view-permission: manage.admin.ssh_setup
+  icon: fa-solid fa-server
+  quick-nav: False
+  side-nav:
+    pinned: False
+    top-level: False
+    show: True
+
 home.admin_portal.sshfs_management:
   label: SSHFS Management
   parent: home.admin_portal

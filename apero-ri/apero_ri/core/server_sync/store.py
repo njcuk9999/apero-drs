@@ -105,6 +105,7 @@ def run_status(peer_id: str) -> dict:
     state = read_json(path, dict())
     if state.get('status') not in ('running', 'cancelling'):
         return state
+    state['progress'] = read_json(peer_dir(peer_id) / 'progress.json', dict())
     pid = state.get('pid')
     if pid:
         try:

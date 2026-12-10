@@ -444,6 +444,9 @@ def register_static_routes(app: Any) -> None:
         app._api_admin_backups_validate_dir,
     )
 
+    app.add_url_rule('/api/admin/ssh/<action>', 'api_managed_ssh',
+                     app._api_managed_ssh, methods=['GET', 'POST'])
+
     # SSHFS management routes
     app.add_url_rule(
         "/api/admin/sshfs/keys/list",
@@ -830,6 +833,12 @@ def register_static_routes(app: Any) -> None:
         "/api/admin/apero-profiles/browse",
         "api_apero_profiles_browse",
         app._api_apero_profiles_browse,
+    )
+    app.add_url_rule(
+        '/api/admin/apero-profiles/resolve',
+        'api_apero_profiles_resolve',
+        app._api_apero_profiles_resolve,
+        methods=['POST'],
     )
     app.add_url_rule(
         "/api/admin/apero-profiles/update-groups",
