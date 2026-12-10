@@ -10,12 +10,84 @@
 "Manage SSH guide":
   FR: Guide de gestion SSH
   ES: Guía de gestión SSH
+"All actions below run on this ARI server":
+  FR: Les actions ci-dessous sont exécutées sur ce serveur ARI
+  ES: Las acciones siguientes se ejecutan en este servidor ARI
+"Connection source: this ARI server":
+  FR: "Source de connexion : ce serveur ARI"
+  ES: "Origen de la conexión: este servidor ARI"
+"Your browser computer is not the SSH client. Keys are created or reused on the ARI server, which connects to the remote account shown above.":
+  FR: L’ordinateur du navigateur n’est pas le client SSH. Les clés sont créées ou réutilisées sur le serveur ARI, qui se connecte au compte distant indiqué ci-dessus.
+  ES: El ordenador del navegador no es el cliente SSH. Las claves se crean o reutilizan en el servidor ARI, que se conecta a la cuenta remota indicada arriba.
+"Give this ARI server a login key":
+  FR: Fournir une clé de connexion à ce serveur ARI
+  ES: Dar una clave de acceso a este servidor ARI
+"The create button runs ssh-keygen on this ARI server to generate an Ed25519 key pair. Alternatively, reuse a private key already on ARI. If ARI already has a working key, keep it and continue. You do not need a key on the computer running your browser.":
+  FR: Le bouton de création lance ssh-keygen sur ce serveur ARI pour générer une paire Ed25519. Vous pouvez aussi réutiliser une clé privée déjà sur ARI. Si une clé fonctionne déjà, conservez-la et continuez. Aucune clé n’est requise sur l’ordinateur du navigateur.
+  ES: El botón de creación ejecuta ssh-keygen en este servidor ARI para generar un par Ed25519. También puede reutilizar una clave privada ya en ARI. Si ya funciona una clave, consérvela y continúe. No necesita una clave en el ordenador del navegador.
+"Managed private key on ARI":
+  FR: Clé privée gérée sur ARI
+  ES: Clave privada gestionada en ARI
+"Transfer selected key to ARI":
+  FR: Transférer la clé sélectionnée vers ARI
+  ES: Transferir la clave seleccionada a ARI
+"Reuse a key already on the ARI server":
+  FR: Réutiliser une clé déjà sur le serveur ARI
+  ES: Reutilizar una clave ya en el servidor ARI
+"Select an existing server-side private key, or enter its path on the ARI server. ARI validates and copies it into managed storage; the original is unchanged. Choose the key used by your existing working SSH connection.":
+  FR: Sélectionnez une clé privée du serveur ou indiquez son chemin sur ARI. ARI la valide et en conserve une copie gérée sans modifier l’original. Choisissez la clé de votre connexion SSH fonctionnelle.
+  ES: Seleccione una clave privada del servidor o indique su ruta en ARI. ARI la valida y copia al almacenamiento gestionado sin cambiar el original. Elija la clave de su conexión SSH existente que funciona.
+"Private keys found on the ARI server":
+  FR: Clés privées trouvées sur le serveur ARI
+  ES: Claves privadas encontradas en el servidor ARI
+"Private-key path on the ARI server, not your browser computer":
+  FR: Chemin de clé privée sur ARI, pas sur l’ordinateur du navigateur
+  ES: Ruta de clave privada en ARI, no en el ordenador del navegador
+"Use this server-side key":
+  FR: Utiliser cette clé du serveur
+  ES: Usar esta clave del servidor
+"Advanced: upload a key from the browser computer":
+  FR: "Avancé : transférer une clé depuis l’ordinateur du navigateur"
+  ES: "Avanzado: subir una clave desde el ordenador del navegador"
+"This file picker reads files on the computer where your browser runs, not on the ARI server. Use it only to deliberately transfer an existing private key over HTTPS. Generating or reusing a key on ARI is usually preferable.":
+  FR: Ce sélecteur lit les fichiers de l’ordinateur du navigateur, pas ceux du serveur ARI. Utilisez-le seulement pour transférer volontairement une clé privée existante via HTTPS. Il est généralement préférable de créer ou réutiliser une clé sur ARI.
+  ES: Este selector lee archivos del ordenador del navegador, no del servidor ARI. Úselo solo para transferir deliberadamente una clave privada existente mediante HTTPS. Suele ser preferible crear o reutilizar una clave en ARI.
+"Private-key file on the browser computer":
+  FR: Fichier de clé privée sur l’ordinateur du navigateur
+  ES: Archivo de clave privada en el ordenador del navegador
+"Check the remote server identity":
+  FR: Vérifier l’identité du serveur distant
+  ES: Comprobar la identidad del servidor remoto
+"ARI connects to the remote SSH server and asks whether its host fingerprint is trusted. Confirm it with your administrator or a known-good connection before accepting. This records the remote identity on ARI; it does not install your login key remotely.":
+  FR: ARI se connecte au serveur SSH distant et demande de vérifier son empreinte. Confirmez-la auprès de l’administrateur ou d’une connexion fiable avant d’accepter. Cela enregistre l’identité distante sur ARI, sans installer votre clé de connexion à distance.
+  ES: ARI se conecta al servidor SSH remoto y solicita verificar su huella. Confírmela con el administrador o una conexión fiable antes de aceptar. Esto registra la identidad remota en ARI; no instala su clave de acceso en el destino.
+"Allow this ARI key on the remote account":
+  FR: Autoriser cette clé ARI sur le compte distant
+  ES: Autorizar esta clave de ARI en la cuenta remota
+"ARI runs ssh-copy-id to install only its public key on the remote account. Enter the password for that remote account or its MFA response if requested. Skip this if the migrated key already works. For Alliance, register the public key in CCDB instead.":
+  FR: ARI lance ssh-copy-id pour installer uniquement sa clé publique sur le compte distant. Saisissez le mot de passe de ce compte ou sa réponse MFA si demandé. Ignorez cette étape si la clé migrée fonctionne déjà. Pour Alliance, enregistrez la clé publique dans CCDB.
+  ES: ARI ejecuta ssh-copy-id para instalar solo su clave pública en la cuenta remota. Introduzca la contraseña de esa cuenta o su respuesta MFA si se solicita. Omita este paso si la clave migrada ya funciona. Para Alliance, registre la clave pública en CCDB.
+"Confirm ARI can connect unattended":
+  FR: Confirmer l’accès ARI sans intervention
+  ES: Confirmar que ARI puede conectarse sin intervención
+"Run this after the steps above. ARI tests the jump chain, login without password prompts, and SFTP. A successful interactive login alone is not enough. Then test the actual mount, database, or queue on its own admin page.":
+  FR: Après les étapes précédentes, ARI teste les rebonds, la connexion sans invite et SFTP. Une connexion interactive réussie ne suffit pas. Testez ensuite le montage, la base ou la file sur sa propre page d’administration.
+  ES: Tras los pasos anteriores, ARI prueba los saltos, el acceso sin preguntas de contraseña y SFTP. Un acceso interactivo correcto no basta. Pruebe después el montaje, la base de datos o la cola en su propia página de administración.
+"Optional: password or MFA session reuse":
+  FR: "Facultatif : réutiliser une session avec mot de passe ou MFA"
+  ES: "Opcional: reutilizar una sesión con contraseña o MFA"
+"If this site requires a password or MFA for each new connection, start a reusable authenticated session on ARI. This does not save the password or remove MFA requirements. It must be renewed after expiry, network loss, or an ARI server restart.":
+  FR: Si le site exige un mot de passe ou MFA à chaque connexion, ouvrez une session authentifiée réutilisable sur ARI. Cela ne conserve pas le mot de passe et ne supprime pas MFA. Renouvelez-la après expiration, coupure réseau ou redémarrage ARI.
+  ES: Si el sitio exige contraseña o MFA en cada conexión, inicie una sesión autenticada reutilizable en ARI. No guarda la contraseña ni elimina MFA. Debe renovarse tras caducar, perder la red o reiniciar el servidor ARI.
+"Run these commands while logged into the named remote account, not in the ARI account or your browser computer account. They authorize the public key only. For Alliance, register the public key in CCDB instead.":
+  FR: Exécutez ces commandes connecté au compte distant indiqué, pas au compte ARI ou à celui du navigateur. Elles autorisent uniquement la clé publique. Pour Alliance, utilisez CCDB.
+  ES: Ejecute estos comandos dentro de la cuenta remota indicada, no en la cuenta ARI ni la del navegador. Solo autorizan la clave pública. Para Alliance, use CCDB.
 "Currently used":
   FR: Utilisation actuelle
   ES: Uso actual
 "M: mounts. D: database tunnels. Q: queues. Open the corresponding admin page to change machine links.":
-  FR: M : montages. D : tunnels de base de données. Q : files. Ouvrez la page correspondante pour modifier les associations.
-  ES: M : montajes. D : túneles de base de datos. Q : colas. Abra la página correspondiente para cambiar vínculos.
+  FR: "M : montages. D : tunnels de base de données. Q : files. Ouvrez la page correspondante pour modifier les associations."
+  ES: "M : montajes. D : túneles de base de datos. Q : colas. Abra la página correspondiente para cambiar vínculos."
 "Add new machine manually":
   FR: Ajouter une machine manuellement
   ES: Añadir una máquina manualmente

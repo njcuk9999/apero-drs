@@ -400,6 +400,62 @@ def import_key(name: str, content: str) -> None:
         _write(directory() / 'connections.json', json.dumps(cfg, indent=2))
 
 
+def _server_key_file(filename: str) -> Path:
+    """Resolve an existing private-key candidate in owned SSH directories.
+
+    :param filename: Server-local absolute path or home-relative path.
+    :return: Validated regular file path, without reading its contents.
+    :raises ValueError: Path escapes the allowed SSH directories or is unsafe.
+    """
+    path = Path(filename).expanduser().resolve()
+    root = secret_store.get_ari_dir()
+    allowed = [Path.home() / '.ssh', root / 'secret' / 'ssh_keys',
+               root / 'admin' / 'ssh_keys', directory()]
+    if not any(path.is_relative_to(folder.resolve()) for folder in allowed):
+        raise ValueError('ssh_server_key_invalid')
+    if not path.is_file() or path.is_symlink():
+        raise ValueError('ssh_server_key_invalid')
+    stat = path.stat()
+    if stat.st_uid != os.geteuid() or stat.st_size > 65536:
+        raise ValueError('ssh_server_key_invalid')
+    return path
+
+
+def server_keys() -> list[dict]:
+    """List local private-key candidates without returning private contents.
+
+    :return: Existing server-local key paths for explicit selection.
+    """
+    root = secret_store.get_ari_dir()
+    folders = [Path.home() / '.ssh', root / 'secret' / 'ssh_keys',
+               root / 'admin' / 'ssh_keys', directory()]
+    rows = dict()
+    for folder in folders:
+        if not folder.is_dir():
+            continue
+        for candidate in sorted(folder.iterdir())[:256]:
+            try:
+                path = _server_key_file(str(candidate))
+                with path.open('rb') as stream:
+                    header = stream.read(80)
+                if b'PRIVATE KEY-----' in header:
+                    rows[str(path)] = dict(path=str(path))
+            except (OSError, ValueError):
+                continue
+    return [rows[path] for path in sorted(rows)]
+
+
+def import_server_key(name: str, filename: str) -> None:
+    """Validate and copy an existing server key without changing the source.
+
+    :param name: Managed machine identifier.
+    :param filename: Existing private-key path on the ARI server.
+    :return: None. Private content never enters an API response.
+    """
+    path = _server_key_file(filename)
+    import_key(name, path.read_text(encoding='utf-8'))
+
+
 def generate_key(name: str) -> str:
     """Generate an unattended local key without overwriting existing keys.
 
@@ -430,6 +486,9 @@ def setup_details(name: str) -> dict:
     output = dict(cfg['connections'][name])
     output['alias'] = alias(name)
     output['server'] = socket.gethostname()
+    output['local_user'] = directory().owner()
+    output['key_path'] = str(key_path(name))
+    output['key_exists'] = key_path(name).exists()
     try:
         public = public_key(name)
         output['key_valid'] = True

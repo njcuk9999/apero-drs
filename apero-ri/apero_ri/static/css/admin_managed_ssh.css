@@ -26,6 +26,19 @@
 .ms-setup-status[data-state="failed"] { color: var(--ari-danger); border-color: var(--ari-danger); }
 #msSetup .ms-setup-close { width: 36px; height: 36px; padding: 0; flex: 0 0 36px; }
 .ms-setup-body { padding: 0 24px; }
+.ms-setup-origin { padding: 16px 0; border-bottom: 1px solid var(--ari-border); font-size: 0.85rem; }
+.ms-setup-origin > span { display: block; color: var(--ari-text-muted); margin-bottom: 4px; }
+.ms-setup-origin strong { display: block; overflow-wrap: anywhere; }
+.ms-setup-origin p, .ms-step-description { font-size: 0.82rem; line-height: 1.6; color: var(--ari-text-muted); margin: 8px 0 12px; }
+.ms-key-location { margin: 8px 0 12px; font-size: 0.8rem; }
+.ms-key-location dt { color: var(--ari-text-muted); }
+.ms-key-location dd { margin: 4px 0 0; overflow-wrap: anywhere; font-family: monospace; }
+#msServerKeySelect, #msServerKeyPath { width: 100%; max-width: 100%; box-sizing: border-box; }
+#msServerKeyPath { margin: 8px 0; }
+#msServerKeyDetails label { font-size: 0.8rem; }
+#msTerminalContext { font-family: monospace; overflow-wrap: anywhere; white-space: pre-line; }
+[data-theme="dark"] .ms-setup-origin { border-color: var(--ari-border); }
+[data-theme="dark"] .ms-setup-origin > span, [data-theme="dark"] .ms-setup-origin p, [data-theme="dark"] .ms-step-description, [data-theme="dark"] .ms-key-location dt { color: var(--ari-text-muted); }
 .ms-setup-jump:empty { display: none; }
 .ms-setup-jump { padding: 14px 0 0; }
 .ms-setup-steps { list-style: none; padding: 0; margin: 0; }

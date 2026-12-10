@@ -98,16 +98,52 @@ SSH_MACHINE_UI_TEXT = dict(
     SETUP=('Set up', 'Configurer', 'Configurar'),
     TEST=('Test', 'Tester', 'Probar'),
     LINK=('Link machine', 'Associer une machine', 'Vincular máquina'),
-    GENERATE=('Generate local key', 'Générer une clé locale',
-              'Generar clave local'),
-    TRUST=('Verify host / interactive login', 'Vérifier l’hôte / connexion',
-           'Verificar host / acceso interactivo'),
-    AUTHORIZE=('Authorize public key', 'Autoriser la clé publique',
-               'Autorizar clave pública'),
-    MASTER=('Start MFA master', 'Démarrer la connexion MFA',
-            'Iniciar conexión MFA'),
-    TEST_BATCH=('Test unattended access', 'Tester l’accès automatique',
-                'Probar acceso desatendido'),
+        GENERATE=('Create a new key on ARI', 'Créer une clé sur ARI',
+            'Crear una clave en ARI'),
+        TRUST=('Verify the remote host from ARI', 'Vérifier l’hôte depuis ARI',
+            'Verificar el host remoto desde ARI'),
+        AUTHORIZE=('Install ARI public key on the remote account',
+             'Installer la clé publique ARI sur le compte distant',
+             'Instalar la clave pública de ARI en la cuenta remota'),
+    MASTER=('Start a reusable login session on ARI',
+            'Ouvrir une session réutilisable sur ARI',
+            'Iniciar una sesión reutilizable en ARI'),
+    REPLACE_KEY_CONFIRM=(
+        'Replace the managed key on this ARI server? The remote account '
+        'may need to authorize the new public key.',
+        'Remplacer la clé gérée sur ce serveur ARI ? Le compte distant '
+        'peut devoir autoriser la nouvelle clé publique.',
+        '¿Reemplazar la clave gestionada en este servidor ARI? La cuenta '
+        'remota puede necesitar autorizar la nueva clave pública.'),
+    TEST_BATCH=('Test access from ARI without prompts',
+                'Tester l’accès depuis ARI sans invite',
+                'Probar acceso desde ARI sin preguntas'),
+    SERVER_KEY_LOADING=('Looking for keys on the ARI server...',
+                         'Recherche de clés sur le serveur ARI...',
+                         'Buscando claves en el servidor ARI...'),
+    SERVER_KEY_NONE=('No private keys found in the ARI account SSH folders.',
+                      'Aucune clé privée trouvée dans les dossiers SSH ARI.',
+                      'No hay claves privadas en las carpetas SSH de ARI.'),
+    KEY_INVALID=('The existing ARI key is unreadable. Reuse a valid server '
+                 'key or import a replacement; it will not be overwritten '
+                 'by key generation.',
+                 'La clé ARI est illisible. Réutilisez une clé valide ou '
+                 'importez un remplacement ; la génération ne l’écrase pas.',
+                 'La clave de ARI es ilegible. Reutilice una válida o '
+                 'importe otra; la generación no la sobrescribe.'),
+    INTERACTIVE_DONE=('Interactive login finished. Run the final test to '
+                      'confirm that ARI can connect without prompts.',
+                      'Connexion interactive terminée. Lancez le test final '
+                      'pour vérifier l’accès ARI sans invite.',
+                      'Acceso interactivo finalizado. Ejecute la prueba '
+                      'final para verificar acceso de ARI sin preguntas.'),
+    ssh_server_key_invalid=(
+        'Select an owned private-key file in the ARI account SSH or ARI '
+        'key directories. Public-key files are not private credentials.',
+        'Choisissez une clé privée appartenant au compte ARI dans ses '
+        'dossiers SSH ou de clés ARI.',
+        'Seleccione una clave privada de la cuenta ARI en sus carpetas '
+        'SSH o de claves ARI.'),
     REMOTE=('Run on remote machine as', 'Exécuter sur la machine distante :',
             'Ejecutar en la máquina remota como'),
     KEY_FIRST=('Generate or import a local key first.',

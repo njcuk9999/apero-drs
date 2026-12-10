@@ -84,6 +84,33 @@ ARI does not silently replace it with a direct connection.
 
 ## Keys and host trust are different
 
+### Which computer holds the key?
+
+| Location | Role |
+| --- | --- |
+| Browser computer | Displays ARI. Its files are not automatically available to the ARI web process. You can use any browser computer without moving keys between them. |
+| ARI server and operating-system account | The SSH client. This is where the private key must live and where setup commands execute. The overlay names this account and host and shows its managed private-key path. |
+| Remote account | The login destination, possibly through jump machines. It authorizes the public key. It does not need ARI's private key. |
+
+For new access, choose **Create a new key on ARI**. ARI runs `ssh-keygen`
+on its own server and stores a dedicated Ed25519 key pair there. No file
+selection or local terminal command on the browser computer is required.
+If the migrated key already works, keep it and continue instead.
+
+For existing access, expand **Reuse a key already on the ARI server**.
+Select a discovered private key or enter its server-side path, then choose
+**Use this server-side key**. Candidates are limited to the ARI account's
+SSH directory and ARI key directories. ARI validates and copies the key;
+its original file remains unchanged. This option transfers no private-key
+content through the browser.
+
+**Advanced: upload a key from the browser computer** is different. That
+file picker reads the browser computer's filesystem. It is only for an
+intentional HTTPS transfer of an existing private key to ARI. Selecting a
+file does not upload it until you choose **Transfer selected key to ARI**.
+Replacing an existing managed key requires confirmation and can require
+reauthorizing the new public key on the remote account.
+
 **Your private key** proves your remote login identity. Keep it secret on
 the ARI server. **Your public key** is safe to provide to the remote account
 administrator and must be authorized for the exact remote account.
@@ -98,12 +125,13 @@ Each machine's **Set up** actions include:
 
 | Action | What happens |
 | --- | --- |
-| Generate local key | Generates a dedicated Ed25519 key on this ARI server. It refuses to overwrite an existing key. Generated keys have no passphrase for unattended use. |
-| Import private key | Securely uploads and validates an existing private key before replacing the local managed copy. Unreadable or encrypted keys are rejected without replacing the current key. Never paste a private key into chat or a diagnostic log. |
-| Verify host / interactive login | Opens a limited SSH session so you can verify a host fingerprint and respond to authentication prompts. Completing a password login does not itself prove that unattended key authentication works. |
-| Authorize public key | Runs `ssh-copy-id` from this ARI server. You may need the destination account's password or MFA approval. It installs the public key, not the private key. |
-| Start MFA master | Establishes a reusable authenticated connection for a machine with interactive-login reuse enabled. |
-| Test unattended access | Runs noninteractive diagnostics using this server's actual managed settings and credentials. |
+| Create a new key on ARI | Runs `ssh-keygen` on ARI to generate a dedicated Ed25519 key pair. It refuses to overwrite an existing key. Generated keys have no passphrase for unattended use. |
+| Use this server-side key | Validates and copies the selected existing private key on ARI without changing its source or sending private contents to the browser. |
+| Transfer selected key to ARI | The advanced browser-upload option. Transfers only the deliberately selected browser-side file over HTTPS. Unreadable or encrypted keys are rejected without replacing the current key. |
+| Verify the remote host from ARI | Opens a connection from ARI so you can verify the remote host fingerprint. This updates ARI's trust file; it does not install your public login key remotely. A successful password login is not proof of unattended access. |
+| Install ARI public key on the remote account | Runs `ssh-copy-id` from ARI. You may need the named remote account's password or MFA approval. Only the public key is installed. Skip this if the migrated key already works. |
+| Start a reusable login session on ARI | The optional password/MFA reuse control. Creates an authenticated session on ARI; it does not save passwords or permanently bypass MFA. Renew it after expiry or disconnection. |
+| Test access from ARI without prompts | Runs noninteractive jump-chain, SSH and SFTP checks using this server's actual managed settings and credentials. Test the final mount, database, or queue separately afterward. |
 
 Browser credential entry and interactive sessions require HTTPS, except
 when accessing ARI through localhost. Password and MFA responses are used

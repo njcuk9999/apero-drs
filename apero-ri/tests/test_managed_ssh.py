@@ -186,6 +186,7 @@ def test_admin_api_permissions_and_secure_key_entry(
                         lambda *args: set())
     assert client.get('/api/admin/ssh/list').status_code == 403
     assert client.get('/api/admin/ssh/aliases').status_code == 403
+    assert client.get('/api/admin/ssh/server_keys').status_code == 403
     monkeypatch.setattr(helper.permissions, 'resolve_user_permissions',
                         lambda *args: {helper.PERMISSION})
     monkeypatch.setattr(helper.machines, 'legacy_aliases',
@@ -198,6 +199,11 @@ def test_admin_api_permissions_and_secure_key_entry(
     assert saved.status_code == 200
     denied = client.post('/api/admin/ssh/import',
                          json=dict(name='titan', private_key='secret'),
+                         environ_overrides=dict(REMOTE_ADDR='192.0.2.1'))
+    assert denied.status_code == 400
+    assert denied.get_json()['error'] == 'ssh_https_required'
+    denied = client.post('/api/admin/ssh/import_server',
+                         json=dict(name='titan', path='/some/server/key'),
                          environ_overrides=dict(REMOTE_ADDR='192.0.2.1'))
     assert denied.status_code == 400
     assert denied.get_json()['error'] == 'ssh_https_required'
@@ -248,6 +254,10 @@ def test_managed_pages_render(
     assert b'id="msConsumers"' not in response.data
     assert b'id="msAddManual"' in response.data
     assert b'id="msAddConfig"' in response.data
+    assert b'id="msOriginIdentity"' in response.data
+    assert b'id="msServerKeySelect"' in response.data
+    assert b'id="msReuseServerKey"' in response.data
+    assert b'id="msUploadKey"' in response.data
     response = client.get('/admin_portal/sshfs_management')
     assert response.status_code == 200
     assert b'mmMachine' in response.data
@@ -364,3 +374,31 @@ def test_alias_discovery_reads_includes_without_executing(
     monkeypatch.setattr(managed_ssh.subprocess, 'run', forbidden)
     assert managed_ssh.legacy_aliases(config) == [
         'ncrali', 'nctitan', 'pcosmos', 'pjupiter', 'sctitan', 'venus']
+
+
+def test_reuse_server_key_keeps_source_and_rejects_external_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reuse a key on ARI without browser upload or private API output.
+
+    :param tmp_path: Isolated server home and ARI directories.
+    :param monkeypatch: Fixture selecting temporary runtime paths.
+    :return: None.
+    """
+    monkeypatch.setenv('ARI_DIR', str(tmp_path / 'ari'))
+    monkeypatch.setattr(Path, 'home', lambda: tmp_path / 'home')
+    managed_ssh.save(dict(source=dict(hostname='old-host', user='cook'),
+                          target=dict(hostname='new-host', user='cook')))
+    public = managed_ssh.generate_key('source')
+    source = managed_ssh.key_path('source')
+    original = source.read_bytes()
+    choices = managed_ssh.server_keys()
+    assert dict(path=str(source)) in choices
+    assert 'PRIVATE KEY' not in str(choices)
+    managed_ssh.import_server_key('target', str(source))
+    assert managed_ssh.public_key('target') == public
+    assert source.read_bytes() == original
+    outside = tmp_path / 'outside.key'
+    outside.write_bytes(original)
+    with pytest.raises(ValueError, match='ssh_server_key_invalid'):
+        managed_ssh.import_server_key('target', str(outside))

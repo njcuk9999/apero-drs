@@ -155,28 +155,38 @@
         element('msMachineTitle').textContent = text('EDIT') + ': ' + machine.name;
         openDialog('msMachineDialog');
     }
-    async function setup(name) { selected = name; showSetup(); openDialog('msSetup'); }
+    async function setup(name) {
+        selected = name; showSetup();
+        element('msServerKeyPath').value = ''; element('msKeyFile').value = '';
+        element('msServerKeySelect').replaceChildren(new Option('-', ''));
+        openDialog('msSetup');
+        await loadServerKeys();
+    }
     function showSetup() {
         const machine = rows.find(row => row.name === selected);
         if (!machine) return;
         element('msSelected').textContent = selected;
         element('msSetupDestination').textContent = machine.remote_account + ':' + machine.port;
+        element('msOriginIdentity').textContent = machine.local_user + '@' + machine.server;
+        element('msKeyLocation').textContent = machine.key_path;
         element('msSetupStatus').textContent = status(machine);
         element('msSetupStatus').dataset.state = !machine.key_valid || !machine.last_test ? 'pending' : machine.last_test.ok ? 'passed' : 'failed';
-        element('msKeyStatus').textContent = text(machine.key_valid ? 'KEY_READY' : 'NEEDS_KEY');
+        element('msKeyStatus').textContent = text(machine.key_valid ? 'KEY_READY' : machine.key_exists ? 'KEY_INVALID' : 'NEEDS_KEY');
         const notice = element('msJumpNotice'); notice.replaceChildren();
         if (machine.jump) notice.append(button(text('JUMP_FIRST') + ': ' + machine.jump, 'fa-route', () => setup(machine.jump)));
         const keys = element('msKeyActions'); keys.replaceChildren();
-        if (!machine.key_valid) keys.append(button(text('GENERATE'), 'fa-key', async () => {
+        if (!machine.key_exists) keys.append(button(text('GENERATE'), 'fa-key', async () => {
             await api('generate', {name: selected}); await refresh();
         }));
         element('msTrustActions').replaceChildren(); element('msAuthorizeActions').replaceChildren();
+        element('msMasterActions').replaceChildren();
+        element('msMfaDetails').hidden = !machine.multiplex;
         for (const [action, label, icon] of [
             ['trust', text('TRUST'), 'fa-fingerprint'],
             ['authorize', text('AUTHORIZE'), 'fa-user-shield'],
             ['master', text('MASTER'), 'fa-terminal']]) {
             if (action !== 'master' || machine.multiplex)
-                element(action === 'trust' ? 'msTrustActions' : 'msAuthorizeActions').append(button(label, icon, () => interactive(action)));
+                element(action === 'trust' ? 'msTrustActions' : action === 'master' ? 'msMasterActions' : 'msAuthorizeActions').append(button(label, icon, () => interactive(action)));
         }
         const actions = element('msTestActions'); actions.replaceChildren();
         actions.append(button(text('TEST_BATCH'), 'fa-stethoscope', () => test(selected)));
@@ -207,12 +217,15 @@
             element('msTerminal').scrollTop = element('msTerminal').scrollHeight;
             if (result.finished) {
                 element('msTerminal').textContent += '\n' + text('EXIT') + ': ' + result.exit_code;
+                if (result.exit_code === 0) element('msTerminal').textContent += '\n' + text('INTERACTIVE_DONE');
                 element('msInput').disabled = true;
             } else timer = setTimeout(poll, 800);
         } catch (error) { report(error); }
     }
     async function interactive(action) {
         if (token) await close();
+        const machine = rows.find(row => row.name === selected);
+        element('msTerminalContext').textContent = text(action === 'trust' ? 'TRUST' : action === 'authorize' ? 'AUTHORIZE' : 'MASTER') + '\n' + machine.local_user + '@' + machine.server + ' → ' + machine.remote_account + ':' + machine.port;
         const result = await api(action, {name: selected}); token = result.token;
         openDialog('msTerminalPanel'); element('msTerminal').textContent = '';
         element('msInput').disabled = false; element('msInput').focus(); await poll();
@@ -279,11 +292,37 @@
         element('msMigrationDialog').close();
         await refresh(); await setup(previewName);
     });
-    bind('msKeyFile', 'change', async () => {
+    function confirmKeyReplacement() {
+        const machine = rows.find(row => row.name === selected);
+        return !machine.key_exists || window.confirm(text('REPLACE_KEY_CONFIRM'));
+    }
+    bind('msUploadKey', 'click', async () => {
         const file = element('msKeyFile').files[0];
+        if (!file) { element('msKeyFile').focus(); return; }
+        if (!confirmKeyReplacement()) return;
         try {
             if (file) await api('import', {name: selected, private_key: await file.text()});
         } finally { element('msKeyFile').value = ''; }
+        await refresh();
+    });
+    async function loadServerKeys() {
+        const name = selected;
+        element('msServerKeyStatus').textContent = text('SERVER_KEY_LOADING');
+        const result = await api('server_keys');
+        if (selected !== name) return;
+        element('msServerKeySelect').replaceChildren(new Option('-', ''));
+        for (const key of result.keys) element('msServerKeySelect').add(new Option(key.path, key.path));
+        element('msServerKeyStatus').textContent = result.keys.length ? '' : text('SERVER_KEY_NONE');
+    }
+    bind('msReloadServerKeys', 'click', loadServerKeys);
+    bind('msServerKeySelect', 'change', () => {
+        element('msServerKeyPath').value = element('msServerKeySelect').value;
+    });
+    bind('msReuseServerKey', 'click', async () => {
+        const path = element('msServerKeyPath').value.trim();
+        if (!path) { element('msServerKeyPath').focus(); return; }
+        if (!confirmKeyReplacement()) return;
+        await api('import_server', {name: selected, path});
         await refresh();
     });
     bind('msSend', 'submit', async () => {

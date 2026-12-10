@@ -46,7 +46,7 @@ def api(app: Any, action: str) -> Any:
     allowed = PERMISSION in granted
     if not allowed and not (action == 'options' and consumer & set(granted)):
         return jsonify(ok=False, error='ssh_forbidden'), 403
-    read_actions = ('list', 'options', 'aliases')
+    read_actions = ('list', 'options', 'aliases', 'server_keys')
     if action not in read_actions and request.method != 'POST':
         return jsonify(ok=False, error='ssh_post_required'), 405
     body = request.get_json(silent=True) or dict()
@@ -77,6 +77,8 @@ def _dispatch(action: str, body: dict, username: str) -> Any:
     name = str(body.get('name', ''))
     if action == 'aliases':
         return jsonify(ok=True, aliases=machines.legacy_aliases())
+    if action == 'server_keys':
+        return jsonify(ok=True, keys=machines.server_keys())
     if action == 'options':
         rows = [dict(name=name, alias=machines.alias(name))
                 for name in sorted(machines.load()['connections'])]
@@ -118,6 +120,10 @@ def _dispatch(action: str, body: dict, username: str) -> Any:
     if action == 'import':
         _require_secure()
         machines.import_key(name, str(body.get('private_key', '')))
+        return jsonify(ok=True)
+    if action == 'import_server':
+        _require_secure()
+        machines.import_server_key(name, str(body.get('path', '')))
         return jsonify(ok=True)
     if action in ('trust', 'authorize', 'master'):
         _require_secure()
