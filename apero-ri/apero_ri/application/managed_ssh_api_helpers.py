@@ -6,6 +6,8 @@ from __future__ import annotations
 import socket
 import subprocess
 import threading
+import time
+import uuid
 from typing import Any
 
 from flask import jsonify, request, session
@@ -24,6 +26,7 @@ from apero_ri.core import sshfs_interactive
 __NAME__ = 'apero_ri.application.managed_ssh_api_helpers'
 PERMISSION = 'manage.admin.ssh_setup'
 _OWNERS = dict()
+_TEST_JOBS = dict()
 _LOCK = threading.Lock()
 
 # =============================================================================
@@ -64,6 +67,13 @@ def api(app: Any, action: str) -> Any:
         message = str(textentry('SSH_MACHINE_ssh_operation_failed'))
         return jsonify(ok=False, error='ssh_operation_failed',
                    message=message), 400
+    except Exception:
+        reference = uuid.uuid4().hex[:12]
+        message = str(textentry('SSH_MACHINE_ssh_operation_failed'))
+        app.logger.exception('%s action=%s reference=%s',
+                             message, action, reference)
+        return jsonify(ok=False, error='ssh_operation_failed',
+                       message=message, reference=reference), 500
 
 
 def _dispatch(action: str, body: dict, username: str) -> Any:
@@ -115,6 +125,38 @@ def _dispatch(action: str, body: dict, username: str) -> Any:
     if action == 'test':
         result = machines.test_machine(name)
         return jsonify(ok=True, result=result)
+    if action == 'test_start':
+        machines.command(name)
+        now = time.monotonic()
+        job = uuid.uuid4().hex
+        with _LOCK:
+            expired = [key for key, value in _TEST_JOBS.items()
+                       if now - value['created_at'] > 1200]
+            for key in expired:
+                _TEST_JOBS.pop(key, None)
+            if len(_TEST_JOBS) >= 20:
+                raise ValueError('ssh_test_busy')
+            _TEST_JOBS[job] = dict(owner=username, created_at=now,
+                                   finished=False)
+        from flask import current_app
+
+        application = current_app._get_current_object()
+        worker = threading.Thread(target=_test_worker,
+                                  args=(application, job, name), daemon=True)
+        worker.start()
+        return jsonify(ok=True, job=job)
+    if action == 'test_poll':
+        job = str(body.get('job', ''))
+        with _LOCK:
+            record = _TEST_JOBS.get(job)
+            if not record or record['owner'] != username:
+                raise ValueError('ssh_session_forbidden')
+            result = dict(record)
+            result.pop('owner')
+            result.pop('created_at')
+            if record['finished']:
+                _TEST_JOBS.pop(job, None)
+        return jsonify(ok=True, **result)
     if action == 'generate':
         return jsonify(ok=True, public_key=machines.generate_key(name))
     if action == 'import':
@@ -152,6 +194,30 @@ def _dispatch(action: str, body: dict, username: str) -> Any:
                 _OWNERS.pop(token, None)
         return jsonify(**result)
     raise ValueError('ssh_invalid_action')
+
+
+def _test_worker(app: Any, job: str, name: str) -> None:
+    """Complete a diagnostic independently of reverse-proxy HTTP deadlines.
+
+    :param app: Application owning the server-side logger.
+    :param job: Opaque owner-bound diagnostic job.
+    :param name: Machine to test from this ARI server.
+    :return: None. Updates the in-memory job after diagnostics finish.
+    """
+    try:
+        result = dict(result=machines.test_machine(name))
+    except ValueError as error:
+        code = str(error)
+        if code not in SSH_MACHINE_UI_TEXT:
+            code = 'ssh_operation_failed'
+        result = dict(error=code)
+    except Exception:
+        reference = uuid.uuid4().hex[:12]
+        app.logger.exception('managed_ssh action=test reference=%s', reference)
+        result = dict(error='ssh_operation_failed', reference=reference)
+    with _LOCK:
+        if job in _TEST_JOBS:
+            _TEST_JOBS[job].update(result, finished=True)
 
 
 def _require_secure() -> None:

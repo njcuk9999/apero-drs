@@ -9,7 +9,7 @@
 </span>
 {%- endmacro %}
 {% block doc_content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210g">
 <h1><i class="fa-solid fa-server"></i> {{ _('Manage SSH') }}</h1>
 <p id="msServer"></p>
 <div id="msMessage" role="status" aria-live="polite"></div>
@@ -86,6 +86,12 @@
     </div>
   </div>
   <div class="ms-setup-body">
+    <div class="ms-setup-navigation" role="tablist" aria-label="{{ _('SSH setup steps') }}">
+      <button id="msStepTab0" role="tab" type="button" data-ms-step="0" aria-controls="msSetupStep0" aria-selected="true">{{ _('1. Key on ARI') }}</button>
+      <button id="msStepTab1" role="tab" type="button" data-ms-step="1" aria-controls="msSetupStep1" aria-selected="false" tabindex="-1">{{ _('2. Remote identity') }}</button>
+      <button id="msStepTab2" role="tab" type="button" data-ms-step="2" aria-controls="msSetupStep2" aria-selected="false" tabindex="-1">{{ _('3. Remote permission') }}</button>
+      <button id="msStepTab3" role="tab" type="button" data-ms-step="3" aria-controls="msSetupStep3" aria-selected="false" tabindex="-1">{{ _('4. Connection test') }}</button>
+    </div>
     <div data-ms-message role="status" aria-live="polite"></div>
     <div class="ms-setup-origin">
       <span>{{ _('Connection source: this ARI server') }}</span>
@@ -94,11 +100,11 @@
     </div>
     <div id="msJumpNotice" class="ms-setup-jump"></div>
     <ol class="ms-setup-steps" role="list">
-      <li class="ms-setup-step">
+      <li id="msSetupStep0" class="ms-setup-step" role="tabpanel" aria-labelledby="msStepTab0">
         <span class="ms-step-number" aria-hidden="true">1</span>
         <div class="ms-step-content">
           <div class="ms-step-line"><h3>{{ _('Give this ARI server a login key') }}</h3><span id="msKeyStatus"></span></div>
-          <p class="ms-step-description">{{ _('The create button runs ssh-keygen on this ARI server to generate an Ed25519 key pair. Alternatively, reuse a private key already on ARI. If ARI already has a working key, keep it and continue. You do not need a key on the computer running your browser.') }}</p>
+          <p id="msKeyExplanation" class="ms-step-description"></p>
           <div class="ms-key-options">
             <div class="ms-actions" id="msKeyActions"></div>
           </div>
@@ -125,7 +131,7 @@
           <p class="ms-setup-note">{{ _('Generated keys are dedicated to this ARI server and have no passphrase for unattended access. Private keys and test results are not synced.') }}</p>
         </div>
       </li>
-      <li class="ms-setup-step">
+      <li id="msSetupStep1" class="ms-setup-step" role="tabpanel" aria-labelledby="msStepTab1" hidden>
         <span class="ms-step-number" aria-hidden="true">2</span>
         <div class="ms-step-content">
           <h3>{{ _('Check the remote server identity') }}</h3>
@@ -133,42 +139,53 @@
           <div class="ms-actions" id="msTrustActions"></div>
         </div>
       </li>
-      <li class="ms-setup-step">
+      <li id="msSetupStep2" class="ms-setup-step" role="tabpanel" aria-labelledby="msStepTab2" hidden>
         <span class="ms-step-number" aria-hidden="true">3</span>
         <div class="ms-step-content">
           <h3>{{ _('Allow this ARI key on the remote account') }}</h3>
           <p class="ms-step-description">{{ _('ARI runs ssh-copy-id to install only its public key on the remote account. Enter the password for that remote account or its MFA response if requested. Skip this if the migrated key already works. For Alliance, register the public key in CCDB instead.') }}</p>
           <div class="ms-actions" id="msAuthorizeActions"></div>
+          <details id="msRemoteFallback">
+            <summary>{{ _('Alternative: authorize through the remote administrator') }}</summary>
+            <p class="ms-step-description">{{ _('Use this alternative only if ARI cannot install the public key automatically. Ask the administrator of the named remote account to run these commands there. These commands add permission; they do not remove it. Do not run them on the ARI account.') }}</p>
+            <h4 id="msRemoteTitle"></h4>
+            <div class="ms-console">
+              <div class="ms-console-label">{{ _('Commands for the remote account; not executed automatically') }}</div>
+              <pre id="msRemote" tabindex="0"></pre>
+            </div>
+            <button id="msCopyRemote" class="ari-btn"><i class="fa-solid fa-copy"></i> {{ _('Copy commands') }}</button>
+          </details>
+          <details id="msMfaDetails" hidden>
+            <summary>{{ _('Optional: password or MFA session reuse') }}</summary>
+            <p class="ms-step-description">{{ _('If this site requires a password or MFA for each new connection, start a reusable authenticated session on ARI. This does not save the password or remove MFA requirements. It must be renewed after expiry, network loss, or an ARI server restart.') }}</p>
+            <div class="ms-actions" id="msMasterActions"></div>
+          </details>
         </div>
       </li>
-      <li class="ms-setup-step">
+      <li id="msSetupStep3" class="ms-setup-step" role="tabpanel" aria-labelledby="msStepTab3" hidden>
         <span class="ms-step-number" aria-hidden="true">4</span>
         <div class="ms-step-content">
           <h3>{{ _('Confirm ARI can connect unattended') }}</h3>
           <p class="ms-step-description">{{ _('Run this after the steps above. ARI tests the jump chain, login without password prompts, and SFTP. A successful interactive login alone is not enough. Then test the actual mount, database, or queue on its own admin page.') }}</p>
           <div class="ms-actions" id="msTestActions"></div>
+          <div class="ms-console ms-test-console">
+            <div class="ms-console-label">{{ _('Saved connection-test output') }}</div>
+            <pre id="msDiagnostics" tabindex="0"></pre>
+          </div>
+          <details>
+            <summary>{{ _('Optional: run the test in a terminal on the ARI server') }}</summary>
+            <div class="ms-console">
+              <div class="ms-console-label">{{ _('Manual command on the ARI server') }}</div>
+              <pre id="msLocal" tabindex="0"></pre>
+            </div>
+          </details>
         </div>
       </li>
     </ol>
   </div>
-  <div class="ms-setup-extras">
-  <details id="msMfaDetails" hidden>
-    <summary>{{ _('Optional: password or MFA session reuse') }}</summary>
-    <p class="ms-step-description">{{ _('If this site requires a password or MFA for each new connection, start a reusable authenticated session on ARI. This does not save the password or remove MFA requirements. It must be renewed after expiry, network loss, or an ARI server restart.') }}</p>
-    <div class="ms-actions" id="msMasterActions"></div>
-  </details>
-  <details>
-  <summary>{{ _('Remote authorization commands') }}</summary>
-  <h3 id="msRemoteTitle"></h3>
-  <p>{{ _('Run these commands while logged into the named remote account, not in the ARI account or your browser computer account. They authorize the public key only. For Alliance, register the public key in CCDB instead.') }}</p>
-  <pre id="msRemote"></pre>
-  <button id="msCopyRemote" class="ari-btn"><i class="fa-solid fa-copy"></i> {{ _('Copy commands') }}</button>
-  </details>
-  <details>
-  <summary>{{ _('Advanced diagnostics') }}</summary>
-  <h3>{{ _('Run on this ARI server') }}</h3><pre id="msLocal"></pre>
-  <h3>{{ _('Connection diagnostics') }}</h3><pre id="msDiagnostics"></pre>
-</details>
+  <div class="ms-setup-footer">
+    <button id="msStepBack" class="ari-btn" type="button"><i class="fa-solid fa-arrow-left"></i> {{ _('Back') }}</button>
+    <button id="msStepNext" class="ari-btn ari-btn--primary" type="button">{{ _('Continue') }}</button>
   </div>
 </dialog>
 <dialog id="msTerminalPanel" class="ms-workflow-dialog" aria-labelledby="msTerminalTitle">
@@ -176,7 +193,12 @@
   <div data-ms-message role="status" aria-live="polite"></div>
   <p id="msTerminalContext"></p>
   <p>{{ _('Verify host fingerprints with a trusted source before accepting. Configure jump machines first. Passwords and MFA responses are used only for this session.') }}</p>
-  <pre id="msTerminal" role="log" aria-live="polite"></pre>
+  <div class="ms-console">
+    <div class="ms-console-label">{{ _('Live SSH session on the ARI server') }}</div>
+    <pre id="msTerminal" role="log" aria-live="polite"></pre>
+  </div>
+  <label for="msInput">{{ _('Reply to the current SSH prompt') }}</label>
+  <p class="ms-setup-note">{{ _('Enter the remote account password, MFA response, or yes/no answer requested by SSH. Responses are hidden and are not saved. This is not a general command shell.') }}</p>
   <form id="msSend" class="ms-actions">
     <input id="msInput" type="password" autocomplete="off" aria-label="{{ _('Terminal response') }}">
     <button class="ari-btn"><i class="fa-solid fa-paper-plane"></i> {{ _('Send') }}</button>
@@ -185,6 +207,10 @@
 </dialog>
 <script>
 window.managedSshUrl = {{ url_for('api_managed_ssh', action='list')|tojson }};
+window.managedSshMessages = {
+  HTTP_ERROR: {{ _('ARI returned a non-JSON response (HTTP {status}) for {action}: {detail}. Check the ARI server log or reverse proxy.')|tojson }},
+  SESSION_EXPIRED: {{ _('Your ARI session expired. Sign in again, then retry.')|tojson }}
+};
 window.managedSshLinks = {
   mount: {{ url_for('home_admin_portal_sshfs_management')|tojson }},
   database: {{ url_for('home_admin_portal_database_setup')|tojson }},
@@ -193,12 +219,12 @@ window.managedSshLinks = {
 </script>
 <dialog id="msLogDialog" class="ms-log-dialog" aria-labelledby="msLogTitle">
   <h2 id="msLogTitle">{{ _('Verbose log') }}</h2>
-  <pre id="msLogText" tabindex="0"></pre>
+  <div class="ms-console"><div class="ms-console-label">{{ _('Saved SSH diagnostic log') }}</div><pre id="msLogText" tabindex="0"></pre></div>
   <div class="ms-actions">
     <button id="msCopyLog" type="button" class="ari-btn"><i class="fa-solid fa-copy"></i> {{ _('Copy log') }}</button>
     <form method="dialog"><button class="ari-btn"><i class="fa-solid fa-xmark"></i> {{ _('Close') }}</button></form>
   </div>
 </dialog>
 <div id="msTooltip" class="ms-tooltip" role="tooltip" hidden></div>
-<script src="{{ url_for('static', filename='js/admin_managed_ssh.js') }}?v=20261210f"></script>
+<script src="{{ url_for('static', filename='js/admin_managed_ssh.js') }}?v=20261210g"></script>
 {% endblock %}

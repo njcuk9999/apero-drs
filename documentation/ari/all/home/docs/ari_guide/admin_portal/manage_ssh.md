@@ -28,8 +28,16 @@ overlays:
 
 **Edit** opens the definition overlay. **Set up** opens an ordered local
 setup overlay: local key, remote-host verification, authorization, then
-unattended testing. If a jump machine is configured, its setup is linked at
-the top. Optional command blocks and raw diagnostic details are collapsed.
+unattended testing. Only one step is shown at a time; use Continue and Back
+or select the numbered step tabs. If a readable key is already installed,
+step 1 says to keep it and continue, rather than asking you to create one.
+If a jump machine is configured, its setup is linked at the top.
+
+Commands and SSH output use separate, labelled console blocks. In step 3,
+the remote-administrator commands are an alternative to automatic public-key
+installation, not another task after testing. They **add authorization**;
+they do not remove it. Step 4 shows test output and, separately, an optional
+command to run in a terminal on the ARI server.
 
 The **Currently used** column shows round **M**, **D**, and **Q** links for
 managed-machine references in mounts, database tunnels, and queues. Hover
@@ -198,6 +206,14 @@ review them before sharing outside your team.
 
 Changing a definition or importing a replacement credential invalidates
 saved local results. Test again after any setup change.
+
+Connection tests run as background diagnostics and the browser polls for
+completion, avoiding reverse-proxy request deadlines for slow jump routes.
+If an API request instead returns an HTML error or login page, ARI reports
+the HTTP status/action or session-expiry message rather than a JSON parser
+error. Unexpected backend failures include a reference recorded with the
+traceback in the ARI server log. A proxy error is not proof of SSH success
+or failure: check that server/proxy error first, then rerun the test.
 
 **Test the consumer too.** SSH/SFTP success does not prove that `/cosmos99`
 exists, that the account can read it, that a database service is accepting

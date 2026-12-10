@@ -4,6 +4,7 @@
     const base = window.managedSshUrl.replace(/list$/, '');
     let rows = [], selected = '', token = '', timer = null, previewName = '';
     let ui = {};
+    let setupStep = 0;
     const text = key => ui[key] || key;
     let helpTarget = null;
     function hideHelp() {
@@ -37,14 +38,35 @@
     }
     document.addEventListener('scroll', repositionHelp, true);
     window.addEventListener('resize', repositionHelp);
+    function apiMessage(key, values) {
+        const messages = window.managedSshMessages || {};
+        return (messages[key] || key).replace(/\{(\w+)\}/g, (_, field) => String(values[field] || ''));
+    }
     async function api(action, body) {
         const options = body === undefined ? {} : {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(body)
         };
         const response = await fetch(base + action, options);
-        const result = await response.json();
-        if (!response.ok || !result.ok) throw new Error(result.message || result.error || response.statusText);
+        const raw = await response.text();
+        if (response.redirected && String(response.url).includes('/login')) {
+            throw new Error(apiMessage('SESSION_EXPIRED', {}));
+        }
+        let result;
+        try { result = JSON.parse(raw); }
+        catch (_) {
+            const html = new DOMParser().parseFromString(raw, 'text/html');
+            const heading = html.querySelector('h1, h2, title');
+            const detail = heading ? heading.textContent.trim().slice(0, 180) : response.statusText;
+            throw new Error(apiMessage('HTTP_ERROR', {status: response.status, action, detail}));
+        }
+        if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
+            throw new Error(apiMessage('HTTP_ERROR', {status: response.status, action, detail: response.statusText}));
+        }
+        if (!response.ok || !result.ok) {
+            const reference = result.reference ? ' [' + result.reference + ']' : '';
+            throw new Error((result.message || ui[result.error] || result.error || response.statusText) + reference);
+        }
         return result;
     }
     function report(error) {
@@ -82,7 +104,7 @@
         node.title = label; node.setAttribute('aria-label', label);
         return node;
     }
-    function showLog(machine) {
+    function diagnosticText(machine) {
         const result = machine.last_test;
         const lines = [text('SERVER') + ': ' + machine.server,
             machine.name + ': ' + machine.remote_account + ':' + machine.port,
@@ -94,8 +116,11 @@
             if (step.output) lines.push(ui[step.output] || step.output);
             lines.push('');
         }
+        return lines.join('\n');
+    }
+    function showLog(machine) {
         element('msLogTitle').textContent = text('VERBOSE_LOG') + ': ' + machine.name;
-        element('msLogText').textContent = lines.join('\n');
+        element('msLogText').textContent = diagnosticText(machine);
         element('msLogDialog').showModal();
     }
     async function refresh() {
@@ -157,6 +182,7 @@
     }
     async function setup(name) {
         selected = name; showSetup();
+        setSetupStep(0);
         element('msServerKeyPath').value = ''; element('msKeyFile').value = '';
         element('msServerKeySelect').replaceChildren(new Option('-', ''));
         openDialog('msSetup');
@@ -172,6 +198,7 @@
         element('msSetupStatus').textContent = status(machine);
         element('msSetupStatus').dataset.state = !machine.key_valid || !machine.last_test ? 'pending' : machine.last_test.ok ? 'passed' : 'failed';
         element('msKeyStatus').textContent = text(machine.key_valid ? 'KEY_READY' : machine.key_exists ? 'KEY_INVALID' : 'NEEDS_KEY');
+        element('msKeyExplanation').textContent = text(machine.key_valid ? 'KEY_KEEP_HELP' : machine.key_exists ? 'KEY_REPAIR_HELP' : 'KEY_CREATE_HELP');
         const notice = element('msJumpNotice'); notice.replaceChildren();
         if (machine.jump) notice.append(button(text('JUMP_FIRST') + ': ' + machine.jump, 'fa-route', () => setup(machine.jump)));
         const keys = element('msKeyActions'); keys.replaceChildren();
@@ -194,11 +221,33 @@
         element('msRemoteTitle').textContent = text('REMOTE') + ' ' + machine.remote_account;
         element('msRemote').textContent = machine.remote_commands || text('KEY_FIRST');
         element('msLocal').textContent = machine.local_test;
-        element('msDiagnostics').textContent = machine.last_test ? JSON.stringify(machine.last_test, null, 2) : text('NOT_TESTED');
+        element('msDiagnostics').textContent = machine.last_test ? diagnosticText(machine) : text('NOT_TESTED');
+    }
+    function setSetupStep(index) {
+        setupStep = Math.max(0, Math.min(3, index));
+        document.querySelectorAll('[data-ms-step]').forEach(node => {
+            const active = Number(node.dataset.msStep) === setupStep;
+            node.setAttribute('aria-selected', String(active)); node.tabIndex = active ? 0 : -1;
+            element('msSetupStep' + node.dataset.msStep).hidden = !active;
+        });
+        element('msStepBack').disabled = setupStep === 0;
+        element('msStepNext').textContent = text(setupStep === 3 ? 'FINISH' : 'CONTINUE');
+        element('msSetup').scrollTop = 0;
     }
     async function test(name) {
         element('msMessage').textContent = text('TESTING') + ' ' + name + '...';
-        await api('test', {name}); selected = name; await refresh();
+        element('msDiagnostics').textContent = element('msMessage').textContent;
+        try {
+            const started = await api('test_start', {name});
+            let result;
+            do {
+                await new Promise(resolve => setTimeout(resolve, 750));
+                result = await api('test_poll', {job: started.job});
+            } while (!result.finished);
+            if (result.error) throw new Error(text(result.error) + (result.reference ? ' [' + result.reference + ']' : ''));
+        }
+        catch (error) { element('msDiagnostics').textContent = error.message; throw error; }
+        selected = name; await refresh();
         const machine = rows.find(row => row.name === name);
         element('msMessage').textContent = status(machine);
         if (machine.last_test && !machine.last_test.ok) showLog(machine);
@@ -237,6 +286,21 @@
         });
     }
     bind('msRefresh', 'click', refresh);
+    bind('msStepBack', 'click', () => setSetupStep(setupStep - 1));
+    bind('msStepNext', 'click', () => {
+        if (setupStep === 3) element('msSetup').close();
+        else setSetupStep(setupStep + 1);
+    });
+    document.querySelectorAll('[data-ms-step]').forEach(node => {
+        node.addEventListener('click', () => setSetupStep(Number(node.dataset.msStep)));
+        node.addEventListener('keydown', event => {
+            const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+            if (!keys.includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? 3 : (setupStep + (event.key === 'ArrowRight' ? 1 : 3)) % 4;
+            setSetupStep(next); element('msStepTab' + next).focus();
+        });
+    });
     bind('msAddManual', 'click', () => {
         element('msForm').reset(); element('msName').readOnly = false;
         element('msMachineTitle').textContent = text('ADD_MANUAL');

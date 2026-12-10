@@ -210,6 +210,95 @@ def test_admin_api_permissions_and_secure_key_entry(
     assert client.get('/api/admin/ssh/generate').status_code == 405
 
 
+def test_browser_response_contract() -> None:
+    """Exercise the JavaScript HTTP and JSON error handling regressions.
+
+    :return: None. Node assertions raise if the browser contract regresses.
+    """
+    script = Path(__file__).with_suffix('.cjs')
+    subprocess.run(['node', '--test', str(script)], check=True,
+                   capture_output=True, text=True)
+
+
+def test_unexpected_api_failure_returns_json_and_logs_reference(
+    app: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unexpected SSH failures remain actionable JSON instead of HTML.
+
+    :param app: Isolated ARI application.
+    :param monkeypatch: Fixture replacing authentication and the failing test.
+    :return: None.
+    """
+    from apero_ri.application import managed_ssh_api_helpers as helper
+
+    user = dict(username='ssh-admin', groups=['admin'])
+    monkeypatch.setattr(helper.auth, 'get_effective_user', lambda session: user)
+    monkeypatch.setattr(helper.permissions, 'resolve_user_permissions',
+                        lambda *args: {helper.PERMISSION})
+    logged = []
+
+    def fail(name: str) -> None:
+        """Reproduce an unexpected backend failure during an SSH test."""
+        raise RuntimeError('test-only backend failure')
+
+    monkeypatch.setattr(helper.machines, 'test_machine', fail)
+    monkeypatch.setattr(app.logger, 'exception',
+                        lambda *args: logged.append(args))
+    response = app.test_client().post('/api/admin/ssh/test',
+                                      json=dict(name='venus'))
+    assert response.status_code == 500
+    assert response.is_json
+    result = response.get_json()
+    assert result['error'] == 'ssh_operation_failed'
+    assert result['reference'] == logged[0][-1]
+    assert 'test-only backend failure' not in str(result)
+
+
+def test_background_test_jobs_are_owner_bound(
+    app: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Polling cannot expose another administrator's diagnostic job.
+
+    :param app: Isolated ARI application.
+    :param tmp_path: Temporary managed-machine storage.
+    :param monkeypatch: Fixture controlling auth and diagnostic execution.
+    :return: None.
+    """
+    from apero_ri.application import managed_ssh_api_helpers as helper
+
+    monkeypatch.setenv('ARI_DIR', str(tmp_path))
+    managed_ssh.save(dict(venus=dict(hostname='jump', user='cook')))
+    user = dict(username='alice', groups=['admin'])
+    monkeypatch.setattr(helper.auth, 'get_effective_user', lambda session: user)
+    monkeypatch.setattr(helper.permissions, 'resolve_user_permissions',
+                        lambda *args: {helper.PERMISSION})
+    monkeypatch.setattr(helper.machines, 'test_machine',
+                        lambda name: dict(ok=False, steps=[]))
+
+    class ImmediateThread:
+        """Execute a worker synchronously for deterministic polling tests."""
+
+        def __init__(self, target: Any, args: tuple, daemon: bool) -> None:
+            self.target = target
+            self.args = args
+
+        def start(self) -> None:
+            """Run the queued diagnostic without a real thread."""
+            self.target(*self.args)
+
+    monkeypatch.setattr(helper.threading, 'Thread', ImmediateThread)
+    client = app.test_client()
+    started = client.post('/api/admin/ssh/test_start', json=dict(name='venus'))
+    job = started.get_json()['job']
+    user['username'] = 'bob'
+    assert client.post('/api/admin/ssh/test_poll',
+                       json=dict(job=job)).status_code == 400
+    user['username'] = 'alice'
+    result = client.post('/api/admin/ssh/test_poll', json=dict(job=job))
+    assert result.get_json()['finished'] is True
+    assert result.get_json()['result']['ok'] is False
+
+
 def test_interactive_sessions_are_owned_by_admin(
     app: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -258,6 +347,12 @@ def test_managed_pages_render(
     assert b'id="msServerKeySelect"' in response.data
     assert b'id="msReuseServerKey"' in response.data
     assert b'id="msUploadKey"' in response.data
+    assert b'id="msKeyExplanation"' in response.data
+    assert b'id="msStepNext"' in response.data
+    assert b'id="msStepTab3"' in response.data
+    assert b'id="msSetupStep1"' in response.data
+    assert b'id="msRemoteFallback"' in response.data
+    assert b'class="ms-console"' in response.data
     response = client.get('/admin_portal/sshfs_management')
     assert response.status_code == 200
     assert b'mmMachine' in response.data

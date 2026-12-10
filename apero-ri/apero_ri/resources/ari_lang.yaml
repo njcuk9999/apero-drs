@@ -10,6 +10,57 @@
 "Manage SSH guide":
   FR: Guide de gestion SSH
   ES: Guía de gestión SSH
+"ARI returned a non-JSON response (HTTP {status}) for {action}: {detail}. Check the ARI server log or reverse proxy.":
+  FR: "ARI a renvoyé une réponse non JSON (HTTP {status}) pour {action} : {detail}. Consultez le journal ARI ou le proxy inverse."
+  ES: "ARI devolvió una respuesta no JSON (HTTP {status}) para {action}: {detail}. Revise el registro ARI o el proxy inverso."
+"Your ARI session expired. Sign in again, then retry.":
+  FR: Votre session ARI a expiré. Reconnectez-vous puis réessayez.
+  ES: Su sesión ARI caducó. Inicie sesión de nuevo y reintente.
+"SSH setup steps":
+  FR: Étapes de configuration SSH
+  ES: Pasos de configuración SSH
+"1. Key on ARI":
+  FR: 1. Clé sur ARI
+  ES: 1. Clave en ARI
+"2. Remote identity":
+  FR: 2. Identité distante
+  ES: 2. Identidad remota
+"3. Remote permission":
+  FR: 3. Autorisation distante
+  ES: 3. Permiso remoto
+"4. Connection test":
+  FR: 4. Test de connexion
+  ES: 4. Prueba de conexión
+"Alternative: authorize through the remote administrator":
+  FR: "Alternative : autoriser via l’administrateur distant"
+  ES: "Alternativa: autorizar mediante el administrador remoto"
+"Use this alternative only if ARI cannot install the public key automatically. Ask the administrator of the named remote account to run these commands there. These commands add permission; they do not remove it. Do not run them on the ARI account.":
+  FR: Utilisez cette alternative uniquement si ARI ne peut pas installer la clé publique automatiquement. Demandez à l’administrateur du compte distant indiqué d’y exécuter ces commandes. Elles ajoutent une autorisation sans la supprimer. Ne les exécutez pas sur le compte ARI.
+  ES: Use esta alternativa solo si ARI no puede instalar la clave pública automáticamente. Pida al administrador de la cuenta remota indicada que ejecute allí estos comandos. Añaden permiso, no lo eliminan. No los ejecute en la cuenta ARI.
+"Commands for the remote account; not executed automatically":
+  FR: Commandes pour le compte distant ; non exécutées automatiquement
+  ES: Comandos para la cuenta remota; no se ejecutan automáticamente
+"Saved connection-test output":
+  FR: Résultat enregistré du test de connexion
+  ES: Salida guardada de la prueba de conexión
+"Optional: run the test in a terminal on the ARI server":
+  FR: "Facultatif : lancer le test dans un terminal du serveur ARI"
+  ES: "Opcional: ejecutar la prueba en un terminal del servidor ARI"
+"Manual command on the ARI server":
+  FR: Commande manuelle sur le serveur ARI
+  ES: Comando manual en el servidor ARI
+"Live SSH session on the ARI server":
+  FR: Session SSH en direct sur le serveur ARI
+  ES: Sesión SSH en directo en el servidor ARI
+"Saved SSH diagnostic log":
+  FR: Journal de diagnostic SSH enregistré
+  ES: Registro guardado de diagnóstico SSH
+"Reply to the current SSH prompt":
+  FR: Répondre à l’invite SSH actuelle
+  ES: Responder a la pregunta SSH actual
+"Enter the remote account password, MFA response, or yes/no answer requested by SSH. Responses are hidden and are not saved. This is not a general command shell.":
+  FR: Saisissez le mot de passe distant, la réponse MFA ou oui/non demandé par SSH. Les réponses sont masquées et non enregistrées. Ce n’est pas un terminal de commandes général.
+  ES: Introduzca la contraseña remota, respuesta MFA o sí/no solicitado por SSH. Las respuestas se ocultan y no se guardan. No es un intérprete de comandos general.
 "All actions below run on this ARI server":
   FR: Les actions ci-dessous sont exécutées sur ce serveur ARI
   ES: Las acciones siguientes se ejecutan en este servidor ARI

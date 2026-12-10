@@ -1,3 +1,6 @@
+:root { --ari-ssh-console-bg: #181818; --ari-ssh-console-text: #eeeeee; --ari-ssh-console-header: #292929; --ari-ssh-console-border: #505050; }
+[data-theme="dark"] { --ari-ssh-console-bg: #101010; --ari-ssh-console-text: #eeeeee; --ari-ssh-console-header: #242424; --ari-ssh-console-border: #505050; }
+[data-theme="light"] { --ari-ssh-console-bg: #181818; --ari-ssh-console-text: #eeeeee; --ari-ssh-console-header: #292929; --ari-ssh-console-border: #505050; }
 .ms-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ms-grid label { display: flex; flex-direction: column; gap: 6px; }
 .ms-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
@@ -14,7 +17,20 @@
 .ms-dialog-heading h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
 .ms-dialog-heading > button { flex-shrink: 0; }
 .ms-check { display: flex; align-items: baseline; gap: 8px; margin: 12px 0; }
-#msSetup.ms-setup-dialog { padding: 0; width: min(880px, 94vw); }
+#msSetup.ms-setup-dialog { padding: 0; width: min(1120px, 96vw); max-height: 94vh; }
+.ms-setup-navigation { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px 0; gap: 8px; border-bottom: 1px solid var(--ari-border); }
+.ms-setup-navigation button { border: 1px solid var(--ari-border); border-radius: 4px; background: var(--ari-surface-muted); color: var(--ari-text); padding: 12px 8px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.ms-setup-navigation button[aria-selected="true"] { background: var(--ari-primary-light); border-color: var(--ari-primary); font-weight: 700; }
+.ms-setup-footer { display: flex; justify-content: space-between; padding: 16px 24px; border-top: 1px solid var(--ari-border); }
+.ms-console { margin: 14px 0; border: 1px solid var(--ari-ssh-console-border); border-radius: 6px; overflow: hidden; background: var(--ari-ssh-console-bg); color: var(--ari-ssh-console-text); }
+.ms-console-label { padding: 9px 12px; background: var(--ari-ssh-console-header); color: var(--ari-ssh-console-text); font-size: 0.8rem; border-bottom: 1px solid var(--ari-ssh-console-border); }
+#msSetup .ms-console pre, #msTerminalPanel .ms-console pre, #msLogDialog .ms-console pre { margin: 0; min-height: 90px; max-height: 44vh; border: 0; border-radius: 0; background: var(--ari-ssh-console-bg); color: var(--ari-ssh-console-text); font-family: monospace; font-size: 0.82rem; line-height: 1.6; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-theme="dark"] .ms-console { background: var(--ari-ssh-console-bg); color: var(--ari-ssh-console-text); border-color: var(--ari-ssh-console-border); }
+[data-theme="dark"] .ms-console-label { background: var(--ari-ssh-console-header); color: var(--ari-ssh-console-text); border-color: var(--ari-ssh-console-border); }
+[data-theme="dark"] .ms-setup-navigation { border-color: var(--ari-border); }
+[data-theme="dark"] .ms-setup-navigation button { background: var(--ari-surface-muted); color: var(--ari-text); border-color: var(--ari-border); }
+[data-theme="dark"] .ms-setup-navigation button[aria-selected="true"] { background: var(--ari-primary-light); border-color: var(--ari-primary); }
+[data-theme="dark"] .ms-setup-footer { border-color: var(--ari-border); }
 .ms-setup-header { position: sticky; top: 0; z-index: 1; padding: 20px 24px; border-bottom: 1px solid var(--ari-border); background: var(--ari-card-bg); align-items: flex-start; }
 .ms-setup-identity { min-width: 0; }
 .ms-setup-eyebrow { color: var(--ari-text-muted); font-size: 0.8rem; }
@@ -26,6 +42,8 @@
 .ms-setup-status[data-state="failed"] { color: var(--ari-danger); border-color: var(--ari-danger); }
 #msSetup .ms-setup-close { width: 36px; height: 36px; padding: 0; flex: 0 0 36px; }
 .ms-setup-body { padding: 0 24px; }
+.ms-workflow-dialog [data-ms-message]:not(:empty) { padding: 12px; margin: 12px 0; border-left: 3px solid var(--ari-danger); background: color-mix(in srgb, var(--ari-danger) 8%, var(--ari-card-bg)); color: var(--ari-text); overflow-wrap: anywhere; }
+[data-theme="dark"] .ms-workflow-dialog [data-ms-message]:not(:empty) { border-color: var(--ari-danger); background: color-mix(in srgb, var(--ari-danger) 8%, var(--ari-card-bg)); color: var(--ari-text); }
 .ms-setup-origin { padding: 16px 0; border-bottom: 1px solid var(--ari-border); font-size: 0.85rem; }
 .ms-setup-origin > span { display: block; color: var(--ari-text-muted); margin-bottom: 4px; }
 .ms-setup-origin strong { display: block; overflow-wrap: anywhere; }
@@ -44,6 +62,7 @@
 .ms-setup-steps { list-style: none; padding: 0; margin: 0; }
 .ms-setup-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--ari-border); align-items: start; }
 .ms-setup-step:last-child { border-bottom: 0; }
+.ms-setup-step[hidden] { display: none; }
 .ms-step-number { display: flex; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; background: var(--ari-primary-light); color: var(--ari-text); border: 1px solid var(--ari-border); }
 .ms-step-content { min-width: 0; }
 .ms-step-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 32px; }
@@ -111,5 +130,7 @@
     .ms-setup-step { grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 16px 0; }
     .ms-step-number { width: 26px; height: 26px; }
     .ms-setup-extras { grid-template-columns: 1fr; padding: 8px 16px; }
+    .ms-setup-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ms-setup-footer { padding: 12px 16px; }
     #msKeyFile::file-selector-button { min-height: 44px; }
 }

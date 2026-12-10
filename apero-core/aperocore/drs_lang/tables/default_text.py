@@ -152,6 +152,38 @@ SSH_MACHINE_UI_TEXT = dict(
     TESTING=('Testing', 'Test en cours', 'Probando'),
     EXIT=('Exit status', 'Code de sortie', 'Código de salida'),
     VERBOSE_LOG=('Verbose log', 'Journal détaillé', 'Registro detallado'),
+    CONTINUE=('Continue', 'Continuer', 'Continuar'),
+    FINISH=('Close setup', 'Fermer la configuration', 'Cerrar configuración'),
+    KEY_KEEP_HELP=(
+        'ARI already has a readable private key at the path below. '
+        'You do not need to create or upload another one. Keep this key '
+        'and choose Continue to check the remote server identity.',
+        'ARI possède déjà une clé privée lisible au chemin indiqué. '
+        'Inutile d’en créer ou transférer une autre. Conservez-la et '
+        'continuez pour vérifier l’identité du serveur distant.',
+        'ARI ya tiene una clave privada legible en la ruta indicada. '
+        'No necesita crear ni subir otra. Consérvela y continúe para '
+        'verificar la identidad del servidor remoto.'),
+    KEY_CREATE_HELP=(
+        'This ARI server has no managed key for this machine yet. '
+        'Create a new key on ARI, or reuse an existing server-side key '
+        'below. The create action runs ssh-keygen on ARI, not in your browser.',
+        'Ce serveur ARI ne possède pas encore de clé pour cette machine. '
+        'Créez une clé sur ARI ou réutilisez une clé du serveur. '
+        'La création lance ssh-keygen sur ARI, pas dans le navigateur.',
+        'Este servidor ARI aún no tiene clave para esta máquina. Cree '
+        'una clave en ARI o reutilice una existente en el servidor. '
+        'La creación ejecuta ssh-keygen en ARI, no en el navegador.'),
+    KEY_REPAIR_HELP=(
+        'A managed key exists, but ARI cannot read it for unattended '
+        'login. Reuse a valid server-side key below or deliberately '
+        'import a replacement. Key generation will not overwrite it.',
+        'Une clé existe, mais ARI ne peut pas la lire sans intervention. '
+        'Réutilisez une clé valide ou importez un remplacement. '
+        'La génération ne l’écrasera pas.',
+        'Existe una clave, pero ARI no puede leerla para acceso automático. '
+        'Reutilice una válida o importe otra deliberadamente. '
+        'La generación no la sobrescribirá.'),
     ADD_MANUAL=('Add new machine manually', 'Ajouter une machine manuellement',
                 'Añadir una máquina manualmente'),
     LOADING_ALIASES=('Reading SSH config aliases...',
