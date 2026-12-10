@@ -198,7 +198,15 @@ def outline(text: str) -> Dict[str, Any]:
                     vtype=_scalar_type(value) if kind == 'scalar' else kind,
                     inline=inline, comment=' '.join(comments),
                     section=section, items=[], item_lines=[],
-                    item_indent=None, end=lno)
+                    flow_items=None, item_indent=None, end=lno)
+        if node['vtype'] == 'flow':
+            parsed = yaml.safe_load(value)
+            if isinstance(parsed, list):
+                flow_items = []
+                for item in parsed:
+                    dumped = yaml.safe_dump(item, default_flow_style=True)
+                    flow_items.append(dumped.removesuffix('\n...\n').strip())
+                node['flow_items'] = flow_items
         # the section only labels the first key after its banner
         section = None
         comments = []
@@ -298,6 +306,26 @@ def _mapping_lines(nodes: List[Dict[str, Any]], node: Dict[str, Any],
     return new_lines
 
 
+def order_top_level(text: str, keys: List[str]) -> str:
+    """Move known top-level mapping keys first while retaining YAML comments."""
+    try:
+        yaml_inst = YAML(typ='rt')
+        yaml_inst.width = 4096
+        data = yaml_inst.load(text)
+        if not isinstance(data, CommentedMap):
+            return text
+        ordered = [str(key) for key in keys if key in data]
+        if list(data) == ordered + [key for key in data if key not in ordered]:
+            return text
+        for key in reversed(ordered):
+            data.move_to_end(key, last=False)
+        stream = io.StringIO()
+        yaml_inst.dump(data, stream)
+        return stream.getvalue()
+    except Exception:
+        return text
+
+
 def apply_edits(text: str, edits: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     Apply value edits to yaml text (comments and layout preserved)
@@ -333,6 +361,14 @@ def apply_edits(text: str, edits: List[Dict[str, Any]]) -> Dict[str, Any]:
             errors.append('line {0} is no longer key {1} - reload'.format(
                 lno + 1, edit.get('key')))
             continue
+        if 'mapping' in edit and edit['mapping'] is None:
+            if node['kind'] not in ['map', 'scalar'] or (
+                    node['kind'] == 'scalar' and node['vtype'] != 'null'):
+                errors.append('{0} is not a mapping'.format(node['key']))
+                continue
+            replacements.append((lno, _subtree_end(nodes, node),
+                                 [_format_line(lines[lno], '')]))
+            continue
         if isinstance(edit.get('mapping'), list):
             if node['kind'] == 'block':
                 errors.append('{0} cannot be edited here (use the raw '
@@ -342,10 +378,20 @@ def apply_edits(text: str, edits: List[Dict[str, Any]]) -> Dict[str, Any]:
                                  _mapping_lines(nodes, node, lines[lno],
                                                 edit['mapping'])))
             continue
+        if 'items' in edit and edit['items'] is None:
+            is_null = node['kind'] == 'scalar' and node['vtype'] == 'null'
+            is_flow_list = node.get('flow_items') is not None
+            if node['kind'] != 'list' and not is_null and not is_flow_list:
+                errors.append('{0} is not a list'.format(node['key']))
+                continue
+            replacements.append((lno, node['end'],
+                                 [_format_line(lines[lno], '')]))
+            continue
         if 'items' in edit and edit['items'] is not None:
             items = [str(item) for item in edit['items']]
-            if node['kind'] != 'list' and not (node['kind'] == 'scalar'
-                                               and node['vtype'] == 'null'):
+            is_null = node['kind'] == 'scalar' and node['vtype'] == 'null'
+            is_flow_list = node.get('flow_items') is not None
+            if node['kind'] != 'list' and not is_null and not is_flow_list:
                 errors.append('{0} is not a list'.format(node['key']))
                 continue
             indent = node['item_indent']
