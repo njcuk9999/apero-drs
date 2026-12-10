@@ -600,6 +600,39 @@ APERO Queue:
 APERO Queue Setup:
   ES: Configuración de la cola de APERO
   FR: Configuration de la file d'attente APERO
+Multiple APERO 0.8 profiles:
+  ES: Varios perfiles APERO 0.8
+  FR: Plusieurs profils APERO 0.8
+2) Fill in the SSH host and ports. Use a free local port, or reuse the same local port for profiles sharing one GUI.:
+  ES: 2) Indique el host SSH y los puertos. Use un puerto local libre o reutilice el mismo puerto para los perfiles que comparten una interfaz.
+  FR: 2) Indiquez l'hôte SSH et les ports. Utilisez un port local libre ou réutilisez le même port pour les profils partageant une interface.
+'# Start this shared GUI once for all profiles on this port.':
+  ES: '# Inicie esta interfaz compartida una vez para todos los perfiles de este puerto.'
+  FR: '# Lancez cette interface partagée une fois pour tous les profils de ce port.'
+Start one queue GUI with --allprofiles on the remote machine. Copy Command provides the commands; run the GUI only once per shared port.:
+  ES: Inicie una interfaz de cola con --allprofiles en la máquina remota. Copiar comando proporciona los comandos; inicie la interfaz una sola vez por puerto compartido.
+  FR: Lancez une interface de file avec --allprofiles sur la machine distante. Copier la commande fournit les commandes ; lancez l'interface une seule fois par port partagé.
+Create a separate queue definition for each APERO 0.8 profile. Enter that profile's absolute DRS_UCONFIG directory on the remote machine.:
+  ES: Cree una definición de cola para cada perfil APERO 0.8. Introduzca la ruta absoluta DRS_UCONFIG de cada perfil en la máquina remota.
+  FR: Créez une définition de file pour chaque profil APERO 0.8. Saisissez le chemin absolu DRS_UCONFIG de chaque profil sur la machine distante.
+Use the same SSH host, remote host, remote port, local port, and tunnel mode for all profiles sharing the GUI. Start or verify the tunnel once.:
+  ES: Use el mismo host SSH, host remoto, puerto remoto, puerto local y modo de túnel para todos los perfiles que comparten la interfaz. Inicie o verifique el túnel una vez.
+  FR: Utilisez le même hôte SSH, hôte distant, port distant, port local et mode de tunnel pour tous les profils partageant l'interface. Lancez ou vérifiez le tunnel une fois.
+ARI checks each queue against its linked profile and hides profile switching. Closing the shared tunnel disconnects every queue using it.:
+  ES: ARI comprueba cada cola con su perfil asociado y oculta el cambio de perfil. Cerrar el túnel compartido desconecta todas las colas que lo usan.
+  FR: ARI vérifie chaque file par rapport à son profil associé et masque le changement de profil. Fermer le tunnel partagé déconnecte toutes les files qui l'utilisent.
+For an existing single-profile GUI without --allprofiles, leave DRS_UCONFIG empty and keep its existing ports.:
+  ES: Para una interfaz existente de un solo perfil sin --allprofiles, deje DRS_UCONFIG vacío y conserve sus puertos.
+  FR: Pour une interface existante à profil unique sans --allprofiles, laissez DRS_UCONFIG vide et conservez ses ports.
+Remote DRS_UCONFIG directory:
+  ES: Directorio DRS_UCONFIG remoto
+  FR: Répertoire DRS_UCONFIG distant
+For security, monitors cannot save batch templates. On shared servers they cannot shut down the GUI. Some generation options are restricted.:
+  ES: Por seguridad, los monitores no pueden guardar plantillas de lotes. En servidores compartidos no pueden apagar la interfaz. Algunas opciones de generación están restringidas.
+  FR: Pour des raisons de sécurité, les moniteurs ne peuvent pas enregistrer les modèles de traitement. Sur les serveurs partagés, ils ne peuvent pas arrêter l'interface. Certaines options de génération sont limitées.
+Required for --allprofiles; leave empty for an existing single-profile GUI. The final directory name must match the linked profile ID.:
+  ES: Obligatorio para --allprofiles; déjelo vacío para una interfaz existente de un solo perfil. El nombre final del directorio debe coincidir con el identificador del perfil asociado.
+  FR: Obligatoire pour --allprofiles ; laissez vide pour une interface existante à profil unique. Le dernier nom du répertoire doit correspondre à l'identifiant du profil associé.
 ? APERO is a pipeline designed to reduce astrophysical observations (specifically
   from echelle spectrographs). This is the APERO data portal where you can view
   documentation, install and with permission access some of our reductions.

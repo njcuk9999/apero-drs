@@ -156,15 +156,19 @@ def request_report(host: str, key: str, action: str = 'profiles',
     return _get(url, headers, params or dict())
 
 
-def queue_snapshot(local_port: str) -> dict:
+def queue_snapshot(local_port: str, prefix: str = '') -> dict:
     """Read only the diagnostic endpoint of an administrator-linked tunnel.
 
     :param local_port: Configured local SSH-forward port, never user input.
+    :param prefix: Administrator-configured profile URL prefix.
     :return: Queue-host diagnostic report.
     """
     if not local_port.isdigit() or not 0 < int(local_port) < 65536:
         raise ValueError('invalid_queue_tunnel_port')
-    url = f'http://127.0.0.1:{local_port}/api/diagnostics'
+    if prefix and (not prefix.startswith('/profiles/')
+                   or '/' in prefix[len('/profiles/'):]):
+        raise ValueError('invalid_queue_profile_prefix')
+    url = f'http://127.0.0.1:{local_port}{prefix}/api/diagnostics'
     return _get(url, dict(), dict())
 
 

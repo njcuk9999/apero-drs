@@ -321,8 +321,9 @@ def test_gui_selected_run_forces_single_process(monkeypatch: Any) -> None:
         return dict(message='finished')
 
     monkeypatch.setattr(drs_queue, 'queue_run', run)
+    qid = 'APERO-QUEUE-GROUP-1/APERO-QUEUE-RUN-1.yaml'
     result = gui.action_run(params, state, cores=8, ntasks='all',
-                            mpmode='process', qid='group/task.yaml')
+                            mpmode='process', qid=qid)
     assert result['started']
     assert state.worker is not None
     state.worker.join(timeout=5)
@@ -330,7 +331,7 @@ def test_gui_selected_run_forces_single_process(monkeypatch: Any) -> None:
     assert calls[0]['cores'] == 1
     assert calls[0]['ntasks'] == '1'
     assert calls[0]['mpmode'] == 'linear'
-    assert calls[0]['qid'] == 'group/task.yaml'
+    assert calls[0]['qid'] == qid
     assert calls[0]['owner'] == 'gui'
 
 

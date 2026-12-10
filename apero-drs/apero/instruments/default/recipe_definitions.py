@@ -632,6 +632,8 @@ queue_recipe.set_kwarg(name='--dry_run', dtype='switch',
                        helpstr=textentry('QUEUE_RECIPE_DRY_RUN_HELP'))
 queue_recipe.set_kwarg(name='--headless', dtype='switch',
                        helpstr=textentry('QUEUE_RECIPE_HEADLESS_HELP'))
+queue_recipe.set_kwarg(name='--allprofiles', dtype='switch',
+                       helpstr=textentry('QUEUE_RECIPE_ALLPROFILES_HELP'))
 
 # -----------------------------------------------------------------------------
 # apero_requirements-check.py

@@ -1260,7 +1260,7 @@
     function enterDuplicateMode(profile, newName) {
         resetPathTools();
         editingProfile = null;
-        profileInstrumentField.style.display = 'none';
+        profileInstrumentField.style.display = '';
         profileInstrumentSelect.value = currentInstrument;
         formDirty = false;
         dbTestPassed = true;
@@ -2224,7 +2224,7 @@
     /* -- Collect all form values ----------------------------------------- */
     function collectFormData() {
         var payload = {
-            instrument: editingProfile ? profileInstrumentSelect.value : currentInstrument,
+            instrument: profileInstrumentSelect.value || currentInstrument,
             name: profileNameInput.value.trim(),
             apero_version: profileVersionInput.value.trim(),
             reduction_server: profileServerInput.value.trim(),

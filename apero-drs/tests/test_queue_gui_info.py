@@ -14,6 +14,19 @@ from apero.tools.module.documentation import ari_docs
 from apero.tools.module.processing import drs_queue_gui
 
 
+def test_queue_action_rejects_traversal() -> None:
+    """Queue actions cannot use a queue ID to leave their profile.
+
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    state = drs_queue_gui.GuiState()
+    result = drs_queue_gui.action_queue(params, state, 'stop_to_failed',
+                                         'group/../../other/run.yaml')
+    assert not result['success']
+    assert result['stopped'] == 0
+
+
 def test_runtime_info_reports_git_snapshot(monkeypatch: Any) -> None:
     """Report the checkout and whether its queue sources were modified.
 

@@ -683,19 +683,20 @@ def test_linked_queue_scope_and_identity(
     monkeypatch.setattr(diagnostics.apero_queues, 'load_queues', lambda: queues)
     calls = []
 
-    def snapshot(port: str) -> dict:
+    def snapshot(port: str, prefix: str = '') -> dict:
         """Return a deterministic queue-host identity.
 
         :param port: Requested configured local port.
+        :param prefix: Requested profile prefix.
         :return: Queue identity and redacted payload.
         """
-        calls.append(port)
+        calls.append((port, prefix))
         return dict(instrument='SPIROU', profile_id='mini')
 
     monkeypatch.setattr(diagnostics.diagnostic_api, 'queue_snapshot', snapshot)
     report = diagnostics._queues('SPIROU', 'mini')
     assert list(report) == ['allowed']
-    assert calls == ['8090']
+    assert calls == [('8090', '')]
     assert report['allowed']['identity_match']
     queues['allowed']['profile_id'] = 'alias'
     report = diagnostics._queues('SPIROU', 'alias')

@@ -33,6 +33,9 @@ langlist = drs_lang_list.LanguageList(__NAME__)
 
 PROFILE_EDITOR_UI_TEXT = dict(
     ADVANCED=('Advanced', 'Avancé', 'Avanzado'),
+    INSTRUMENT_HINT=('Choose where this profile will be saved.',
+                     'Choisir où enregistrer ce profil.',
+                     'Elija dónde guardar este perfil.'),
     REPLACE=('Replace', 'Remplacer', 'Reemplazar'),
     WITH=('With', 'Par', 'Por'),
     ACCEPT=('Apply changes', 'Appliquer les modifications', 'Aplicar cambios'),
@@ -26515,6 +26518,76 @@ item.value['ES'] = (
     'con un maximo de 8 ejecutandose a la vez.')
 item.arguments = 'None'
 item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00055
+# =============================================================================
+item = langlist.create('40-513-00055', kind='all-code')
+item.value['ENG'] = 'Open profile'
+item.value['FR'] = 'Ouvrir le profil'
+item.value['ES'] = 'Abrir perfil'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00056
+# =============================================================================
+item = langlist.create('40-513-00056', kind='all-code')
+item.value['ENG'] = 'Could not open this profile'
+item.value['FR'] = 'Impossible d ouvrir ce profil'
+item.value['ES'] = 'No se pudo abrir este perfil'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00057
+# =============================================================================
+item = langlist.create('40-513-00057', kind='all-code')
+item.value['ENG'] = 'Queue profile identity could not be verified.'
+item.value['FR'] = 'Impossible de verifier le profil de la file.'
+item.value['ES'] = 'No se pudo verificar el perfil de la cola.'
+item.arguments = 'None'
+item.comment = 'Used in: apero_ri/application/apero_queue_api_helpers.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00058
+# =============================================================================
+item = langlist.create('40-513-00058', kind='all-code')
+item.value['ENG'] = 'APERO queue requires a configured APERO 0.8 profile.'
+item.value['FR'] = 'La file APERO exige un profil APERO 0.8 configure.'
+item.value['ES'] = 'La cola APERO requiere un perfil APERO 0.8 configurado.'
+item.arguments = 'None'
+item.comment = 'Used in: apero_ri/application/apero_queue_api_helpers.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00059
+# =============================================================================
+item = langlist.create('40-513-00059', kind='all-code')
+item.value['ENG'] = ('DRS_UCONFIG must be an absolute remote directory '
+                     'whose name matches the linked profile ID.')
+item.value['FR'] = ('DRS_UCONFIG doit etre un repertoire distant absolu '
+                    'dont le nom correspond au profil associe.')
+item.value['ES'] = ('DRS_UCONFIG debe ser un directorio remoto absoluto '
+                    'cuyo nombre coincida con el perfil asociado.')
+item.arguments = 'None'
+item.comment = 'Used in: apero_ri/core/apero_queues.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00060
+# =============================================================================
+item = langlist.create('40-513-00060', kind='all-code')
+item.value['ENG'] = 'Invalid or unsafe queue request.'
+item.value['FR'] = 'Requete de file invalide ou non securisee.'
+item.value['ES'] = 'Solicitud de cola no valida o insegura.'
+item.arguments = 'None'
+item.comment = ('Used in: tools/module/processing/drs_queue_gui.py and '
+                'apero_ri/application/apero_queue_api_helpers.py')
 langlist.add(item)
 
 # =============================================================================

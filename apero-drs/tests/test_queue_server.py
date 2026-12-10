@@ -4,6 +4,8 @@
 import http.client
 import json
 import os
+import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -30,7 +32,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == '/hang':
             threading.Event().wait()
-        body = json.dumps(dict(pid=os.getpid(), busy=False)).encode()
+        body = json.dumps(dict(pid=os.getpid(), busy=False,
+                       config=os.environ.get('DRS_UCONFIG'))).encode()
         self.send_response(200)
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
@@ -87,6 +90,173 @@ def _wait_worker(server: queue_server.QueueServer, old_pid: int = 0) -> int:
             return json.loads(body)['pid']
         threading.Event().wait(0.02)
     pytest.fail('Queue worker did not become ready')
+
+
+def test_profile_workers_have_isolated_environments(tmp_path: Path) -> None:
+    """Workers use independent profile environments.
+
+    :param tmp_path: Temporary profile directory.
+    :return: None.
+    """
+    dev.get_base_params('SPIROU')
+    command = [sys.executable, '-u', '-c', WORKER_CODE]
+    profiles = [str(tmp_path / 'first'), str(tmp_path / 'second')]
+    workers = [queue_server.ProfileWorker(command, path) for path in profiles]
+    threads = []
+    try:
+        for worker in workers:
+            worker.start_worker()
+            thread = threading.Thread(target=worker.serve_forever, daemon=True)
+            thread.start()
+            threads.append(thread)
+        for worker in workers:
+            _wait_worker(worker)
+        results = [json.loads(_request(worker, '/api/state')[3])
+                   for worker in workers]
+        assert [result['config'] for result in results] == profiles
+        assert results[0]['pid'] != results[1]['pid']
+    finally:
+        for worker in workers:
+            worker.shutdown()
+            worker.finish_worker()
+            worker.server_close()
+        for thread in threads:
+            thread.join(timeout=2)
+
+
+def test_multi_profile_routes_select_workers(tmp_path: Path) -> None:
+    """One listener routes each profile to its own worker.
+
+    :param tmp_path: Temporary profile directory.
+    :return: None.
+    """
+    dev.get_base_params('SPIROU')
+    first = tmp_path / 'first'
+    second = tmp_path / 'second'
+    first.mkdir()
+    second.mkdir()
+    command = [sys.executable, '-u', '-c', WORKER_CODE]
+    server = queue_server.MultiProfileServer(('127.0.0.1', 0), command,
+                                             str(first))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        for path in (first, second):
+            assert server.profile(str(path)).wait_worker_ready()
+        first_result = json.loads(_request(server, '/api/state')[3])
+        token = queue_server.profile_token(str(second))
+        route = '/profiles/{0}/api/state'.format(token)
+        second_result = json.loads(_request(server, route)[3])
+        assert first_result['config'] == str(first)
+        assert second_result['config'] == str(second)
+        assert first_result['pid'] != second_result['pid']
+        assert _request(server, '/profiles/invalid!/api/state')[0] == 404
+        status, _, _, body = _request(server, '/api/profile',
+                                      dict(config=str(second)))
+        assert status == 200
+        assert json.loads(body)['path'] == '/profiles/{0}/'.format(token)
+        assert _request(server, '/api/profile',
+                        dict(config=str(tmp_path / 'missing')))[0] == 400
+        restart = '/profiles/{0}/api/shutdown'.format(token)
+        assert _request(server, restart, dict(restart=True))[0] == 202
+        deadline = time.monotonic() + 10
+        selected = server.profile(str(second))
+        while time.monotonic() < deadline:
+            if selected.worker.pid != second_result['pid']:
+                break
+            threading.Event().wait(0.02)
+        assert selected.worker.pid != second_result['pid']
+        assert server.profile(str(first)).worker.pid == first_result['pid']
+    finally:
+        server.shutdown()
+        server.finish_worker()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_real_cli_with_development_profiles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Start the actual CLI with two disposable APERO development profiles.
+
+    :param tmp_path: Temporary test directory.
+    :param monkeypatch: Isolated environment overrides.
+    :return: None.
+    """
+    monkeypatch.delenv('DRS_UCONFIG', raising=False)
+    first = dev.get_uconfig_path('SPIROU')
+    monkeypatch.delenv('DRS_UCONFIG', raising=False)
+    second = dev.get_uconfig_path('SPIROU')
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+    script = Path(__file__).parents[1] / 'apero/tools/recipes/bin'
+    script = script / 'apero_queue.py'
+    command = [sys.executable, str(script), 'gui', '--headless',
+               '--allprofiles', '--port', str(port)]
+    environment = os.environ.copy()
+    environment['DRS_UCONFIG'] = first
+    environment.pop(queue_server.WORKER_PORT_ENV, None)
+    logfile = tmp_path / 'queue.log'
+    with logfile.open('w') as output:
+        process = subprocess.Popen(command, env=environment,
+                                   stdout=output, stderr=output)
+        try:
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    pytest.fail(logfile.read_text())
+                try:
+                    connection = http.client.HTTPConnection(
+                        '127.0.0.1', port, timeout=5)
+                    connection.request('GET', '/api/profile_identity')
+                    response = connection.getresponse()
+                    data = json.loads(response.read())
+                    connection.close()
+                    if response.status == 200:
+                        break
+                except (OSError, ValueError):
+                    threading.Event().wait(0.1)
+            else:
+                pytest.fail('Queue GUI did not start: ' + logfile.read_text())
+            assert data['config'] == first
+            assert data['instrument'] == 'SPIROU'
+            token = queue_server.profile_token(second)
+            connection = http.client.HTTPConnection('127.0.0.1', port,
+                                                     timeout=90)
+            connection.request('GET', '/')
+            response = connection.getresponse()
+            page = response.read().decode('utf-8')
+            assert response.status == 200
+            assert 'value="{0}"'.format(first) in page
+            assert 'id="profile-config"' in page
+            connection.close()
+            connection = http.client.HTTPConnection('127.0.0.1', port,
+                                                     timeout=90)
+            payload = json.dumps(dict(config=second))
+            connection.request('POST', '/api/profile', payload)
+            response = connection.getresponse()
+            selected = json.loads(response.read())
+            assert selected['path'] == '/profiles/' + token + '/'
+            connection.close()
+            connection = http.client.HTTPConnection('127.0.0.1', port,
+                                                     timeout=90)
+            path = '/profiles/' + token + '/api/profile_identity'
+            connection.request('GET', path)
+            response = connection.getresponse()
+            data = json.loads(response.read())
+            connection.close()
+            assert response.status == 200, logfile.read_text()
+            assert data['config'] == second
+            assert data['instrument'] == 'SPIROU'
+        finally:
+            if process.poll() is None:
+                process.send_signal(signal.SIGINT)
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
 
 
 @pytest.fixture
