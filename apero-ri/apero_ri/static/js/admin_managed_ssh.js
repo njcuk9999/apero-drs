@@ -244,9 +244,18 @@
                 await new Promise(resolve => setTimeout(resolve, 750));
                 result = await api('test_poll', {job: started.job});
             } while (!result.finished);
-            if (result.error) throw new Error(text(result.error) + (result.reference ? ' [' + result.reference + ']' : ''));
+            if (result.error) {
+                const message = text(result.error) + (result.reference ? ' [' + result.reference + ']' : '');
+                await refresh();
+                const failed = rows.find(row => row.name === name);
+                if (failed && failed.last_test) {
+                    element('msDiagnostics').textContent = diagnosticText(failed);
+                    showLog(failed);
+                } else element('msDiagnostics').textContent = message;
+                throw new Error(message);
+            }
         }
-        catch (error) { element('msDiagnostics').textContent = error.message; throw error; }
+        catch (error) { element('msDiagnostics').textContent = element('msDiagnostics').textContent || error.message; throw error; }
         selected = name; await refresh();
         const machine = rows.find(row => row.name === name);
         element('msMessage').textContent = status(machine);

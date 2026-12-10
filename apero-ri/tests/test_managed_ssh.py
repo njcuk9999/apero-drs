@@ -299,6 +299,60 @@ def test_background_test_jobs_are_owner_bound(
     assert result.get_json()['result']['ok'] is False
 
 
+def test_background_exception_is_persisted_as_verbose_failure(
+    app: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Worker exceptions save an internal stage with a trace and reference.
+
+    :param app: Isolated ARI application.
+    :param tmp_path: Temporary managed-machine storage.
+    :param monkeypatch: Fixture controlling auth and diagnostic execution.
+    :return: None.
+    """
+    from apero_ri.application import managed_ssh_api_helpers as helper
+
+    monkeypatch.setenv('ARI_DIR', str(tmp_path))
+    managed_ssh.save(dict(venus=dict(hostname='jump', user='cook')))
+    user = dict(username='alice', groups=['admin'])
+    monkeypatch.setattr(helper.auth, 'get_effective_user', lambda session: user)
+    monkeypatch.setattr(helper.permissions, 'resolve_user_permissions',
+                        lambda *args: {helper.PERMISSION})
+
+    def fail(name: str) -> dict:
+        """Reproduce the unreachable-SFTP worker exception."""
+        raise RuntimeError('simulated sftp setup failure')
+
+    monkeypatch.setattr(helper.machines, 'test_machine', fail)
+
+    class ImmediateThread:
+        """Execute the worker inline for deterministic diagnostics."""
+
+        def __init__(self, target: Any, args: tuple, daemon: bool) -> None:
+            self.target = target
+            self.args = args
+
+        def start(self) -> None:
+            """Run the diagnostic worker immediately."""
+            self.target(*self.args)
+
+    monkeypatch.setattr(helper.threading, 'Thread', ImmediateThread)
+    reference_log = []
+    monkeypatch.setattr(app.logger, 'exception',
+                        lambda *args: reference_log.append(args))
+    client = app.test_client()
+    started = client.post('/api/admin/ssh/test_start', json=dict(name='venus'))
+    job = started.get_json()['job']
+    result = client.post('/api/admin/ssh/test_poll', json=dict(job=job))
+    payload = result.get_json()['result']
+    assert payload['ok'] is False
+    assert payload['reference']
+    assert payload['steps'][0]['stage'] == 'internal'
+    assert 'simulated sftp setup failure' in payload['steps'][0]['output']
+    persisted = managed_ssh.load()['bindings']['venus']
+    assert persisted['reference'] == payload['reference']
+    assert persisted['steps'][0]['stage'] == 'internal'
+
+
 def test_interactive_sessions_are_owned_by_admin(
     app: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -402,6 +456,37 @@ def test_managed_consumer_links_survive_sync(
     adapter.apply(None, payload, [])
     assert queues['queue']['ssh_config_host'] == 'ari-titan'
     assert queues['queue']['local_port'] == ''
+
+
+def test_diagnostics_run_sftp_after_successful_ssh(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A successful destination login reaches the SFTP stage.
+
+    :param tmp_path: Temporary ARI runtime directory.
+    :param monkeypatch: Fixture replacing process execution and key parsing.
+    :return: None.
+    """
+    monkeypatch.setenv('ARI_DIR', str(tmp_path))
+    managed_ssh.save(dict(venus=dict(hostname='jump', user='cook')))
+    monkeypatch.setattr(managed_ssh, 'public_key', lambda name: 'ssh-ed25519 x')
+    calls = []
+
+    def run(command: list[str], **kwargs: Any) -> SimpleNamespace:
+        """Simulate a successful SSH command followed by successful SFTP."""
+        calls.append(command)
+        if command[0] == 'ssh':
+            return SimpleNamespace(returncode=0, stdout='', stderr='')
+        assert kwargs['input'] == 'pwd\nquit\n'
+        return SimpleNamespace(returncode=0, stdout='Remote working directory',
+                               stderr='Connected')
+
+    monkeypatch.setattr(managed_ssh.subprocess, 'run', run)
+    result = managed_ssh.test_machine('venus')
+    assert result['ok'] is True
+    assert [step['stage'] for step in result['steps']] == [
+        'key', 'authentication', 'sftp']
+    assert calls[1][0] == 'sftp'
 
 
 def test_diagnostics_timeout_is_local_and_actionable(

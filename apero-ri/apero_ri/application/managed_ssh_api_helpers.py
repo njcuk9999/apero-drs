@@ -7,6 +7,7 @@ import socket
 import subprocess
 import threading
 import time
+import traceback
 import uuid
 from typing import Any
 
@@ -214,7 +215,10 @@ def _test_worker(app: Any, job: str, name: str) -> None:
     except Exception:
         reference = uuid.uuid4().hex[:12]
         app.logger.exception('managed_ssh action=test reference=%s', reference)
-        result = dict(error='ssh_operation_failed', reference=reference)
+        failure = traceback.format_exc()
+        saved = machines.record_test_failure(name, reference, failure)
+        result = dict(error='ssh_operation_failed', reference=reference,
+                      result=saved)
     with _LOCK:
         if job in _TEST_JOBS:
             _TEST_JOBS[job].update(result, finished=True)

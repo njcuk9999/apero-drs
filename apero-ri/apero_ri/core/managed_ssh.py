@@ -609,10 +609,10 @@ def _test_machine(name: str) -> dict:
                 break
             if machine != name:
                 continue
-                sftp = ['sftp', '-vvv', '-F', str(config_path()),
+            sftp = ['sftp', '-vvv', '-F', str(config_path()),
                     '-o', 'BatchMode=yes',
                     '-b', '-', alias(machine)]
-                test_command = sftp
+            test_command = sftp
             result = subprocess.run(sftp, input='pwd\nquit\n',
                                     capture_output=True, text=True, timeout=25)
             steps.append(dict(machine=machine, stage='sftp',
@@ -635,6 +635,26 @@ def _test_machine(name: str) -> dict:
     with _LOCK:
         cfg = load()
         if cfg['connections'] == records:
+            cfg['bindings'][name] = result
+            _write(directory() / 'connections.json', json.dumps(cfg, indent=2))
+    return result
+
+
+def record_test_failure(name: str, reference: str, output: str) -> dict:
+    """Persist an unexpected worker exception as a readable test result.
+
+    :param name: Machine being tested.
+    :param reference: Server-log correlation identifier.
+    :param output: Sanitized traceback or backend failure detail.
+    :return: Persisted local diagnostic result.
+    """
+    result = dict(ok=False, server=socket.gethostname(), reference=reference,
+                  timestamp=datetime.now(timezone.utc).isoformat(),
+                  steps=[dict(machine=name, stage='internal', ok=False,
+                              output=_diagnostic_output(output))])
+    with _LOCK:
+        cfg = load()
+        if name in cfg['connections']:
             cfg['bindings'][name] = result
             _write(directory() / 'connections.json', json.dumps(cfg, indent=2))
     return result
