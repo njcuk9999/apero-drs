@@ -102,7 +102,9 @@ def _try_load_lang_cache() -> Optional[str]:
              None if the cache was missing/stale (caller should fall
              through to the full compile path).
     """
-    iparams = base.load_install_yaml(required=False)
+    iparams = base.load_install_yaml(required=False) or dict()
+    if not iparams:
+        return None
     module_names = iparams['DRS_LANG_MODULES']
     language = iparams['GLOBAL.LANGUAGE']
     if not module_names or language is None:
@@ -134,7 +136,9 @@ def _save_lang_cache(language: str) -> None:
     :param language: str, the language code that was compiled
     :return: None
     """
-    iparams = base.load_install_yaml(required=False)
+    iparams = base.load_install_yaml(required=False) or dict()
+    if not iparams:
+        return
     module_names = iparams['DRS_LANG_MODULES']
     cache_key = _lang_cache_key(module_names, language)
     if cache_key is None:
@@ -184,10 +188,10 @@ class Text(str):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize string data and metadata for a language text entry."""
         str.__init__(*args, **kwargs)
-        self.tkey = None
+        self.tkey: Optional[str] = None
         self.tvalue = str(args[0])
-        self.targs = None
-        self.tkwargs = None
+        self.targs: Optional[List[Any]] = None
+        self.tkwargs: Optional[Dict[str, Any]] = None
         self.t_short = ''
         self.formatted = False
 
@@ -282,7 +286,7 @@ class Text(str):
             self.get_formatting()
         return str(self.tvalue)
 
-    def set_text_props(self, key: str,
+    def set_text_props(self, key: Optional[str],
                        args: Union[List[Any], str, None] = None,
                        kwargs: Union[Dict[str, Any], None] = None) -> None:
         """
@@ -380,7 +384,8 @@ class Text(str):
 
 def textentry(key: str, args: Union[List[Any], str, None] = None,
               kwargs: Union[Dict[str, Any], None] = None,
-              message: Union[str, None] = None) -> Text:
+              message: Union[str, None] = None,
+              language: Optional[str] = None) -> Text:
     """
     Get text from a database
 
@@ -391,33 +396,31 @@ def textentry(key: str, args: Union[List[Any], str, None] = None,
                 dictionary
     :param args: dict, arguments passed to text.format
     :param kwargs: dict, keyword arguments passed to text.format
+    :param message: optional fallback or translated override value
+    :param language: optional supported language code for this lookup
 
     :return: Text class, the text taken from langdict[key] in Text class format
     """
     # set function name
     _ = __NAME__ + '.textentry()'
     # deal with no entries
-    value = LanguageLookup.get(key, required=False)
-    # deal with no value (use key)
+    value = LanguageLookup.get(key, required=False, language=language)
+    # defer all formatting to Text so message overrides are formatted once
     if message is not None:
-        if args is not None:
-            value = message.format(*args)
-        elif kwargs is not None:
-            value = message.format(**kwargs)
-        else:
-            value = message
+        value = message
     # deal with no value (use key)
+    msg_key: Optional[str] = key
     if value is None:
-        message = str(key)
-        key = None
+        text_value = str(key)
+        msg_key = None
     else:
-        message = value
+        text_value = str(value)
     # deal with args
     if isinstance(args, str):
         args = [args]
     # create Text class for message
-    msg_obj = Text(message)
-    msg_obj.set_text_props(key, args, kwargs)
+    msg_obj = Text(text_value)
+    msg_obj.set_text_props(msg_key, args, kwargs)
     # return msg_obj
     return msg_obj
 

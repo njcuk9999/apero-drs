@@ -14,8 +14,9 @@ only from:
     - apero.base.drs_base
     - apero.base.drs_db
 """
+import contextvars
 import importlib
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from aperocore.base import base
 from aperocore.drs_lang import drs_lang_list
@@ -43,6 +44,13 @@ LANG_COMMENTS = dict()
 LANG_ARGS = dict()
 LANG_KINDS = dict()
 LANG_SOURCES = dict()
+LANG_VALUES_BY_LANGUAGE = dict()
+LANG_COMPLETE_LANGUAGES = set()
+REGISTERED_LANG_LISTS = list()
+_CONFIGURED_LANGUAGE = DEFAULT_LANG
+_ACTIVE_LANGUAGE: contextvars.ContextVar[Optional[str]] = (
+    contextvars.ContextVar('apero_language', default=None)
+)
 # get classes from drs_lang_list
 DrsLanguageError = drs_lang_list.DrsLanguageError
 LanguageList = drs_lang_list.LanguageList
@@ -56,7 +64,7 @@ class LanguageLookup:
     """
     Class to get text in the correct language from the lanuage lists
     """
-    def __init__(self, lang_insts: List[LanguageList] = None,
+    def __init__(self, lang_insts: Optional[List[LanguageList]] = None,
                  langauge: str = DEFAULT_LANG,
                  mode: str = 'value') -> None:
         """Prepare the shared language lookup tables.
@@ -66,15 +74,21 @@ class LanguageLookup:
         :param langauge: language code to compile, preserving the legacy name
         :param mode: ``'value'`` for text only, otherwise include metadata
         """
+        global _CONFIGURED_LANGUAGE
         self.language: str = langauge
-        # compile only once
-        if len(lang_insts) > 0 and self.language is not None:
-            if len(LANG_VALUES) == 0:
-                self.lang_insts = lang_insts
-                if mode == 'value':
-                    self._compile()
-                else:
-                    self._full_compile()
+        _CONFIGURED_LANGUAGE = self.language
+        self.lang_insts = lang_insts or []
+        if mode == 'full' and not self.lang_insts:
+            lkwargs = get_instrument_args()
+            self.lang_insts = lkwargs['lang_insts']
+            self.language = lkwargs['langauge']
+        if self.lang_insts and self.language is not None:
+            if mode == 'value' and not LANG_VALUES:
+                self._compile()
+            elif mode == 'full':
+                self._full_compile()
+        elif LANG_VALUES:
+            LANG_COMPLETE_LANGUAGES.add(self.language)
         # get lang
         self.lang_values = LANG_VALUES
         self.lang_comments = LANG_COMMENTS
@@ -93,26 +107,51 @@ class LanguageLookup:
         times
         """
         global LANG_VALUES
-        # loop around all language instances
-        for lang_inst in self.lang_insts:
-            for key in lang_inst.language_dict:
-                # get item
-                item = lang_inst.language_dict[key]
-                # deal with no item
+        compiled = self.compile_languages(self.lang_insts)
+        LANG_VALUES_BY_LANGUAGE.clear()
+        LANG_VALUES_BY_LANGUAGE.update(compiled)
+        LANG_COMPLETE_LANGUAGES.update(SUPPORTED_LANGUAGES)
+        values = compiled.get(self.language, compiled[DEFAULT_LANG])
+        LANG_VALUES.update(values)
+
+    @staticmethod
+    def compile_languages(
+        lang_insts: List[LanguageList]
+    ) -> Dict[str, Dict[str, str]]:
+        """Compile ordered language layers for every supported language.
+
+        :param lang_insts: Language sources in override order.
+        :return: Values indexed first by language and then by entry key.
+        """
+        compiled = {language: dict() for language in SUPPORTED_LANGUAGES}
+        for lang_inst in lang_insts:
+            for key, item in lang_inst.language_dict.items():
                 if item is None:
                     continue
-                # get the new value from the language list
-                # deal with no value
-                if self.language not in item.value:
-                    value = item.value[DEFAULT_LANG]
-                else:
-                    value = item.value[self.language]
-                # overwrite value in LANG_VALUES/LANG_COMMENTS
-                LANG_VALUES[key] = value
+                for language in SUPPORTED_LANGUAGES:
+                    if language in item.value:
+                        value = item.value[language]
+                    else:
+                        value = item.value[DEFAULT_LANG]
+                    compiled[language][key] = value
+        return compiled
+
+    def _ensure_language(self, language: str) -> None:
+        """Lazily compile translations not present in the warm-value cache."""
+        if language not in SUPPORTED_LANGUAGES:
+            raise DrsLanguageError(
+                'Language "{0}" is not supported.'.format(language))
+        if language in LANG_COMPLETE_LANGUAGES:
+            return
+        lkwargs = get_instrument_args()
+        lang_insts = lkwargs['lang_insts'] + REGISTERED_LANG_LISTS
+        compiled = self.compile_languages(lang_insts)
+        LANG_VALUES_BY_LANGUAGE.update(compiled)
+        LANG_COMPLETE_LANGUAGES.update(SUPPORTED_LANGUAGES)
 
     def _full_compile(self) -> None:
         """
-        Compile a single language list from all language instances, by this
+        Compile all values and metadata from the configured language lists.
         point the code is running and we only have one language from one
         set of sources where lower sources overwrite higher sources
         (i.e. instrument values overwrite default values)
@@ -125,6 +164,11 @@ class LanguageLookup:
         global LANG_KINDS
         global LANG_SOURCES
         global LANG_ARGS
+        compiled = self.compile_languages(self.lang_insts)
+        LANG_VALUES_BY_LANGUAGE.update(compiled)
+        LANG_COMPLETE_LANGUAGES.update(SUPPORTED_LANGUAGES)
+        LANG_VALUES.update(compiled.get(self.language,
+                                      compiled[DEFAULT_LANG]))
         # loop around all language instances
         for lang_inst in self.lang_insts:
             name = lang_inst.name
@@ -134,15 +178,6 @@ class LanguageLookup:
                 # deal with no item
                 if item is None:
                     continue
-                # get the new value from the language list
-                # deal with no value
-                if self.language not in item.value:
-                    value = item.value[DEFAULT_LANG]
-                else:
-                    value = item.value[self.language]
-                # overwrite value in LANG_VALUES/LANG_COMMENTS
-                LANG_VALUES[key] = value
-                # --------------------------------------------------------------
                 # push comments
                 comment = item.comment
                 LANG_COMMENTS[key] = comment
@@ -156,12 +191,19 @@ class LanguageLookup:
                 source = name
                 LANG_SOURCES[key] = source
 
-    def __getitem__(self, key: str, required: bool = True) -> Any:
+    def __getitem__(self, key: str, required: bool = True,
+                    language: Optional[str] = None) -> Any:
         """
         Get a value (after compiling)
         """
+        selected = language or active_language()
+        if selected == self.language:
+            values = LANG_VALUES
+        else:
+            self._ensure_language(selected)
+            values = LANG_VALUES_BY_LANGUAGE.get(selected, dict())
         # get key from language values
-        value = LANG_VALUES.get(key, None)
+        value = values.get(key, None)
         # deal with no value
         if value is None and not required:
             return None
@@ -173,12 +215,13 @@ class LanguageLookup:
         else:
             return value
 
-    def get(self, key: str, kind: str = 'value', required: bool = True) -> Any:
+    def get(self, key: str, kind: str = 'value', required: bool = True,
+            language: Optional[str] = None) -> Any:
         """
         Get a value or comment (after compiling)
         """
         if kind == 'value':
-            return self.__getitem__(key, required=required)
+            return self.__getitem__(key, required=required, language=language)
         elif kind == 'comment':
             return LANG_COMMENTS.get(key, None)
         else:
@@ -186,7 +229,7 @@ class LanguageLookup:
 
 
 class LanguageTable:
-    def __init__(self, lang_insts: List[LanguageList] = None,
+    def __init__(self, lang_insts: Optional[List[LanguageList]] = None,
                  langauge: str = DEFAULT_LANG) -> None:
         """Build a table view using the already-compiled language values.
 
@@ -218,6 +261,56 @@ class LanguageTable:
         return table
 
 
+def active_language() -> str:
+    """Return the context-local language or the configured default."""
+    language = _ACTIVE_LANGUAGE.get()
+    if language is None:
+        language = _CONFIGURED_LANGUAGE
+    return language
+
+
+def use_language(language: str) -> contextvars.Token:
+    """Set a context-local language and return its reset token."""
+    if language not in SUPPORTED_LANGUAGES:
+        raise DrsLanguageError(
+            'Language "{0}" is not supported.'.format(language))
+    return _ACTIVE_LANGUAGE.set(language)
+
+
+def reset_language(token: contextvars.Token) -> None:
+    """Restore the language represented by a context token."""
+    _ACTIVE_LANGUAGE.reset(token)
+
+
+def register_language_lists(lang_insts: List[LanguageList]) -> None:
+    """Register ordered package catalogs as runtime override layers."""
+    REGISTERED_LANG_LISTS.extend(lang_insts)
+    compiled = LanguageLookup.compile_languages(lang_insts)
+    for language, values in compiled.items():
+        LANG_VALUES_BY_LANGUAGE.setdefault(language, dict()).update(values)
+    LANG_VALUES.update(compiled[_CONFIGURED_LANGUAGE])
+    for lang_inst in lang_insts:
+        for key, item in lang_inst.language_dict.items():
+            LANG_COMMENTS[key] = item.comment
+            LANG_ARGS[key] = item.arguments
+            LANG_KINDS[key] = item.kind
+            LANG_SOURCES[key] = lang_inst.name
+
+
+def register_language_modules(module_names: List[str]) -> None:
+    """Import and register package-owned language catalog modules."""
+    lang_insts = []
+    for module_name in module_names:
+        try:
+            module = importlib.import_module(module_name)
+            lang_insts.append(module.langlist)
+        except Exception as error:
+            emsg = 'Language module "{0}" not found. \n\t{1}: {2}'
+            eargs = [module_name, type(error), str(error)]
+            raise DrsLanguageError(emsg.format(*eargs))
+    register_language_lists(lang_insts)
+
+
 def get_instrument_args() -> Dict[str, Any]:
     """
     Get the arguments for the Language class for the current instrument
@@ -225,7 +318,10 @@ def get_instrument_args() -> Dict[str, Any]:
     :return kwargs: dict, the arguments for the Language class
     """
     # load the install yaml
-    iparams = base.load_install_yaml(required=False)
+    iparams = base.load_install_yaml(required=False) or dict()
+    if not iparams:
+        emsg = 'Could not load language configuration.'
+        raise DrsLanguageError(emsg)
     # get module names for instrument
     lang_mod_names = iparams['DRS_LANG_MODULES']
     # storage of language lists for instrument

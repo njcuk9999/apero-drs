@@ -5,6 +5,18 @@ card_icon: fa-solid fa-database
 
 # Database setup
 
+The page presents separate Local and DB SSH Tunnel tables. Add/Edit opens a
+dialog so saved definitions remain scannable. Rows show endpoint or machine
+selection, forwarding details, current tunnel health, test state, issues,
+and compact actions for testing, command/log inspection, start, interactive
+authentication, close, and deletion. The existing tunnel summary refreshes
+live enabled/active and local-port state.
+
+For an SSH tunnel, choose a machine that passed Manage SSH on this ARI server;
+Database Setup owns only the remote database host/port, local forwarding port,
+and database test details. SSH credentials and jump-host setup belong in
+Manage SSH.
+
 ## What the database connection is for
 
 APERO profiles use databases for calibration, telluric, index, and log data.

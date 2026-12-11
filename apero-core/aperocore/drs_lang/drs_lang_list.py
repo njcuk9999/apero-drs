@@ -9,7 +9,7 @@ Created on 2024-07-29 at 14:40
 
 @author: cook
 """
-from typing import Dict, Optional
+from typing import Dict, List, Optional, Union
 
 from aperocore.base import base
 
@@ -90,7 +90,7 @@ class LanguageItem:
     key: str
     kind: str
     value: Dict[str, str]
-    arguments: str
+    arguments: Union[str, List[str]]
     comment: str
 
     def __init__(self, key: str, kind: str,
@@ -110,7 +110,10 @@ class LanguageItem:
         # deal with value (should be a dictionary)
         if value is None:
             self.value = dict()
-        # deal with comment
+        else:
+            self.value = dict(value)
+        # deal with metadata
+        self.arguments = 'None'
         self.comment = comment
 
     def validate(self) -> Optional[bool]:

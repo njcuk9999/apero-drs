@@ -411,6 +411,12 @@ def test_managed_pages_render(
     assert response.status_code == 200
     assert b'mmMachine' in response.data
     assert b'smPanelKeys' not in response.data
+    response = client.get('/admin_portal/database_setup')
+    assert response.status_code == 200
+    assert b'admin_database_setup_table.js' in response.data
+    assert b'dbLocalList' in response.data
+    assert b'dbTunnelList' in response.data
+    assert b'DB_SETUP_CFG' in response.data
 
 
 def test_managed_consumer_links_survive_sync(

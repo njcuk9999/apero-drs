@@ -11,8 +11,8 @@ from typing import Any
 import yaml
 
 from aperocore.drs_lang import textentry
-from aperocore.drs_lang.tables import default_text
 from apero_ri.core import audit_log
+from apero_ri.lang.tables import ari_text
 from apero_ri.core import ari_lang_support
 from apero_ri.core.auth import load_apero_profiles, save_apero_profiles
 from apero_ri.core.permissions import load_parameters
@@ -217,7 +217,7 @@ def profile_editor_labels() -> dict[str, str]:
     """
     language = ari_lang_support.get_language()
     labels = dict()
-    for key, translations in default_text.PROFILE_EDITOR_UI_TEXT.items():
+    for key, translations in ari_text.PROFILE_EDITOR_UI_TEXT.items():
         translated = dict(zip(('en', 'fr', 'es'), translations))[language]
         labels[key] = str(textentry('PROFILE_EDITOR_' + key,
                                    message=translated))

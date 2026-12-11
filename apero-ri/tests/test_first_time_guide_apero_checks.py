@@ -64,6 +64,47 @@ def test_apero_checks_guide_step_uses_resolved_data_dir_and_api_access_link():
     assert api_link == "home_admin_portal_api_config"
 
 
+def test_ssh_machines_are_first_and_must_pass_unattended_tests(
+    tmp_path, monkeypatch,
+):
+    """SSH setup leads the guide and saved definitions alone are not ready."""
+    from apero_ri.core import managed_ssh
+
+    class DummyApp:
+        def _get_admin_health(self, **kwargs):
+            return {}, None, None
+
+        def _build_admin_db_tunnel_context(self, *args, **kwargs):
+            return {'db_tunnels': [], 'db_local_databases': []}
+
+        def _resolve_local_data_dir(self):
+            return tmp_path
+
+    monkeypatch.setenv('ARI_DIR', str(tmp_path))
+    managed_ssh.save(dict(venus=dict(hostname='venus.example', user='cook'),
+                          titan=dict(hostname='titan.example', user='client',
+                                     jump='venus')))
+    steps = page_view_helpers._build_first_time_guide_steps(
+        DummyApp(), None, [])
+    assert steps[0]['page_id'] == 'home.admin_portal.manage_ssh'
+    assert steps[0]['complete'] is False
+    assert '2 of 2' in steps[0]['message']
+    positions = {step['page_id']: step['step_number'] for step in steps}
+    assert positions['home.admin_portal.sshfs_management'] < positions[
+        'home.admin_portal.apero_profiles']
+    assert positions['home.admin_portal.database_setup'] < positions[
+        'home.admin_portal.apero_profiles']
+    assert positions['home.admin_portal.apero_profiles'] < positions[
+        'home.admin_portal.apero_queue_setup']
+
+    monkeypatch.setattr(managed_ssh, 'load', lambda: dict(
+        connections=dict(venus=dict(), titan=dict()),
+        bindings=dict(venus=dict(ok=True), titan=dict(ok=True))))
+    refreshed = page_view_helpers._build_first_time_guide_steps(
+        DummyApp(), None, [])
+    assert refreshed[0]['complete'] is True
+
+
 def test_geolite_guide_step_reports_install_status(tmp_path):
     class DummyApp:
         def _get_admin_health(self, **kwargs):

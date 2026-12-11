@@ -23,6 +23,8 @@ from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 from zoneinfo import ZoneInfoNotFoundError
 
+from aperocore.drs_lang import drs_lang
+
 import yaml
 from apero_ri.application import (
     admin_backup_api_helpers,
@@ -1331,11 +1333,25 @@ def ariapp_configure_production_hardening(self: Any) -> None:
 
     @self.before_request
     def _start_request_timing() -> None:
-        """Record the time ARI begins handling this request.
+        """Record request timing and activate its catalog language.
 
         :return: None.
         """
         g.ari_request_start = time.perf_counter()
+        browser_language = ari_lang_support.get_language()
+        language = ari_lang_support.LANGUAGES[browser_language]
+        g.ari_language_token = drs_lang.use_language(language)
+
+    @self.teardown_request
+    def _reset_request_language(error: Any = None) -> None:
+        """Restore the catalog language after request handling.
+
+        :param error: Flask teardown error, when present.
+        :return: None.
+        """
+        token = g.pop('ari_language_token', None)
+        if token is not None:
+            drs_lang.reset_language(token)
 
     # --- Security headers on every response --------------------------------
     @self.after_request

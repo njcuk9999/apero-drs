@@ -944,12 +944,12 @@ def awards_labels() -> dict[str, str]:
     :return: Labels indexed by lowercase award text key.
     """
     from aperocore.drs_lang import textentry
-    from aperocore.drs_lang.tables import default_text
     from apero_ri.core import ari_lang_support
+    from apero_ri.lang.tables import ari_text
 
     labels = dict()
     language = ari_lang_support.get_language()
-    for key, english, french, spanish in default_text.AWARDS_UI_TEXT:
+    for key, english, french, spanish in ari_text.AWARDS_UI_TEXT:
         translations = dict(en=english, fr=french, es=spanish)
         label = textentry('AWARDS_' + key, message=translations[language])
         labels[key.lower()] = str(label)

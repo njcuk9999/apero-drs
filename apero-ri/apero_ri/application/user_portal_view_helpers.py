@@ -21,9 +21,9 @@ from flask import (flash, redirect, render_template,
 from pathlib import Path
 
 from aperocore.drs_lang import textentry
-from aperocore.drs_lang.tables import default_text
 from apero_ri.core import ari_lang_support
 from apero_ri.core.auth import get_effective_user
+from apero_ri.lang.tables import ari_text
 from apero_ri.core.auth import load_users
 from apero_ri.core.permissions import resolve_user_permissions
 from apero_ri.core import permissions as perms_mod
@@ -41,7 +41,7 @@ def _download_award_labels() -> dict[str, str]:
     """
     language = ari_lang_support.get_language()
     labels = dict()
-    for key, english, french, spanish in default_text.AWARDS_UI_TEXT:
+    for key, english, french, spanish in ari_text.AWARDS_UI_TEXT:
         if key not in ('DOWNLOADS', 'BYTES', 'FILES', 'ACTIVE_USERS',
                    'ACTIVE_DAYS',
                        'GOLD', 'SILVER', 'BRONZE'):

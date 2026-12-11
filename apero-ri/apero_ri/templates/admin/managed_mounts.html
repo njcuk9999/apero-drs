@@ -2,44 +2,56 @@
 {% block title %}APERO RI - {{ _('SSHFS Management') }}{% endblock %}
 {% block body_class %}ari-has-sidebar ari-up-wide-page{% endblock %}
 {% block doc_content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210a">
-<h1><i class="fa-solid fa-hard-drive"></i> {{ _('SSHFS Management') }}</h1>
-<a class="ari-btn" href="{{ url_for('home_admin_portal_manage_ssh') }}"><i class="fa-solid fa-server"></i> {{ _('Manage SSH') }}</a>
-<div id="mmMessage" role="status" aria-live="polite"></div>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210g">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_ssh_consumers.css') }}?v=20261210a">
+<div class="ari-page-header"><div>
+  <h1><i class="fa-solid fa-hard-drive"></i> {{ _('SSHFS Management') }}</h1>
+  <p>{{ _('SSHFS uses a tested Manage SSH machine and owns the remote directory, local mount point, and health checks on this ARI server.') }}</p>
+</div></div>
+<div class="asc-toolbar"><div class="ms-actions">
+  <button class="ari-btn" id="mmRefresh"><i class="fa-solid fa-rotate"></i> {{ _('Refresh health') }}</button>
+  <button class="ari-btn ari-btn--primary" id="mmAdd"><i class="fa-solid fa-plus"></i> {{ _('Add mount') }}</button>
+  <a class="ari-btn" href="{{ url_for('home_admin_portal_manage_ssh') }}"><i class="fa-solid fa-server"></i> {{ _('Manage SSH machines') }}</a>
+</div><div id="mmHealth" class="asc-health" aria-live="polite"></div></div>
+<div id="mmMessage" class="asc-message" role="status" aria-live="polite"></div>
 <section class="ari-ae-section">
-  <h2>{{ _('Mounts') }}</h2>
-  <button class="ari-btn" id="mmRefresh"><i class="fa-solid fa-rotate"></i> {{ _('Refresh') }}</button>
+  <div class="asc-section-head"><h2>{{ _('Mounts') }}</h2><span id="mmCount"></span></div>
   <div class="ot-table-wrap"><table class="ot-table">
     <thead><tr class="ot-header-row">
-      <th class="ot-th">{{ _('Name') }}</th><th class="ot-th">{{ _('Machine') }}</th>
-      <th class="ot-th">{{ _('Remote path') }}</th><th class="ot-th">{{ _('Local mount point') }}</th>
-      <th class="ot-th">{{ _('Status') }}</th><th class="ot-th">{{ _('Actions') }}</th>
+      <th class="ot-th">{{ _('Mount') }}</th><th class="ot-th">{{ _('Machine') }}</th>
+      <th class="ot-th">{{ _('Paths') }}</th><th class="ot-th">{{ _('Health') }}</th>
+      <th class="ot-th">{{ _('Last issue') }}</th><th class="ot-th">{{ _('Actions') }}</th>
     </tr></thead><tbody id="mmMounts"></tbody>
   </table></div>
 </section>
-<section class="ari-ae-section">
-  <h2>{{ _('Mount definition') }}</h2>
+<section id="mmFormSource" class="ari-ae-section">
+  <h2 id="mmEditorTitle">{{ _('Mount definition') }}</h2>
   <form id="mmForm" class="ms-grid">
     <label>{{ _('Name') }}<input id="mmName" class="ari-ae-input" required></label>
     <label>{{ _('Machine') }}<select id="mmMachine" class="ari-ae-input" required></select></label>
     <label>{{ _('Remote path') }}<input id="mmRemote" class="ari-ae-input" required pattern="/.*"></label>
     <label>{{ _('Local mount point') }}<input id="mmLocal" class="ari-ae-input" required pattern="/.*"></label>
     <div class="ms-actions">
-      <button class="ari-btn"><i class="fa-solid fa-floppy-disk"></i> {{ _('Save') }}</button>
-      <button type="reset" class="ari-btn"><i class="fa-solid fa-xmark"></i> {{ _('Cancel') }}</button>
+      <button class="ari-btn"><i class="fa-solid fa-floppy-disk"></i> {{ _('Save mount') }}</button>
+      <button id="mmCancel" type="button" class="ari-btn"><i class="fa-solid fa-xmark"></i> {{ _('Cancel') }}</button>
     </div>
   </form>
 </section>
-<pre id="mmCommand"></pre>
+<dialog id="mmEditor" class="asc-dialog" aria-labelledby="mmEditorTitle"><div class="asc-dialog-head"><span></span><button class="ari-btn" id="mmEditorClose" type="button" aria-label="{{ _('Close') }}"><i class="fa-solid fa-xmark"></i></button></div><div id="mmEditorBody"></div></dialog>
+<dialog id="mmCommandDialog" class="asc-dialog" aria-labelledby="mmCommandTitle"><div class="asc-dialog-head"><h2 id="mmCommandTitle">{{ _('Mount command') }}</h2><button class="ari-btn" type="button" data-mm-close="mmCommandDialog" aria-label="{{ _('Close') }}"><i class="fa-solid fa-xmark"></i></button></div><div class="ms-console"><div class="ms-console-label">{{ _('Run on this ARI server') }}</div><pre id="mmCommand" tabindex="0"></pre></div><button class="ari-btn" id="mmCopyCommand"><i class="fa-solid fa-copy"></i> {{ _('Copy command') }}</button></dialog>
+<dialog id="mmLogDialog" class="asc-dialog" aria-labelledby="mmLogTitle"><div class="asc-dialog-head"><h2 id="mmLogTitle">{{ _('Mount log') }}</h2><button class="ari-btn" type="button" data-mm-close="mmLogDialog" aria-label="{{ _('Close') }}"><i class="fa-solid fa-xmark"></i></button></div><div class="ms-console"><div class="ms-console-label">{{ _('Saved mount diagnostics') }}</div><pre id="mmLog" tabindex="0"></pre></div></dialog>
 <script>
 window.managedMountsConfig = {
   status: {{ url_for('api_admin_sshfs_mounts_status')|tojson }},
   add: {{ url_for('api_admin_sshfs_mounts_add')|tojson }},
   update: {{ url_for('api_admin_sshfs_mounts_update', mount_name='__NAME__')|tojson }},
   remove: {{ url_for('api_admin_sshfs_mounts_delete', mount_name='__NAME__')|tojson }},
+  mount: {{ url_for('api_admin_sshfs_mounts_mount', mount_name='__NAME__')|tojson }},
   unmount: {{ url_for('api_admin_sshfs_mounts_unmount', mount_name='__NAME__')|tojson }},
+  lazy: {{ url_for('api_admin_sshfs_mounts_unmount_lazy', mount_name='__NAME__')|tojson }},
+  log: {{ url_for('api_admin_sshfs_mounts_log', mount_name='__NAME__')|tojson }},
   options: {{ url_for('api_managed_ssh', action='options')|tojson }}
 };
 </script>
-<script src="{{ url_for('static', filename='js/admin_managed_mounts.js') }}?v=20261210a"></script>
+<script src="{{ url_for('static', filename='js/admin_managed_mounts_table.js') }}?v=20261210a"></script>
 {% endblock %}

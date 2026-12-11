@@ -16,6 +16,13 @@ to read them as local files.
 
 ## Current setup: managed machines
 
+The SSHFS page is a table of saved mounts. Its summary counts mounted,
+responsive, and stale endpoints and refreshes automatically. Each row shows
+its managed machine, remote/local paths, live health, last issue, and icon
+actions for edit, command, log, unmount, stale recovery, and deletion.
+Add/Edit opens a focused dialog; normal users do not need to keep the form
+open while monitoring mounts.
+
 First configure or migrate a machine in [Manage SSH](manage_ssh). That page
 owns its login account, SSH port, jump route, key, and host-trust setup.
 The SSHFS page selects the machine and stores only the remote directory and

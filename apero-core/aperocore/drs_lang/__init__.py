@@ -11,14 +11,26 @@ Created on 2019-01-17 at 14:31
 """
 from aperocore.drs_lang import drs_lang_text
 from aperocore.drs_lang import drs_lang_list
+from aperocore.drs_lang import drs_lang
 
-__all__ = ['textentry', 'Text']
+__all__ = [
+    'Text',
+    'register_language_modules',
+    'reset_language',
+    'textentry',
+    'use_language',
+]
 
 # Access the langudate database with a key and return string
 textentry = drs_lang_text.textentry
 
 # the text class
 Text = drs_lang_text.Text
+
+# Runtime catalog and request-language support
+register_language_modules = drs_lang.register_language_modules
+use_language = drs_lang.use_language
+reset_language = drs_lang.reset_language
 
 # Language Error
 DrsLanguageError = drs_lang_list.DrsLanguageError

@@ -3,6 +3,7 @@
 {% block body_class %}ari-has-sidebar ari-up-wide-page{% endblock %}
 
 {% block doc_content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_ssh_consumers.css') }}?v=20261210a">
 <script defer src="{{ url_for('static', filename='js/managed_machine_select.js') }}?v=20261210a"></script>
 <div class="ari-up-shell sm-shell">
     <div class="ari-page-header">
@@ -378,6 +379,7 @@ const DB_SETUP_CFG = {
     sshPollUrl: {{ url_for('api_apero_profiles_ssh_tunnel_poll')|tojson }},
     sshSendUrl: {{ url_for('api_apero_profiles_ssh_tunnel_send')|tojson }},
     sshCloseUrl: {{ url_for('api_apero_profiles_ssh_tunnel_close')|tojson }},
+    manageSshUrl: {{ url_for('home_admin_portal_manage_ssh')|tojson }},
     canManage: {{ can_manage_db_tunnel|tojson }}
 };
 
@@ -1676,4 +1678,5 @@ async function dbTunnelInteractive(index) {
     setInterval(dbTunnelRefresh, 12000);
 })();
 </script>
+<script src="{{ url_for('static', filename='js/admin_database_setup_table.js') }}?v=20261210b"></script>
 {% endblock %}

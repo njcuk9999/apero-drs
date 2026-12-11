@@ -189,34 +189,74 @@ def _build_first_time_guide_steps(
     db_tunnels = db_ctx.get('db_tunnels', [])
     db_locals = db_ctx.get('db_local_databases', [])
     db_complete = bool(db_tunnels) or bool(db_locals)
+    from apero_ri.core import apero_queues
+    from apero_ri.core import managed_ssh
+
+    ssh_cfg = managed_ssh.load()
+    ssh_rows = ssh_cfg.get('connections', {})
+    ssh_ready = [name for name in ssh_rows
+                 if (ssh_cfg.get('bindings', {}).get(name) or {}).get('ok')]
+    ssh_complete = bool(ssh_rows) and len(ssh_ready) == len(ssh_rows)
+    queue_complete = bool(apero_queues.load_queues())
 
     steps = [
         {
-            'page_id': 'home.admin_portal.database_setup',
-            'title': 'Database Setup',
+            'page_id': 'home.admin_portal.manage_ssh',
+            'title': 'Manage SSH Machines',
             'purpose': (
-                'Configure local or SSH-tunnel database access for '
-                'APERO profile(s).'
+                'Define or migrate every SSH machine once, including jump '
+                'machines. Configure, trust, authorize, and test each one '
+                'on this ARI server before using it elsewhere.'
             ),
             'optional': False,
+            'sub_steps': [
+                'Migrate or add the machine definitions used by this '
+                'server.',
+                'Set up jump machines first, followed by their destination '
+                'machines.',
+                'Confirm every required machine passes an unattended test '
+                'on this ARI server.',
+                'After Server Sync, repeat local key and trust setup here; '
+                'definition sync never transfers readiness.',
+            ],
         },
         {
             'page_id': 'home.admin_portal.sshfs_management',
             'title': 'SSHFS Mounts',
             'purpose': (
-                'Optional: mount remote data directories over SSH before '
-                'using remote profile paths.'
+                'Mount remote APERO directories needed by profiles. Select '
+                'a tested machine from Manage SSH, then set this server\'s '
+                'remote and local paths.'
             ),
             'optional': True,
+        },
+        {
+            'page_id': 'home.admin_portal.database_setup',
+            'title': 'Database Setup',
+            'purpose': (
+                'Define local or remote databases. For remote access, '
+                'select a tested Manage SSH machine and set the database '
+                'forwarding ports.'
+            ),
+            'optional': False,
         },
         {
             'page_id': 'home.admin_portal.apero_profiles',
             'title': 'APERO Profiles',
             'purpose': (
-                'Create and configure APERO profile(s), including data '
-                'paths and profile settings.'
+                'Create APERO profiles after their database and filesystem '
+                'dependencies are ready, then test their paths and tables.'
             ),
             'optional': False,
+        },
+        {
+            'page_id': 'home.admin_portal.apero_queue_setup',
+            'title': 'APERO Queue Setup',
+            'purpose': (
+                'Optional: expose queue dashboards through a tested Manage '
+                'SSH machine and link each queue to its APERO profile.'
+            ),
+            'optional': True,
         },
         {
             'page_id': 'home.admin_portal.science_groups',
@@ -289,7 +329,7 @@ def _build_first_time_guide_steps(
             'page_id': 'home.admin_portal.first_time_guide',
             'kind': 'geoip',
             'endpoint': 'home_admin_portal_geoip_database',
-            'title': 'Geo locate users',
+            'title': 'GeoLite Location Database',
             'purpose': (
                 'Optional: enable country and region summaries for '
                 'qualified user activity.'
@@ -356,7 +396,19 @@ def _build_first_time_guide_steps(
         status = str(status_data.get('status', '')).strip().lower()
         message = str(status_data.get('message', '')).strip()
 
-        if page_id == 'home.admin_portal.database_setup':
+        if page_id == 'home.admin_portal.manage_ssh':
+            is_complete = ssh_complete
+            if not ssh_rows:
+                message = 'No managed SSH machines are defined yet.'
+            elif not ssh_complete:
+                pending = len(ssh_rows) - len(ssh_ready)
+                message = (
+                    f'{pending} of {len(ssh_rows)} managed machine(s) still '
+                    'need a successful unattended test on this ARI server.'
+                )
+            else:
+                message = 'Every managed SSH machine passed its latest test.'
+        elif page_id == 'home.admin_portal.database_setup':
             is_complete = db_complete
             if is_complete:
                 message = 'At least one local DB or DB tunnel is configured.'
@@ -365,6 +417,12 @@ def _build_first_time_guide_steps(
                     'No local DB definition or DB tunnel definition '
                     'found yet.'
                 )
+        elif page_id == 'home.admin_portal.apero_queue_setup':
+            is_complete = queue_complete
+            if is_complete:
+                message = 'At least one APERO queue is configured.'
+            else:
+                message = 'No APERO queue is configured yet.'
         else:
             is_complete = status == 'ok'
 

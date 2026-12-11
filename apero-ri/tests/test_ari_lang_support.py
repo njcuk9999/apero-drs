@@ -66,6 +66,19 @@ def test_switch_rejects_unsafe_redirect(language_app: Flask,
     assert response.headers['Location'] == '/'
 
 
+def test_translation_does_not_require_legacy_table(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Resolve interface text through the registered language catalog."""
+    monkeypatch.setattr(
+        ari_lang_support,
+        'load_table',
+        lambda force=False: (_ for _ in ()).throw(AssertionError(force)),
+    )
+
+    assert ari_lang_support.translate('Login', lang='fr') == 'Connexion'
+
+
 def test_translation_and_escaping(language_app: Flask) -> None:
     """Escape translated text and untrusted interpolation values."""
     with language_app.test_request_context(
@@ -79,6 +92,17 @@ def test_translation_and_escaping(language_app: Flask) -> None:
         output = render_template_string(template, name=Markup('<code>x</code>'))
         assert output == 'Hello <code>x</code>'
         assert render_template_string("{{ _('{missing}') }}") == '{missing}'
+
+
+def test_table_catalog_integrity() -> None:
+    """Keep every English alias registered exactly once in the catalog."""
+    from apero_ri.lang.tables import ari_ui_text
+
+    aliases = ari_ui_text.UI_KEYS
+    assert len(aliases) == len(ari_ui_text.langlist.language_dict)
+    for english, key in aliases.items():
+        item = ari_ui_text.langlist.language_dict[key]
+        assert item.value['ENG'] == english
 
 
 def test_table_placeholders() -> None:
@@ -123,7 +147,18 @@ def test_application_language_integration(monkeypatch, tmp_path) -> None:
     try:
         app = ARIApp()
         app.config.update(TESTING=True, RATELIMIT_ENABLED=False)
+
+        @app.get('/language-catalog-test')
+        def language_catalog_test() -> str:
+            """Resolve a catalog entry without passing a language argument."""
+            from aperocore.drs_lang import textentry
+            return str(textentry('SSH_MACHINE_GENERATE'))
+
         client = app.test_client()
+        response = client.get('/language-catalog-test',
+                              headers={'Accept-Language': 'fr'})
+        assert response.status_code == 200
+        assert response.text == 'Créer une clé sur ARI'
         response = client.get('/', headers={'Accept-Language': 'fr'})
         assert response.status_code == 200
         assert '<html lang="fr"' in response.text

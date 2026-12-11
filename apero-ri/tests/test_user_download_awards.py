@@ -13,8 +13,8 @@ from jinja2 import ChoiceLoader, DictLoader
 
 from apero.dev import get_base_params
 from aperocore.base import base
-from aperocore.drs_lang.tables import default_text
 from apero_ri.application import notifications_api_helpers as api
+from apero_ri.lang.tables import ari_text
 from apero_ri.application import user_portal_view_helpers as views
 
 
@@ -188,7 +188,7 @@ def test_download_labels(
     client = app.test_client()
     language_index = dict(en=1, fr=2, es=3)[language]
     labels = dict((row[0], row[language_index])
-                  for row in default_text.AWARDS_UI_TEXT)
+                  for row in ari_text.AWARDS_UI_TEXT)
     for path in ['/users/reader', '/users']:
         response = client.get(path, headers={'Accept-Language': language})
         html = response.get_data(as_text=True)

@@ -3,9 +3,9 @@
 """
 ARI interface language support helpers.
 
-Text shown in the ARI web interface is written in English in the templates
-and looked up (by its English text) in ``resources/ari_lang.yaml`` which
-holds the FR / ES translations. The active language comes from (in order):
+Text shown in the ARI web interface is written in English in templates and
+resolved through the registered ARI language catalog. The active language
+comes from (in order):
 the ``ari_lang`` cookie (set by the language switcher), the browser
 ``Accept-Language`` header, then English.
 
@@ -13,19 +13,18 @@ Created on 2026-10-28
 
 @author: cook
 """
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
-import yaml
 from flask import Response, make_response, redirect, request
 from markupsafe import Markup, escape
+
+from aperocore.drs_lang import textentry
+from apero_ri.lang.tables import ari_ui_text
 
 # =============================================================================
 # Define variables
 # =============================================================================
-RESOURCES_DIR = Path(__file__).parent.parent / "resources"
-LANG_FILE = RESOURCES_DIR / "ari_lang.yaml"
 # cookie that stores the user's explicit language choice
 LANG_COOKIE = "ari_lang"
 # one year (seconds)
@@ -35,38 +34,20 @@ LANGUAGES = {"en": "ENG", "fr": "FR", "es": "ES"}
 DEFAULT_LANG = "en"
 # label shown in the language switcher (always in its own language)
 LANGUAGE_NAMES = {"en": "English", "fr": "Français", "es": "Español"}
-# cached translation table: {english text: {"FR": ..., "ES": ...}}
-_TABLE: Optional[Dict[str, Dict[str, str]]] = None
-_TABLE_MTIME: Optional[float] = None
-
 
 # =============================================================================
 # Define functions
 # =============================================================================
 def load_table(force: bool = False) -> Dict[str, Dict[str, str]]:
+    """Return the legacy English-keyed view of the registered catalog.
+
+    :param force: bool, retained for compatibility; catalog data is static
+    :return: dict, English text -> translated values
     """
-    Load (and cache) the ARI translation table.
-
-    The cache is refreshed when ``ari_lang.yaml`` changes on disk.
-
-    :param force: bool, if True always re-read the yaml file
-
-    :return: dict, english text -> {language code: translated text}
-    """
-    global _TABLE, _TABLE_MTIME
-    try:
-        mtime = LANG_FILE.stat().st_mtime
-    except OSError:
-        return dict()
-    if _TABLE is not None and not force and mtime == _TABLE_MTIME:
-        return _TABLE
-    with LANG_FILE.open("r", encoding="utf-8") as fhandle:
-        raw = yaml.safe_load(fhandle) or dict()
     table = dict()
-    for key, values in raw.items():
-        if isinstance(values, dict):
-            table[str(key)] = {str(k): str(v) for k, v in values.items()}
-    _TABLE, _TABLE_MTIME = table, mtime
+    for english, key in ari_ui_text.UI_KEYS.items():
+        item = ari_ui_text.langlist.language_dict[key]
+        table[english] = dict(FR=item.value['FR'], ES=item.value['ES'])
     return table
 
 
@@ -99,12 +80,15 @@ def translate(text: str, lang: Optional[str] = None, **kwargs: Any) -> str:
     if lang is None:
         lang = get_language()
     value = str(text)
-    if lang != DEFAULT_LANG:
-        entry = load_table().get(value, dict())
-        value = entry.get(LANGUAGES.get(lang, ""), value)
-    if kwargs:
-        value = value.format(**kwargs)
-    return value
+    key = ari_ui_text.UI_KEYS.get(value)
+    if key is None:
+        if kwargs:
+            return value.format(**kwargs)
+        return value
+    catalog_language = LANGUAGES.get(lang, LANGUAGES[DEFAULT_LANG])
+    format_kwargs = kwargs or None
+    return str(textentry(key, kwargs=format_kwargs,
+                         language=catalog_language))
 
 
 def language_options() -> List[Dict[str, str]]:

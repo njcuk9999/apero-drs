@@ -14,9 +14,9 @@ from typing import Any
 from flask import jsonify, request, session
 
 from aperocore.drs_lang import textentry
-from aperocore.drs_lang.tables.default_text import SSH_MACHINE_UI_TEXT
 
 from apero_ri.core import auth
+from apero_ri.lang.tables.ari_text import SSH_MACHINE_UI_TEXT
 from apero_ri.core import managed_ssh as machines
 from apero_ri.core import permissions
 from apero_ri.core import sshfs_interactive

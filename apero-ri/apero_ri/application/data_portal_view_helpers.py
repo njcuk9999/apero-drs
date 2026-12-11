@@ -16,9 +16,9 @@ from flask import (
 )
 
 from aperocore.drs_lang import textentry
-from aperocore.drs_lang.tables import default_text
 from apero_ri.core import ari_lang_support
 from apero_ri.core.permissions import resolve_user_permissions
+from apero_ri.lang.tables import ari_text
 from apero_ri.core.auth import get_effective_user
 from apero_ri.core.auth import get_accessible_profiles
 from apero_ri.core.auth import get_public_permissions
@@ -43,7 +43,7 @@ def _file_browser_labels() -> dict[str, str]:
     """
     language = ari_lang_support.get_language()
     labels = dict()
-    for key, english, french, spanish in default_text.FILE_BROWSER_UI_TEXT:
+    for key, english, french, spanish in ari_text.FILE_BROWSER_UI_TEXT:
         translations = dict(en=english, fr=french, es=spanish)
         label = textentry('FILE_BROWSER_' + key,
                           message=translations[language])
