@@ -178,6 +178,8 @@ def test_public_object_page_hides_refresh_status(
     """
     app = Flask(__name__, template_folder=str(_ROOT / 'apero_ri/templates'))
     app.jinja_env.filters['tl'] = str
+    # the real app injects ``_`` through a context processor
+    app.jinja_env.globals['_'] = str
     app.jinja_env.globals['url_for'] = lambda *args, **kwargs: '/test'
     shell = '{% block doc_content %}{% endblock %}'
     loader = app.jinja_loader

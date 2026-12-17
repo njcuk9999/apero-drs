@@ -20,6 +20,7 @@ from aperocore.drs_lang.tables import default_text
 from apero.tools.module.new_install import cli
 from apero.tools.module.new_install import comparison
 from apero.tools.module.new_install import fibers
+from apero.tools.module.new_install import diagnostics
 
 # =============================================================================
 # Define variables
@@ -138,6 +139,23 @@ def _plain_console(text: str) -> str:
     return drs_log.ANSI_ESCAPE.sub('', text)
 
 
+def test_diagnostics_keep_cause_and_redact_paths(tmp_path: Path) -> None:
+    """Keep actionable causes while removing absolute workspace paths.
+
+    :param tmp_path: Isolated path used to verify redaction.
+    :return: None.
+    """
+    selected = str(tmp_path / 'private-workspace')
+    detail = diagnostics.safe_error(
+        ValueError('Missing constants.py under {0}'.format(selected)),
+        [selected])
+    assert 'Missing constants.py' in detail
+    assert selected not in detail
+    assert 'selected path' in detail
+    empty = diagnostics.safe_error(ValueError())
+    assert 'required' in empty.lower() or 'incomplete' in empty.lower()
+
+
 def test_startup_splash_is_profile_free(tmp_path: Path) -> None:
     """Print the APERO splash through WLOG without a configured profile.
 
@@ -156,7 +174,22 @@ def test_startup_splash_is_profile_free(tmp_path: Path) -> None:
     assert 'apero_new_inst.py inventory' in result.stderr
     assert 'Arguments used:' in result.stderr
     assert '--MODE: inventory' in result.stderr
+    assert 'apero_new_inst.py has been successfully completed' in console
     assert list(tmp_path.iterdir()) == []
+
+
+def test_failure_splash_is_profile_free(tmp_path: Path) -> None:
+    """Report a failed onboarding command without loading a profile.
+
+    :param tmp_path: Isolated subprocess working directory.
+    :return: None.
+    """
+    missing = tmp_path / 'missing.py'
+    result = _run(tmp_path, ['inventory', '--constants', str(missing)])
+    console = _plain_console(result.stderr)
+    assert result.returncode == 1
+    assert 'apero_new_inst.py has NOT been successfully completed' in console
+    assert str(missing) not in console
 
 
 def test_help_is_profile_free_and_read_only(tmp_path: Path) -> None:

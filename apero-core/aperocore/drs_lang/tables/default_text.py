@@ -152,11 +152,11 @@ item.comment = 'Onboarding initialization success message'
 langlist.add(item)
 
 item = langlist.create('40-530-00016', kind='text')
-item.value['ENG'] = 'Operation failed; check the inputs and safety boundaries.'
-item.value['FR'] = 'Échec ; vérifier les entrées et les limites de sécurité.'
-item.value['ES'] = 'Error; revise las entradas y los límites de seguridad.'
+item.value['ENG'] = 'Request could not be completed. Review the details and next step.'
+item.value['FR'] = 'La demande a échoué. Consultez les détails et l’action suivante.'
+item.value['ES'] = 'No se pudo completar la solicitud. Revise los detalles y el siguiente paso.'
 item.arguments = 'None'
-item.comment = 'Onboarding sanitized failure message'
+item.comment = 'Legacy onboarding request diagnostic text'
 langlist.add(item)
 
 item = langlist.create('40-530-00017', kind='text')
@@ -1422,26 +1422,28 @@ langlist.add(item)
 item = langlist.create('40-530-00152', kind='text')
 item.value['ENG'] = (
     'APERO names a type as {science fiber}_{calibration fiber}. For example, '
-    'OBJ_FP has the object in the science fiber and Fabry-Perot in the '
-    'calibration fiber. FP_FP is Fabry-Perot in both fibers; HCONE_HCONE '
-    'is hollow-cathode lamp one in both. Select the exact APERO DPRTYPE. '
+    'OBJ_FP has the object in the science fiber(s) and Fabry-Perot in the '
+    'calibration fiber(s). FP_FP is Fabry-Perot in all fibers; HCONE_HCONE '
+    'is hollow-cathode lamp one in all fibers. Select the exact APERO DPRTYPE. '
     'For SPIRou, choose DARK_DARK_INT for internal darks and DARK_DARK_TEL '
     'for telescope darks.'
 )
 item.value['FR'] = (
-    'APERO nomme un type {fibre scientifique}_{fibre de calibration}. '
-    'OBJ_FP signifie objet dans la fibre scientifique et Fabry-Perot dans '
-    'la fibre de calibration. FP_FP est Fabry-Perot dans les deux fibres ; '
-    'HCONE_HCONE est la première lampe à cathode creuse dans les deux. '
+    'APERO nomme un type {fibres scientifiques}_{fibres de calibration}. '
+    'Par exemple, OBJ_FP signifie objet dans les fibres scientifiques et '
+    'Fabry-Perot dans les fibres de calibration. FP_FP utilise Fabry-Perot '
+    'dans toutes les fibres ; HCONE_HCONE utilise la première lampe à cathode '
+    'creuse dans toutes les fibres. '
     'Choisissez le DPRTYPE APERO exact. Pour SPIRou, utilisez '
     'DARK_DARK_INT pour les sombres internes et DARK_DARK_TEL pour le '
     'télescope.'
 )
 item.value['ES'] = (
-    'APERO nombra un tipo {fibra científica}_{fibra de calibración}. OBJ_FP '
-    'significa objeto en la fibra científica y Fabry-Perot en la de '
-    'calibración. FP_FP usa Fabry-Perot en ambas; HCONE_HCONE usa la '
-    'primera lámpara de cátodo hueco. Elija el DPRTYPE APERO exacto. En '
+    'APERO nombra un tipo {fibras científicas}_{fibras de calibración}. '
+    'Por ejemplo, OBJ_FP significa objeto en las fibras científicas y '
+    'Fabry-Perot en las fibras de calibración. FP_FP usa Fabry-Perot en '
+    'todas las fibras; HCONE_HCONE usa la primera lámpara de cátodo hueco '
+    'en todas las fibras. Elija el DPRTYPE APERO exacto. En '
     'SPIRou, use DARK_DARK_INT para oscuros internos y DARK_DARK_TEL para '
     'los del telescopio.'
 )
@@ -1483,17 +1485,17 @@ item.comment = 'Raw identity choice dark dark'
 langlist.add(item)
 
 item = langlist.create('40-530-00156', kind='text')
-item.value['ENG'] = 'Dark / flat (calibration fiber illuminated)'
-item.value['FR'] = 'Sombre / plat (fibre de calibration éclairée)'
-item.value['ES'] = 'Oscuro / plano (fibra de calibración iluminada)'
+item.value['ENG'] = 'Dark / flat (calibration fibers illuminated)'
+item.value['FR'] = 'Sombre / plat (fibres de calibration éclairées)'
+item.value['ES'] = 'Oscuro / plano (fibras de calibración iluminadas)'
 item.arguments = 'None'
 item.comment = 'Raw identity choice dark flat'
 langlist.add(item)
 
 item = langlist.create('40-530-00157', kind='text')
-item.value['ENG'] = 'Flat / dark (science fiber illuminated)'
-item.value['FR'] = 'Plat / sombre (fibre scientifique éclairée)'
-item.value['ES'] = 'Plano / oscuro (fibra científica iluminada)'
+item.value['ENG'] = 'Flat / dark (science fibers illuminated)'
+item.value['FR'] = 'Plat / sombre (fibres scientifiques éclairées)'
+item.value['ES'] = 'Plano / oscuro (fibras científicas iluminadas)'
 item.arguments = 'None'
 item.comment = 'Raw identity choice flat dark'
 langlist.add(item)
@@ -2438,12 +2440,927 @@ item.arguments = 'None'
 item.comment = 'Approve successful stage products and advance'
 langlist.add(item)
 
+item = langlist.create('40-530-00239', kind='text')
+item.value['ENG'] = 'Add definition'
+item.value['FR'] = 'Ajouter une definition'
+item.value['ES'] = 'Agregar definicion'
+item.arguments = 'None'
+item.comment = 'Create an isolated instrument definition'
+langlist.add(item)
+
+item = langlist.create('40-530-00240', kind='text')
+item.value['ENG'] = 'Disabled'
+item.value['FR'] = 'Desactive'
+item.value['ES'] = 'Deshabilitado'
+item.arguments = 'None'
+item.comment = 'Unfinished recipe or sequence execution state'
+langlist.add(item)
+
+item = langlist.create('40-530-00241', kind='text')
+item.value['ENG'] = (
+    'Detector setup requires dark exposures and either at least three '
+    'LED_LED exposures or an engineering flat. Select reviewed raw files '
+    'below, or browse for the engineering flat. Add missing raw exposures '
+    'to the raw directory and review Raw again before continuing.')
+item.value['FR'] = (
+    'Le detecteur exige des poses sombres et trois poses LED_LED ou un flat '
+    'ingenierie. Ajouter les poses manquantes au repertoire brut puis '
+    'verifier de nouveau les donnees brutes.')
+item.value['ES'] = (
+    'El detector requiere exposiciones oscuras y tres LED_LED o un flat de '
+    'ingenieria. Agregue exposiciones faltantes al directorio bruto y '
+    'revise Datos brutos de nuevo.')
+item.arguments = 'None'
+item.comment = 'Detector input alternatives and missing input action'
+langlist.add(item)
+
+item = langlist.create('40-530-00243', kind='text')
+item.value['ENG'] = 'This stage requires removed or disabled definitions: {0}'
+item.value['FR'] = 'Cette etape exige des definitions retirees ou desactivees : {0}'
+item.value['ES'] = 'Esta etapa requiere definiciones eliminadas o deshabilitadas: {0}'
+item.arguments = ['definitions']
+item.comment = 'Onboarding stage blocked by excluded prerequisites'
+langlist.add(item)
+
+item = langlist.create('40-530-00244', kind='text')
+item.value['ENG'] = 'Could not complete the request: {0}'
+item.value['FR'] = 'Impossible de terminer la demande : {0}'
+item.value['ES'] = 'No se pudo completar la solicitud: {0}'
+item.arguments = ['details']
+item.comment = 'Onboarding safe request diagnostic with actionable cause'
+langlist.add(item)
+
+item = langlist.create('40-530-00245', kind='text')
+item.value['ENG'] = (
+    'The request did not include enough information. Check the required '
+    'fields and current workflow step, then retry.'
+)
+item.value['FR'] = (
+    'La demande est incomplete. Verifiez les champs requis et l’etape '
+    'actuelle, puis reessayez.'
+)
+item.value['ES'] = (
+    'La solicitud no contiene suficiente informacion. Revise los campos '
+    'obligatorios y el paso actual, y vuelva a intentarlo.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding empty request validation diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00246', kind='text')
+item.value['ENG'] = 'APERO keyword'
+item.value['FR'] = 'Mot-cle APERO'
+item.value['ES'] = 'Palabra clave APERO'
+item.arguments = 'None'
+item.comment = 'APERO keyword identifier column in raw file rules'
+langlist.add(item)
+
+item = langlist.create('40-530-00247', kind='text')
+item.value['ENG'] = 'FITS header card'
+item.value['FR'] = 'Carte d’en-tete FITS'
+item.value['ES'] = 'Tarjeta de cabecera FITS'
+item.arguments = 'None'
+item.comment = 'FITS card name column in raw file rules'
+langlist.add(item)
+
+item = langlist.create('40-530-00248', kind='text')
+item.value['ENG'] = 'Accepted value(s)'
+item.value['FR'] = 'Valeur(s) acceptee(s)'
+item.value['ES'] = 'Valor(es) aceptado(s)'
+item.arguments = 'None'
+item.comment = 'Accepted FITS card value column in raw file rules'
+langlist.add(item)
+
+item = langlist.create('40-530-00249', kind='text')
+item.value['ENG'] = 'Add header rule'
+item.value['FR'] = 'Ajouter une regle d’en-tete'
+item.value['ES'] = 'Agregar regla de cabecera'
+item.arguments = 'None'
+item.comment = 'Add an APERO keyword header rule to a raw definition'
+langlist.add(item)
+
+item = langlist.create('40-530-00250', kind='text')
+item.value['ENG'] = 'Search scanned header cards'
+item.value['FR'] = 'Rechercher dans les cartes detectees'
+item.value['ES'] = 'Buscar tarjetas detectadas'
+item.arguments = 'None'
+item.comment = 'Search placeholder for scanned raw FITS header cards'
+langlist.add(item)
+
+item = langlist.create('40-530-00251', kind='text')
+item.value['ENG'] = 'Search recipes'
+item.value['FR'] = 'Rechercher des recettes'
+item.value['ES'] = 'Buscar recetas'
+item.arguments = 'None'
+item.comment = 'Search recipe picker in a new sequence'
+langlist.add(item)
+
+item = langlist.create('40-530-00252', kind='text')
+item.value['ENG'] = 'Recipe shortname'
+item.value['FR'] = 'Nom court de recette'
+item.value['ES'] = 'Nombre corto de receta'
+item.arguments = 'None'
+item.comment = 'Editable recipe shortname'
+langlist.add(item)
+
+item = langlist.create('40-530-00253', kind='text')
+item.value['ENG'] = 'Short description'
+item.value['FR'] = 'Description courte'
+item.value['ES'] = 'Descripcion breve'
+item.arguments = 'None'
+item.comment = 'Editable recipe or sequence short description'
+langlist.add(item)
+
+item = langlist.create('40-530-00254', kind='text')
+item.value['ENG'] = 'Enabled'
+item.value['FR'] = 'Active'
+item.value['ES'] = 'Habilitado'
+item.arguments = 'None'
+item.comment = 'Enabled recipe or sequence state'
+langlist.add(item)
+
+item = langlist.create('40-530-00255', kind='text')
+item.value['ENG'] = 'Toggle recipe or sequence availability'
+item.value['FR'] = 'Modifier la disponibilite de la recette ou sequence'
+item.value['ES'] = 'Cambiar disponibilidad de receta o secuencia'
+item.arguments = 'None'
+item.comment = 'Recipe and sequence availability button tooltip'
+langlist.add(item)
+
+item = langlist.create('40-530-00256', kind='text')
+item.value['ENG'] = 'Browse raw directory for eligible files'
+item.value['FR'] = 'Parcourir les donnees brutes pour trouver les fichiers'
+item.value['ES'] = 'Buscar archivos en el directorio de datos brutos'
+item.arguments = 'None'
+item.comment = 'Open raw review to add missing detector input files'
+langlist.add(item)
+
+item = langlist.create('40-530-00257', kind='text')
+item.value['ENG'] = (
+    'Add the missing exposures to the raw directory, return to Raw, and '
+    'classify them before using them here.'
+)
+item.value['FR'] = (
+    'Ajoutez les poses manquantes aux donnees brutes, revenez a Donnees '
+    'brutes et classez-les avant de les utiliser ici.'
+)
+item.value['ES'] = (
+    'Agregue las exposiciones faltantes a los datos brutos, vuelva a Datos '
+    'brutos y clasifiquelas antes de usarlas aqui.'
+)
+item.arguments = 'None'
+item.comment = 'Explain raw classification prerequisite for detector files'
+langlist.add(item)
+
+item = langlist.create('40-530-00258', kind='text')
+item.value['ENG'] = 'Choose an engineering flat'
+item.value['FR'] = 'Choisir un flat d’ingenierie'
+item.value['ES'] = 'Elegir un flat de ingenieria'
+item.arguments = 'None'
+item.comment = 'Engineering flat file browser title'
+langlist.add(item)
+
+item = langlist.create('40-530-00259', kind='text')
+item.value['ENG'] = 'No FITS files in this directory'
+item.value['FR'] = 'Aucun fichier FITS dans ce repertoire'
+item.value['ES'] = 'No hay archivos FITS en este directorio'
+item.arguments = 'None'
+item.comment = 'Empty engineering flat directory result'
+langlist.add(item)
+
+item = langlist.create('40-530-00260', kind='text')
+item.value['ENG'] = 'Keep'
+item.value['FR'] = 'Conserver'
+item.value['ES'] = 'Conservar'
+item.arguments = 'None'
+item.comment = 'Keep a configuration definition in the new instrument'
+langlist.add(item)
+
+item = langlist.create('40-530-00261', kind='text')
+item.value['ENG'] = 'Removed'
+item.value['FR'] = 'Retire'
+item.value['ES'] = 'Eliminado'
+item.arguments = 'None'
+item.comment = 'Remove a configuration definition from the new instrument'
+langlist.add(item)
+
+item = langlist.create('40-530-00262', kind='text')
+item.value['ENG'] = 'Enter one value or a JSON list, for example ["A", "B"]'
+item.value['FR'] = 'Saisissez une valeur ou une liste JSON, par exemple ["A", "B"]'
+item.value['ES'] = 'Escriba un valor o una lista JSON, por ejemplo ["A", "B"]'
+item.arguments = 'None'
+item.comment = 'Accepted values in file header rules'
+langlist.add(item)
+
+item = langlist.create('40-530-00263', kind='text')
+item.value['ENG'] = (
+    'No reviewed raw files have DPRTYPE {0}. Add them under the selected raw '
+    'directory, return to Raw, and rescan/classify before selecting them here.'
+)
+item.value['FR'] = (
+    'Aucun fichier brut verifie n’a le DPRTYPE {0}. Ajoutez ces fichiers au '
+    'repertoire brut, revenez a Donnees brutes et relancez le scan/classement.'
+)
+item.value['ES'] = (
+    'Ningun archivo bruto revisado tiene DPRTYPE {0}. Agreguelos al '
+    'directorio bruto, vuelva a Datos brutos y revise/clasifique de nuevo.'
+)
+item.arguments = ['dprtype']
+item.comment = 'Missing classified detector raw input guidance'
+langlist.add(item)
+
+item = langlist.create('40-530-00264', kind='text')
+item.value['ENG'] = 'APERO name'
+item.value['FR'] = 'Nom APERO'
+item.value['ES'] = 'Nombre APERO'
+item.arguments = 'None'
+item.comment = 'Configuration definition name column'
+langlist.add(item)
+
+item = langlist.create('40-530-00265', kind='text')
+item.value['ENG'] = 'Value'
+item.value['FR'] = 'Valeur'
+item.value['ES'] = 'Valor'
+item.arguments = 'None'
+item.comment = 'Configuration definition value column'
+langlist.add(item)
+
+item = langlist.create('40-530-00266', kind='text')
+item.value['ENG'] = 'Mark complete'
+item.value['FR'] = 'Marquer comme termine'
+item.value['ES'] = 'Marcar como completado'
+item.arguments = 'None'
+item.comment = 'Configuration definition review action'
+langlist.add(item)
+
+item = langlist.create('40-530-00267', kind='text')
+item.value['ENG'] = 'Name identifies this definition in APERO source.'
+item.value['FR'] = 'Le nom identifie cette definition dans le code APERO.'
+item.value['ES'] = 'El nombre identifica esta definicion en el codigo APERO.'
+item.arguments = 'None'
+item.comment = 'Definition name help'
+langlist.add(item)
+
+item = langlist.create('40-530-00268', kind='text')
+item.value['ENG'] = 'Describe what this definition controls or represents.'
+item.value['FR'] = 'Decrivez ce que cette definition controle ou represente.'
+item.value['ES'] = 'Describa que controla o representa esta definicion.'
+item.arguments = 'None'
+item.comment = 'Definition description help'
+langlist.add(item)
+
+item = langlist.create('40-530-00269', kind='text')
+item.value['ENG'] = 'Optional bounds or required collection length.'
+item.value['FR'] = 'Bornes facultatives ou longueur de collection requise.'
+item.value['ES'] = 'Limites opcionales o longitud requerida de la coleccion.'
+item.arguments = 'None'
+item.comment = 'Definition minimum maximum and length help'
+langlist.add(item)
+
+item = langlist.create('40-530-00270', kind='text')
+item.value['ENG'] = 'Allowed values; an empty list means no restriction.'
+item.value['FR'] = 'Valeurs autorisees ; une liste vide ne limite pas le choix.'
+item.value['ES'] = 'Valores permitidos; una lista vacia no limita la eleccion.'
+item.arguments = 'None'
+item.comment = 'Definition options help'
+langlist.add(item)
+
+item = langlist.create('40-530-00271', kind='text')
+item.value['ENG'] = ('Shortest practical recipe name, shown on every log '
+                     'line for that recipe.')
+item.value['FR'] = ('Nom de recette aussi court que possible, affiche sur '
+                    'chaque ligne de son journal.')
+item.value['ES'] = ('Nombre de receta lo mas corto posible, mostrado en '
+                    'cada linea de su registro.')
+item.arguments = 'None'
+item.comment = 'Recipe log shortname help'
+langlist.add(item)
+
+item = langlist.create('40-530-00272', kind='text')
+item.value['ENG'] = 'Edit definition'
+item.value['FR'] = 'Modifier la definition'
+item.value['ES'] = 'Editar definicion'
+item.arguments = 'None'
+item.comment = 'Edit existing onboarding definition'
+langlist.add(item)
+
+item = langlist.create('40-530-00273', kind='text')
+item.value['ENG'] = 'Enter value'
+item.value['FR'] = 'Choisir la valeur'
+item.value['ES'] = 'Elegir valor'
+item.arguments = 'None'
+item.comment = 'Choose a FITS header card value'
+langlist.add(item)
+
+item = langlist.create('40-530-00274', kind='text')
+item.value['ENG'] = 'Search or select the APERO parameter group.'
+item.value['FR'] = 'Rechercher ou choisir le groupe de parametres APERO.'
+item.value['ES'] = 'Busque o seleccione el grupo de parametros APERO.'
+item.arguments = 'None'
+item.comment = 'Definition group selection help'
+langlist.add(item)
+
+item = langlist.create('40-530-00275', kind='text')
+item.value['ENG'] = 'Loading settings...'
+item.value['FR'] = 'Chargement des parametres...'
+item.value['ES'] = 'Cargando parametros...'
+item.arguments = 'None'
+item.comment = 'Onboarding stage settings loading indicator'
+langlist.add(item)
+
+item = langlist.create('40-530-00276', kind='text')
+item.value['ENG'] = 'Draft not saved'
+item.value['FR'] = 'Brouillon non enregistre'
+item.value['ES'] = 'Borrador no guardado'
+item.arguments = 'None'
+item.comment = 'Onboarding draft-save error popup title'
+langlist.add(item)
+
+item = langlist.create('40-530-00277', kind='text')
+item.value['ENG'] = ('Onboarding server unavailable. Refresh this page and '
+                    'reopen the workspace.')
+item.value['FR'] = ('Serveur d’accueil indisponible. Actualisez cette page '
+                    'et rouvrez le dossier.')
+item.value['ES'] = ('Servidor de configuracion no disponible. Actualice esta '
+                    'pagina y vuelva a abrir el espacio de trabajo.')
+item.arguments = 'None'
+item.comment = 'Onboarding browser transport failure'
+langlist.add(item)
+
+item = langlist.create('40-530-00278', kind='text')
+item.value['ENG'] = ('This workspace changed while the page was open. Refresh '
+                    'the workspace before retrying.')
+item.value['FR'] = ('Le dossier de travail a change pendant que cette page '
+                    'etait ouverte. Actualisez-le avant de reessayer.')
+item.value['ES'] = ('El espacio de trabajo cambio mientras esta pagina estaba '
+                    'abierta. Actualicelo antes de volver a intentar.')
+item.arguments = 'None'
+item.comment = 'Onboarding stale-workspace browser recovery'
+langlist.add(item)
+
+item = langlist.create('40-530-00279', kind='text')
+item.value['ENG'] = ('This workspace uses an incompatible onboarding format. '
+                    'Create a new workspace; existing files are unchanged.')
+item.value['FR'] = ('Ce dossier utilise un format d’accueil incompatible. '
+                    'Creez un nouveau dossier; les fichiers existants sont '
+                    'intacts.')
+item.value['ES'] = ('Este espacio usa un formato de configuracion incompatible. '
+                    'Cree un espacio nuevo; los archivos existentes no cambian.')
+item.arguments = 'None'
+item.comment = 'Incompatible onboarding workspace format'
+langlist.add(item)
+
 item = langlist.create('ARI_DIAGNOSTICS_ERROR', kind='text')
 item.value['ENG'] = 'Diagnostics request could not be completed: {0}'
 item.value['FR'] = 'La demande de diagnostic a echoue : {0}'
 item.value['ES'] = 'No se pudo completar el diagnostico: {0}'
 item.arguments = ['code']
 item.comment = 'ARI diagnostics API validation and authorization failures'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_REQUEST', kind='text')
+item.value['ENG'] = '[{0}] Request received; starting {1} worker'
+item.value['FR'] = '[{0}] Requête reçue ; démarrage du processus {1}'
+item.value['ES'] = (
+    '[{0}] Solicitud recibida; iniciando el proceso {1}'
+)
+item.arguments = '{0}=log tag, {1}=section name'
+item.comment = (
+    'ARI finder charts (apero_ri.core): SSE stream start'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_LOADING', kind='text')
+item.value['ENG'] = (
+    '[{0}] Loading chart modules (slow only on the first request after '
+    'a server restart) ...'
+)
+item.value['FR'] = (
+    '[{0}] Chargement des modules graphiques (lent seulement à la '
+    'première requête après un redémarrage) ...'
+)
+item.value['ES'] = (
+    '[{0}] Cargando módulos de gráficos (lento solo en la primera '
+    'solicitud tras reiniciar el servidor) ...'
+)
+item.arguments = '{0}=log tag'
+item.comment = 'ARI finder charts (apero_ri.core): SSE worker import'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_HEARTBEAT', kind='text')
+item.value['ENG'] = '[{0}] Still working ({1}s elapsed)'
+item.value['FR'] = '[{0}] Traitement en cours ({1} s écoulées)'
+item.value['ES'] = '[{0}] Procesando ({1} s transcurridos)'
+item.arguments = '{0}=log tag, {1}=elapsed seconds'
+item.comment = 'ARI finder charts (apero_ri.core): SSE heartbeat'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_ERR_NO_RESULT', kind='text')
+item.value['ENG'] = 'No result was produced by the {0} worker.'
+item.value['FR'] = "Le processus {0} n'a produit aucun résultat."
+item.value['ES'] = 'El proceso {0} no produjo ningún resultado.'
+item.arguments = '{0}=section name'
+item.comment = (
+    'ARI finder charts (apero_ri.core): SSE worker returned nothing'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_ERR_NO_CONFIG', kind='text')
+item.value['ENG'] = (
+    'No finder configuration in the instrument profile.'
+)
+item.value['FR'] = (
+    'Aucune configuration de carte de champ dans le profil instrument.'
+)
+item.value['ES'] = (
+    'No hay configuración de carta de campo en el perfil del instrumento.'
+)
+item.arguments = 'None'
+item.comment = (
+    'ARI finder charts (apero_ri.core): configuration check'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_ERR_NO_BANDS', kind='text')
+item.value['ENG'] = 'No bands configured for finder charts.'
+item.value['FR'] = (
+    'Aucune bande configurée pour les cartes de champ.'
+)
+item.value['ES'] = (
+    'No hay bandas configuradas para las cartas de campo.'
+)
+item.arguments = 'None'
+item.comment = (
+    'ARI finder charts (apero_ri.core): configuration check'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_ERR_NO_COORDS', kind='text')
+item.value['ENG'] = (
+    'No RA/Dec available for {0} (object table and SIMBAD).'
+)
+item.value['FR'] = (
+    "Aucune AD/Déc disponible pour {0} (table d'objets et SIMBAD)."
+)
+item.value['ES'] = (
+    'No hay AR/Dec disponibles para {0} (tabla de objetos y SIMBAD).'
+)
+item.arguments = '{0}=object name'
+item.comment = (
+    'ARI finder charts (apero_ri.core): target resolution'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_ERR_GAIA', kind='text')
+item.value['ENG'] = 'Gaia query failed on all servers: {0}'
+item.value['FR'] = (
+    'La requête Gaia a échoué sur tous les serveurs : {0}'
+)
+item.value['ES'] = (
+    'La consulta Gaia falló en todos los servidores: {0}'
+)
+item.arguments = '{0}=error detail'
+item.comment = 'ARI finder charts (apero_ri.core): Gaia query'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_ERR_NO_IMAGES', kind='text')
+item.value['ENG'] = 'No finder chart could be rendered.'
+item.value['FR'] = "Aucune carte de champ n'a pu être produite."
+item.value['ES'] = 'No se pudo generar ninguna carta de campo.'
+item.arguments = 'None'
+item.comment = 'ARI finder charts (apero_ri.core): final result'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LABEL_SIM', kind='text')
+item.value['ENG'] = (
+    'Simulated from Gaia {0} (epoch {1}) propagated to {2}; magnitudes: '
+    '{3}'
+)
+item.value['FR'] = (
+    'Simulé à partir de Gaia {0} (époque {1}) propagé au {2} ; magnitudes '
+    ': {3}'
+)
+item.value['ES'] = (
+    'Simulado a partir de Gaia {0} (época {1}) propagado al {2}; '
+    'magnitudes: {3}'
+)
+item.arguments = (
+    '{0}=Gaia release, {1}=Gaia epoch, {2}=date, {3}=magnitude catalogue'
+)
+item.comment = (
+    'ARI finder charts (apero_ri.core): panel provenance label'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_2MASS_FAIL', kind='text')
+item.value['ENG'] = '[{0}] 2MASS unavailable: {1}'
+item.value['FR'] = '[{0}] 2MASS indisponible : {1}'
+item.value['ES'] = '[{0}] 2MASS no disponible: {1}'
+item.arguments = '{0}=log tag, {1}=error detail'
+item.comment = 'ARI finder charts (apero_ri.core): 2MASS wait'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_CACHE', kind='text')
+item.value['ENG'] = (
+    '[{0}] {1}: using cached catalogue (no network query)'
+)
+item.value['FR'] = (
+    '[{0}] {1} : catalogue en cache utilisé (pas de requête réseau)'
+)
+item.value['ES'] = (
+    '[{0}] {1}: usando catálogo en caché (sin consulta de red)'
+)
+item.arguments = '{0}=log tag, {1}=catalogue name'
+item.comment = (
+    'ARI finder charts (apero_ri.core): catalogue cache'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_DONE', kind='text')
+item.value['ENG'] = '[{0}] Finished: {1} image(s) in {2}s'
+item.value['FR'] = '[{0}] Terminé : {1} image(s) en {2} s'
+item.value['ES'] = '[{0}] Terminado: {1} imagen(es) en {2} s'
+item.arguments = '{0}=log tag, {1}=image count, {2}=seconds'
+item.comment = 'ARI finder charts (apero_ri.core): end of run'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_GAIA_ROWS', kind='text')
+item.value['ENG'] = (
+    '[{0}] Gaia {1}: {2} sources propagated to the observation date'
+)
+item.value['FR'] = (
+    "[{0}] Gaia {1} : {2} sources propagées à la date d'observation"
+)
+item.value['ES'] = (
+    '[{0}] Gaia {1}: {2} fuentes propagadas a la fecha de observación'
+)
+item.arguments = '{0}=log tag, {1}=Gaia release, {2}=source count'
+item.comment = 'ARI finder charts (apero_ri.core): Gaia result'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_MIRROR', kind='text')
+item.value['ENG'] = '[{0}] {1}: {2} is slow; also trying mirror {3}'
+item.value['FR'] = (
+    '[{0}] {1} : {2} est lent ; essai du miroir {3} en parallèle'
+)
+item.value['ES'] = (
+    '[{0}] {1}: {2} es lento; probando también el espejo {3}'
+)
+item.arguments = (
+    '{0}=log tag, {1}=service, {2}=slow host, {3}=mirror host'
+)
+item.comment = 'ARI finder charts (apero_ri.core): hedged query'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_OBJECT', kind='text')
+item.value['ENG'] = (
+    '[{0}] Object {1}: RA={2} Dec={3} deg (catalogue epoch {4})'
+)
+item.value['FR'] = (
+    '[{0}] Objet {1} : AD={2} Déc={3} deg (époque du catalogue {4})'
+)
+item.value['ES'] = (
+    '[{0}] Objeto {1}: AR={2} Dec={3} grados (época del catálogo {4})'
+)
+item.arguments = (
+    '{0}=log tag, {1}=object, {2}=RA, {3}=Dec, {4}=epoch (yr)'
+)
+item.comment = 'ARI finder charts (apero_ri.core): target'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_PROPAGATED', kind='text')
+item.value['ENG'] = (
+    '[{0}] Target propagated to {1} UTC: RA={2} Dec={3}'
+)
+item.value['FR'] = '[{0}] Cible propagée au {1} UTC : AD={2} Déc={3}'
+item.value['ES'] = (
+    '[{0}] Objetivo propagado al {1} UTC: AR={2} Dec={3}'
+)
+item.arguments = '{0}=log tag, {1}=date, {2}=RA, {3}=Dec'
+item.comment = 'ARI finder charts (apero_ri.core): propagation'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_QUERY', kind='text')
+item.value['ENG'] = '[{0}] {1}: querying {2} (timeout {3}s)'
+item.value['FR'] = '[{0}] {1} : requête vers {2} (délai {3} s)'
+item.value['ES'] = '[{0}] {1}: consultando {2} (tiempo límite {3} s)'
+item.arguments = '{0}=log tag, {1}=service, {2}=host, {3}=timeout'
+item.comment = 'ARI finder charts (apero_ri.core): hedged query'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_QUERY_FAIL', kind='text')
+item.value['ENG'] = '[{0}] {1}: {2} failed after {3}s ({4})'
+item.value['FR'] = '[{0}] {1} : échec de {2} après {3} s ({4})'
+item.value['ES'] = '[{0}] {1}: {2} falló tras {3} s ({4})'
+item.arguments = (
+    '{0}=log tag, {1}=service, {2}=host, {3}=seconds, {4}=error'
+)
+item.comment = 'ARI finder charts (apero_ri.core): hedged query'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_QUERY_OK', kind='text')
+item.value['ENG'] = '[{0}] {1}: answered by {2} in {3}s'
+item.value['FR'] = '[{0}] {1} : réponse de {2} en {3} s'
+item.value['ES'] = '[{0}] {1}: respondido por {2} en {3} s'
+item.arguments = '{0}=log tag, {1}=service, {2}=host, {3}=seconds'
+item.comment = 'ARI finder charts (apero_ri.core): hedged query'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_RELEASE_FALLBACK', kind='text')
+item.value['ENG'] = (
+    '[{0}] Gaia {1} unreachable on all servers; falling back to Gaia {2}'
+)
+item.value['FR'] = (
+    '[{0}] Gaia {1} injoignable sur tous les serveurs ; repli sur Gaia '
+    '{2}'
+)
+item.value['ES'] = (
+    '[{0}] Gaia {1} inaccesible en todos los servidores; usando Gaia {2}'
+)
+item.arguments = (
+    '{0}=log tag, {1}=requested release, {2}=fallback release'
+)
+item.comment = (
+    'ARI finder charts (apero_ri.core): Gaia release fallback'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_RENDER', kind='text')
+item.value['ENG'] = '[{0}] Rendering {1} ...'
+item.value['FR'] = '[{0}] Rendu de {1} ...'
+item.value['ES'] = '[{0}] Generando {1} ...'
+item.arguments = '{0}=log tag, {1}=panel label'
+item.comment = 'ARI finder charts (apero_ri.core): rendering'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_RENDER_DONE', kind='text')
+item.value['ENG'] = '[{0}] {1} done ({2}s)'
+item.value['FR'] = '[{0}] {1} terminé ({2} s)'
+item.value['ES'] = '[{0}] {1} terminado ({2} s)'
+item.arguments = '{0}=log tag, {1}=panel label, {2}=seconds'
+item.comment = 'ARI finder charts (apero_ri.core): rendering'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_SIMBAD', kind='text')
+item.value['ENG'] = (
+    '[{0}] No coordinates in the object table; resolving {1} with SIMBAD'
+)
+item.value['FR'] = (
+    "[{0}] Aucune coordonnée dans la table d'objets ; résolution de {1} "
+    'via SIMBAD'
+)
+item.value['ES'] = (
+    '[{0}] Sin coordenadas en la tabla de objetos; resolviendo {1} con '
+    'SIMBAD'
+)
+item.arguments = '{0}=log tag, {1}=object name'
+item.comment = (
+    'ARI finder charts (apero_ri.core): SIMBAD fallback'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_SIMBAD_FAIL', kind='text')
+item.value['ENG'] = '[{0}] SIMBAD could not resolve the target: {1}'
+item.value['FR'] = "[{0}] SIMBAD n'a pas pu résoudre la cible : {1}"
+item.value['ES'] = '[{0}] SIMBAD no pudo resolver el objetivo: {1}'
+item.arguments = '{0}=log tag, {1}=name or error'
+item.comment = (
+    'ARI finder charts (apero_ri.core): SIMBAD fallback'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_SKIP', kind='text')
+item.value['ENG'] = '[{0}] Skipping {1}: {2}'
+item.value['FR'] = '[{0}] {1} ignoré : {2}'
+item.value['ES'] = '[{0}] Se omite {1}: {2}'
+item.arguments = '{0}=log tag, {1}=panel label, {2}=reason'
+item.comment = 'ARI finder charts (apero_ri.core): skipped panel'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_TARGET_MATCH', kind='text')
+item.value['ENG'] = (
+    '[{0}] Nearest Gaia {1} source {2} is {3} arcsec from the predicted '
+    'target (G={4})'
+)
+item.value['FR'] = (
+    '[{0}] La source Gaia {1} la plus proche ({2}) est à {3} arcsec de la '
+    'cible prédite (G={4})'
+)
+item.value['ES'] = (
+    '[{0}] La fuente Gaia {1} más cercana ({2}) está a {3} arcsec del '
+    'objetivo previsto (G={4})'
+)
+item.arguments = (
+    '{0}=log tag, {1}=release, {2}=source id, {3}=offset, {4}=G mag'
+)
+item.comment = (
+    'ARI finder charts (apero_ri.core): accuracy check'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_TARGET_OFFSET', kind='text')
+item.value['ENG'] = (
+    '[{0}] WARNING: target offset {1} arcsec exceeds {2} arcsec; check '
+    'the object coordinates and epoch'
+)
+item.value['FR'] = (
+    '[{0}] ATTENTION : écart de {1} arcsec supérieur à {2} arcsec ; '
+    "vérifier les coordonnées et l'époque de l'objet"
+)
+item.value['ES'] = (
+    '[{0}] ADVERTENCIA: desfase de {1} arcsec mayor que {2} arcsec; '
+    'revise las coordenadas y la época del objeto'
+)
+item.arguments = '{0}=log tag, {1}=offset, {2}=limit'
+item.comment = (
+    'ARI finder charts (apero_ri.core): accuracy check'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_XMATCH', kind='text')
+item.value['ENG'] = (
+    '[{0}] 2MASS cross-match: {1}/{2} Gaia sources matched'
+)
+item.value['FR'] = (
+    '[{0}] Appariement 2MASS : {1}/{2} sources Gaia associées'
+)
+item.value['ES'] = (
+    '[{0}] Cruce con 2MASS: {1}/{2} fuentes Gaia emparejadas'
+)
+item.arguments = '{0}=log tag, {1}=matched, {2}=total'
+item.comment = (
+    'ARI finder charts (apero_ri.core): 2MASS cross-match'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_REASON_NO_2MASS', kind='text')
+item.value['ENG'] = '2MASS photometry unavailable'
+item.value['FR'] = 'photométrie 2MASS indisponible'
+item.value['ES'] = 'fotometría 2MASS no disponible'
+item.arguments = 'None'
+item.comment = (
+    'ARI finder charts (apero_ri.core): skipped infrared band'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_REASON_TIMEOUT', kind='text')
+item.value['ENG'] = 'timed out'
+item.value['FR'] = "délai d'attente dépassé"
+item.value['ES'] = 'tiempo de espera agotado'
+item.arguments = 'None'
+item.comment = 'ARI finder charts (apero_ri.core): 2MASS wait'
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_DATE_RANGE', kind='text')
+item.value['ENG'] = 'observed {0}-{1} (mean epoch ~{2})'
+item.value['FR'] = 'observé {0}-{1} (époque moyenne ~{2})'
+item.value['ES'] = 'observado {0}-{1} (época media ~{2})'
+item.arguments = '{0}=start year, {1}=end year, {2}=mean epoch'
+item.comment = (
+    'ARI finder charts (apero_ri.core): survey date label'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_ERR_NO_IMAGES', kind='text')
+item.value['ENG'] = (
+    'No survey images could be retrieved for this target.'
+)
+item.value['FR'] = (
+    "Aucune image de relevé n'a pu être obtenue pour cette cible."
+)
+item.value['ES'] = (
+    'No se pudo obtener ninguna imagen de catálogo para este objetivo.'
+)
+item.arguments = 'None'
+item.comment = (
+    'ARI finder charts (apero_ri.core): survey final result'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_GROUP_TARGET', kind='text')
+item.value['ENG'] = 'target field (finder orientation)'
+item.value['FR'] = 'champ de la cible (orientation de la carte)'
+item.value['ES'] = 'campo del objetivo (orientación de la carta)'
+item.arguments = 'None'
+item.comment = (
+    'ARI finder charts (apero_ri.core): survey panel group'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_GROUP_WIDE', kind='text')
+item.value['ENG'] = 'surrounding field (north up, east left)'
+item.value['FR'] = 'champ environnant (nord en haut, est à gauche)'
+item.value['ES'] = (
+    'campo circundante (norte arriba, este a la izquierda)'
+)
+item.arguments = 'None'
+item.comment = (
+    'ARI finder charts (apero_ri.core): survey panel group'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_LABEL_MARKERS', kind='text')
+item.value['ENG'] = (
+    'Yellow: target at image epoch {0} | Cyan: target now ({1})'
+)
+item.value['FR'] = (
+    "Jaune : cible à l'époque de l'image {0} | Cyan : cible actuelle "
+    '({1})'
+)
+item.value['ES'] = (
+    'Amarillo: objetivo en la época de la imagen {0} | Cian: objetivo '
+    'ahora ({1})'
+)
+item.arguments = '{0}=image epoch (yr), {1}=current date'
+item.comment = 'ARI finder charts (apero_ri.core): survey legend'
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_LABEL_SOURCE', kind='text')
+item.value['ENG'] = 'Source: {0} | Date: {1} | Server: {2}'
+item.value['FR'] = 'Source : {0} | Date : {1} | Serveur : {2}'
+item.value['ES'] = 'Fuente: {0} | Fecha: {1} | Servidor: {2}'
+item.arguments = '{0}=survey and plate, {1}=date, {2}=server'
+item.comment = (
+    'ARI finder charts (apero_ri.core): survey provenance label'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_LABEL_OFFPANEL', kind='text')
+item.value['ENG'] = (
+    'At epoch {0} the target was off this panel ({1} arcsec away)'
+)
+item.value['FR'] = (
+    "À l'époque {0} la cible était hors de ce panneau (à {1} arcsec)"
+)
+item.value['ES'] = (
+    'En la época {0} el objetivo estaba fuera de este panel (a {1} '
+    'arcsec)'
+)
+item.arguments = '{0}=image epoch (yr), {1}=offset (arcsec)'
+item.comment = 'ARI finder charts (apero_ri.core): survey off-panel note'
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_LOG_DSS_FALLBACK', kind='text')
+item.value['ENG'] = (
+    '[{0}] {1}: plate servers failed ({2}); using the HiPS mosaic (plate '
+    'date unknown)'
+)
+item.value['FR'] = (
+    '[{0}] {1} : serveurs de plaques en échec ({2}) ; utilisation de la '
+    'mosaïque HiPS (date de plaque inconnue)'
+)
+item.value['ES'] = (
+    '[{0}] {1}: fallaron los servidores de placas ({2}); usando el '
+    'mosaico HiPS (fecha de placa desconocida)'
+)
+item.arguments = '{0}=log tag, {1}=survey, {2}=error'
+item.comment = 'ARI finder charts (apero_ri.core): DSS fallback'
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_LOG_START', kind='text')
+item.value['ENG'] = (
+    '[{0}] Downloading {1} survey cutout(s) in parallel ...'
+)
+item.value['FR'] = (
+    '[{0}] Téléchargement de {1} image(s) de relevés en parallèle ...'
+)
+item.value['ES'] = (
+    '[{0}] Descargando {1} imagen(es) de catálogos en paralelo ...'
+)
+item.arguments = '{0}=log tag, {1}=count'
+item.comment = 'ARI finder charts (apero_ri.core): survey start'
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_REASON_FAILED', kind='text')
+item.value['ENG'] = 'download failed ({0})'
+item.value['FR'] = 'échec du téléchargement ({0})'
+item.value['ES'] = 'falló la descarga ({0})'
+item.arguments = '{0}=error detail'
+item.comment = (
+    'ARI finder charts (apero_ri.core): skipped survey panel'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_REASON_NO_COVERAGE', kind='text')
+item.value['ENG'] = 'no survey coverage at this position'
+item.value['FR'] = 'aucune couverture du relevé à cette position'
+item.value['ES'] = 'sin cobertura del catálogo en esta posición'
+item.arguments = 'None'
+item.comment = (
+    'ARI finder charts (apero_ri.core): skipped survey panel'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_SURVEY_REASON_UNKNOWN', kind='text')
+item.value['ENG'] = 'unknown survey key in the instrument profile'
+item.value['FR'] = 'clé de relevé inconnue dans le profil instrument'
+item.value['ES'] = (
+    'clave de catálogo desconocida en el perfil del instrumento'
+)
+item.arguments = 'None'
+item.comment = (
+    'ARI finder charts (apero_ri.core): configuration check'
+)
 langlist.add(item)
 
 item = langlist.create('APERO_RI_TASK_DESCRIPTION', kind='text')

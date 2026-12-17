@@ -23,6 +23,18 @@
             + escapeHtml(label) + '</span>';
     }
 
+    function tableState(id, columns, loading, message = '') {
+        const body = element(id);
+        if (!body || (!loading && !message)) return;
+        if (!loading && body.children.length) return;
+        body.innerHTML = '<tr><td class="ot-cell asc-table-state '
+            + (!loading ? 'asc-table-state--error ' : '')
+            + '" colspan="' + columns + '">'
+            + '<i class="fa-solid fa-' + (loading
+                ? 'spinner fa-spin' : 'circle-exclamation') + '"></i> '
+            + escapeHtml(message || 'Loading...') + '</td></tr>';
+    }
+
     function tableShell(id, headings) {
         const old = element(id);
         const wrap = document.createElement('div');
@@ -32,7 +44,10 @@
         table.innerHTML = '<thead><tr class="ot-header-row">'
             + headings.map(title => '<th class="ot-th">'
                 + escapeHtml(title) + '</th>').join('')
-            + '</tr></thead><tbody id="' + id + '"></tbody>';
+            + '</tr></thead><tbody id="' + id + '"><tr><td '
+            + 'class="ot-cell asc-table-state" colspan="'
+            + headings.length + '"><i class="fa-solid fa-spinner '
+            + 'fa-spin"></i> Loading...</td></tr></tbody>';
         wrap.append(table);
         old.replaceWith(wrap);
     }
@@ -172,6 +187,40 @@
                                'Test', 'Database', 'Actions']);
     tableShell('dbTunnelList', ['Tunnel', 'SSH machine', 'Forward',
                                 'Health', 'Database', 'Last issue', 'Actions']);
+    tableState('dbLocalList', 6, true, 'Loading local databases...');
+    tableState('dbTunnelList', 7, true, 'Loading DB tunnel health...');
+
+    const originalLocalRefresh = window.dbLocalRefresh;
+    window.dbLocalRefresh = async function managedLocalRefresh() {
+        if (!dbLocalRows.length) {
+            tableState('dbLocalList', 6, true,
+                       'Refreshing local databases...');
+        }
+        try { return await originalLocalRefresh(); }
+        catch (error) {
+            if (!dbLocalRows.length) {
+                tableState('dbLocalList', 6, false,
+                           'Could not load local databases: '
+                           + error.message);
+            }
+            dbSetMsg(error.message, false);
+        }
+    };
+    const originalTunnelRefresh = window.dbTunnelRefresh;
+    window.dbTunnelRefresh = async function managedTunnelRefresh() {
+        if (!dbTunnelRows.length) {
+            tableState('dbTunnelList', 7, true,
+                       'Checking SSH tunnel and local-port health...');
+        }
+        try { return await originalTunnelRefresh(); }
+        catch (error) {
+            if (!dbTunnelRows.length) {
+                tableState('dbTunnelList', 7, false,
+                           'Could not load tunnel health: ' + error.message);
+            }
+            dbSetMsg(error.message, false);
+        }
+    };
 
     const localSection = element('dbLocalName').closest('.ari-ae-section');
     const tunnelSection = element('dbTunnelName').closest('.ari-ae-section');

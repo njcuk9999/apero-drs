@@ -13,7 +13,7 @@ the canonical agent instructions; entry points elsewhere only reference them.
 | Working with NumPy arrays or mathematical statistics | [NumPy and math](apero.numpy.instructions.md) |
 | Working on instrument onboarding | [Instrument onboarding](apero.onboarding.instructions.md) |
 | Writing or reviewing Python | [Python](apero.python.instructions.md) and [Python grammar](apero.python-grammar.instructions.md) |
-| Changing APERO recipes, science wrappers, plots, or calibration layouts | [Recipes and plots](apero.recipes.instructions.md) |
+| Changing APERO recipes, tools, science wrappers, plots, or calibration layouts | [Recipes and plots](apero.recipes.instructions.md) |
 | Any ARI change | [ARI general](apero.ri-general.instructions.md) |
 | Investigating remote ARI or queue diagnostics, or working on ARI async task storage | [ARI operations](apero.ri-operations.instructions.md) |
 | Adding or editing an ARI page, template, stylesheet, JavaScript module, or user-visible UI | [ARI pages](apero.ri-pages.instructions.md) |

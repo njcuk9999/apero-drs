@@ -69,6 +69,19 @@
         }
         return result;
     }
+    function setTableLoading(table, columns, message) {
+        table.innerHTML = '<tr><td class="ot-cell asc-table-state" colspan="'
+            + columns + '"><i class="fa-solid fa-spinner fa-spin"></i> '
+            + message + '</td></tr>';
+    }
+
+    function setTableError(table, columns, message) {
+        table.innerHTML = '<tr><td class="ot-cell asc-table-state '
+            + 'asc-table-state--error" colspan="' + columns + '">'
+            + '<i class="fa-solid fa-circle-exclamation"></i> '
+            + message + '</td></tr>';
+    }
+
     function report(error) {
         const dialog = Array.from(document.querySelectorAll('dialog[open]')).pop();
         const target = dialog && dialog.querySelector('[data-ms-message]');
@@ -124,7 +137,15 @@
         element('msLogDialog').showModal();
     }
     async function refresh() {
-        const result = await api('list'); rows = result.machines; ui = result.ui;
+        const table = element('msMachines');
+        const refreshButton = element('msRefresh');
+        if (!rows.length) setTableLoading(table, 6, 'Loading SSH machines...');
+        refreshButton.disabled = true;
+        const result = await api('list').catch(error => {
+            if (!rows.length) setTableError(table, 6, error.message);
+            throw error;
+        }).finally(() => { refreshButton.disabled = false; });
+        rows = result.machines; ui = result.ui;
         element('msServer').textContent = text('SERVER') + ': ' + result.server;
         const body = element('msMachines'); body.replaceChildren();
         for (const machine of rows) {

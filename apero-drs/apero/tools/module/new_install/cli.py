@@ -6,6 +6,7 @@ import argparse
 import json
 import shlex
 import sys
+import time
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
@@ -17,6 +18,7 @@ from aperocore.core import drs_log
 from aperocore.core import drs_misc
 from apero.tools.module.new_install import comparison
 from apero.tools.module.new_install import controller
+from apero.tools.module.new_install import diagnostics
 from apero.tools.module.new_install import execution
 from apero.tools.module.new_install import file_inventory
 from apero.tools.module.new_install import fibers
@@ -514,6 +516,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     selected = list(sys.argv[1:] if argv is None else argv)
     options = _parser().parse_args(selected)
     _display_startup(selected)
+    started = time.monotonic()
+    success = False
     try:
         if options.command == 'init':
             _init(options)
@@ -538,9 +542,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             _audit_fibers(options)
         else:
             _inventory(options)
-    except Exception:
-        print(_text(16), file=sys.stderr)
+        success = True
+    except Exception as error:
+        paths = [getattr(options, 'workspace', ''), getattr(options, 'raw', '')]
+        paths.extend(getattr(options, 'protect', []) or [])
+        print(diagnostics.safe_error(error, paths), file=sys.stderr)
         return 1
+    finally:
+        splash_params = dict(drs_log.MPARAMS)
+        splash_params['LOG.HEADER'] = '*' * 75
+        duration = time.monotonic() - started
+        drs_log.display_completion(splash_params, success,
+                                   recipename='apero_new_inst.py',
+                                   duration=duration, printonly=True,
+                                   option='NEW-INST')
     return 0
 
 

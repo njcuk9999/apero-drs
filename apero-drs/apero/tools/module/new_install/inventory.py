@@ -502,7 +502,9 @@ def _check_references(tree: ast.Module, targets: Set[int],
             if isinstance(grandparent, ast.Call):
                 if grandparent.func is parent and id(grandparent) in calls:
                     continue
-            metadata = parent.attr in ('schematic', 'description_file')
+            metadata = parent.attr in ('schematic', 'description_file',
+                                       'disabled', 'description',
+                                       'long_description')
             if metadata and isinstance(parent.ctx, ast.Store):
                 if isinstance(grandparent, ast.Assign):
                     if id(grandparent) in top_level:

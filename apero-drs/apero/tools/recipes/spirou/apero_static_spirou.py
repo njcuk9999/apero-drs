@@ -9,6 +9,7 @@ Created on 2019-07-26 at 09:40
 
 @author: cook
 """
+import os
 from typing import Any, Dict
 
 import apero as apero_pkg
@@ -81,7 +82,8 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     if not drs_text.null_text(params['INPUTS']['MODE'], ['None', '', 'Null']):
         mode = params['INPUTS']['MODE']
     # force plots to be in interactive mode
-    params.set('GLOBAL.PLOT_MODE', value=3, source=__NAME__)
+    plot_mode = 1 if os.environ.get('APEROCORE_PLOT_STREAM_DIR') else 3
+    params.set('GLOBAL.PLOT_MODE', value=plot_mode, source=__NAME__)
     # set up plotting (no plotting before this)
     recipe.plot.set_location()
     # -------------------------------------------------------------------------
@@ -124,7 +126,8 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     # --------------------------------------------------------------------------
     # Update remote files based on changes here (if user agrees)
     # --------------------------------------------------------------------------
-    drs_static.update_assets(params)
+    if os.environ.get('APERO_ONBOARDING') != '1':
+        drs_static.update_assets(params)
 
     # ----------------------------------------------------------------------
     # End of main code

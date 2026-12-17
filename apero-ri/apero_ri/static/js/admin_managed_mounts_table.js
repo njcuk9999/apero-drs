@@ -27,6 +27,21 @@
         element('mmMessage').textContent = error.message || String(error);
     }
 
+    function setTableBusy(table, columns, replace = false) {
+        if (!replace && table.children.length) return;
+        table.innerHTML = '<tr><td class="ot-cell asc-table-state" colspan="'
+            + columns + '"><i class="fa-solid fa-spinner fa-spin"></i> '
+            + 'Loading mount health...</td></tr>';
+    }
+
+    function setTableError(table, columns, message) {
+        table.innerHTML = '<tr><td class="ot-cell asc-table-state '
+            + 'asc-table-state--error" colspan="' + columns + '">'
+            + '<i class="fa-solid fa-circle-exclamation"></i> '
+            + 'Could not load mounts: ' + document.createTextNode(message).textContent
+            + '</td></tr>';
+    }
+
     function cell(row, value) {
         const node = document.createElement('td');
         node.className = 'ot-cell';

@@ -51,7 +51,7 @@ def test_create_load_and_update(workspace_paths: tuple) -> None:
     path, roots = workspace_paths
     initial = workspace.create_workspace(path, roots, 'NIRPS_HE', 'NIRPS')
     assert initial['revision'] == 0
-    assert initial['version'] == 1
+    assert initial['version'] == workspace.CURRENT_VERSION
     assert initial['instrument'] == 'NIRPS_HE'
     assert initial['base_instrument'] == 'NIRPS'
     assert all(initial[key] == {} for key in workspace.DATA_KEYS)
@@ -466,7 +466,7 @@ def test_concurrent_revision_contention(workspace_paths: tuple) -> None:
     assert workspace.load_manifest(path, roots)['revision'] == 1
 
 
-@pytest.mark.parametrize('version', [0, 2, '1', True, None])
+@pytest.mark.parametrize('version', [0, 1, '2', True, None])
 def test_invalid_manifest_version(workspace_paths: tuple,
                                   version: Any) -> None:
     """Reject unsupported and malformed versions on both access paths.

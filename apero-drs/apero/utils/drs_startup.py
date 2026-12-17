@@ -114,8 +114,7 @@ def setup(name: str = 'None', instrument: str = 'None',
     :param threaded: bool, if True we have a parallel process so do not
                      catch SIGINT as normal
     :param enable_plotter: bool, if True do not enable plotter
-    :param rmod: object, a custom recipe defintion to use (for testing
-                 purposes only)
+    :param rmod: object, explicit recipe definition adapter to use
 
     :type name: str
     :type instrument: str
@@ -155,8 +154,7 @@ def __setup__(name: str = 'None', instrument: str = 'None',
     :param threaded: bool, if True we have a parallel process so do not
                      catch SIGINT as normal
     :param enable_plotter: bool, if True do not enable plotter
-    :param rmod: object, a custom recipe defintion to use (for testing
-                 purposes only)
+    :param rmod: object, explicit recipe definition adapter to use
 
     :type name: str
     :type instrument: str
@@ -755,29 +753,8 @@ def end_all(params: ParamDict = None, success: bool = True,
         duration = end - params['PROG_START']
     else:
         duration = None
-    # log the success (or failure)
-    if success and (not quiet):
-        iargs = [str(params.get('RECIPE', recipename))]
-        WLOG(params, 'info', params['LOG.HEADER'])
-        # text: Recipe {0} has been successfully completed
-        msg = textentry('40-003-00001', args=iargs)
-        if duration is not None:
-            msg += f'\t({duration:.3f} seconds)'
-        # print the time now
-        msg += f'\n  Time now {Time.now().iso}'
-        WLOG(params, 'info', msg)
-        WLOG(params, 'info', params['LOG.HEADER'])
-    elif not quiet:
-        wargs = [str(params.get('RECIPE', recipename))]
-        WLOG(params, 'info', params['LOG.HEADER'], colour='red')
-        # text: Recipe {0} has NOT been successfully completed
-        msg = textentry('40-003-00005', args=wargs)
-        if duration is not None:
-            msg += f'\t({duration:.3f} seconds)'
-        # print the time now
-        msg += f'\n  Time now {Time.now().iso}'
-        WLOG(params, 'warning', msg, colour='red', sublevel=8)
-        WLOG(params, 'info', params['LOG.HEADER'], colour='red')
+    if not quiet:
+        drs_log.display_completion(params, success, recipename, duration)
 
 
 def end_main(params: ParamDict, llmain: Union[Dict[str, Any], None],
@@ -2233,6 +2210,8 @@ def find_recipe(name: str = 'None', instrument: str = 'None',
     # try to locate this recipe
     found_recipe = None
     for recipe in all_recipes:
+        if getattr(recipe, 'disabled', False):
+            continue
         if recipe.name == name:
             found_recipe = recipe
         elif recipe.name + '.py' == name:

@@ -6271,5 +6271,19 @@ CDict.set('FIND_TIMECOL', source=__NAME__, group='REF',
           onboarding=dict(core=True))
 
 # =============================================================================
+# Detector setup metadata used by the static YAML editor.
+CDict.add('FLAT_BIN_SIZE', value=None, dtype=int, minimum=1,
+          source=__NAME__, group='TOOLS.STATIC', onboarding=False,
+          description='Number of pixels per bin in the high-pass flat model.')
+CDict.add('FRAC_FLAT_BAD', value=None, dtype=float, minimum=0, maximum=1,
+          source=__NAME__, group='TOOLS.STATIC', onboarding=False,
+          description='Maximum fractional flat deviation for good pixels.')
+CDict.add('DARK_THRESHOLD', value=None, dtype=float, minimum=0,
+          source=__NAME__, group='TOOLS.STATIC', onboarding=False,
+          description='Dark current threshold used to identify hot pixels.')
+CDict.add('LED_THRESHOLD', value=None, dtype=float, minimum=0,
+          source=__NAME__, group='TOOLS.STATIC', onboarding=False,
+          description='Minimum flat illumination for valid detector pixels.')
+
 #  End of configuration file
 # =============================================================================

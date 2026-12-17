@@ -175,6 +175,26 @@ def save_static_file(params: ParamDict, recipe: Any,
     recipe.add_output_file(static_file)
 
 
+def recipe_definition(instrument: str) -> Any:
+    """Adapt the existing static recipe definition to a selected instrument.
+
+    :param instrument: Instrument selected by the active APERO profile.
+    :return: Recipe module adapter accepted by APERO startup.
+    """
+    from types import SimpleNamespace
+    from apero.instruments.spirou import recipe_definitions
+    from apero.utils import drs_recipe
+
+    recipe = drs_recipe.DrsRecipe(instrument=instrument)
+    recipe.copy(recipe_definitions.apero_static)
+    recipe.name = 'apero_static.py'
+    recipe.path = 'apero.tools.recipes.dev'
+    recipe.instrument = instrument
+    for output in recipe.outputs.values():
+        output.instrument = instrument
+    return SimpleNamespace(recipes=[recipe])
+
+
 def update_repo(params: ParamDict, recipe: Any, save_path: str,
                 outdir: str = '') -> None:
     """
@@ -188,6 +208,8 @@ def update_repo(params: ParamDict, recipe: Any, save_path: str,
 
     :return: None. Copies confirmed files and removes them from recipe outputs.
     """
+    if os.environ.get('APERO_ONBOARDING') == '1':
+        return
     # Step 1. use recipe.output_files and change det_path to assets path
     # Step 2. copy files to APERO local python module directory
     # Step 3. remove files from recipe.output_files (don't want to index)

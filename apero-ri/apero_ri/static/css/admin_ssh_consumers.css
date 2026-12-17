@@ -18,6 +18,10 @@
 .asc-icon-action { width: 32px; height: 32px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; margin: 2px !important; }
 .asc-icon-action--primary { color: var(--ari-primary); }
 .asc-table .ot-cell { vertical-align: middle; }
+.asc-table-state { text-align: center; min-height: 72px; padding: 22px !important; color: var(--ari-text-muted); font-size: 0.9rem; }
+.asc-table-state i { margin-right: 7px; }
+.asc-table-state--error { color: var(--ari-danger); }
+button[disabled] { cursor: wait; opacity: 0.72; }
 #mmFormSource { border: 0; padding: 0; margin: 0; }
 #mmFormSource h2 { margin-top: 0; }
 .ms-console { background: var(--ari-ssh-console-bg, #181818); color: var(--ari-ssh-console-text, #eeeeee); }

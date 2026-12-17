@@ -1,6 +1,7 @@
 """Data Portal API helper functions for ARIApp."""
 
 import json as _json
+import logging
 import multiprocessing as mp
 import queue
 import threading
@@ -34,6 +35,8 @@ from flask import (
 
 
 _ApiResponse = Response | tuple[Response, int]
+# Module logger for best-effort cache and worker failures.
+log = logging.getLogger(__name__)
 
 
 # In-process TTL cache for api_object_page responses. Keyed by
@@ -865,265 +868,287 @@ def _resolve_target_context(
     )
 
 
-def api_finder_chart(app: Any) -> _ApiResponse:
-    """Generate finder charts on demand (called via AJAX)."""
-    user_info = app._get_api_user()
-    if user_info:
-        perms = resolve_user_permissions(user_info["groups"], app.ari_groups)
-    else:
-        perms = get_public_permissions()
-    name_mode = bool((request.args.get('name') or '').strip())
-    if "view.data_portal" not in perms and not name_mode:
-        return jsonify(success=False, error="Unauthorized"), 401
-
-    accessible = get_accessible_profiles(user_info, app.ari_groups)
-    ok, ctx = _resolve_target_context(app, user_info, accessible)
-    if not ok:
-        return ctx
-    instrument = ctx['instrument']
-    profile_id = ctx['profile_id']
-    profile_data = ctx['profile_data']
-    objname = ctx['objname']
-    obj_props = ctx['obj_props']
-    preset = ctx['preset']
-    base_dir = Path(app.args.data_dir or str(Path.home() / ".ari"))
-    force_regen = bool(str(request.args.get("_ts", "")).strip())
-
-    from apero_ri.core.plot_cache import (
-        _db_fingerprint_matches,
-        _load_meta,
-        _profile_dir,
-        _save_meta,
-        get_finder_cached,
-        is_cache_enabled,
-        load_cache_config,
-        put_finder_cached,
-        resolve_cache_root,
-    )
-
-    cfg = load_cache_config(base_dir)
-    if is_cache_enabled(cfg=cfg) and not force_regen:
-        cache_root = resolve_cache_root(base_dir, cfg)
-        pdir = _profile_dir(cache_root, instrument, profile_id)
-        meta = _load_meta(pdir)
-        db_upd = profile_data.get("database-update", {})
-        if (
-            isinstance(db_upd, dict)
-            and db_upd
-            and _db_fingerprint_matches(meta, db_upd)
-        ):
-            hit = get_finder_cached(cache_root, instrument, profile_id, objname)
-            if hit is not None:
-                return jsonify(**hit)
-
-    from apero_ri.core.object_finder import generate_finder_charts
-
-    result = generate_finder_charts(obj_props, preset)
-
-    try:
-        if is_cache_enabled(cfg=cfg):
-            cache_root = resolve_cache_root(base_dir, cfg)
-            put_finder_cached(
-                cache_root, instrument, profile_id, objname, result
-            )
-            pdir = _profile_dir(cache_root, instrument, profile_id)
-            meta = _load_meta(pdir)
-            db_upd = profile_data.get("database-update", {})
-            if isinstance(db_upd, dict) and db_upd:
-                meta["db_updates"] = dict(db_upd)
-            from datetime import datetime as _dt
-            from datetime import timezone as _tz
-
-            meta["last_cached"] = _dt.now(_tz.utc).isoformat()
-            _save_meta(pdir, meta)
-    except Exception:
-        pass
-
-    return jsonify(**result)
+# Image-set sections served by the finder/survey endpoints.
+#   cache  : plot_cache section name
+#   module : module holding the generator
+#   func   : generator name (signature: obj_props, preset, log_func,
+#            image_func)
+IMAGE_SET_SECTIONS = dict(
+    finder=dict(cache='finder_charts',
+                module='apero_ri.core.object_finder',
+                func='generate_finder_charts'),
+    survey=dict(cache='survey_images',
+                module='apero_ri.core.survey_images',
+                func='generate_survey_images'),
+)
+# Seconds between "still working" console lines while streaming.
+STREAM_HEARTBEAT_S = 10.0
+# Leading SSE comment that defeats proxy buffering of the first events.
+STREAM_PADDING = ': ' + ' ' * 2048 + '\n\n'
 
 
-def api_finder_chart_stream(app: Any) -> _ApiResponse:
-    """SSE endpoint: stream finder chart generation live.
+def _image_set_generator(section: str) -> Any:
+    """Return the generator function for an image-set section.
 
-    Each event is a JSON object with a ``type`` field:
-      - ``log``   - a line of console output
-      - ``done``  - final result (images, bands, ...)
-      - ``error`` - something went wrong
+    :param section: Key of :data:`IMAGE_SET_SECTIONS`.
+    :return: Callable ``(obj_props, preset, log_func, image_func)``.
+    """
+    import importlib
+
+    spec = IMAGE_SET_SECTIONS[section]
+    # Imported lazily: matplotlib/astropy are heavy and only needed here.
+    module = importlib.import_module(spec['module'])
+    return getattr(module, spec['func'])
+
+
+def _image_set_context(app: Any) -> tuple[bool, Any]:
+    """Authorize the request and resolve the target context.
+
+    :param app: ARIApp instance.
+    :return: ``(ok, ctx)``; on failure *ctx* is a Flask response tuple.
     """
     user_info = app._get_api_user()
     if user_info:
-        perms = resolve_user_permissions(
-            user_info['groups'], app.ari_groups
-        )
+        perms = resolve_user_permissions(user_info['groups'],
+                                         app.ari_groups)
     else:
         perms = get_public_permissions()
     name_mode = bool((request.args.get('name') or '').strip())
     if 'view.data_portal' not in perms and not name_mode:
-        return jsonify(
-            success=False, error='Unauthorized'
-        ), 401
-
+        return False, (jsonify(success=False, error='Unauthorized'), 401)
     accessible = get_accessible_profiles(user_info, app.ari_groups)
-    ok, ctx = _resolve_target_context(app, user_info, accessible)
+    return _resolve_target_context(app, user_info, accessible)
+
+
+def _image_set_cache_get(app: Any, ctx: dict[str, Any],
+                         section: str) -> Any:
+    """Return a cached image set for the target, or ``None``.
+
+    :param app: ARIApp instance.
+    :param ctx: Target context from :func:`_resolve_target_context`.
+    :param section: Key of :data:`IMAGE_SET_SECTIONS`.
+    :return: Cached payload dict or ``None``.
+    """
+    from apero_ri.core import plot_cache
+
+    base_dir = Path(app.args.data_dir or str(Path.home() / '.ari'))
+    cfg = plot_cache.load_cache_config(base_dir)
+    if not plot_cache.is_cache_enabled(cfg=cfg):
+        return None
+    cache_root = plot_cache.resolve_cache_root(base_dir, cfg)
+    pdir = plot_cache._profile_dir(cache_root, ctx['instrument'],
+                                   ctx['profile_id'])
+    meta = plot_cache._load_meta(pdir)
+    db_upd = ctx['profile_data'].get('database-update', {})
+    # Only reuse images built for the current database state.
+    if not (isinstance(db_upd, dict) and db_upd
+            and plot_cache._db_fingerprint_matches(meta, db_upd)):
+        return None
+    return plot_cache.get_finder_cached(
+        cache_root, ctx['instrument'], ctx['profile_id'], ctx['objname'],
+        section=IMAGE_SET_SECTIONS[section]['cache'])
+
+
+def _image_set_cache_put(app: Any, ctx: dict[str, Any], section: str,
+                         result: dict[str, Any]) -> None:
+    """Store a successful image set in the plot cache (best effort).
+
+    :param app: ARIApp instance.
+    :param ctx: Target context from :func:`_resolve_target_context`.
+    :param section: Key of :data:`IMAGE_SET_SECTIONS`.
+    :param result: Generator payload.
+    :return: None.
+    """
+    from apero_ri.core import plot_cache
+
+    if not result.get('success'):
+        return
+    try:
+        base_dir = Path(app.args.data_dir or str(Path.home() / '.ari'))
+        cfg = plot_cache.load_cache_config(base_dir)
+        if not plot_cache.is_cache_enabled(cfg=cfg):
+            return
+        cache_root = plot_cache.resolve_cache_root(base_dir, cfg)
+        plot_cache.put_finder_cached(
+            cache_root, ctx['instrument'], ctx['profile_id'],
+            ctx['objname'], result,
+            section=IMAGE_SET_SECTIONS[section]['cache'])
+        pdir = plot_cache._profile_dir(cache_root, ctx['instrument'],
+                                       ctx['profile_id'])
+        meta = plot_cache._load_meta(pdir)
+        db_upd = ctx['profile_data'].get('database-update', {})
+        if isinstance(db_upd, dict) and db_upd:
+            meta['db_updates'] = dict(db_upd)
+        meta['last_cached'] = datetime.now(timezone.utc).isoformat()
+        plot_cache._save_meta(pdir, meta)
+    except Exception as exc:  # noqa: BLE001
+        log.debug('Could not cache %s images: %s', section, exc)
+
+
+def _api_image_set(app: Any, section: str) -> _ApiResponse:
+    """Return an image set as JSON (cached or freshly generated).
+
+    :param app: ARIApp instance.
+    :param section: Key of :data:`IMAGE_SET_SECTIONS`.
+    :return: Flask JSON response.
+    """
+    ok, ctx = _image_set_context(app)
     if not ok:
         return ctx
-    instrument = ctx['instrument']
-    profile_id = ctx['profile_id']
-    profile_data = ctx['profile_data']
-    objname = ctx['objname']
-    obj_props = ctx['obj_props']
-    preset = ctx['preset']
-    base_dir = Path(
-        app.args.data_dir or str(Path.home() / '.ari'))
+    force = bool(str(request.args.get('_ts', '')).strip())
+    if not force:
+        hit = _image_set_cache_get(app, ctx, section)
+        if hit is not None:
+            return jsonify(**hit)
+    generator = _image_set_generator(section)
+    result = generator(ctx['obj_props'], ctx['preset'])
+    _image_set_cache_put(app, ctx, section, result)
+    return jsonify(**result)
 
-    from apero_ri.core.plot_cache import (
-        _db_fingerprint_matches,
-        _load_meta,
-        _profile_dir,
-        _save_meta,
-        get_finder_cached,
-        is_cache_enabled,
-        load_cache_config,
-        put_finder_cached,
-        resolve_cache_root,
-    )
 
-    cfg = load_cache_config(base_dir)
-    # if cached, return instantly as a single SSE event
-    force = bool(
-        str(request.args.get('_ts', '')).strip()
-    )
-    if not force and is_cache_enabled(cfg=cfg):
-        cache_root = resolve_cache_root(base_dir, cfg)
-        pdir = _profile_dir(
-            cache_root, instrument, profile_id
-        )
-        meta = _load_meta(pdir)
-        db_upd = profile_data.get(
-            'database-update', {}
-        )
-        if (
-            isinstance(db_upd, dict)
-            and db_upd
-            and _db_fingerprint_matches(meta, db_upd)
-        ):
-            hit = get_finder_cached(
-                cache_root, instrument,
-                profile_id, objname,
-            )
-            if hit is not None:
-                payload = _json.dumps(
-                    dict(type='done', result=hit)
-                )
+def _api_image_set_stream(app: Any, section: str) -> _ApiResponse:
+    """SSE endpoint: stream image-set generation live.
 
-                def _cached() -> Any:
-                    """Yield the completed cached finder-chart event."""
-                    yield f'data: {payload}\n\n'
+    Each event is a JSON object with a ``type`` field:
+      - ``log``   - a line of console output
+      - ``image`` - one finished panel (shown before the run ends)
+      - ``done``  - final result (images, bands, titles, ...)
+      - ``error`` - something went wrong
 
-                return Response(
-                    stream_with_context(_cached()),
-                    mimetype='text/event-stream',
-                )
+    The first bytes (padding comment plus a log line) are sent before any
+    heavy work, and a heartbeat log line follows every
+    :data:`STREAM_HEARTBEAT_S` seconds, so the console never stays empty
+    while a remote archive is slow.
 
-    # shared queue for real-time log lines
-    log_q = queue.Queue()
-    # holder for result from the background thread
-    result_holder = [None]
+    :param app: ARIApp instance.
+    :param section: Key of :data:`IMAGE_SET_SECTIONS`.
+    :return: Flask streaming response.
+    """
+    import contextvars
+
+    from aperocore.drs_lang import textentry
+
+    ok, ctx = _image_set_context(app)
+    if not ok:
+        return ctx
+    headers = {'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'}
+    force = bool(str(request.args.get('_ts', '')).strip())
+    hit = None if force else _image_set_cache_get(app, ctx, section)
+    if hit is not None:
+        payload = _json.dumps(dict(type='done', result=hit))
+
+        def _cached() -> Any:
+            """Yield the completed cached event."""
+            yield f'data: {payload}\n\n'
+
+        return Response(stream_with_context(_cached()),
+                        mimetype='text/event-stream', headers=headers)
+    events: queue.Queue = queue.Queue()
+    result_holder: list[Any] = [None]
 
     def _worker() -> None:
-        """Generate finder charts and send completion through the queue."""
-        from apero_ri.core.object_finder import (
-            generate_finder_charts,
-        )
+        """Run the generator and forward its events to the queue."""
         try:
-            result_holder[0] = generate_finder_charts(
-                obj_props, preset,
-                log_func=lambda msg: log_q.put(msg),
-            )
-        except Exception as exc:
-            result_holder[0] = dict(
-                success=False,
-                error=str(exc),
-            )
+            # tell the user why a cold server is briefly silent
+            events.put(('log', str(textentry(
+                'ARI_FINDER_LOG_LOADING', args=[section])) + '\n'))
+            generator = _image_set_generator(section)
+            result_holder[0] = generator(
+                ctx['obj_props'], ctx['preset'],
+                log_func=lambda text: events.put(('log', text)),
+                image_func=lambda item: events.put(('image', item)))
+        except Exception as exc:  # noqa: BLE001
+            log.exception('%s image generation failed', section)
+            result_holder[0] = dict(success=False, error=str(exc))
         finally:
-            log_q.put(None)  # sentinel
+            events.put(None)
 
-    t = threading.Thread(
-        target=_worker, daemon=True
-    )
-    t.start()
+    # Run in a copy of the request context so the user's language applies.
+    run_ctx = contextvars.copy_context()
+    threading.Thread(target=run_ctx.run, args=(_worker,), daemon=True,
+                     name=f'ari-{section}-images').start()
+    first_line = str(textentry('ARI_FINDER_LOG_REQUEST',
+                               args=[section, section])) + '\n'
+    heartbeat_fmt = 'ARI_FINDER_LOG_HEARTBEAT'
 
     def _generate() -> Any:
-        """Stream finder-chart logs and the final result as events."""
+        """Stream log lines, images, and the final result."""
+        yield STREAM_PADDING
+        yield 'data: {0}\n\n'.format(
+            _json.dumps(dict(type='log', text=first_line)))
+        start = time.monotonic()
+        last_event = start
         while True:
             try:
-                item = log_q.get(timeout=30)
+                item = events.get(timeout=1.0)
             except queue.Empty:
-                # keep-alive comment
-                yield ': keepalive\n\n'
+                now = time.monotonic()
+                if now - last_event >= STREAM_HEARTBEAT_S:
+                    last_event = now
+                    beat = str(run_ctx.run(
+                        textentry, heartbeat_fmt,
+                        args=[section, int(now - start)])) + '\n'
+                    yield 'data: {0}\n\n'.format(
+                        _json.dumps(dict(type='log', text=beat)))
                 continue
             if item is None:
                 break
-            evt = _json.dumps(
-                dict(type='log', text=item)
-            )
-            yield f'data: {evt}\n\n'
-
-        # final result
+            last_event = time.monotonic()
+            kind, value = item
+            if kind == 'log':
+                evt = dict(type='log', text=value)
+            else:
+                evt = dict(type='image', item=value)
+            yield 'data: {0}\n\n'.format(_json.dumps(evt))
         result = result_holder[0]
         if result is None:
-            result = dict(
-                success=False,
-                error='No result from finder chart.',
-            )
-        # cache the result
-        try:
-            if is_cache_enabled(cfg=cfg):
-                cache_root = resolve_cache_root(
-                    base_dir, cfg
-                )
-                put_finder_cached(
-                    cache_root, instrument,
-                    profile_id, objname, result,
-                )
-                pdir = _profile_dir(
-                    cache_root, instrument,
-                    profile_id,
-                )
-                meta = _load_meta(pdir)
-                db_upd = profile_data.get(
-                    'database-update', {}
-                )
-                if isinstance(db_upd, dict) and db_upd:
-                    meta['db_updates'] = dict(db_upd)
-                from datetime import datetime as _dt
-                from datetime import timezone as _tz
-                meta['last_cached'] = (
-                    _dt.now(_tz.utc).isoformat()
-                )
-                _save_meta(pdir, meta)
-        except Exception:
-            pass
-
+            result = dict(success=False, error=str(run_ctx.run(
+                textentry, 'ARI_FINDER_ERR_NO_RESULT', args=[section])))
+        _image_set_cache_put(app, ctx, section, result)
         if result.get('success'):
-            payload = _json.dumps(
-                dict(type='done', result=result)
-            )
+            evt = dict(type='done', result=result)
         else:
-            payload = _json.dumps(dict(
-                type='error',
-                error=result.get('error', 'Failed'),
-            ))
-        yield f'data: {payload}\n\n'
+            evt = dict(type='error', error=result.get('error', 'Failed'))
+        yield 'data: {0}\n\n'.format(_json.dumps(evt))
 
-    return Response(
-        stream_with_context(_generate()),
-        mimetype='text/event-stream',
-        headers={
-            'Cache-Control': 'no-cache',
-            'X-Accel-Buffering': 'no',
-        },
-    )
+    return Response(stream_with_context(_generate()),
+                    mimetype='text/event-stream', headers=headers)
+
+
+def api_finder_chart(app: Any) -> _ApiResponse:
+    """Return simulated Gaia finder charts as JSON (cached or fresh).
+
+    :param app: ARIApp instance.
+    :return: Flask JSON response.
+    """
+    return _api_image_set(app, 'finder')
+
+
+def api_finder_chart_stream(app: Any) -> _ApiResponse:
+    """Stream simulated Gaia finder chart generation (SSE).
+
+    :param app: ARIApp instance.
+    :return: Flask streaming response.
+    """
+    return _api_image_set_stream(app, 'finder')
+
+
+def api_survey_images(app: Any) -> _ApiResponse:
+    """Return archival survey cutouts as JSON (cached or fresh).
+
+    :param app: ARIApp instance.
+    :return: Flask JSON response.
+    """
+    return _api_image_set(app, 'survey')
+
+
+def api_survey_images_stream(app: Any) -> _ApiResponse:
+    """Stream archival survey cutout generation (SSE).
+
+    :param app: ARIApp instance.
+    :return: Flask streaming response.
+    """
+    return _api_image_set_stream(app, 'survey')
 
 
 def api_object_table(app: Any) -> _ApiResponse:

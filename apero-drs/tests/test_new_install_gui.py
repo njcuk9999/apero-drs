@@ -28,6 +28,7 @@ from aperocore.drs_lang.tables import default_text
 from aperocore.gui import webapp
 from apero.tools.module.new_install import cli
 from apero.tools.module.new_install import controller
+from apero.tools.module.new_install import discovery
 from apero.tools.module.new_install import gui
 from apero.tools.module.new_install import raw
 from apero.tools.module.new_install import workspace
@@ -142,10 +143,13 @@ def test_core_routes_are_not_registered() -> None:
         '/api/create', '/api/reset-workspace', '/api/open', '/api/draft',
         '/api/scan',
         '/api/header-index',
-        '/api/directories', '/api/prepare', '/api/revalidate',
+        '/api/directories', '/api/workspace-info', '/api/prepare',
+        '/api/revalidate',
         '/api/transition',
         '/api/run-stage',
-        '/api/stage-log', '/api/stage-plot', '/api/shutdown'}
+        '/api/stage-log', '/api/stage-plot', '/api/shutdown',
+        '/api/add-definition', '/api/input-files', '/api/stage-figure',
+        '/api/figure/send', '/api/figure/close'}
 
 
 def test_page_tokens_and_http_boundary(running_server: tuple,
@@ -208,7 +212,8 @@ def test_page_tokens_and_http_boundary(running_server: tuple,
     assert b'addProtectedRoot' in javascript
     css = (ROOT / 'apero-drs/apero/tools/module/new_install/static/'
            'onboarding.css').read_bytes()
-    assert b'position: fixed; left: 0; top: 101px' in css
+    assert b'position: fixed; left: 0;' in css
+    assert b'top: var(--onboarding-navbar-height, 101px)' in css
     assert b'grid-column: 2' in css
     assert b'id="tabbar"' in page
     assert b'id="refresh-onboarding"' in page
@@ -216,6 +221,7 @@ def test_page_tokens_and_http_boundary(running_server: tuple,
     assert headers['Cache-Control'] == 'no-store'
     assert b'/static/app/onboarding.js' in page
     assert "frame-ancestors 'none'" in headers['Content-Security-Policy']
+    assert "img-src 'self' data:" in headers['Content-Security-Policy']
     assert _request(port, 'GET', '/', headers=dict(Host='evil.test'))[0] == 403
     origin = dict(Origin='https://evil.test')
     assert _request(port, 'GET', '/', headers=origin)[0] == 403
@@ -223,20 +229,63 @@ def test_page_tokens_and_http_boundary(running_server: tuple,
     assert _request(port, 'GET', '/static/app/index.html')[0] == 404
     core = webapp.GuiApp()
     for path in core.get_routes:
-        assert _request(port, 'GET', path)[0] == 404
+        response = _request(port, 'GET', path)
+        if path in ('/api/figure/mpl.js', '/api/figure/mpl.css'):
+            assert response[0] == 200
+        elif path == '/api/figure/poll':
+            assert response[0] == 410
+        else:
+            assert response[0] == 404
     for path in core.post_routes:
         if path not in app.post_routes:
             assert _post(running_server, path, {})[0] == 404
     core.jobs.shutdown()
     for path in ('/api/state', '/api/runtime_info', '/api/fs/list',
                  '/api/files', '/api/jobs', '/api/figure', '/api/templates',
-                 '/_images/home.png', '/etc/passwd'):
+                 '/etc/passwd'):
         assert _request(port, 'GET', path)[0] == 404
+    assert _request(port, 'GET', '/_images/home.png')[0] == 200
     for path in ('/api/fs/delete', '/api/job',
                  '/api/figure', '/api/templates', '/api/process'):
         assert _post(running_server, path, {})[0] == 404
     assert _request(port, 'GET', '/')[0] == 200
     assert not Path(inputs['workspace']).exists()
+
+
+def test_workspace_info_loads_saved_inputs(running_server: tuple,
+                                          inputs: dict) -> None:
+    """Inspect saved workspace identity without supplying its other fields.
+
+    :param running_server: Restricted loopback onboarding server.
+    :param inputs: Isolated workspace, raw directory and protected roots.
+    :return: None.
+    """
+    path = Path(inputs['workspace'])
+    assert _post(running_server, '/api/workspace-info',
+                 dict(workspace=str(path)))[2]['status'] == 'missing'
+    path.mkdir()
+    assert _post(running_server, '/api/workspace-info',
+                 dict(workspace=str(path)))[2]['status'] == 'empty'
+    assert _post(running_server, '/api/create', inputs)[0] == 200
+    result = _post(running_server, '/api/workspace-info',
+                   dict(workspace=str(path)))
+    assert result[0] == 200
+    assert result[2]['status'] == 'workspace'
+    assert result[2]['instrument'] == inputs['instrument']
+    assert result[2]['base_instrument'] == inputs['base']
+    assert result[2]['raw'] == inputs['raw']
+    assert inputs['protect'][0] in result[2]['protected_roots']
+    unrelated = path.parent / 'unrelated'
+    unrelated.mkdir()
+    (unrelated / 'keep').write_text('unchanged', encoding='utf-8')
+    result = _post(running_server, '/api/workspace-info',
+                   dict(workspace=str(unrelated)))
+    assert result[2]['status'] == 'nonempty'
+    assert (unrelated / 'keep').read_text(encoding='utf-8') == 'unchanged'
+    alias = path.parent / 'workspace-link'
+    alias.symlink_to(path, target_is_directory=True)
+    assert _post(running_server, '/api/workspace-info',
+                 dict(workspace=str(alias)))[0] == 400
 
 
 def test_directory_picker_lists_only_real_directories(
@@ -251,6 +300,9 @@ def test_directory_picker_lists_only_real_directories(
     child = root / 'child'
     child.mkdir(parents=True)
     (root / 'file.txt').write_text('secret')
+    flat = root / 'engineering_flat.fits'
+    fits.PrimaryHDU().writeto(flat)
+    (root / 'flat-link.fits').symlink_to(flat)
     outside = tmp_path / 'outside'
     outside.mkdir()
     (root / 'link').symlink_to(outside, target_is_directory=True)
@@ -259,13 +311,44 @@ def test_directory_picker_lists_only_real_directories(
     assert status == 200
     assert result['path'] == str(root)
     assert result['entries'] == [dict(name='child', path=str(child))]
+    assert result['files'] == []
     assert 'secret' not in json.dumps(result)
+    status, headers, result = _post(running_server, '/api/directories',
+                                    dict(path=str(root), include_files=True))
+    assert status == 200
+    assert result['entries'] == [dict(name='child', path=str(child))]
+    assert result['files'] == [dict(name=flat.name, path=str(flat))]
     status, headers, result = _post(running_server, '/api/directories',
                                     dict(path=str(root / 'file.txt')))
     assert status == 400
     status, headers, result = _post(running_server, '/api/directories',
                                     dict(path=str(root / 'link')))
     assert status == 400
+
+
+def test_input_file_picker_is_scoped_to_raw_root(running_server: tuple,
+                                                 inputs: dict,
+                                                 tmp_path: Path) -> None:
+    """List raw FITS names but refuse directories outside the selected root.
+
+    :param running_server: Restricted loopback onboarding server.
+    :param inputs: Explicit isolated workspace inputs.
+    :param tmp_path: Temporary path for the outside directory.
+    :return: None.
+    """
+    fits.PrimaryHDU().writeto(Path(inputs['raw']) / 'dark.fits')
+    (Path(inputs['raw']) / 'notes.txt').write_text('private')
+    outside = tmp_path / 'outside-files'
+    outside.mkdir()
+    fits.PrimaryHDU().writeto(outside / 'outside.fits')
+    assert _post(running_server, '/api/create', inputs)[0] == 200
+    result = _post(running_server, '/api/input-files',
+                   dict(inputs, path=inputs['raw']))
+    assert result[0] == 200
+    assert [row['name'] for row in result[2]['files']] == ['dark.fits']
+    assert result[2]['files'][0]['relative'] == 'dark.fits'
+    assert _post(running_server, '/api/input-files',
+                 dict(inputs, path=str(outside)))[0] == 400
 
 
 def test_header_index_lists_searchable_metadata(running_server: tuple,
@@ -377,6 +460,12 @@ def test_configuration_has_guided_review_and_diagnostics(
         inputs, revision=current, stage='scaffold', options={}))
     assert repeated[0] == 200
     assert repeated[2]['result'] == scaffold['result']
+    extra_file = Path(scaffold['result']['directory']) / 'custom.txt'
+    extra_file.write_text('user data', encoding='utf-8')
+    repeated = _post(running_server, '/api/prepare', dict(
+        inputs, revision=current, stage='scaffold', options={}))
+    assert repeated[0] == 200
+    assert extra_file.read_text(encoding='utf-8') == 'user data'
 
     stale = _post(running_server, '/api/prepare', dict(
         inputs, revision=current - 1, stage='configuration', options={}))
@@ -400,11 +489,16 @@ def test_configuration_has_guided_review_and_diagnostics(
     assert result['constants'] and result['keywords'] and result['files']
     assert result['sequences'] and result['recipes']
     review = result['review']
+    assert len(review['keywords']) >= 40
+    assert all('documentation_html' in row for row in review['keywords'])
     constant_names = {row['name'] for row in review['constants']}
     assert not any('GAIA' in name or 'SIMBAD' in name
                    for name in constant_names)
     keyword_values = {row['value'] for row in review['keywords']}
     assert {'OBSTYPE', 'SBCCAS_P', 'SBCREF_P', 'SBCALI_P'} <= keyword_values
+    ccas_rule = next(rule for row in review['files'] for rule in row['hkeys']
+                     if rule['keyword'] == 'KW_CCAS')
+    assert ccas_rule['header_key'] == 'SBCCAS_P'
     hcfiles = next(row for row in review['constants']
                    if row['name'].endswith('HCFILES'))
     assert hcfiles['value'] == {'HCONE_HCONE': [0, 99999]}
@@ -415,6 +509,9 @@ def test_configuration_has_guided_review_and_diagnostics(
     expected_sequences = {'eng_seq', 'full_seq', 'limited_seq', 'calib_seq'}
     assert expected_sequences <= {row['name'] for row in review['sequences']}
     assert all(row['recipes'] is not None for row in review['sequences'])
+    full_sequence = next(row for row in review['sequences']
+                         if row['name'] == 'full_seq')
+    assert 'rd.ari_task' in full_sequence['recipes']
     reviewed = ['constants', 'keywords', 'files', 'sequences', 'recipes']
     items = {
         group: [{key: row[key] for key in (
@@ -423,23 +520,59 @@ def test_configuration_has_guided_review_and_diagnostics(
                  for row in review[group]]
         for group in reviewed
     }
+    removed = items['keywords'][-1]
+    removed['included'] = False
+    removed['confirmed'] = False
     inherited = next(row for row in review['constants']
                      if row['dtype'] == 'bool')
     edited_constant = next(row for row in items['constants']
                            if row['name'] == inherited['name'])
     edited_constant['value'] = not inherited['value']
+    edited_constant['description'] = 'Edited constant description'
+    keyword_item = items['keywords'][0]
+    keyword_item['description'] = 'Edited keyword description'
+    keyword_item['comment'] = 'Edited keyword comment'
+    recipe_item = items['recipes'][0]
+    original_recipe = next(row for row in review['recipes']
+                           if row['name'] == recipe_item['name'])
+    recipe_item['shortname'] = original_recipe['shortname'] + '_EDIT'
+    recipe_item['description'] = 'Edited recipe description'
+    sequence_item = next(row for row in items['sequences']
+                         if row['name'] == 'full_seq')
+    sequence_item['description'] = 'Edited sequence description'
+    with_options = next(row for row in review['constants']
+                        if row.get('options'))
+    options_item = next(row for row in items['constants']
+                        if row['name'] == with_options['name'])
+    options_item['options'] = None
     edited_file = review['files'][0]
     edited_hkey = dict(edited_file['hkeys'][0])
+    edited_hkey['header_key'] = 'OBJECT'
     edited_hkey['value'] = 'ONBOARDING_TEST'
     file_item = next(row for row in items['files']
                      if row['name'] == edited_file['name'])
     file_item['hkeys'] = [edited_hkey] + edited_file['hkeys'][1:]
+    file_item['description'] = 'Edited file description'
+    for row in items['files']:
+        for rule in row.get('hkeys', []):
+            if rule['keyword'] == edited_hkey['keyword']:
+                rule['header_key'] = 'OBJECT'
+    instrument = Path(inputs['workspace']) / 'instruments' / 'test'
+    recipe_path = instrument / 'recipe_definitions.py'
+    before_recipes = ast.parse(recipe_path.read_text(encoding='utf-8'))
+    before_adds = [ast.unparse(statement) for statement in before_recipes.body
+                   if isinstance(statement, ast.Expr) and
+                   isinstance(statement.value, ast.Call) and
+                   isinstance(statement.value.func, ast.Attribute) and
+                   statement.value.func.attr == 'add']
     approved = _post(running_server, '/api/transition', dict(
         inputs, revision=prepared[2]['revision'], stage='configuration',
         status='completed', decision=dict(approved=True,
                                           reviewed=reviewed, items=items)))
     assert approved[0] == 200, approved[2]
-    instrument = Path(inputs['workspace']) / 'instruments' / 'test'
+    removed_items = approved[2]['steps']['configuration']['decision']['items']
+    assert any(row['name'] == removed['name'] and row['included'] is False
+               for row in removed_items['keywords'])
     constants = (instrument / 'constants.py').read_text(encoding='utf-8')
     calls = [statement.value for statement in ast.parse(constants).body
              if isinstance(statement, ast.Expr) and
@@ -447,11 +580,30 @@ def test_configuration_has_guided_review_and_diagnostics(
     constant_call = next(call for call in reversed(calls)
                          if isinstance(call.func, ast.Attribute) and
                          call.func.attr == 'set' and
+                         any(item.arg == 'value' for item in call.keywords) and
                          ast.literal_eval(call.args[0]) ==
                          inherited['display_name'])
     value_keyword = next(item.value for item in constant_call.keywords
                          if item.arg == 'value')
     assert ast.literal_eval(value_keyword) == edited_constant['value']
+    assert 'Edited constant description' in constants
+    assert '.options = None' in constants
+    after_recipes = ast.parse(recipe_path.read_text(encoding='utf-8'))
+    after_adds = [ast.unparse(statement) for statement in after_recipes.body
+                  if isinstance(statement, ast.Expr) and
+                  isinstance(statement.value, ast.Call) and
+                  isinstance(statement.value.func, ast.Attribute) and
+                  statement.value.func.attr == 'add']
+    assert after_adds == before_adds
+    recipe_source = recipe_path.read_text(encoding='utf-8')
+    assert 'Edited recipe description' in recipe_source
+    assert 'Edited sequence description' in recipe_source
+    assert recipe_item['shortname'] in recipe_source
+    rediscovered = discovery._recipe_rows(recipe_source, ROOT, 'SPIROU')
+    edited_recipe = next(row for row in rediscovered
+                         if row['name'] == recipe_item['name'])
+    assert edited_recipe['description'] == 'Edited recipe description'
+    assert edited_recipe['shortname'] == recipe_item['shortname']
     file_source = (instrument / 'file_definitions.py').read_text(
         encoding='utf-8')
     file_tree = ast.parse(file_source)
@@ -463,6 +615,60 @@ def test_configuration_has_guided_review_and_diagnostics(
                       if item.arg == 'hkeys')
     persisted_hkeys = ast.literal_eval(hkeys_node)
     assert persisted_hkeys[edited_hkey['keyword']] == edited_hkey['value']
+    description_node = next(item.value for item in file_call.keywords
+                            if item.arg == 'description')
+    assert ast.literal_eval(description_node) == 'Edited file description'
+    keywords_source = (instrument / 'keywords.py').read_text(encoding='utf-8')
+    assert 'Edited keyword description' in keywords_source
+    assert 'Edited keyword comment' in keywords_source
+    keyword_calls = [statement.value for statement in ast.parse(
+        keywords_source).body if isinstance(statement, ast.Expr) and
+        isinstance(statement.value, ast.Call)]
+    keyword_call = next(call for call in reversed(keyword_calls)
+                        if isinstance(call.func, ast.Attribute) and
+                        call.func.attr == 'set' and
+                        ast.literal_eval(call.args[0]) ==
+                        edited_hkey['keyword'])
+    key_value = next(item.value for item in keyword_call.keywords
+                     if item.arg == 'key')
+    assert ast.literal_eval(key_value) == 'OBJECT'
+
+
+def test_stage_plot_stream_is_interactive(running_server: tuple,
+                                         inputs: dict,
+                                         monkeypatch: Any) -> None:
+    """Open only indexed stage figures through the shared Matplotlib viewer.
+
+    :param running_server: Restricted loopback onboarding server.
+    :param inputs: Explicit isolated workspace inputs.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    from matplotlib.figure import Figure
+    from aperocore.gui import mpl_stream
+
+    assert _post(running_server, '/api/create', inputs)[0] == 200
+    root = Path(inputs['workspace']) / 'plots' / 'detector_static'
+    root.mkdir(parents=True)
+    monkeypatch.setenv('APEROCORE_PLOT_STREAM_DIR', str(root))
+    figure = Figure()
+    axes = figure.subplots()
+    axes.plot([0, 1, 2], [1, 3, 2])
+    entry = mpl_stream.stream_figure(figure)
+    assert entry and entry.get('figure')
+    request = dict(inputs, stage='detector_static', filename=entry['file'])
+    plotted = _post(running_server, '/api/stage-plot', request)
+    assert plotted[0] == 200
+    assert plotted[2]['image'].startswith('data:image/png;base64,')
+    opened = _post(running_server, '/api/stage-figure', request)
+    assert opened[0] == 200, opened[2]
+    try:
+        assert opened[2]['id']
+        denied = _post(running_server, '/api/stage-figure',
+                       dict(request, filename='unindexed.png'))
+        assert denied[0] == 400
+    finally:
+        _post(running_server, '/api/figure/close', dict(id=opened[2]['id']))
 
 
 def test_raw_review_rejects_unknown_dprtype(running_server: tuple,
@@ -1399,11 +1605,21 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         setField('workspace', config.inputs.workspace);
         await submit('create');
         capture('created');
-        await submit('create');
+        setField('instrument', '');
+        setField('raw', '');
+        replaceProtectedRoots([]);
+        const workspaceField = form.elements.namedItem('workspace');
+        workspaceField.dispatchEvent(new Event('change', {bubbles: true}));
+        await wait(() => document.getElementById('workspace-existing')
+            ?.classList.contains('open'));
         const existingDialog = document.getElementById('workspace-existing');
-        await wait(() => existingDialog.classList.contains('open'));
         [...existingDialog.querySelectorAll('button')]
             .find(button => button.textContent === words.resetAction).click();
+        if (form.elements.namedItem('instrument').value !==
+                config.inputs.instrument ||
+                form.elements.namedItem('raw').value !== config.inputs.raw) {
+            throw new Error('reset did not restore saved workspace inputs');
+        }
         await wait(() =>
             document.getElementById('workspace-reset-confirmation'));
         document.getElementById('workspace-reset-confirmation').value = 'no';
@@ -1415,12 +1631,30 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         }
         document.getElementById('workspace-reset-confirm')
             .querySelector('[data-close="1"]').click();
-        await submit('create');
+        setField('instrument', '');
+        setField('raw', '');
+        replaceProtectedRoots([]);
+        document.querySelector('[data-browse-target="workspace"]').click();
+        await wait(() => document.getElementById('directory-path'));
+        const workspacePath = document.getElementById('directory-path');
+        workspacePath.value = config.inputs.workspace;
+        workspacePath.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'Enter', bubbles: true}));
+        await wait(() => workspacePath.value === config.inputs.workspace &&
+            document.getElementById('directory-list').children.length > 0);
+        document.getElementById('directory-picker')
+            .querySelector('.gui-dialog-foot .primary').click();
         await wait(() => existingDialog.classList.contains('open'));
         existingDialog
             .querySelector('.primary').click();
         await wait(() => opened && document.querySelector(
             '#stages li[data-stage="raw"]'));
+        if (form.elements.namedItem('instrument').value !==
+                config.inputs.instrument ||
+                form.elements.namedItem('raw').value !== config.inputs.raw ||
+                inputs().protect.indexOf(config.inputs.protect[0]) < 0) {
+            throw new Error('open did not restore saved workspace inputs');
+        }
         await wait(() => headerIndexCards.length &&
             selectedHeaderNames.includes('OBJECT'));
         if (selectedHeaderModes.OBJECT !== 'view') {
@@ -1549,8 +1783,19 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         const hcfiles = configNames.find(name => name.textContent.endsWith(
             'HCFILES'));
         if (!hcfiles || hcfiles.closest('.configuration-item')
-                .querySelector('[data-value]')?.tagName !== 'TEXTAREA') {
+                .querySelector('[data-value]')?.readValue === undefined) {
             throw new Error('HCFILES is not an editable dict');
+        }
+        const hcEditor = hcfiles.closest('.configuration-item')
+            .querySelector('[data-value]');
+        if (!hcEditor.querySelector('button') ||
+                !Object.keys(hcEditor.readValue()).length) {
+            throw new Error('dict item controls are missing');
+        }
+        const boolEditor = document.querySelector(
+            'select[data-dtype="bool"]');
+        if (!boolEditor || boolEditor.options.length !== 2) {
+            throw new Error('boolean dropdown is missing');
         }
         const sequence = configNames.find(name => name.textContent ===
             'full_seq');
@@ -1560,10 +1805,169 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         if (!document.querySelectorAll('.configuration-hkeys input').length) {
             throw new Error('raw hkey editors are missing');
         }
-        hcfiles.click();
+        document.querySelector('[data-config-view="files"]').click();
+        const ccasRules = [...document.querySelectorAll('.file-hkey-row')]
+            .filter(row => row.querySelector('[data-apero-key]').value ===
+                'KW_CCAS');
+        if (ccasRules.length < 2 || ccasRules.some(row =>
+                !row.querySelector('[data-header-key]') ||
+                !row.querySelector('[data-header-value]'))) {
+            throw new Error('file rules are missing key, card or value');
+        }
+        const originalCard = ccasRules[0].querySelector(
+            '[data-header-key]').value;
+        ccasRules[0].querySelector('[data-header-key]').value = 'OBJECT';
+        ccasRules[0].querySelector('[data-header-key]')
+            .dispatchEvent(new Event('change', {bubbles: true}));
+        if (ccasRules.some(row =>
+                row.querySelector('[data-header-key]').value !== 'OBJECT')) {
+            throw new Error('FITS card edit was not synchronized by APERO key');
+        }
+        ccasRules[0].querySelector('[data-header-key]').value = originalCard;
+        ccasRules[0].querySelector('[data-header-key]')
+            .dispatchEvent(new Event('change', {bubbles: true}));
+        document.querySelector('[data-config-view="keywords"]').click();
+        const ccasKeyword = [...document.querySelectorAll(
+            '.configuration-name')].find(name =>
+                name.textContent === 'KW_CCAS');
+        ccasKeyword.closest('.configuration-item')
+            .querySelector('.configuration-edit').click();
+        await wait(() => document.getElementById('add-definition-dialog')
+            ?.classList.contains('open'));
+        const keywordValue = [...document.querySelectorAll(
+            '.definition-form > label')].find(label =>
+                label.textContent.trim().startsWith('value'))
+            .querySelector('input');
+        keywordValue.value = 'OBJECT';
+        document.getElementById('add-definition-dialog')
+            .querySelector('.gui-dialog-foot .primary').click();
+        await wait(() => !document.getElementById('add-definition-dialog')
+            .classList.contains('open'));
+        const updatedRules = [...document.querySelectorAll('.file-hkey-row')]
+            .filter(row => row.querySelector('[data-apero-key]').value ===
+                'KW_CCAS');
+        if (updatedRules.some(row =>
+                row.querySelector('[data-header-key]').value !== 'OBJECT')) {
+            throw new Error('keyword dialog did not synchronize file rules');
+        }
+        updatedRules[0].querySelector('[data-header-key]').value = originalCard;
+        updatedRules[0].querySelector('[data-header-key]')
+            .dispatchEvent(new Event('change', {bubbles: true}));
+        document.querySelector('[data-config-view="recipes"]').click();
+        const recipeToggle = document.querySelector(
+            '.configuration-item [data-disabled]');
+        if (!recipeToggle || recipeToggle.tagName !== 'BUTTON' ||
+                recipeToggle.textContent !== words.definitionEnabled) {
+            throw new Error('recipe state is not a text button');
+        }
+        recipeToggle.click();
+        if (recipeToggle.textContent !== words.disabledDefinition) {
+            throw new Error('recipe state did not toggle to Disabled');
+        }
+        recipeToggle.click();
+        const keep = document.querySelector(
+            '.configuration-item [data-include]');
+        if (keep.tagName !== 'BUTTON' ||
+            keep.textContent !== words.keepDefinition) {
+            throw new Error('keep/remove control is not explicit');
+        }
+        keep.click();
+        if (keep.textContent !== words.removeDefinition) {
+            throw new Error('keep/remove control did not change state');
+        }
+        document.getElementById('show-removed-definitions').checked = true;
+        document.getElementById('show-removed-definitions')
+            .dispatchEvent(new Event('change', {bubbles: true}));
+        keep.click();
+        document.getElementById('show-removed-definitions').checked = false;
+        document.getElementById('show-removed-definitions')
+            .dispatchEvent(new Event('change', {bubbles: true}));
+        document.querySelector('[data-config-view="sequences"]').click();
+        const fullSequence = [...document.querySelectorAll(
+            '.configuration-name')]
+            .find(name => name.textContent === 'full_seq');
+        const sequenceRow = fullSequence.closest('.configuration-item');
+        if (sequenceRow.querySelector('input[type="search"]')) {
+            throw new Error('sequence picker should not be in the table');
+        }
+        sequenceRow.querySelector('.configuration-edit').click();
+        await wait(() => document.getElementById('add-definition-dialog')
+            ?.classList.contains('open'));
+        if (!document.querySelector('.definition-form input[type="search"]') ||
+                !document.querySelector('.sequence-recipe-choices input')) {
+            throw new Error('sequence recipe search/list controls are missing');
+        }
+        const sharedRecipe = [...document.querySelectorAll(
+            '.sequence-recipe-choices input')].find(input =>
+                input.value === 'rd.ari_task');
+        if (!sharedRecipe?.checked) {
+            throw new Error('shared sequence recipe was not preserved');
+        }
+        document.getElementById('add-definition-dialog')
+            .querySelector('.gui-dialog-foot .primary').click();
+        await wait(() => !document.getElementById('add-definition-dialog')
+            .classList.contains('open'));
+        document.querySelector('[data-config-view="files"]').click();
+        document.getElementById('add-definition').click();
+        await wait(() => document.getElementById('add-definition-dialog')
+            ?.classList.contains('open') &&
+            document.querySelector('.definition-form .file-hkey-row'));
+        const definitionForm = document.querySelector('.definition-form');
+        const definitionLabels = [...definitionForm.querySelectorAll(
+            ':scope > label')];
+        const nameInput = definitionLabels.find(label =>
+            label.textContent.trim().startsWith('name')).querySelector('input');
+        nameInput.value = 'RAW_BROWSER_TEST';
+        const hkeyRow = definitionForm.querySelector('.file-hkey-row');
+        if (![...hkeyRow.querySelector('[data-apero-key]').options].some(
+                option => option.value === 'KW_DPRTYPE')) {
+            throw new Error('generated APERO keyword is missing');
+        }
+        hkeyRow.querySelector('[data-header-key]').value = 'OBJECT';
+        hkeyRow.querySelector('[data-header-value]').value = 'Calibration';
+        definitionLabels.find(label => label.textContent.trim().startsWith(
+            'description')).querySelector('textarea').value =
+                'Browser-created file rule';
+        document.getElementById('add-definition-dialog')
+            .querySelector('.gui-dialog-foot .primary').click();
+        await wait(() => document.getElementById('definition-error')
+                .textContent || [...document.querySelectorAll(
+                    '.configuration-name')].some(name =>
+                    name.textContent === 'RAW_BROWSER_TEST'));
+        if (document.getElementById('definition-error').textContent) {
+            throw new Error(document.getElementById('definition-error')
+                .textContent);
+        }
+        document.querySelector('[data-config-view="constants"]').click();
+        const constantRow = document.querySelector(
+            'select[data-dtype="bool"]').closest('.configuration-item');
+        const constantName = constantRow.dataset.name;
+        constantRow.querySelector('.configuration-edit').click();
+        await wait(() => document.getElementById('add-definition-dialog')
+            ?.classList.contains('open'));
+        const editLabels = [...document.querySelectorAll(
+            '.definition-form > label')];
+        editLabels.find(label => label.textContent.trim().startsWith(
+            'description')).querySelector('textarea').value =
+                'Browser-edited constant description';
+        document.getElementById('add-definition-dialog')
+            .querySelector('.gui-dialog-foot .primary').click();
+        await wait(() => !document.getElementById('add-definition-dialog')
+            .classList.contains('open'));
+        const constantRows = [...document.querySelectorAll(
+            '.configuration-item')].filter(row =>
+                row.dataset.name === constantName);
+        if (constantRows.length !== 1 || constantRows[0].definitionEdits
+                .description !== 'Browser-edited constant description') {
+            throw new Error('constant edit did not replace the existing row');
+        }
+        const currentHcfiles = [...document.querySelectorAll(
+            '.configuration-name')]
+            .find(name => name.textContent.endsWith('HCFILES'));
+        currentHcfiles.click();
         await wait(() => !document.getElementById('config-item-doc').hidden);
         if (document.getElementById('config-item-doc-title').textContent !==
-                hcfiles.textContent) {
+                currentHcfiles.textContent) {
             throw new Error('documentation link mismatch');
         }
         document.querySelector('[data-top-tab="configuration"]').click();
@@ -1576,6 +1980,10 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
                 input.checked = true;
                 input.dispatchEvent(new Event('change', {bubbles: true}));
             });
+        if ([...document.querySelectorAll('.configuration-item')]
+                .some(row => !row.hidden)) {
+            throw new Error('reviewed definitions did not hide');
+        }
         if (!await saveDraftNow()) {
             throw new Error('configuration draft failed');
         }
@@ -1586,6 +1994,32 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
                 .every(input => input.checked));
         document.getElementById('approve-configuration').click();
         await wait(() => currentStage === 'detector_static');
+        await wait(() => document.querySelector(
+            '[data-detector-field="files.engineering_flat"]'));
+        if (!document.getElementById('prepare-stage').hidden) {
+            throw new Error('detector setup should start automatically');
+        }
+        const engineering = document.querySelector(
+            '[data-detector-field="files.engineering_flat"]');
+        if (engineering.readOnly) {
+            throw new Error('engineering flat path is not editable');
+        }
+        const flatBrowse = engineering.parentElement.querySelector('button');
+        flatBrowse.click();
+        await wait(() => document.querySelector(
+            '#directory-picker .picker-file'));
+        const chosenFile = document.querySelector(
+            '#directory-picker .picker-file');
+        const chosenName = chosenFile.textContent;
+        chosenFile.click();
+        if (!engineering.value.endsWith('/' + chosenName)) {
+            throw new Error('engineering FITS file was not selected');
+        }
+        const layout = getComputedStyle(document.getElementById(
+            'detector-settings')).gridTemplateColumns.split(' ');
+        if (layout.length !== 1) {
+            throw new Error('detector settings not linear');
+        }
         capture('configured');
         throw new Error('BROWSER_DONE');
         rootRows.firstElementChild.lastElementChild.click();
@@ -1614,7 +2048,8 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         capture('edited');
     } catch (error) {
         if (String(error) !== 'Error: BROWSER_DONE') {
-        history.push({error: String(error), last: history.at(-1)?.name,
+        history.push({error: error.stack || String(error),
+                  last: history.at(-1)?.name,
                       rows: document.getElementById('observations').rows.length,
                       draftRevision: opened?.revision,
                       rawRevision: rawReviewRevision,
@@ -1663,7 +2098,7 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
                       result.stdout, re.DOTALL)
     assert match, result.stdout
     history = json.loads(html.unescape(match.group(1)))
-    assert 'error' not in history[-1], history[-1]
+    assert 'error' not in history[-1], history[-1].get('error')
     assert [item.get('name') for item in history] == [
         'initial', 'pending', 'advanced', 'created', 'scanned', 'opened',
         'approved', 'configured'], history
@@ -1775,6 +2210,7 @@ def test_cli_starts_without_profile(tmp_path: Path) -> None:
         process.send_signal(signal.SIGINT)
         stdout, stderr = process.communicate(timeout=10)
         assert process.returncode == 0, stderr
+        assert 'apero_new_inst.py has been successfully completed' in stderr
         assert list(tmp_path.iterdir()) == []
     finally:
         if process.poll() is None:

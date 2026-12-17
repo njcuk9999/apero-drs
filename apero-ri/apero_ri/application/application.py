@@ -2302,6 +2302,14 @@ class ARIApp(Flask):
             .api_finder_chart_stream(self)
         )
 
+    def _api_survey_images(self) -> Any:
+        """Return archival survey cutouts for the requested object."""
+        return data_portal_api_helpers.api_survey_images(self)
+
+    def _api_survey_images_stream(self) -> Any:
+        """Stream generated archival survey cutouts."""
+        return data_portal_api_helpers.api_survey_images_stream(self)
+
     def _api_tess_rotation(self) -> Any:
         """Return TESS rotation information for the requested object."""
         return data_portal_api_helpers.api_tess_rotation(

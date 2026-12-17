@@ -21,8 +21,10 @@ from urllib.parse import urlsplit
 import apero as base
 import psutil
 from aperocore.gui import webapp
+from aperocore import drs_lang
 from apero.tools.module.new_install import cli
 from apero.tools.module.new_install import controller
+from apero.tools.module.new_install import diagnostics
 from apero.tools.module.new_install import execution
 from apero.tools.module.new_install import raw
 from apero.tools.module.new_install import runner
@@ -83,12 +85,18 @@ class OnboardingApp(webapp.GuiApp):
         self.add_post('/api/scan', self.scan)
         self.add_post('/api/header-index', self.header_index)
         self.add_post('/api/directories', self.directories)
+        self.add_post('/api/workspace-info', self.workspace_info)
         self.add_post('/api/prepare', self.prepare)
+        self.add_post('/api/add-definition', self.add_definition)
+        self.add_post('/api/input-files', self.input_files)
         self.add_post('/api/revalidate', self.revalidate)
         self.add_post('/api/transition', self.transition)
         self.add_post('/api/run-stage', self.run_stage)
         self.add_post('/api/stage-log', self.stage_log)
         self.add_post('/api/stage-plot', self.stage_plot)
+        self.add_post('/api/stage-figure', self.stage_figure)
+        self.add_post('/api/figure/send', self.api_figure_send)
+        self.add_post('/api/figure/close', self.api_figure_close)
         self.add_post('/api/shutdown', self.shutdown)
 
     def render_page(self) -> str:
@@ -98,12 +106,13 @@ class OnboardingApp(webapp.GuiApp):
         """
         page = (STATIC / 'index.html').read_text(encoding='utf-8')
         page = page.replace('XX_CSRF_XX', html.escape(self.token, quote=True))
-        for number in range(44, 239):
+        for number in range(44, 280):
             label = html.escape(cli._text(number), quote=True)
             page = page.replace(f'XX_T{number}_XX', label)
         page = page.replace(
             '</head>',
-            '<script src="/static/core/gui_core.js"></script></head>')
+            '<script src="/static/core/gui_core.js"></script>'
+            '<script src="/static/core/gui_files.js"></script></head>')
         return page
 
     def handle(self, request: webapp.Request) -> webapp.Response:
@@ -124,10 +133,18 @@ class OnboardingApp(webapp.GuiApp):
                     return webapp.Response.error(cli._text(59), 404)
                 return route(request)
             if request.method == 'GET':
+                figure_assets = ('/api/figure/mpl.js', '/api/figure/mpl.css')
+                if request.route in figure_assets:
+                    return self.api_figure_asset(request)
+                if request.route == '/api/figure/poll':
+                    return self.api_figure_poll(request)
+                if request.route.startswith('/_images/'):
+                    return super().handle(request)
                 if request.route in ('/', '/index.html'):
                     return webapp.Response.html(self.render_page())
                 assets = ('/static/core/gui_base.css',
                           '/static/core/gui_core.js',
+                          '/static/core/gui_files.js',
                           '/static/app/onboarding.css',
                           '/static/app/onboarding.js',
                           '/static/app/apero_icon.ico')
@@ -145,9 +162,15 @@ class OnboardingApp(webapp.GuiApp):
                                                'image/x-icon')
                     return self._static(request.route)
             return webapp.Response.error(cli._text(59), 404)
-        except Exception:
-            message = 66 if request.route == '/api/create' else 16
-            return webapp.Response.error(cli._text(message), 400)
+        except Exception as error:
+            if 'Unsupported workspace manifest version' in str(error):
+                return webapp.Response.error(cli._text(279), 409)
+            if request.route == '/api/create':
+                message = '{0} {1}'.format(
+                    cli._text(66), diagnostics.safe_error(error))
+            else:
+                message = diagnostics.safe_error(error)
+            return webapp.Response.error(message, 400)
 
     def directories(self, request: webapp.Request) -> webapp.Response:
         """List real subdirectories for the workspace path pickers.
@@ -173,6 +196,10 @@ class OnboardingApp(webapp.GuiApp):
             if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
                 raise ValueError
         entries = []
+        files = []
+        include_files = request.body.get('include_files', False)
+        if type(include_files) is not bool:
+            raise ValueError('File selection option must be a boolean')
         truncated = False
         names = sorted(selected.iterdir(), key=lambda item: item.name.lower())
         for entry in names:
@@ -181,6 +208,9 @@ class OnboardingApp(webapp.GuiApp):
             try:
                 if entry.is_dir():
                     entries.append(dict(name=entry.name, path=str(entry)))
+                elif (include_files and entry.is_file() and
+                      entry.name.lower().endswith(('.fits', '.fits.gz'))):
+                    files.append(dict(name=entry.name, path=str(entry)))
             except OSError:
                 continue
             if len(entries) == 2000:
@@ -188,8 +218,47 @@ class OnboardingApp(webapp.GuiApp):
                 break
         parent = str(selected.parent) if selected.parent != selected else None
         return webapp.Response.json(dict(path=str(selected), parent=parent,
-                                         entries=entries,
-                                         truncated=truncated))
+                         entries=entries, files=files[:2000],
+                         truncated=truncated))
+
+    def workspace_info(self, request: webapp.Request) -> webapp.Response:
+        """Inspect an existing directory before collecting workspace inputs.
+
+        :param request: Authenticated request containing the directory path.
+        :return: Directory state and validated saved workspace metadata.
+        """
+        import aperocore
+
+        selected = request.body.get('workspace')
+        if type(selected) is not str or not selected.strip():
+            raise ValueError('Select a workspace directory first')
+        protected: list[workspace.PathValue] = [
+            cli._checkout(), str(Path(base.__file__).resolve().parent),
+            str(Path(aperocore.__file__).resolve().parent)]
+        path = workspace._paths(selected, protected)
+        try:
+            with workspace._workspace_dir(path, create=False) as directory:
+                entries = set(os.listdir(directory))
+        except FileNotFoundError:
+            return webapp.Response.json(dict(status='missing'))
+        if not entries:
+            return webapp.Response.json(dict(status='empty'))
+        if workspace.MANIFEST not in entries:
+            return webapp.Response.json(dict(status='nonempty'))
+        manifest = workspace.load_manifest(path, protected)
+        saved = manifest.get('inputs', {})
+        raw_root, roots = cli._roots(saved.get('raw_root', ''),
+                                     saved.get('protected_roots', []))
+        manifest = workspace.load_manifest(path, roots)
+        if manifest['inputs'] != dict(raw_root=raw_root,
+                                      protected_roots=roots):
+            raise ValueError('Saved workspace inputs changed; check the '
+                             'raw directory and protected roots')
+        return webapp.Response.json(dict(
+            status='workspace', workspace_id=manifest['workspace_id'],
+            instrument=manifest['instrument'],
+            base_instrument=manifest['base_instrument'], raw=raw_root,
+            protected_roots=roots))
 
     def create(self, request: webapp.Request) -> webapp.Response:
         """Create an initial workspace with its validated selection recorded.
@@ -421,7 +490,7 @@ class OnboardingApp(webapp.GuiApp):
                     return webapp.Response.error(cli._text(220), 400)
                 if 'Stale workspace revision' in reason:
                     return webapp.Response.error(cli._text(206), 409)
-                return webapp.Response.error(cli._text(16), 400)
+                return webapp.Response.error(diagnostics.safe_error(error), 400)
             if stage != 'configuration':
                 raise
             if 'Stale workspace revision' in reason:
@@ -430,15 +499,72 @@ class OnboardingApp(webapp.GuiApp):
                 return webapp.Response.error(cli._text(207), 400)
             if 'not ready' in reason.lower():
                 return webapp.Response.error(cli._text(208), 400)
-            return webapp.Response.error(cli._text(209), 400)
+            return webapp.Response.error(diagnostics.safe_error(error), 400)
         review = result.get('result', {}).get('review', {})
-        for group in ('constants', 'keywords', 'files', 'recipes', 'sequences'):
-            for item in review.get(group, []):
-                documentation = item.get('long_description') or item.get(
-                    'description', '')
-                item['documentation_html'] = webapp.render_markdown(
-                    str(documentation))
+        _review_documentation(review)
         return webapp.Response.json(result)
+
+    def input_files(self, request: webapp.Request) -> webapp.Response:
+        """List FITS files for an explicit engineering-flat selection.
+
+        :param request: Validated workspace and selected directory.
+        :return: Bounded names and absolute file paths; no file contents.
+        """
+        options = _options(request.body)
+        raw_root, roots, manifest = cli._verified_manifest(options)
+        selected = request.body.get('path', options.raw)
+        if type(selected) is not str:
+            raise ValueError('A directory is required')
+        root = Path(selected).expanduser().resolve(strict=True)
+        if not root.is_dir():
+            raise ValueError('A directory is required')
+        if not root.is_relative_to(Path(raw_root).resolve(strict=True)):
+            raise ValueError('Choose a directory below the selected raw root')
+        raw_root = Path(raw_root).resolve(strict=True)
+        raw_decision = manifest.get('steps', {}).get('raw', {}).get(
+            'decision', {})
+        classifications = raw_decision.get('classifications', {})
+        files = [dict(name=item.name, path=str(item),
+                      relative=str(item.relative_to(raw_root)),
+                      dprtype=classifications.get(
+                          item.relative_to(raw_root).as_posix(),
+                          classifications.get(item.name)))
+                 for item in sorted(root.iterdir())
+                 if item.is_file() and not item.is_symlink()
+                 and item.name.lower().endswith(('.fits', '.fits.gz'))][:500]
+        return webapp.Response.json(dict(path=str(root), files=files))
+
+    def add_definition(self, request: webapp.Request) -> webapp.Response:
+        """Create a definition only in the currently reviewed scaffold.
+
+        :param request: Validated workspace and constructor values.
+        :return: Refreshed configuration review and manifest revision.
+        """
+        from apero.tools.module.new_install import scaffold
+        from apero.tools.module.new_install import discovery
+
+        options = _options(request.body)
+        raw_root, roots, manifest = cli._verified_manifest(options)
+        if request.body.get('revision') != manifest['revision']:
+            raise ValueError('Stale workspace revision')
+        configuration = manifest.get('steps', {}).get('configuration', {})
+        if configuration.get('status') == 'completed':
+            raise ValueError('Reopen Configuration before adding definitions')
+        values = request.body.get('values')
+        if type(values) is not dict:
+            raise ValueError('Definition fields are required')
+        scaffold.add_definition(options.workspace, roots,
+                                request.body.get('group'), values)
+        result = discovery.discover(options.workspace, roots, cli._checkout())
+        outputs = dict(manifest['outputs'])
+        outputs['discovery'] = result
+        updated = workspace.update_manifest(options.workspace, roots,
+                                            manifest['revision'],
+                                            dict(outputs=outputs))
+        result['review'] = discovery.configuration_review(result, updated)
+        _review_documentation(result['review'])
+        return webapp.Response.json(dict(result=result,
+                                         revision=updated['revision']))
 
     def revalidate(self, request: webapp.Request) -> webapp.Response:
         """Revalidate a persisted raw snapshot against the same root.
@@ -480,6 +606,12 @@ class OnboardingApp(webapp.GuiApp):
                 options.workspace, roots, stage,
                 stage_options.get('include_optional'), stage_options)
         except ValueError as error:
+            if 'excluded definitions:' in str(error):
+                names = str(error).split(':', 1)[1].strip()
+                message = drs_lang.textentry('40-530-00243', args=[names])
+                return webapp.Response.error(str(message), 400)
+            if 'Detector setup requires' in str(error):
+                return webapp.Response.error(cli._text(241), 400)
             if stage != 'detector_static':
                 raise
             reason = str(error)
@@ -562,6 +694,45 @@ class OnboardingApp(webapp.GuiApp):
             image='data:image/png;base64,' +
             base64.b64encode(data).decode('ascii')))
 
+    def stage_figure(self, request: webapp.Request) -> webapp.Response:
+        """Open only figures recorded by this stage's APERO plot stream.
+
+        :param request: Validated workspace, stage and streamed PNG basename.
+        :return: Shared Matplotlib browser session.
+        """
+        from aperocore.gui import mpl_view
+
+        options = _options(request.body)
+        cli._verified_manifest(options)
+        stage = request.body.get('stage')
+        filename = request.body.get('filename')
+        if stage not in execution.EXECUTION_STAGES:
+            raise ValueError('Invalid stage')
+        if type(filename) is not str or Path(filename).name != filename:
+            raise ValueError('Invalid figure name')
+        root = Path(options.workspace).resolve(strict=True) / 'plots' / stage
+        index = root / 'index.jsonl'
+        if not index.is_file() or index.is_symlink():
+            raise ValueError('Interactive figure index is unavailable')
+        if index.stat().st_size > 1024 * 1024:
+            raise ValueError('Interactive figure index exceeds limit')
+        entries = []
+        for line in index.read_text(encoding='utf-8').splitlines():
+            try:
+                entries.append(json.loads(line))
+            except ValueError:
+                continue
+        entry = next((item for item in reversed(entries)
+                      if item.get('file') == filename), {})
+        figure = entry.get('figure')
+        if not figure or Path(figure).name != figure:
+            raise ValueError('Interactive figure is unavailable')
+        target = root / figure
+        if target.is_symlink() or not target.is_file():
+            raise ValueError('Interactive figure is unavailable')
+        return webapp.Response.json(mpl_view.open_figure(str(target),
+                                                        [str(root)]))
+
     def shutdown(self, request: webapp.Request) -> webapp.Response:
         """Stop the local onboarding HTTP server after authentication.
 
@@ -615,13 +786,13 @@ class OnboardingApp(webapp.GuiApp):
                         'name a DPRTYPE' in reason or
                         'classification is not an APERO DPRTYPE' in reason):
                     return webapp.Response.error(cli._text(226), 400)
-                return webapp.Response.error(cli._text(16), 400)
+                return webapp.Response.error(diagnostics.safe_error(error), 400)
         elif stage == 'configuration' and status == 'completed':
             try:
                 updated = workflow.complete_configuration(
                     options.workspace, roots, revision, decision)
             except ValueError as error:
-                return webapp.Response.error(str(error), 400)
+                return webapp.Response.error(diagnostics.safe_error(error), 400)
         elif stage in execution.EXECUTION_STAGES and status == 'completed':
             updated = execution.complete(options.workspace, roots, revision,
                                          stage, decision)
@@ -633,6 +804,23 @@ class OnboardingApp(webapp.GuiApp):
 # =============================================================================
 # Define functions
 # =============================================================================
+def _review_documentation(review: dict) -> None:
+    """Render source documentation with bounded hover previews.
+
+    :param review: Configuration rows grouped by definition type.
+    :return: None. Adds safe HTML to the response-only review rows.
+    """
+    for group in ('constants', 'keywords', 'files', 'recipes', 'sequences'):
+        for item in review.get(group, []):
+            documentation = str(item.get('long_description') or item.get(
+                'description', ''))
+            item['documentation_html'] = webapp.render_markdown(documentation)
+            preview = documentation[:420]
+            if len(documentation) > 420:
+                preview += ' ...'
+            item['tooltip_html'] = webapp.render_markdown(preview)
+
+
 def _options(body: dict) -> argparse.Namespace:
     """Validate the explicit inputs before invoking the CLI safety checks.
 
@@ -747,7 +935,7 @@ def _handler(app: OnboardingApp) -> type:
             response.headers['Referrer-Policy'] = 'no-referrer'
             response.headers['Content-Security-Policy'] = (
                 "default-src 'none'; script-src 'self'; style-src 'self'; "
-                "img-src 'self'; connect-src 'self'; base-uri 'none'; "
+                "img-src 'self' data:; connect-src 'self'; base-uri 'none'; "
                 "frame-ancestors 'none'")
             send(response)
 

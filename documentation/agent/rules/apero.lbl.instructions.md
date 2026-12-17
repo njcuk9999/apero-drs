@@ -41,6 +41,35 @@ this file only adds what does not already have a home in them.
   `lblrdb`, `reports`, and any `*_pca2d`/`*_tc` science subfolder it
   wrote) before re-running it, or it silently reuses stale output.
 
+## Naming an instrument's data sources
+
+`lbl/instruments/select.py`'s `InstDict[INSTRUMENT][DATA_SOURCE]` registers
+every instrument/pipeline combination LBL reads. Once an instrument has
+more than one data source (more than one pipeline/reduction that produces
+its files), every one of them must have an explicit name (e.g. `'ORIG'`,
+`'ESO'`, `'DACE'`, `'APERO'`, `'CADC'`, `'ESSP'`) - never leave one of
+several sources as the unnamed `'None'` sentinel just because it happens
+to be the first/default one. `'None'` is reserved for an instrument that
+genuinely has exactly one source (CARMENES, SOPHIE, the generic class):
+there, naming it would add nothing since there is nothing to disambiguate
+from. The moment a second source is added, rename the first from `'None'`
+to a real name in the same change - grep the whole repo
+(`lbl/instruments/select.py`'s `InstDict`, every `test_wrap*.py`/
+`blaze_wrap.py` in `lbl/doc/full_tests/`, `maintenance/tests/`, any
+`lbl/doc/tests/*` config or `lbl/doc/old_examples/*` demo script) for the
+old `(INSTRUMENT, 'None')` pairing, since none of those call sites raise
+an import-time error when left stale - they silently resolve to the wrong
+class or, for a test relying on a default `source='None'` parameter,
+simply stop finding that key in `InstDict` at runtest-time.
+The common pattern for two data sources sharing almost everything but a
+file-naming convention: a shared, unregistered base class holding every
+`param_override` both need, with two thin named subclasses underneath
+differing only in what the file naming forces (`INPUT_FILE`,
+`PCA2D_INPUT_PATTERN`) - see `HARPS`/`Harps_ORIG`/`Harps_ESO`/
+`Harps_ESSP` in `lbl/instruments/harps.py`, or
+`Espresso`/`Espresso_ESO`/`Espresso_DACE` in
+`lbl/instruments/espresso.py`.
+
 ## Architecture: instrument-specific logic belongs on the instrument class only
 
 This is the LBL-specific form of the general APERO principle that

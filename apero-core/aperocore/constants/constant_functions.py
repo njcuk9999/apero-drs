@@ -54,6 +54,7 @@ SIMPLE_STYPES = base.SIMPLE_STYPES
 VALID_CHARS = base.VALID_CHARS
 # get display function
 display_func = drs_misc.display_func
+OnboardingMetadata = Optional[Union[bool, Dict[str, Any]]]
 
 
 # =============================================================================
@@ -120,7 +121,7 @@ class Const:
                  cmd_kwargs: Dict[str, Any] = None,
                  tex_arg: bool = False,
                  long_description: Union[str, None] = None,
-                 onboarding: Optional[Dict[str, Any]] = None) -> None:
+                 onboarding: OnboardingMetadata = None) -> None:
         """
         Construct the constant instance
 
@@ -160,8 +161,9 @@ class Const:
                            argparse
         :param long_description: str or None, extended documentation used when
                                  the short description is insufficient
-        :param onboarding: dict or None, plain instrument onboarding metadata;
-                   None means the constant is not yet classified
+        :param onboarding: True includes this definition in instrument review;
+               False excludes it; dict supplies descriptive metadata;
+               None leaves selection unclassified
 
         :returns: None (constructor)
         """
@@ -509,7 +511,7 @@ class ConstantsDict:
                  cmd_arg: str = None, cmd_kwargs: Dict[str, Any] = None,
                  tex_arg: bool = False,
                  long_description: Union[str, None] = None,
-                 onboarding: Optional[Dict[str, Any]] = None) -> None:
+                 onboarding: OnboardingMetadata = None) -> None:
         """
         Add a constant instance to the dict
 
@@ -548,8 +550,9 @@ class ConstantsDict:
         :param cmd_kwargs: dict, the command line argument kwargs passed to
                             argparse
         :param long_description: str or None, extended constant documentation
-        :param onboarding: dict or None, plain instrument onboarding metadata;
-                   None means the constant is not yet classified
+        :param onboarding: True includes this definition in instrument review;
+               False excludes it; dict supplies descriptive metadata;
+               None leaves selection unclassified
 
         :returns: None (constructor)
         """
@@ -614,7 +617,7 @@ class ConstantsDict:
             cmd_arg: str = None, cmd_kwargs: Dict[str, Any] = None,
             tex_arg: bool = None,
             long_description: Union[str, None] = None,
-            onboarding: Optional[Dict[str, Any]] = None) -> None:
+            onboarding: OnboardingMetadata = None) -> None:
         """
         Add a constant instance to the dict
 
@@ -1190,7 +1193,7 @@ class Keyword(Const):
                  post_exclude: bool = False,
                  user: bool = False, active: bool = False,
                  long_description: Union[str, None] = None,
-                 onboarding: Optional[Dict[str, Any]] = None) -> None:
+                 onboarding: OnboardingMetadata = None) -> None:
         """
         Construct the keyword instance
 
@@ -1525,7 +1528,7 @@ class KeywordDict:
             post_exclude: bool = False,
             user: bool = False, active: bool = False,
             long_description: Union[str, None] = None,
-            onboarding: Optional[Dict[str, Any]] = None) -> None:
+            onboarding: OnboardingMetadata = None) -> None:
         """
         Construct the keyword instance
 
@@ -1602,7 +1605,7 @@ class KeywordDict:
             post_exclude: Union[bool, None] = None,
             user: bool = None, active: bool = None,
             long_description: Union[str, None] = None,
-            onboarding: Optional[Dict[str, Any]] = None) -> None:
+            onboarding: OnboardingMetadata = None) -> None:
         """
         Set attributes of the Keyword instance
 

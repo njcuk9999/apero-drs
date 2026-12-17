@@ -55,6 +55,37 @@ def test_startup_display_delegates_to_core(
                                           logonly=False, logo=logo))]
 
 
+def test_end_all_delegates_to_core(spirou_params: Any,
+                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    """Use the shared completion banner for normal recipe success/failure.
+
+    :param spirou_params: Profile-free SPIRou parameter mapping.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    calls = []
+
+    def completion(params: Any, success: bool, recipename: str,
+                   duration: Any) -> None:
+        """Record shared completion arguments.
+
+        :param params: APERO runtime parameters.
+        :param success: Recipe outcome.
+        :param recipename: Fallback recipe name.
+        :param duration: Optional elapsed seconds.
+        :return: None.
+        """
+        calls.append((params, success, recipename, duration))
+
+    monkeypatch.setattr(drs_startup.drs_log, 'display_completion', completion)
+    drs_startup.end_all(spirou_params, success=True, recipename='test')
+    drs_startup.end_all(spirou_params, success=False, recipename='test')
+    drs_startup.end_all(spirou_params, quiet=True, recipename='test')
+    assert len(calls) == 2
+    assert calls[0][:3] == (spirou_params, True, 'test')
+    assert calls[1][:3] == (spirou_params, False, 'test')
+
+
 def test_dependency_report_uses_installed_metadata(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

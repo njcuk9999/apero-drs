@@ -6,6 +6,57 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/object_first_load.css', v='20261126c') }}">
 {% endif %}
 <style>
+/* Image sets (finder charts and sky survey images). */
+.op-imgset-group { margin-top: 0.8rem; }
+.op-imgset-group-title {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+    color: var(--ari-text-muted);
+}
+.op-imgset-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 0.8rem;
+}
+.op-imgset-fig { margin: 0; }
+.op-imgset-fig img {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--ari-border);
+    border-radius: 0.4rem;
+}
+.op-imgset-fig figcaption {
+    margin-top: 0.25rem;
+    font-size: 0.78rem;
+    color: var(--ari-text-muted);
+    word-break: break-word;
+}
+.op-imgset-regen { margin-top: 0.6rem; }
+.op-imgset-log-wrap { margin-top: 0.7rem; }
+.op-imgset-log-wrap summary {
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--ari-text-muted);
+}
+.op-imgset-log {
+    margin-top: 0.4rem;
+    max-height: 18rem;
+    overflow: auto;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    background: var(--ari-surface-muted);
+    color: var(--ari-text);
+    border: 1px solid var(--ari-border);
+    border-radius: 0.35rem;
+    padding: 0.6rem 0.75rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+@media (max-width: 768px) {
+    .op-imgset-grid { grid-template-columns: 1fr; }
+    .op-imgset-regen { min-height: 44px; }
+}
 .op-cg-comment-card {
     border: 1px solid var(--ari-border, #ddd);
     border-radius: 0.5rem;
@@ -302,6 +353,43 @@
                             <i class="fa-solid fa-terminal"></i> Console Output
                         </summary>
                         <pre id="op-finder-log" style="margin-top:0.4rem;max-height:18rem;overflow:auto;font-size:0.78rem;line-height:1.45;background:var(--ari-surface-muted,#f6f8fa);border:1px solid var(--op-border,#d6d9de);border-radius:0.35rem;padding:0.6rem 0.75rem;white-space:pre-wrap;word-break:break-word;"></pre>
+                    </details>
+                </div>
+            </div>
+        </div>
+        <div class="at-section-card" data-op-section-id="target.survey_images">
+            <div class="at-section-card__header">
+                <span><i class="fa-solid fa-satellite"></i> {{ 'Sky Survey Images' | tl }}</span>
+            </div>
+            <div class="at-section-card__body">
+                <div id="op-survey-images">
+                    <p class="at-muted-hint">{{ 'Archival images (DSS plates, 2MASS, Pan-STARRS1, SkyMapper), each labelled with its survey, observation date and server. Yellow marks the target at the image epoch; cyan marks where it is now.' | tl }}</p>
+                    <button id="op-survey-generate-btn" type="button"
+                            class="ari-btn ari-btn--sm ari-btn--secondary"
+                            title="{{ 'Download archival survey images around this target' | tl }}"
+                            {% if survey_images_cached %}hidden{% endif %}>
+                        <i class="fa-solid fa-satellite"></i> {{ 'Load Survey Images' | tl }}
+                    </button>
+                    <div id="op-survey-loading" class="at-muted-hint" hidden>
+                        <i class="fa-solid fa-spinner fa-spin"></i> {{ 'Downloading survey images...' | tl }}
+                    </div>
+                    <div id="op-survey-error" class="at-muted-hint" hidden></div>
+                    <div class="op-imgset-group" id="op-survey-group-target" hidden>
+                        <h4 class="op-imgset-group-title">{{ 'Target field (same orientation as the finder chart)' | tl }}</h4>
+                        <div class="op-imgset-grid" data-imgset-grid></div>
+                    </div>
+                    <div class="op-imgset-group" id="op-survey-group-wide" hidden>
+                        <h4 class="op-imgset-group-title">{{ 'Surrounding field (north up, east left)' | tl }}</h4>
+                        <div class="op-imgset-grid" data-imgset-grid></div>
+                    </div>
+                    <button id="op-survey-regen" type="button"
+                            class="ari-btn ari-btn--sm ari-btn--secondary op-imgset-regen"
+                            title="{{ 'Download the survey images again (clears cache)' | tl }}" hidden>
+                        <i class="fa-solid fa-arrows-rotate"></i> {{ 'Regenerate' | tl }}
+                    </button>
+                    <details id="op-survey-log-wrap" class="op-imgset-log-wrap" hidden>
+                        <summary><i class="fa-solid fa-terminal"></i> {{ 'Console Output' | tl }}</summary>
+                        <pre id="op-survey-log" class="op-imgset-log"></pre>
                     </details>
                 </div>
             </div>
@@ -1163,6 +1251,11 @@ window.ARI_OBJECT_PAGE = {
     finderChartApiUrl: '/api/data-portal/finder-chart',
     finderChartStreamUrl: '/api/data-portal/finder-chart-stream',
     finderChartCached: {{ (finder_chart_cached | default(false)) | tojson }},
+    surveyImagesApiUrl: '/api/data-portal/survey-images',
+    surveyImagesStreamUrl: '/api/data-portal/survey-images-stream',
+    surveyImagesCached: {{ (survey_images_cached | default(false)) | tojson }},
+    surveyLostConnection: {{ 'Lost connection to server.' | tl | tojson }},
+    surveyFailed: {{ 'Failed to load survey images.' | tl | tojson }},
     tessRotationApiUrl: '/api/data-portal/tess-rotation',
     tessRotationLcApiUrl: '/api/data-portal/tess-rotation-lc',
     tessRotationDataApiUrl: '/api/data-portal/tess-rotation-data',
@@ -1220,7 +1313,7 @@ window.ARI_BASKET_CFG = {
     window.AperoRI = window.AperoRI || {};
     window.AperoRI.userPerms = {{ (user_permissions|list)|tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/target_info_render.js', v='20260424e') }}"></script>
+<script src="{{ url_for('static', filename='js/target_info_render.js', v='20261217fc1') }}"></script>
 {% if object_first_view %}
 <script>
 /* Sections shown per real loading step (keys match object_page.js). */
@@ -1255,7 +1348,7 @@ window.ARI_OBJECT_FIRST_LOAD = {
 </script>
 <script src="{{ url_for('static', filename='js/object_first_load.js', v='20261126c') }}" defer></script>
 {% endif %}
-<script src="{{ url_for('static', filename='js/object_page.js', v='20261127err1') }}" defer></script>
+<script src="{{ url_for('static', filename='js/object_page.js', v='20261217fc1') }}" defer></script>
 <script>
 /* Plot-type constants – generated from Python; consumed by file_browser.js */
 window.ARI_PLOTABLE_OUTPUTS = {{ plotable_output_types | tojson }};

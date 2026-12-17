@@ -161,9 +161,13 @@
           <div class="actions"><button type="button" id="approve-raw"
             class="primary">XX_T130_XX</button></div>
         </div>
+        <div class="actions" id="raw-completed-actions" hidden>
+          <button type="button" id="edit-raw">XX_T233_XX</button>
+          <button type="button" id="next-raw" class="primary">XX_T131_XX</button>
+        </div>
       </section>
       <section id="scaffold-panel" hidden aria-labelledby="scaffold-title">
-        <h2 id="scaffold-title">XX_T68_XX</h2>
+        <h2 id="scaffold-title">XX_T69_XX</h2>
         <p class="section-purpose">XX_T217_XX</p>
         <div class="actions"><button type="button" id="prepare-scaffold"
           class="primary">XX_T218_XX</button></div>
@@ -171,13 +175,20 @@
         <div class="actions"><button type="button" id="confirm-scaffold"
           class="primary" hidden>XX_T133_XX</button></div>
         <p id="scaffold-message" role="status"></p>
-        <div class="actions"><button type="button" id="next-scaffold"
-          class="primary" hidden>XX_T131_XX</button></div>
+        <div class="actions">
+          <button type="button" id="edit-scaffold" hidden>XX_T233_XX</button>
+          <button type="button" id="next-scaffold"
+            class="primary" hidden>XX_T131_XX</button>
+        </div>
       </section>
       <section id="configuration-panel" hidden
         aria-labelledby="configuration-title">
-        <h2 id="configuration-title">XX_T69_XX</h2>
+        <h2 id="configuration-title">XX_T70_XX</h2>
         <p class="section-purpose">XX_T197_XX</p>
+        <div id="configuration-loading" class="stage-loading" role="status" hidden>
+          <label for="configuration-progress">XX_T275_XX</label>
+          <progress id="configuration-progress"></progress>
+        </div>
         <div class="actions">
           <button type="button" id="prepare-configuration">XX_T198_XX</button>
         </div>
@@ -189,7 +200,8 @@
             <label><input type="checkbox" id="show-reviewed-definitions">XX_T235_XX</label>
             <label><input type="checkbox" id="show-removed-definitions">XX_T236_XX</label>
           </div>
-          <div id="configuration-groups" class="configuration-groups"></div>
+            <button type="button" id="add-definition" title="XX_T239_XX">+</button>
+            <div id="configuration-groups" class="configuration-groups"></div>
           <div class="actions"><button type="button"
             id="approve-configuration" class="primary" disabled>XX_T133_XX</button>
           </div>
@@ -201,11 +213,16 @@
       <section id="stage-actions" hidden aria-labelledby="stage-actions-title">
         <h2 id="stage-actions-title"></h2>
         <p id="stage-purpose" class="section-purpose"></p>
+        <div id="stage-loading" class="stage-loading" role="status" hidden>
+          <label for="stage-progress">XX_T275_XX</label>
+          <progress id="stage-progress"></progress>
+        </div>
         <div id="detector-settings" class="detector-settings" hidden></div>
         <div class="actions">
           <button type="button" id="prepare-stage">XX_T132_XX</button>
           <button type="button" id="run-stage">XX_T107_XX</button>
           <button type="button" id="next-stage" class="primary" hidden>XX_T131_XX</button>
+          <button type="button" id="approve-stage-result" class="primary" hidden>XX_T238_XX</button>
         </div>
         <details id="advanced-stage">
           <summary>XX_T165_XX</summary>
@@ -226,14 +243,15 @@
         <p id="stage-message" role="alert"></p>
       </section>
       </div>
-      <section id="stage-activity" class="stage-activity" hidden
+      <details id="stage-activity" class="stage-activity" hidden
         aria-labelledby="stage-activity-title">
+        <summary>XX_T237_XX</summary>
         <div class="section-heading">
           <h2 id="stage-activity-title">XX_T232_XX</h2>
           <button type="button" id="edit-stage" hidden>XX_T233_XX</button>
         </div>
         <div id="stage-activity-summary"></div>
-      </section>
+      </details>
       <section id="docs-panel" hidden aria-labelledby="docs-title">
         <h1 id="docs-title">XX_T117_XX</h1>
         <article id="doc-workspace"><h2>XX_T45_XX</h2><p>XX_T118_XX</p></article>
@@ -248,11 +266,37 @@
       </section>
     </div>
   </main>
-  <div id="translations" hidden data-unavailable="XX_T53_XX"
+    <div id="translations" hidden data-unavailable="XX_T53_XX"
+      data-apero-name="XX_T264_XX" data-definition-value="XX_T265_XX"
+      data-mark-complete="XX_T266_XX"
+      data-name-help="XX_T267_XX" data-description-help="XX_T268_XX"
+      data-limits-help="XX_T269_XX" data-options-help="XX_T270_XX"
+      data-shortname-help="XX_T271_XX" data-edit-definition="XX_T272_XX"
+      data-enter-value="XX_T273_XX" data-group-help="XX_T274_XX"
+      data-add-definition="XX_T239_XX" data-disabled-definition="XX_T240_XX"
+      data-detector-requirements="XX_T241_XX"
+      data-apero-keyword="XX_T246_XX" data-fits-header-card="XX_T247_XX"
+      data-accepted-card-value="XX_T248_XX" data-add-header-rule="XX_T249_XX"
+      data-search-header-card="XX_T250_XX" data-search-recipes="XX_T251_XX"
+      data-recipe-shortname="XX_T252_XX" data-recipe-description="XX_T253_XX"
+      data-definition-enabled="XX_T254_XX" data-toggle-definition-state="XX_T255_XX"
+      data-browse-raw-for-files="XX_T256_XX"
+      data-add-raw-files-then-review="XX_T257_XX"
+      data-engineering-flat="XX_T258_XX"
+      data-no-files-in-directory="XX_T259_XX"
+      data-keep-definition="XX_T260_XX"
+      data-remove-definition="XX_T261_XX"
+      data-accepted-values-hint="XX_T262_XX"
+      data-no-eligible-dprtype="XX_T263_XX"
+      data-draft-not-saved="XX_T276_XX"
+      data-workspace-version="XX_T279_XX"
+      data-server-unavailable="XX_T277_XX"
+      data-stale-workspace="XX_T278_XX"
        data-visible="XX_T61_XX" data-pending="XX_T62_XX"
        data-completed="XX_T63_XX" data-skipped="XX_T64_XX"
        data-stale="XX_T65_XX" data-open="XX_T60_XX"
        data-revision="XX_T81_XX" data-changed="XX_T82_XX"
+      data-nonempty-workspace="XX_T170_XX"
        data-cards="XX_T83_XX" data-busy="XX_T84_XX"
        data-links="XX_T90_XX" data-errors="XX_T91_XX"
        data-limits="XX_T92_XX" data-failure="XX_T59_XX"

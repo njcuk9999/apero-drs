@@ -16,7 +16,13 @@ const stageItems = new Map(Array.from(
   [item.dataset.stage, item]));
 const message = document.getElementById('message');
 const words = document.getElementById('translations').dataset;
+const navbar = document.querySelector('.navbar');
+new ResizeObserver(() => document.documentElement.style.setProperty(
+  '--onboarding-navbar-height', `${navbar.getBoundingClientRect().height}px`))
+  .observe(navbar);
 const token = document.querySelector('meta[name="csrf-token"]').content;
+const corePost = GUI.post;
+GUI.post = (url, data, timeout) => corePost(url, {...data, csrf: token}, timeout);
 let opened = null;
 let generation = 0;
 let pending = false;
@@ -55,7 +61,8 @@ function showFieldTip(element, event) {
   }
   const text = element.dataset.help || '';
   fieldTip.innerHTML = `<span class="pt-key">${GUI.esc(
-    element.dataset.helpKey)}</span>${GUI.esc(text.slice(0, 420))}` +
+    element.dataset.helpKey)}</span>` +
+    (element.dataset.helpHtml || GUI.esc(text.slice(0, 420))) +
     (text.length > 420 ? '<span class="pt-meta">...</span>' : '');
   fieldTip.hidden = false;
   moveFieldTip(event, element);
@@ -153,6 +160,8 @@ const stagePurpose = {
 };
 let visibleSteps = [];
 let configurationData = null;
+let configurationSetupPending = false;
+let detectorSetupPending = false;
 let configurationGroup = 'constants';
 let showReviewedDefinitions = false;
 let showRemovedDefinitions = false;
@@ -175,7 +184,7 @@ function configurationEditorValue(field) {
   if (!field) return undefined;
   if (field.readValue) return field.readValue();
   const dtype = field.dataset.dtype || '';
-  if (dtype === 'bool') return field.value === 'true';
+  if (dtype === 'bool') return field.value === 'null' ? null : field.value === 'true';
   if (dtype === 'int') {
     if (field.value.trim() === '') return null;
     return Number(field.value);
@@ -196,30 +205,54 @@ function configurationItems() {
   document.querySelectorAll('#configuration-groups details').forEach(section => {
     groups[section.dataset.group] = [...section.querySelectorAll(
       '.configuration-item')].map(row => {
-        const hkeys = [...row.querySelectorAll('[data-hkey]')].map(field => ({
-          keyword: field.dataset.hkey,
-          value: configurationEditorValue(field)
-        }));
+        const hkeys = [...row.querySelectorAll('.file-hkey-row')].map(rule => ({
+          keyword: rule.querySelector('[data-apero-key]').value,
+          header_key: rule.querySelector('[data-header-key]').value,
+          value: parseHeaderValues(
+            rule.querySelector('[data-header-value]').value)
+        })).filter(rule => rule.keyword && rule.header_key);
         const output = {
+          ...(row.definitionEdits || {}),
           name: row.dataset.name,
-          included: row.querySelector('input[data-include]').checked,
+          included: isDefinitionIncluded(row.querySelector('[data-include]')),
           confirmed: row.querySelector('input[data-confirm]').checked,
           line: Number(row.dataset.line || 0),
           field: row.dataset.field || undefined,
           value: configurationEditorValue(row.querySelector('[data-value]')),
           sequence: row.dataset.sequence || undefined
         };
+        const shortname = row.querySelector('[data-shortname-edit]');
+        if (shortname) output.shortname = shortname.value;
+        const description = row.querySelector('[data-description-edit]');
+        if (description) output.description = description.value;
+        const recipes = row.querySelectorAll('[data-sequence-recipe]:checked');
+        if (recipes.length) {
+          output.recipes = [...recipes].map(input => input.value);
+        }
         if (section.dataset.group === 'files') output.hkeys = hkeys;
+        const disabled = row.querySelector('[data-disabled]');
+        if (disabled) output.disabled = disabled.dataset.state === 'disabled';
         return output;
       });
   });
   return groups;
 }
 
+function isDefinitionIncluded(control) {
+  return control?.dataset.state !== 'removed';
+}
+
+function setDefinitionDisposition(control, included) {
+  control.dataset.state = included ? 'keep' : 'removed';
+  control.textContent = included ? words.keepDefinition : words.removeDefinition;
+  control.classList.toggle('is-removed', !included);
+}
+
 function validateConfigurationField(field) {
   const value = configurationEditorValue(field);
   let valid = !['int', 'float'].includes(field.dataset.dtype) ||
-    Number.isFinite(value);
+    value === null || Number.isFinite(value);
+  if (field.dataset.dtype === 'int' && value !== null) valid = Number.isInteger(value);
   if (['list', 'dict'].includes(field.dataset.dtype)) {
     valid = value !== field.value;
     valid = valid && Array.isArray(value) === (field.dataset.dtype === 'list');
@@ -233,7 +266,7 @@ function validateConfigurationField(field) {
   if (field.dataset.maximum !== '' && typeof value === 'number' &&
       value > maximum) valid = false;
   field.setAttribute('aria-invalid', valid ? 'false' : 'true');
-  field.closest('.configuration-item').classList.toggle('invalid', !valid);
+  field.closest('.configuration-item')?.classList.toggle('invalid', !valid);
   return valid;
 }
 
@@ -242,26 +275,40 @@ function updateConfigurationApproval() {
     '#configuration-groups input[data-confirm]')];
   const fields = [...document.querySelectorAll(
     '#configuration-groups .configuration-item [data-value]')].filter(field =>
-      field.closest('.configuration-item')
-        .querySelector('[data-include]').checked);
+      isDefinitionIncluded(field.closest('.configuration-item')
+        .querySelector('[data-include]')));
   const valid = fields.every(validateConfigurationField);
   document.getElementById('approve-configuration').disabled =
     !checks.length || !checks.every(check => check.checked ||
-      !check.closest('.configuration-item')
-        .querySelector('[data-include]').checked) || !valid;
+      !isDefinitionIncluded(check.closest('.configuration-item')
+        .querySelector('[data-include]'))) || !valid;
   filterConfigurationRows();
 }
 
 function filterConfigurationRows() {
+  const excluded = new Set([...document.querySelectorAll(
+    '#configuration-groups [data-shortname]')].filter(row =>
+      !isDefinitionIncluded(row.querySelector('[data-include]')) ||
+      row.querySelector('[data-disabled]')?.dataset.state === 'disabled')
+    .map(row => row.dataset.shortname));
   document.querySelectorAll('#configuration-groups details').forEach(section => {
     section.hidden = section.dataset.group !== configurationGroup;
     section.querySelectorAll('.configuration-item').forEach(row => {
-      const included = row.querySelector('[data-include]').checked;
+      const included = isDefinitionIncluded(row.querySelector('[data-include]'));
       const reviewed = row.querySelector('[data-confirm]').checked;
       row.classList.toggle('removed', !included);
       row.classList.toggle('reviewed', reviewed && included);
       row.hidden = (!included && !showRemovedDefinitions) ||
         (included && reviewed && !showReviewedDefinitions);
+      const membership = row.querySelector('.configuration-recipes');
+      if (membership && row.dataset.recipeList) {
+        const selected = [...row.querySelectorAll(
+          '[data-sequence-recipe]:checked')].map(input => input.value);
+        const names = selected.length ? selected :
+          JSON.parse(row.dataset.recipeList);
+        membership.textContent = names.filter(name => !excluded.has(name))
+          .join(', ');
+      }
     });
   });
 }
@@ -373,6 +420,10 @@ function configurationValueEditor(item, previous) {
     field.dataset.dtype = 'option';
   } else if (dtype === 'bool') {
     field = document.createElement('select');
+    if (selected === null || selected === undefined) {
+      const option = document.createElement('option');
+      option.value = 'null'; option.textContent = 'None'; field.append(option);
+    }
     [true, false].forEach(value => {
       const option = document.createElement('option');
       option.value = String(value); option.textContent = String(value);
@@ -398,32 +449,144 @@ function configurationValueEditor(item, previous) {
     scheduleDraftSave();
   });
   field.addEventListener('change', () => {
+    if (item.name?.startsWith('KW_')) {
+      syncFileKeywordCard(item.display_name || item.name,
+                          configurationEditorValue(field));
+    }
     updateConfigurationApproval(); scheduleDraftSave();
   });
   return field;
 }
 
+function parseHeaderValues(value) {
+  const text = value.trim();
+  if (text.startsWith('[')) {
+    try { return JSON.parse(text); } catch (error) { return text; }
+  }
+  return text;
+}
+
 function configurationFileEditor(item, previous) {
   const holder = document.createElement('div');
   holder.className = 'configuration-hkeys';
-  const saved = new Map((previous.hkeys || []).map(hkey => [
-    hkey.keyword, hkey.value]));
-  (item.hkeys || []).forEach(hkey => {
-    const row = document.createElement('label');
-    const name = document.createElement('code');
-    name.textContent = hkey.keyword;
-    const value = document.createElement('input');
-    value.type = 'text'; value.dataset.hkey = hkey.keyword;
-    value.dataset.dtype = 'str';
-    value.value = saved.has(hkey.keyword) ? saved.get(hkey.keyword) :
-      hkey.value ?? '';
-    value.addEventListener('input', scheduleDraftSave);
-    row.append(name, value); holder.append(row);
+  const rules = document.createElement('div');
+  const availableKeywords = fileKeywordChoices();
+  const datalist = document.createElement('datalist');
+  datalist.id = `header-card-options-${Math.random().toString(36).slice(2)}`;
+  headerIndexCards.forEach(card => {
+    const option = document.createElement('option');
+    option.value = card.name;
+    option.label = card.comments.join('; ');
+    datalist.append(option);
   });
+  holder.append(datalist);
+  const headings = document.createElement('div');
+  headings.className = 'file-hkey-headings';
+  [words.aperoKeyword, words.fitsHeaderCard, words.acceptedCardValue]
+    .forEach(text => {
+      const heading = document.createElement('small');
+      heading.textContent = text; headings.append(heading);
+    });
+  rules.append(headings);
+  const addRule = rule => {
+    const row = document.createElement('div');
+    row.className = 'file-hkey-row';
+    const keyword = document.createElement('select');
+    keyword.dataset.aperoKey = '1';
+    availableKeywords.forEach(item => {
+      const option = document.createElement('option');
+      option.value = item.display_name || item.name;
+      option.textContent = option.value;
+      option.selected = option.value === rule.keyword;
+      keyword.append(option);
+    });
+    if (rule.keyword && ![...keyword.options].some(option =>
+        option.value === rule.keyword)) {
+      const option = document.createElement('option');
+      option.value = rule.keyword;
+      option.textContent = rule.keyword;
+      option.selected = true;
+      keyword.append(option);
+    }
+    const card = document.createElement('input');
+    card.type = 'search';
+    card.setAttribute('list', datalist.id);
+    card.dataset.headerKey = '1';
+    card.value = rule.header_key || '';
+    card.placeholder = words.searchHeaderCard;
+    keyword.addEventListener('change', () => {
+      const selected = availableKeywords.find(item =>
+        (item.display_name || item.name) === keyword.value);
+      if (selected?.value) card.value = selected.value;
+    });
+    const accepted = document.createElement('input');
+    accepted.type = 'text';
+    accepted.dataset.headerValue = '1';
+    accepted.value = Array.isArray(rule.value) ? JSON.stringify(rule.value) :
+      rule.value ?? '';
+    accepted.placeholder = words.acceptedCardValue;
+    accepted.title = words.acceptedValuesHint;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '\u00d7';
+    remove.title = words.remove;
+    remove.addEventListener('click', () => {
+      row.remove(); scheduleDraftSave();
+    });
+    const aperoLabel = document.createElement('small');
+    aperoLabel.textContent = words.aperoKeyword;
+    const cardLabel = document.createElement('small');
+    cardLabel.textContent = words.fitsHeaderCard;
+    const valueLabel = document.createElement('small');
+    valueLabel.textContent = words.acceptedCardValue;
+    [keyword, card, accepted].forEach(field =>
+      field.addEventListener('change', () => {
+        if (field === card) syncFileKeywordCard(keyword.value, card.value);
+        scheduleDraftSave(); updateConfigurationApproval();
+      }));
+    row.append(aperoLabel, cardLabel, valueLabel,
+      keyword, card, accepted, remove);
+    rules.append(row);
+  };
+  const savedRules = previous.hkeys ?? item.hkeys ?? [];
+  savedRules.forEach(addRule);
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.textContent = '+ ' + words.addHeaderRule;
+  add.addEventListener('click', () => {
+    addRule({keyword: availableKeywords[0]?.display_name || '',
+      header_key: '', value: ''});
+    scheduleDraftSave();
+  });
+  holder.append(rules, add);
   return holder;
 }
 
-function showConfigurationReview(result) {
+function fileKeywordChoices() {
+  const definitions = new Map();
+  for (const record of [...(configurationData.default_keywords || []),
+    ...(configurationData.keywords || [])]) {
+    if (!record.name?.startsWith('KW_')) continue;
+    const value = configurationData.evaluated_keywords?.[record.name] || '';
+    definitions.set(record.name, {name: record.name,
+      display_name: record.name, value});
+  }
+  for (const item of configurationData.review.keywords || []) {
+    definitions.set(item.display_name || item.name, item);
+  }
+  return [...definitions.values()].sort((first, second) =>
+    first.name.localeCompare(second.name));
+}
+
+function syncFileKeywordCard(keywordName, cardName) {
+  document.querySelectorAll('.file-hkey-row').forEach(row => {
+    const keyword = row.querySelector('[data-apero-key]');
+    const card = row.querySelector('[data-header-key]');
+    if (keyword?.value === keywordName && card) card.value = cardName;
+  });
+}
+
+function showConfigurationReview(result, draftItems = null) {
   const holder = document.getElementById('configuration-groups');
   const navigation = document.getElementById('configuration-navigation');
   navigation.replaceChildren(...configurationGroups(result).map(group => {
@@ -439,7 +602,7 @@ function showConfigurationReview(result) {
     return button;
   }));
   const completed = visibleSteps.find(step => step.id === 'configuration');
-  const saved = completed?.decision?.items ||
+  const saved = draftItems || completed?.decision?.items ||
     opened?.uiDraft?.configuration_items || {};
   suppressDraftSave = true;
   const missing = result.review?.missing_dprtypes || [];
@@ -456,6 +619,13 @@ function showConfigurationReview(result) {
     details.dataset.group = key;
     const summary = document.createElement('summary');
     summary.textContent = `${label} (${items.length})`;
+    const headings = document.createElement('div');
+    headings.className = 'configuration-headings';
+    [words.aperoName, words.definitionValue, words.keepDefinition,
+      words.completed].forEach(text => {
+      const heading = document.createElement('span');
+      heading.textContent = text; headings.append(heading);
+    });
     const rows = items.map((item, index) => {
       const previous = saved[key]?.find(value => value.name === item.name) || {};
       const row = document.createElement('div');
@@ -464,52 +634,127 @@ function showConfigurationReview(result) {
       row.dataset.line = item.line || '';
       row.dataset.sequence = item.sequence || '';
       row.dataset.field = item.field || '';
-      const include = document.createElement('input');
-      include.type = 'checkbox'; include.dataset.include = '1';
-      include.checked = previous.included !== undefined
+      row.definitionEdits = {...previous};
+      if (key === 'recipes') row.dataset.shortname = item.shortname;
+      if (key === 'sequences') row.dataset.recipeList = JSON.stringify(item.recipes || []);
+      const include = document.createElement('button');
+      include.type = 'button'; include.dataset.include = '1';
+      const initiallyIncluded = previous.included !== undefined
         ? previous.included : item.included !== false;
-      include.title = 'Include this inherited definition';
+      setDefinitionDisposition(include, initiallyIncluded);
+      include.addEventListener('click', () => {
+        setDefinitionDisposition(include, !isDefinitionIncluded(include));
+        updateConfigurationApproval(); scheduleDraftSave();
+      });
       const name = document.createElement('button');
       name.type = 'button'; name.className = 'configuration-name';
       name.textContent = item.name || `${key}-${index + 1}`;
       name.dataset.helpKey = item.display_name || item.name;
       name.dataset.help = configurationTip(item, key);
+      if (item.tooltip_html) name.dataset.helpHtml = item.tooltip_html;
       name.addEventListener('click', () => showConfigurationDoc(item));
       let content;
       if (['constants', 'keywords'].includes(key) && item.field) {
-        content = configurationValueEditor(item, previous);
+        content = document.createElement('div');
+        content.className = 'configuration-value';
+        content.append(configurationValueEditor({...item, ...previous}, previous));
       } else if (key === 'files') {
-        content = configurationFileEditor(item, previous);
+        content = document.createElement('div');
+        content.className = 'configuration-value';
+        content.append(configurationFileEditor(item, previous));
       } else {
         content = document.createElement('div');
         content.className = 'configuration-description';
-        content.textContent = item.description || '';
+        content.textContent = previous.description ?? item.description ?? '';
+        if (key === 'recipes') {
+          const inputs = document.createElement('p');
+          inputs.textContent = `DPRTYPE: ${(item.input_dprtypes || []).join(', ')}`;
+          if (item.missing_dprtypes?.length) {
+            inputs.className = 'configuration-warning';
+            inputs.textContent += ` (${words.unavailable}: ${item.missing_dprtypes.join(', ')})`;
+          }
+          content.append(inputs);
+        }
         if (key === 'sequences') {
           const recipes = document.createElement('span');
           recipes.className = 'configuration-recipes';
-          recipes.textContent = item.recipes?.join(', ') || '';
+          const excluded = new Set((saved.recipes || []).filter(row =>
+            row.included === false).map(row => result.review.recipes.find(
+              recipe => recipe.name === row.name)?.shortname));
+          recipes.textContent = (previous.recipes ?? item.recipes ?? []).filter(name =>
+            !excluded.has(name)).join(', ');
           content.append(recipes);
         }
+      }
+      if (key === 'recipes') {
+        const shortname = document.createElement('p');
+        shortname.dataset.helpKey = words.recipeShortname;
+        shortname.dataset.help = words.shortnameHelp;
+        shortname.textContent = `${words.recipeShortname}: ${previous.shortname ?? item.shortname ?? ''}`;
+        content.prepend(shortname);
+      }
+      const edit = document.createElement('button'); edit.type = 'button';
+      edit.className = 'configuration-edit'; edit.textContent = words.editDefinition;
+      edit.addEventListener('click', () => openDefinitionEditor(key, item));
+      content.append(edit);
+      if (key === 'sequences') {
+        row.definitionEdits.recipes = previous.recipes ?? item.recipes ?? [];
+        row.dataset.recipeList = JSON.stringify(row.definitionEdits.recipes);
       }
       const confirmLabel = document.createElement('span');
       confirmLabel.className = 'configuration-confirm-label';
       confirmLabel.textContent = words.completed;
       const confirm = document.createElement('input');
       confirm.type = 'checkbox'; confirm.dataset.confirm = '1';
+      confirm.hidden = true;
       confirm.checked = previous.confirmed === true || item.confirmed === true;
+      const confirmButton = document.createElement('button');
+      confirmButton.type = 'button'; confirmButton.dataset.confirmButton = '1';
+      const showConfirmation = () => {
+        confirmButton.textContent = confirm.checked ? words.completed : words.markComplete;
+        confirmButton.setAttribute('aria-pressed', String(confirm.checked));
+        confirmButton.classList.toggle('is-complete', confirm.checked);
+      };
+      showConfirmation();
+      confirmButton.addEventListener('click', () => {
+        confirm.checked = !confirm.checked;
+        confirm.dispatchEvent(new Event('change', {bubbles: true}));
+      });
       confirm.addEventListener('change', () => {
-        updateConfigurationApproval(); scheduleDraftSave();
+        showConfirmation(); updateConfigurationApproval(); scheduleDraftSave();
       });
       include.addEventListener('change', () => {
         updateConfigurationApproval(); scheduleDraftSave();
       });
       const status = document.createElement('label');
       status.className = 'configuration-status';
-      status.append(confirm, confirmLabel);
-      row.append(include, name, content, status);
+      status.append(confirm, confirmButton);
+      if (['recipes', 'sequences'].includes(key)) {
+        const disabled = document.createElement('button');
+        disabled.type = 'button';
+        disabled.dataset.disabled = '1';
+        disabled.dataset.state = previous.disabled ?? item.disabled ?? false
+          ? 'disabled' : 'enabled';
+        disabled.textContent = disabled.dataset.state === 'disabled'
+          ? words.disabledDefinition : words.definitionEnabled;
+        disabled.classList.toggle('is-disabled',
+          disabled.dataset.state === 'disabled');
+        disabled.title = words.toggleDefinitionState;
+        disabled.addEventListener('click', () => {
+          disabled.dataset.state = disabled.dataset.state === 'enabled'
+            ? 'disabled' : 'enabled';
+          disabled.textContent = disabled.dataset.state === 'disabled'
+            ? words.disabledDefinition : words.definitionEnabled;
+          disabled.classList.toggle('is-disabled',
+            disabled.dataset.state === 'disabled');
+          filterConfigurationRows(); scheduleDraftSave();
+        });
+        content.append(disabled);
+      }
+      row.append(name, content, include, status);
       return row;
     });
-    details.append(summary, ...rows);
+    details.append(summary, headings, ...rows);
     return details;
   }));
   document.getElementById('configuration-review').hidden = false;
@@ -523,6 +768,276 @@ document.getElementById('show-reviewed-definitions').addEventListener('change', 
 document.getElementById('show-removed-definitions').addEventListener('change', event => {
   showRemovedDefinitions = event.target.checked; filterConfigurationRows();
 });
+
+document.getElementById('add-definition').addEventListener('click', () =>
+  openDefinitionEditor(configurationGroup));
+
+async function openDefinitionEditor(group, item = null) {
+  if (!opened || !configurationData) return;
+  const addButton = document.getElementById('add-definition');
+  addButton.disabled = true;
+  try {
+    if (!await saveDraftNow()) return;
+  } finally {
+    addButton.disabled = false;
+  }
+  const draft = configurationItems();
+  const saved = item ? draft[group].find(row => row.name === item.name) || {} : {};
+  const existing = item ? {...item, ...saved} : {};
+  const rows = configurationData.review[group];
+  const records = group === 'keywords' ? configurationData.keywords :
+    configurationData.default_constants;
+  const groups = [...new Set([...(records || []).map(row => row.group),
+    ...rows.map(row => row.group)].filter(Boolean))].sort();
+  const types = ['str', 'int', 'float', 'bool', 'list', 'dict'];
+  const fields = {
+    constants: ['name', 'group', 'dtype', 'dtypei', 'value', 'description',
+      'minimum', 'maximum', 'length', 'options'],
+    keywords: item ? ['name', 'group', 'value', 'comment', 'description'] :
+      ['name', 'group', 'dtype', 'value', 'comment', 'description'],
+    files: ['name', 'hkeys', 'description'],
+    recipes: ['name', 'shortname', 'description'],
+    sequences: ['name', 'recipes', 'description']
+  }[group];
+  const controls = new Map();
+  const form = document.createElement('form'); form.className = 'definition-form';
+  const fieldHelp = {name: words.nameHelp, description: words.descriptionHelp,
+    minimum: words.limitsHelp, maximum: words.limitsHelp,
+    length: words.limitsHelp, options: words.optionsHelp,
+    shortname: words.shortnameHelp, group: words.groupHelp};
+  fields.forEach(field => {
+    const label = document.createElement('label'); label.textContent = field;
+    if (fieldHelp[field]) {
+      const help = document.createElement('small');
+      help.textContent = fieldHelp[field]; label.append(help);
+    }
+    let input;
+    const choices = ['dtype', 'dtypei'].includes(field) ? types.slice() : null;
+    if (field === 'group') {
+      input = document.createElement('input'); input.type = 'search';
+      const choices = document.createElement('datalist');
+      choices.id = `definition-groups-${Math.random().toString(36).slice(2)}`;
+      (groups.length ? groups : ['raw']).forEach(value => {
+        const option = document.createElement('option'); option.value = value;
+        choices.append(option);
+      });
+      input.setAttribute('list', choices.id); label.append(choices);
+    } else
+    if (choices) {
+      input = document.createElement('select');
+      if (field === 'dtypei') choices.unshift('');
+      choices.forEach(value => {
+        const option = document.createElement('option');
+        option.value = value; option.textContent = value; input.append(option);
+      });
+    } else if (field === 'hkeys') {
+      input = definitionHkeyEditor(existing.hkeys);
+    } else if (group === 'keywords' && field === 'value') {
+      input = document.createElement('input');
+      input.type = 'text'; input.placeholder = words.searchHeaderCard;
+      const choose = document.createElement('button'); choose.type = 'button';
+      choose.textContent = words.enterValue;
+      choose.addEventListener('click', () => openHeaderPicker(card => {
+        input.value = card.name;
+      }));
+      label.append(choose);
+    } else if (field === 'recipes') {
+      input = definitionRecipePicker(existing.recipes, Boolean(item), item?.recipes);
+    } else if (field === 'options') {
+      const optionType = ['int', 'float', 'bool'].includes(existing.dtype)
+        ? existing.dtype : 'str';
+      input = configurationCollectionEditor({dtype: 'list', dtypei: optionType},
+        existing.options || []);
+    } else {
+      input = document.createElement(['description', 'hkeys', 'options'].includes(field)
+        ? 'textarea' : 'input');
+      if (['minimum', 'maximum', 'length'].includes(field)) {
+        input.type = 'number'; input.step = 'any';
+      }
+      if (field === 'hkeys') input.value = '{}';
+      if (field === 'options') input.value = '[]';
+    }
+    if (item && !input.readValue) {
+      const value = field === 'name' ? (item.display_name || item.name) : existing[field];
+      if (value !== undefined && value !== null) input.value = String(value);
+      if (field === 'name' || field === 'group') input.readOnly = true;
+    }
+    controls.set(field, input); label.append(input); form.append(label);
+  });
+  const dtypeControl = controls.get('dtype');
+  if (group === 'constants' && dtypeControl && controls.has('value')) {
+    const changeValueType = (initialValue = undefined) => {
+      const old = controls.get('value');
+      const dtype = dtypeControl.value;
+      let input;
+      if (['list', 'dict'].includes(dtype)) {
+        input = configurationCollectionEditor({dtype,
+          dtypei: controls.get('dtypei').value || 'str'},
+          initialValue ?? (dtype === 'list' ? [] : {}));
+      } else if (dtype === 'bool') {
+        input = document.createElement('select');
+        [true, false].forEach(value => {
+          const option = document.createElement('option');
+          option.value = String(value); option.textContent = String(value);
+          input.append(option);
+        });
+      } else {
+        input = document.createElement('input');
+        input.type = ['int', 'float'].includes(dtype) ? 'number' : 'text';
+        input.step = dtype === 'int' ? '1' : 'any';
+      }
+      old.replaceWith(input); controls.set('value', input);
+      if (initialValue !== undefined && !input.readValue) input.value = String(initialValue ?? '');
+    };
+    dtypeControl.addEventListener('change', () => changeValueType());
+    controls.get('dtypei').addEventListener('change', () => changeValueType());
+    if (item) changeValueType(existing.value);
+  }
+  GUI.dialog({id: 'add-definition-dialog', title: item ? words.editDefinition : words.addDefinition,
+    body: '<div id="definition-form-holder"></div><p id="definition-error"></p>',
+    wide: true, buttons: [{label: words.add, cls: 'primary', onclick: async close => {
+      try {
+        const values = {};
+        controls.forEach((input, field) => {
+          if (field === 'recipes') {
+            values[field] = [...input.querySelectorAll('input:checked')]
+              .map(check => check.value);
+          } else if (['hkeys', 'options'].includes(field) && input.readValue) {
+            values[field] = input.readValue();
+            if (field === 'options' && !values[field].length) values[field] = null;
+          } else if (['hkeys', 'options'].includes(field)) {
+            values[field] = JSON.parse(input.value || (field === 'hkeys' ? '{}' : '[]'));
+          } else if (['minimum', 'maximum', 'length'].includes(field)) {
+            values[field] = input.value === '' ? null : Number(input.value);
+          } else { values[field] = input.readValue ? input.readValue() : input.value; }
+        });
+        if (group === 'constants') {
+          const dtype = values.dtype;
+          if (['int', 'float'].includes(dtype)) values.value = Number(values.value);
+          if (dtype === 'bool') values.value = values.value === 'true';
+          if (values.options && ['int', 'float'].includes(dtype)) {
+            values.options = values.options.map(option => Number(option));
+          } else if (values.options && dtype === 'bool') {
+            values.options = values.options.map(option => String(option) === 'true');
+          }
+          if (['list', 'dict'].includes(dtype) && typeof values.value === 'string') {
+            values.value = JSON.parse(values.value);
+          }
+        }
+        if (item) {
+          const current = draft[group].find(row => row.name === item.name);
+          Object.assign(current, values, {name: item.name, confirmed: false});
+          showConfigurationReview(configurationData, draft);
+          if (group === 'keywords') {
+            syncFileKeywordCard(item.display_name || item.name, values.value);
+          }
+          scheduleDraftSave(); close(); return;
+        }
+        const result = await post('/api/add-definition', {...inputs(),
+          revision: opened.revision, group, values});
+        opened.revision = result.revision; configurationData = result.result;
+        showConfigurationReview(configurationData);
+        close();
+      } catch (error) {
+        document.getElementById('definition-error').textContent = error.message;
+      }
+    }}, {label: words.done}]});
+  document.getElementById('definition-form-holder').append(form);
+}
+
+function definitionHkeyEditor(existing = null) {
+  const holder = document.createElement('div');
+  holder.className = 'definition-hkeys';
+  const rows = document.createElement('div');
+  const keywordOptions = fileKeywordChoices();
+  const datalist = document.createElement('datalist');
+  datalist.id = `new-hkey-options-${Math.random().toString(36).slice(2)}`;
+  headerIndexCards.forEach(card => {
+    const option = document.createElement('option'); option.value = card.name;
+    option.label = card.comments.join('; '); datalist.append(option);
+  });
+  holder.append(datalist);
+  const headings = document.createElement('div');
+  headings.className = 'file-hkey-headings';
+  [words.aperoKeyword, words.fitsHeaderCard, words.acceptedCardValue]
+    .forEach(text => {
+      const heading = document.createElement('small');
+      heading.textContent = text; headings.append(heading);
+    });
+  rows.append(headings);
+  holder.readValue = () => [...rows.querySelectorAll('.file-hkey-row')].map(row => ({
+    keyword: row.querySelector('[data-apero-key]').value,
+    header_key: row.querySelector('[data-header-key]').value,
+    value: parseHeaderValues(row.querySelector('[data-header-value]').value)
+  })).filter(row => row.keyword && row.header_key);
+  const addRow = (rule = {}) => {
+    const row = document.createElement('div'); row.className = 'file-hkey-row';
+    const keyword = document.createElement('select');
+    keyword.dataset.aperoKey = '1';
+    keywordOptions.forEach(item => {
+      const option = document.createElement('option');
+      option.value = item.display_name; option.textContent = item.display_name;
+      keyword.append(option);
+    });
+    const card = document.createElement('input'); card.type = 'search';
+    card.dataset.headerKey = '1'; card.setAttribute('list', datalist.id);
+    card.placeholder = words.searchHeaderCard;
+    keyword.value = rule.keyword || keyword.value;
+    card.value = rule.header_key || '';
+    keyword.addEventListener('change', () => {
+      const selected = keywordOptions.find(item => item.display_name === keyword.value);
+      if (selected?.value) card.value = selected.value;
+    });
+    const value = document.createElement('input'); value.type = 'text';
+    value.dataset.headerValue = '1'; value.placeholder = words.acceptedCardValue;
+    value.value = Array.isArray(rule.value) ? JSON.stringify(rule.value) : rule.value ?? '';
+    value.title = words.acceptedValuesHint;
+    const remove = document.createElement('button'); remove.type = 'button';
+    remove.textContent = '\u00d7'; remove.title = words.remove;
+    remove.addEventListener('click', () => row.remove());
+    row.append(keyword, card, value, remove); rows.append(row);
+  };
+  const add = document.createElement('button'); add.type = 'button';
+  add.textContent = '+ ' + words.addHeaderRule;
+  add.addEventListener('click', () => addRow());
+  holder.append(rows, add);
+  if (existing?.length) existing.forEach(addRow); else addRow();
+  return holder;
+}
+
+function definitionRecipePicker(selected = [], useShortnames = false, original = []) {
+  const holder = document.createElement('div');
+  const search = document.createElement('input'); search.type = 'search';
+  search.placeholder = words.searchRecipes;
+  const choices = document.createElement('div');
+  choices.className = 'sequence-recipe-choices';
+  (configurationData.review.recipes || []).forEach(recipe => {
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input'); checkbox.type = 'checkbox';
+    checkbox.value = useShortnames ? recipe.shortname : recipe.variable;
+    checkbox.checked = selected.includes(checkbox.value);
+    label.append(checkbox, document.createTextNode(
+      `${recipe.shortname}  ${recipe.description || ''}`));
+    choices.append(label);
+  });
+  const known = new Set([...choices.querySelectorAll('input')].map(input => input.value));
+  [...new Set([...original, ...selected])].filter(name => !known.has(name)).forEach(name => {
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input'); checkbox.type = 'checkbox';
+    checkbox.value = name; checkbox.checked = selected.includes(name);
+    label.append(checkbox, document.createTextNode(name)); choices.append(label);
+  });
+  search.addEventListener('input', () => {
+    const query = search.value.toLowerCase();
+    choices.querySelectorAll('label').forEach(label => {
+      label.hidden = !label.textContent.toLowerCase().includes(query);
+    });
+  });
+  holder.readValue = () => [...choices.querySelectorAll('input:checked')]
+    .map(input => input.value);
+  holder.append(search, choices);
+  return holder;
+}
 
 function renderStageActivity(step) {
   const panel = document.getElementById('stage-activity');
@@ -590,6 +1105,7 @@ function selectStage(step) {
   const item = stageItems.get(step.id);
   const complete = step.status === 'completed' || step.status === 'skipped';
   scanSection.hidden = !(opened && step.id === 'raw');
+  document.getElementById('raw-completed-actions').hidden = !complete;
   scanButton.disabled = scanSection.hidden || !selectedCards().length ||
     !identityCards().length;
   document.getElementById('scaffold-panel').hidden = step.id !== 'scaffold';
@@ -597,27 +1113,36 @@ function selectStage(step) {
   const confirmScaffold = document.getElementById('confirm-scaffold');
   const scaffoldPreview = document.getElementById('scaffold-preview');
   if (confirmScaffold) confirmScaffold.hidden = true;
-  if (scaffoldPreview) scaffoldPreview.hidden = complete;
+  if (scaffoldPreview) {
+    scaffoldPreview.hidden = true;
+    if (complete && step.decision?.scaffold) {
+      renderScaffoldPreview(step.decision.scaffold, false);
+    }
+  }
+  document.getElementById('edit-scaffold').hidden = !complete;
   document.getElementById('next-scaffold').hidden = !complete;
   document.getElementById('configuration-panel').hidden =
     step.id !== 'configuration';
   document.getElementById('prepare-configuration').hidden = complete;
-  document.getElementById('next-configuration').hidden = !complete;
+  document.getElementById('next-configuration').hidden = !complete ||
+    !configurationData || configurationSetupPending;
+  const configurationLoading = document.getElementById(
+    'configuration-loading');
+  configurationLoading.hidden = step.id !== 'configuration' ||
+    Boolean(configurationData) || !configurationSetupPending;
+  configurationLoading.setAttribute('aria-busy',
+    String(configurationLoading.hidden === false));
   document.getElementById('configuration-review').hidden =
     !configurationData;
   document.getElementById('approve-configuration').hidden = complete;
-  stageActions.hidden = ['raw', 'scaffold', 'configuration'].includes(step.id) &&
-    !complete;
-  if (step.id === 'raw' && complete) {
-    stageActions.hidden = false;
-  }
+  stageActions.hidden = ['raw', 'scaffold', 'configuration'].includes(step.id);
   stageActionsTitle.textContent = item ? item.querySelector('span').textContent
     : step.id;
   document.getElementById('stage-purpose').textContent = stagePurpose[step.id]
     || '';
   document.getElementById('revalidate-stage').hidden = true;
   document.getElementById('prepare-stage').hidden = complete ||
-    (executionStages.has(step.id) && step.id !== 'detector_static');
+    executionStages.has(step.id);
   const detectorSettings = document.getElementById('detector-settings');
   if (detectorSettings) {
     detectorSettings.hidden = step.id !== 'detector_static';
@@ -625,6 +1150,17 @@ function selectStage(step) {
   document.getElementById('complete-stage').hidden = complete;
   document.getElementById('skip-stage').hidden = complete;
   document.getElementById('advanced-stage').hidden = complete;
+  if (step.id === 'detector_static') {
+    document.getElementById('advanced-stage').hidden = true;
+    runStageButton.disabled = !detectorSettings.children.length;
+  }
+  const stageLoading = document.getElementById('stage-loading');
+  stageLoading.hidden = step.id !== 'detector_static' || complete ||
+    Boolean(detectorSettings.children.length) || !detectorSetupPending;
+  stageLoading.setAttribute('aria-busy',
+    String(stageLoading.hidden === false));
+  document.getElementById('approve-stage-result').hidden = true;
+  document.getElementById('stage-activity').open = false;
   runStageButton.hidden = complete || !executionStages.has(step.id);
   document.getElementById('next-stage').hidden = !complete;
   stageMessage.textContent = '';
@@ -632,9 +1168,23 @@ function selectStage(step) {
   stageConsole.hidden = true;
   stagePlots.replaceChildren();
   if (logTimer) clearTimeout(logTimer);
-  if (step.id === 'configuration' && !configurationData) {
-    setTimeout(() =>
-      document.getElementById('prepare-configuration').click(), 0);
+  if (step.id === 'configuration' && !configurationData &&
+      !configurationSetupPending) {
+    setTimeout(() => {
+      if (opened && currentStage === 'configuration' &&
+          !configurationData && !configurationSetupPending) {
+        document.getElementById('prepare-configuration').click();
+      }
+    }, 0);
+  }
+  if (step.id === 'detector_static' && !complete &&
+      !detectorSettings.children.length && !detectorSetupPending) {
+    setTimeout(() => {
+      if (opened && currentStage === 'detector_static' &&
+          !detectorSettings.children.length && !detectorSetupPending) {
+        document.getElementById('prepare-stage').click();
+      }
+    }, 0);
   }
   if (step.id === 'raw') {
     document.querySelector('.scan').scrollIntoView({block: 'nearest'});
@@ -704,22 +1254,35 @@ function showStages(steps) {
   }
 }
 
-function showError(message) {
+function showError(message, title = null) {
   const text = message || words.failure;
-  GUI.dialog({id: 'onboarding-error', title: words.errorTitle,
+  GUI.dialog({id: 'onboarding-error', title: title || words.errorTitle,
     body: '<p>' + GUI.esc(text) + '</p>', narrow: true,
     buttons: [{label: words.done, cls: 'primary'}]});
   return text;
 }
 
 async function post(route, data) {
-  const response = await fetch(route, {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({...data, csrf: token}), cache: 'no-store'
-  });
-  const result = await response.json();
+  let response;
+  try {
+    response = await fetch(route, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...data, csrf: token}), cache: 'no-store'
+    });
+  } catch (error) {
+    throw new Error(words.serverUnavailable || words.requestUnavailable);
+  }
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    throw new Error(response.ok ? words.failure : words.serverUnavailable);
+  }
   if (!response.ok) {
-    const error = new Error(result.error || words.failure);
+    const message = response.status === 409
+      ? words.staleWorkspace || result.error || words.changed
+      : result.error || words.failure;
+    const error = new Error(message);
     error.data = result;
     error.status = response.status;
     throw error;
@@ -735,8 +1298,13 @@ function replaceProtectedRoots(values) {
 
 function showOpenedWorkspace(result) {
   pending = false;
+  configurationSetupPending = false;
+  detectorSetupPending = false;
+  configurationData = null;
+  headerIndexCards = [];
   opened = {workspace_id: result.workspace_id, revision: result.revision,
     uiDraft: result.ui_draft || {}};
+  document.getElementById('detector-settings').replaceChildren();
   showStages(result.steps);
   restoreDraft(opened.uiDraft);
   if (!currentStage && result.steps.length) {
@@ -771,24 +1339,31 @@ function confirmWorkspaceReset(existing, data) {
 }
 
 function chooseExistingWorkspace(existing, data) {
+  const saved = {...data, workspace: data.workspace, raw: existing.raw,
+    instrument: existing.instrument, base: existing.base_instrument,
+    protect: existing.protected_roots || []};
+  const restoreInputs = () => {
+    form.elements.namedItem('raw').value = saved.raw;
+    form.elements.namedItem('instrument').value = saved.instrument;
+    form.elements.namedItem('base').value = saved.base;
+    replaceProtectedRoots(saved.protect);
+  };
   GUI.dialog({id: 'workspace-existing', title: words.existingTitle,
     body: '<p>' + GUI.esc(words.existingMessage) + '</p>', narrow: true,
     buttons: [{label: words.cancelLabel, onclick: close => close()},
       {label: words.resetAction, onclick: close => {
+        restoreInputs();
         close();
-        confirmWorkspaceReset(existing, data);
+        confirmWorkspaceReset(existing, saved);
       }},
       {label: words.openExisting, cls: 'primary', onclick: close => {
-        form.elements.namedItem('raw').value = existing.raw;
-        form.elements.namedItem('instrument').value = existing.instrument;
-        form.elements.namedItem('base').value = existing.base_instrument;
-        replaceProtectedRoots(existing.protected_roots || []);
+        restoreInputs();
         close();
         form.requestSubmit(form.querySelector('button[value="open"]'));
       }}]});
 }
 
-function openDirectoryPicker(start, selected) {
+function openDirectoryPicker(start, selected, selectFile = false) {
   let current = '';
   const body = `<div class="directory-picker">
     <div class="picker-path"><input id="directory-path" type="text"
@@ -803,6 +1378,7 @@ function openDirectoryPicker(start, selected) {
       {label: words.cancel, onclick: close => close()},
       {label: words.chooseDirectory, cls: 'primary', onclick: close => {
         if (!current) return;
+        if (selectFile) return;
         selected(current);
         close();
       }}
@@ -813,16 +1389,29 @@ function openDirectoryPicker(start, selected) {
     const pickerMessage = document.getElementById('directory-picker-message');
     pickerMessage.textContent = '';
     try {
-      const result = await post('/api/directories', {path: path || ''});
+      const result = await post('/api/directories', {
+        path: path || '', include_files: selectFile});
       current = result.path;
       pathInput.value = current;
-      list.replaceChildren(...result.entries.map(entry => {
+      const directories = result.entries.map(entry => {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = entry.name;
         button.addEventListener('click', () => load(entry.path));
         return button;
-      }));
+      });
+      const files = (result.files || []).map(entry => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = entry.name;
+        button.className = 'picker-file';
+        button.addEventListener('click', () => {
+          GUI.closeDialog('directory-picker');
+          selected(entry.path);
+        });
+        return button;
+      });
+      list.replaceChildren(...directories, ...files);
     } catch (error) {
       if (retryParent && path) {
         const parent = path.split('/').slice(0, -1).join('/') || '/';
@@ -845,6 +1434,9 @@ function openDirectoryPicker(start, selected) {
     }
   });
   load(start || '');
+  if (selectFile) {
+    document.querySelector('#directory-picker .gui-dialog-foot .primary').hidden = true;
+  }
 }
 
 const protectedRoots = document.getElementById('protected-roots');
@@ -902,8 +1494,29 @@ document.querySelectorAll('[data-browse-target]').forEach(button =>
     openDirectoryPicker(input.value, directory => {
       input.value = directory;
       input.dispatchEvent(new Event('input', {bubbles: true}));
+      input.dispatchEvent(new Event('change', {bubbles: true}));
     });
   }));
+
+form.elements.namedItem('workspace').addEventListener('change', async event => {
+  const selected = event.currentTarget.value.trim();
+  if (!selected) return;
+  const selectedGeneration = generation;
+  try {
+    const result = await post('/api/workspace-info', {workspace: selected});
+    if (selectedGeneration !== generation ||
+        form.elements.namedItem('workspace').value.trim() !== selected) return;
+    if (result.status === 'workspace') {
+      chooseExistingWorkspace(result, inputs());
+    } else if (result.status === 'nonempty') {
+      message.textContent = showError(words.nonemptyWorkspace);
+    }
+  } catch (error) {
+    if (selectedGeneration === generation) {
+      message.textContent = showError(error.message || words.failure);
+    }
+  }
+});
 document.querySelectorAll('[data-doc-link]').forEach(link =>
   link.addEventListener('click', () => {
     showTopPanel('docs');
@@ -917,6 +1530,8 @@ form.addEventListener('input', () => {
   generation += 1;
   scanForm.reset();
   configurationData = null;
+  configurationSetupPending = false;
+  detectorSetupPending = false;
   headerIndexCards = [];
   selectedHeaderNames = [];
   selectedHeaderModes = {};
@@ -1042,12 +1657,10 @@ function applyDraftClassifications() {
 async function saveDraftNow() {
   if (!opened || suppressDraftSave) return true;
   clearTimeout(draftTimer);
-  if (draftSavePromise) {
-    await draftSavePromise;
-  }
-  const state = currentDraft();
-  draftSavePromise = post('/api/draft', {...inputs(), ...opened, state});
   try {
+    if (draftSavePromise) await draftSavePromise;
+    const state = currentDraft();
+    draftSavePromise = post('/api/draft', {...inputs(), ...opened, state});
     const result = await draftSavePromise;
     opened = {...opened, revision: result.revision, uiDraft: state};
     return true;
@@ -1055,6 +1668,10 @@ async function saveDraftNow() {
     if (error.status === 409) {
       document.getElementById('workspace-state').textContent = words.changed;
     }
+    showError(error.status === 409
+      ? words.staleWorkspace || error.message || words.changed
+      : error.message || words.failure,
+      words.draftNotSaved);
     return false;
   } finally {
     draftSavePromise = null;
@@ -1237,7 +1854,7 @@ function updateSelectedCards() {
   }
 }
 
-function openHeaderPicker() {
+function openHeaderPicker(onSelect = null) {
   let page = 0;
   const pageSize = 15;
   const body = `<div class="header-picker-head">
@@ -1281,10 +1898,15 @@ function openHeaderPicker() {
         count.textContent = words.files.replace('{0}', item.files);
         const add = document.createElement('button');
         add.type = 'button';
-        add.textContent = selectedHeaderNames.includes(item.name)
+        add.textContent = !onSelect && selectedHeaderNames.includes(item.name)
           ? words.added : '+ ' + words.add;
-        add.disabled = selectedHeaderNames.includes(item.name);
+        add.disabled = !onSelect && selectedHeaderNames.includes(item.name);
         add.addEventListener('click', () => {
+          if (onSelect) {
+            onSelect(item);
+            GUI.closeDialog('header-picker');
+            return;
+          }
           selectedHeaderNames.push(item.name);
           selectedHeaderModes[item.name] = item.name === 'OBJECT'
             ? 'view' : 'identity';
@@ -1319,7 +1941,7 @@ function openHeaderPicker() {
 }
 
 document.getElementById('add-header-key').addEventListener('click',
-  openHeaderPicker);
+  () => openHeaderPicker());
 
 document.getElementById('index-headers').addEventListener('click', async () => {
   if (!opened) return;
@@ -1408,6 +2030,11 @@ function nextStage() {
 }
 
 document.getElementById('next-stage').addEventListener('click', nextStage);
+document.getElementById('next-raw').addEventListener('click', nextStage);
+['edit-raw', 'edit-scaffold'].forEach(id => {
+  document.getElementById(id).addEventListener('click', () =>
+    document.getElementById('edit-stage').click());
+});
 
 document.getElementById('edit-stage').addEventListener('click', async () => {
   if (!opened || !currentStage) return;
@@ -1501,7 +2128,7 @@ document.getElementById('approve-raw').addEventListener('click', async () => {
   }
 });
 
-function renderScaffoldPreview(result) {
+function renderScaffoldPreview(result, confirm = true) {
   const preview = document.getElementById('scaffold-preview');
   const title = document.createElement('h3');
   title.textContent = `${result.base_instrument} -> ${result.instrument}`;
@@ -1515,7 +2142,7 @@ function renderScaffoldPreview(result) {
   });
   preview.replaceChildren(title, directory, list);
   preview.hidden = false;
-  document.getElementById('confirm-scaffold').hidden = false;
+  document.getElementById('confirm-scaffold').hidden = !confirm;
 }
 
 document.getElementById('prepare-scaffold')
@@ -1566,9 +2193,15 @@ document.getElementById('next-scaffold')
 
 document.getElementById('prepare-configuration')
   .addEventListener('click', async () => {
-    if (!opened || currentStage !== 'configuration') return;
+    if (!opened || currentStage !== 'configuration' ||
+        configurationSetupPending) return;
+    configurationSetupPending = true;
     const button = document.getElementById('prepare-configuration');
     const status = document.getElementById('configuration-message');
+    const loading = document.getElementById('configuration-loading');
+    loading.hidden = false;
+    loading.setAttribute('aria-busy', 'true');
+    document.getElementById('next-configuration').hidden = true;
     button.disabled = true;
     status.textContent = '';
     try {
@@ -1577,6 +2210,9 @@ document.getElementById('prepare-configuration')
         revision: opened.revision, stage: 'configuration', options: {}});
       configurationData = prepared.result;
       opened = {...opened, revision: prepared.revision};
+      const headers = await post('/api/header-index', {...inputs(), ...opened});
+      headerIndexCards = headers.cards || [];
+      availableDprtypes = headers.dprtypes || [];
       showConfigurationReview(configurationData);
       document.getElementById('workspace-state').textContent =
         `${words.open} - ${words.revision}: ${opened.revision}`;
@@ -1586,7 +2222,16 @@ document.getElementById('prepare-configuration')
         await refreshWorkspace();
       }
     } finally {
+      configurationSetupPending = false;
+      loading.hidden = true;
+      loading.setAttribute('aria-busy', 'false');
       button.disabled = false;
+      if (currentStage === 'configuration') {
+        const step = visibleSteps.find(item => item.id === 'configuration');
+        document.getElementById('next-configuration').hidden =
+          !configurationData || !['completed', 'skipped'].includes(step?.status);
+        if (!configurationData) button.hidden = false;
+      }
     }
   });
 
@@ -1618,38 +2263,151 @@ function renderDetectorSettings(config) {
   holder.replaceChildren();
   const files = document.createElement('section');
   const filesTitle = document.createElement('h3');
-  filesTitle.textContent = 'Detector input files';
+  filesTitle.textContent = words.configFiles;
   files.append(filesTitle);
+  const requirement = document.createElement('p');
+  requirement.textContent = words.detectorRequirements;
+  files.append(requirement);
   ['raw_dark_files', 'raw_led_files', 'engineering_flat'].forEach(key => {
     const label = document.createElement('label');
     label.className = 'detector-setting';
     const title = document.createElement('span');
     title.textContent = key;
-    const input = document.createElement('textarea');
-    input.rows = key === 'engineering_flat' ? 1 : 3;
+    const input = document.createElement(key === 'engineering_flat' ? 'input' : 'div');
     input.dataset.detectorField = `files.${key}`;
     const value = config.files?.[key];
-    input.value = Array.isArray(value) ? value.join('\n') : value || '';
+    if (key !== 'engineering_flat') {
+      input.className = 'detector-file-list';
+      input.readValue = () => [...input.querySelectorAll('input:checked')]
+        .map(check => check.value);
+      (config.candidates?.[key] || []).forEach(filename => {
+        const option = document.createElement('label');
+        const check = document.createElement('input'); check.type = 'checkbox';
+        check.value = filename; check.checked = (value || []).includes(filename);
+        option.append(check, document.createTextNode(filename)); input.append(option);
+      });
+      if (!input.children.length) {
+        const message = document.createElement('p');
+        message.className = 'detector-no-files';
+        const dprtype = key === 'raw_led_files' ? 'LED_LED' : 'DARK_DARK';
+        message.textContent = words.noEligibleDprtype.replace('{0}', dprtype);
+        input.append(message);
+      }
+      const addFiles = document.createElement('button');
+      addFiles.type = 'button';
+      addFiles.textContent = words.browseRawForFiles;
+      addFiles.title = words.detectorRequirements;
+      addFiles.addEventListener('click', () => browseDetectorFiles(key, input));
+      input.append(addFiles);
+    } else { input.value = value || ''; input.type = 'text'; }
+    input.addEventListener('change', updateDetectorRun);
+    input.addEventListener('input', updateDetectorRun);
     label.append(title, input);
+    if (key === 'engineering_flat') {
+      const browse = document.createElement('button'); browse.type = 'button';
+      browse.textContent = words.browse;
+      browse.addEventListener('click', () => browseEngineeringFlat(input));
+      const clear = document.createElement('button'); clear.type = 'button';
+      clear.textContent = '\u00d7'; clear.title = words.remove;
+      clear.addEventListener('click', () => { input.value = ''; updateDetectorRun(); });
+      label.append(browse, clear);
+    }
     files.append(label);
   });
   const detector = document.createElement('section');
   const detectorTitle = document.createElement('h3');
-  detectorTitle.textContent = 'Detector parameters';
+  detectorTitle.textContent = words.configConstants;
   detector.append(detectorTitle);
   Object.entries(config.detector || {}).forEach(([key, value]) => {
     const label = document.createElement('label');
     label.className = 'detector-setting';
     const title = document.createElement('span');
     title.textContent = key;
+    title.dataset.helpKey = key;
+    title.dataset.help = config.parameter_info?.[key]?.description || key;
     const input = document.createElement('input');
-    input.type = 'number'; input.step = 'any'; input.value = value;
+    input.type = 'number'; input.step = key === 'flat_bin_size' ? '1' : 'any';
+    input.value = value;
+    const info = config.parameter_info?.[key] || {};
+    if (info.minimum !== null && info.minimum !== undefined) input.min = info.minimum;
+    if (info.maximum !== null && info.maximum !== undefined) input.max = info.maximum;
+    input.addEventListener('input', updateDetectorRun);
     input.dataset.detectorField = `detector.${key}`;
     label.append(title, input);
     detector.append(label);
   });
   holder.append(files, detector);
   holder.hidden = false;
+  updateDetectorRun();
+}
+
+function updateDetectorRun() {
+  const files = detectorOptions().files;
+  const fields = [...document.querySelectorAll('[data-detector-field]')];
+  const valid = fields.every(field => !field.checkValidity || field.checkValidity());
+  runStageButton.disabled = !valid || !(files.raw_dark_files?.length &&
+    (files.raw_led_files?.length >= 3 || files.engineering_flat));
+}
+
+function browseEngineeringFlat(target) {
+  openDirectoryPicker(inputs().raw, filename => {
+    target.value = filename;
+    target.dispatchEvent(new Event('input', {bubbles: true}));
+  }, true);
+}
+
+function browseDetectorFiles(key, selector) {
+  openDirectoryPicker(inputs().raw, async directory => {
+    try {
+      const result = await post('/api/input-files', {...inputs(), path: directory});
+      const expected = key === 'raw_led_files'
+        ? new Set(['LED_LED'])
+        : new Set(['DARK_DARK', 'DARK_DARK_INT', 'DARK_DARK_TEL']);
+      const files = result.files.filter(file => expected.has(file.dprtype));
+      if (!files.length) {
+        const message = words.noEligibleDprtype.replace(
+          '{0}', [...expected].join(', '));
+        document.getElementById('stage-message').textContent =
+          `${message} ${words.addRawFilesThenReview}`;
+        return;
+      }
+      const holder = document.createElement('div');
+      holder.className = 'detector-file-picker';
+      files.forEach(file => {
+        const button = document.createElement('button'); button.type = 'button';
+        button.dataset.file = file.relative;
+        button.dataset.selected = 'false';
+        button.textContent = `${file.name}  ${file.dprtype}`;
+        button.addEventListener('click', () => {
+          const selected = button.dataset.selected !== 'true';
+          button.dataset.selected = String(selected);
+          button.classList.toggle('selected', selected);
+        });
+        holder.append(button);
+      });
+      GUI.dialog({id: 'detector-file-picker', title: words.browseRawForFiles,
+        body: holder, wide: true, buttons: [
+          {label: words.cancel, onclick: close => close()},
+          {label: words.add, cls: 'primary', onclick: close => {
+            const selected = [...holder.querySelectorAll(
+              '[data-selected="true"]')];
+            selected.forEach(button => {
+              if ([...selector.querySelectorAll('input[type="checkbox"]')]
+                  .some(input => input.value === button.dataset.file)) return;
+              const label = document.createElement('label');
+              const check = document.createElement('input');
+              check.type = 'checkbox'; check.value = button.dataset.file;
+              check.checked = true;
+              check.addEventListener('change', updateDetectorRun);
+              label.append(check, document.createTextNode(button.textContent));
+              const addButton = selector.querySelector('button');
+              selector.insertBefore(label, addButton);
+            });
+            updateDetectorRun(); close();
+          }}
+        ]});
+    } catch (error) { showError(error.message); }
+  });
 }
 
 function detectorOptions() {
@@ -1659,7 +2417,7 @@ function detectorOptions() {
     if (group === 'files') {
       result.files[key] = key === 'engineering_flat'
         ? input.value.trim() || null
-        : input.value.split('\n').map(value => value.trim()).filter(Boolean);
+        : input.readValue();
     } else {
       result.detector[key] = Number(input.value);
     }
@@ -1669,11 +2427,23 @@ function detectorOptions() {
 
 document.getElementById('prepare-stage').addEventListener('click', async () => {
   if (!opened || !currentStage) return;
+  const selectedStage = currentStage;
+  const selectedWorkspace = opened.workspace_id;
+  if (selectedStage === 'detector_static') {
+    if (detectorSetupPending) return;
+    detectorSetupPending = true;
+    const stageLoading = document.getElementById('stage-loading');
+    stageLoading.hidden = false;
+    stageLoading.setAttribute('aria-busy', 'true');
+    document.getElementById('prepare-stage').hidden = true;
+  }
   stageMessage.textContent = '';
   let options;
   try {
-    options = JSON.parse(stageEvidence.value || '{}');
+    options = selectedStage === 'detector_static' ? {} :
+      JSON.parse(stageEvidence.value || '{}');
   } catch (error) {
+    detectorSetupPending = false;
     stageMessage.textContent = words.changed;
     return;
   }
@@ -1690,6 +2460,9 @@ document.getElementById('prepare-stage').addEventListener('click', async () => {
     if (!await saveDraftNow()) return;
     const prepared = await post('/api/prepare', {
       ...inputs(), revision: opened.revision, stage: currentStage, options});
+    if (!opened || opened.workspace_id !== selectedWorkspace ||
+      currentStage !== selectedStage) return;
+    if (Number.isInteger(prepared.revision)) opened.revision = prepared.revision;
     if (currentStage === 'detector_static') {
       renderDetectorSettings(prepared.result.static_config);
       stageEvidence.value = JSON.stringify({static_config:
@@ -1725,7 +2498,31 @@ document.getElementById('prepare-stage').addEventListener('click', async () => {
     }
     await refreshWorkspace();
   } catch (error) {
-    stageMessage.textContent = error.message || words.failure;
+    if (error.status === 409) {
+      stageMessage.textContent = showError(
+        words.workspaceVersion || words.staleWorkspace ||
+        error.message || words.changed,
+        words.errorTitle);
+    } else if (error.status) {
+      stageMessage.textContent = showError(
+        error.message || words.failure, words.errorTitle);
+    } else {
+      stageMessage.textContent = showError(
+        words.serverUnavailable || error.message || words.failure,
+        words.errorTitle);
+    }
+  } finally {
+    if (selectedStage === 'detector_static') {
+      detectorSetupPending = false;
+      if (currentStage === selectedStage) {
+        const stageLoading = document.getElementById('stage-loading');
+        stageLoading.hidden = true;
+        stageLoading.setAttribute('aria-busy', 'false');
+        if (!document.getElementById('detector-settings').children.length) {
+          document.getElementById('prepare-stage').hidden = false;
+        }
+      }
+    }
   }
 });
 
@@ -1736,16 +2533,34 @@ async function pollStageLog() {
       stage: currentStage, revision: opened.revision});
     if (Number.isInteger(result.revision)) opened.revision = result.revision;
     stageConsole.hidden = false;
-    stageLog.textContent = (result.lines || []).join('\n');
+    stageLog.innerHTML = GUI.ansiLinesHtml(result.lines || []);
     const plots = result.plots || [];
     for (const filename of plots.slice(-6)) {
-      if (stagePlots.querySelector(`[data-plot="${filename}"]`)) continue;
       const plotted = await post('/api/stage-plot', {...inputs(),
         stage: currentStage, revision: opened.revision, filename});
-      const image = document.createElement('img');
+      let image = [...stagePlots.querySelectorAll('img')].find(item =>
+        item.dataset.plot === filename);
+      if (!image) {
+        image = document.createElement('img');
+        image.addEventListener('click', () => {
+          GUI.dialog({title: filename, wide: true,
+            body: '<div id="stage-interactive-figure"></div>',
+            onclose: () => GUI.mpl.close('onboarding'),
+            buttons: [{label: words.done}]});
+          const holder = document.getElementById('stage-interactive-figure');
+          GUI.mpl.show({owner: 'onboarding', holder, name: filename,
+            open: () => post('/api/stage-figure', {...inputs(),
+              stage: currentStage, filename}),
+            fit: fig => GUI.mpl.fitTo(fig, holder.clientWidth,
+              Math.min(700, window.innerHeight - 160)),
+            onfail: () => {
+              holder.innerHTML = `<img style="width:100%" src="${image.src}" alt="${GUI.esc(filename)}">`;
+            }});
+        });
+        stagePlots.append(image);
+      }
       image.dataset.plot = filename; image.src = plotted.image;
       image.alt = filename; image.loading = 'lazy';
-      stagePlots.append(image);
     }
     if (result.running) {
       logTimer = setTimeout(pollStageLog, 1000);
@@ -1754,16 +2569,33 @@ async function pollStageLog() {
         ? 'Stage command completed. Review plots and approve the result.'
         : `Stage command exited ${result.returncode}.`;
       if (result.returncode === 0) {
-        document.getElementById('advanced-stage').open = true;
         stageEvidence.value = JSON.stringify({approved: true,
           outputs: result.outputs || [], runfiles: result.runfiles || []},
           null, 2);
+        document.getElementById('approve-stage-result').hidden =
+          !(result.outputs?.length && result.runfiles?.length);
       }
     }
   } catch (error) {
     stageMessage.textContent = error.message || words.failure;
   }
 }
+
+document.getElementById('approve-stage-result').addEventListener('click', async () => {
+  if (!opened || !currentStage) return;
+  const stage = currentStage;
+  try {
+    const latest = await post('/api/stage-log', {...inputs(), stage});
+    opened.revision = latest.revision;
+    if (latest.running || latest.returncode !== 0) return;
+    await post('/api/transition', {...inputs(), revision: opened.revision,
+      stage, status: 'completed', decision: {approved: true,
+        outputs: latest.outputs || [], runfiles: latest.runfiles || []}});
+    document.getElementById('approve-stage-result').hidden = true;
+    await refreshWorkspace();
+    nextStage();
+  } catch (error) { stageMessage.textContent = error.message || words.failure; }
+});
 
 runStageButton.addEventListener('click', async () => {
   if (!opened || !currentStage || !executionStages.has(currentStage)) return;
@@ -1793,7 +2625,8 @@ runStageButton.addEventListener('click', async () => {
   } catch (error) {
     stageMessage.textContent = error.message || words.failure;
   } finally {
-    runStageButton.disabled = false;
+    if (currentStage === 'detector_static') updateDetectorRun();
+    else runStageButton.disabled = false;
   }
 });
 

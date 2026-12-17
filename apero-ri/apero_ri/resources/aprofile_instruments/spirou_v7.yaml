@@ -575,6 +575,29 @@ finder:
   # COMPASS FRAC setting.
   COMPASS_FRAC: 0.075
 
+  # Gaia/target offset (arcsec) above which the finder console warns that
+  # the object-table astrometry or epoch looks inconsistent with Gaia.
+  TARGET_MATCH_WARN: 1.0
+
+  # Archival survey cutouts shown with the finder-chart field and
+  # orientation (Sky Survey Images section). Keys: DSS1_RED, DSS2_RED,
+  # DSS2_BLUE, DSS2_IR, 2MASS_J, 2MASS_H, 2MASS_K, PS1_I, PS1_Z,
+  # SKYMAPPER_R, ALLWISE_W1. Surveys without coverage are skipped.
+  SURVEYS:
+    - DSS1_RED
+    - DSS2_RED
+    - 2MASS_J
+    - PS1_Z
+    - SKYMAPPER_R
+
+  # Survey cutouts of the surrounding field (north up, east left).
+  WIDE_SURVEYS:
+    - DSS2_RED
+    - 2MASS_J
+
+  # Surrounding-field width in arcsec.
+  WIDE_FIELD_OF_VIEW: 600
+
   # FLIP X setting.
   FLIP_X:
     G: True

@@ -29,6 +29,17 @@
     var finderLogWrap = document.getElementById('op-finder-log-wrap');
     var finderLogPre = document.getElementById('op-finder-log');
     var finderRegen = document.getElementById('op-finder-regen');
+    var surveyGenerateBtn = document.getElementById(
+        'op-survey-generate-btn');
+    var surveyLoading = document.getElementById('op-survey-loading');
+    var surveyError = document.getElementById('op-survey-error');
+    var surveyRegen = document.getElementById('op-survey-regen');
+    var surveyLogWrap = document.getElementById('op-survey-log-wrap');
+    var surveyLogPre = document.getElementById('op-survey-log');
+    var surveyGroups = {
+        target: document.getElementById('op-survey-group-target'),
+        wide: document.getElementById('op-survey-group-wide')
+    };
     var tessGenerateBtn = document.getElementById('op-tess-generate-btn');
     var tessLoading = document.getElementById('op-tess-loading');
     var tessError = document.getElementById('op-tess-error');
@@ -1866,6 +1877,7 @@
         if (finderLogPre) finderLogPre.textContent = '';
 
         var source = new EventSource(url);
+        var partial = {images: [], bands: [], titles: []};
 
         source.onmessage = function (e) {
             var msg;
@@ -1874,6 +1886,13 @@
 
             if (msg.type === 'log') {
                 _finderAppendLog(msg.text || '');
+            } else if (msg.type === 'image' && msg.item) {
+                // show each band as soon as it is rendered
+                partial.images.push(msg.item.image);
+                partial.bands.push(msg.item.band || '');
+                partial.titles.push(msg.item.title || '');
+                renderFinderImages(partial.images, partial.bands,
+                                   partial.titles);
             } else if (msg.type === 'done') {
                 source.close();
                 _finderHandleResult(msg.result);
@@ -1948,6 +1967,133 @@
         html += '</div>';
         finderImages.innerHTML = html;
         finderImages.style.display = '';
+    }
+
+    /* ------------------------------------------------------------------
+       Sky survey images (on-demand, SSE streaming, progressive panels)
+    ------------------------------------------------------------------ */
+    function _surveyClearGroups() {
+        Object.keys(surveyGroups).forEach(function (key) {
+            var group = surveyGroups[key];
+            if (!group) return;
+            group.hidden = true;
+            var grid = group.querySelector('[data-imgset-grid]');
+            if (grid) grid.innerHTML = '';
+        });
+    }
+
+    function _surveyResetUi() {
+        if (surveyGenerateBtn) surveyGenerateBtn.hidden = true;
+        if (surveyLoading) surveyLoading.hidden = false;
+        if (surveyError) surveyError.hidden = true;
+        if (surveyRegen) surveyRegen.hidden = true;
+        if (surveyLogWrap) surveyLogWrap.hidden = true;
+        _surveyClearGroups();
+    }
+
+    function _surveyShowError(msg) {
+        if (surveyLoading) surveyLoading.hidden = true;
+        if (surveyError) {
+            surveyError.textContent = msg;
+            surveyError.hidden = false;
+        }
+        if (surveyGenerateBtn) surveyGenerateBtn.hidden = false;
+        if (surveyRegen) surveyRegen.hidden = false;
+    }
+
+    function _surveyAppendLog(text) {
+        if (!surveyLogPre) return;
+        surveyLogPre.textContent += text;
+        surveyLogPre.scrollTop = surveyLogPre.scrollHeight;
+    }
+
+    /**
+     * Add one survey panel to its group grid (target or wide).
+     */
+    function _surveyAddPanel(image, group, title) {
+        var host = surveyGroups[group] || surveyGroups.target;
+        if (!host) return;
+        var grid = host.querySelector('[data-imgset-grid]');
+        if (!grid) return;
+        var fig = document.createElement('figure');
+        fig.className = 'op-imgset-fig';
+        var img = document.createElement('img');
+        img.src = 'data:image/png;base64,' + image;
+        img.alt = title || '';
+        img.loading = 'lazy';
+        fig.appendChild(img);
+        var cap = document.createElement('figcaption');
+        cap.textContent = title || '';
+        fig.appendChild(cap);
+        grid.appendChild(fig);
+        host.hidden = false;
+    }
+
+    function _surveyHandleResult(data) {
+        if (surveyLoading) surveyLoading.hidden = true;
+        if (!data || !data.success) {
+            _surveyShowError((data && data.error) || cfg.surveyFailed);
+            return;
+        }
+        // final render in configured order replaces progressive panels
+        _surveyClearGroups();
+        var images = data.images || [];
+        for (var i = 0; i < images.length; i++) {
+            _surveyAddPanel(images[i], (data.groups || [])[i] || 'target',
+                            (data.titles || [])[i] || '');
+        }
+        if (surveyRegen) surveyRegen.hidden = false;
+    }
+
+    function _surveyStreamGenerate(url) {
+        if (surveyLogWrap) {
+            surveyLogWrap.hidden = false;
+            surveyLogWrap.open = true;
+        }
+        if (surveyLogPre) surveyLogPre.textContent = '';
+        var source = new EventSource(url);
+        source.onmessage = function (e) {
+            var msg;
+            try { msg = JSON.parse(e.data); }
+            catch (_) { return; }
+            if (msg.type === 'log') {
+                _surveyAppendLog(msg.text || '');
+            } else if (msg.type === 'image' && msg.item) {
+                _surveyAddPanel(msg.item.image, msg.item.group,
+                                msg.item.title);
+            } else if (msg.type === 'done') {
+                source.close();
+                _surveyHandleResult(msg.result);
+            } else if (msg.type === 'error') {
+                source.close();
+                _surveyShowError(msg.error || cfg.surveyFailed);
+            }
+        };
+        source.onerror = function () {
+            source.close();
+            _surveyShowError(cfg.surveyLostConnection);
+        };
+    }
+
+    function loadSurveyImages(force) {
+        var streamUrl = cfg.surveyImagesStreamUrl;
+        var fetchUrl = cfg.surveyImagesApiUrl;
+        if (!fetchUrl) return;
+        _surveyResetUi();
+        var params = '?profile_id=' + encodeURIComponent(cfg.profileId)
+            + '&objname=' + encodeURIComponent(cfg.objname);
+        if (force) params += '&_ts=' + Date.now();
+        if (streamUrl && typeof EventSource !== 'undefined'
+            && (force || !cfg.surveyImagesCached)) {
+            _surveyStreamGenerate(streamUrl + params);
+            return;
+        }
+        fetch(fetchUrl + params)
+            .then(function (r) { return r.json(); })
+            .then(_surveyHandleResult)
+            .catch(function (err) {
+                _surveyShowError(String(err));
+            });
     }
 
     /* ------------------------------------------------------------------
@@ -3626,6 +3772,24 @@
             finderRegen.addEventListener(
                 'click', function () {
                     loadFinderCharts(true);
+                }
+            );
+        }
+        if (surveyGenerateBtn) {
+            if (cfg.surveyImagesCached) {
+                loadSurveyImages(false);
+            } else {
+                surveyGenerateBtn.addEventListener(
+                    'click', function () {
+                        loadSurveyImages(false);
+                    }
+                );
+            }
+        }
+        if (surveyRegen) {
+            surveyRegen.addEventListener(
+                'click', function () {
+                    loadSurveyImages(true);
                 }
             );
         }

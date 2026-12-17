@@ -292,7 +292,8 @@
         // Finder/rotation are slow + heavy: keep the explicit
         // Generate button so the user can opt in.
         var autoRender = (ctype === 'sed' || ctype === 'hr_diagram');
-        var hasLog = (ctype === 'finder' || ctype === 'rotation');
+        var hasLog = (ctype === 'finder' || ctype === 'rotation'
+                      || ctype === 'survey');
         var chartClass = 'ari-tinfo-chart';
         if (!autoRender) {
             chartClass += ' ari-tinfo-chart--manual';
@@ -301,6 +302,7 @@
         if (!autoRender) {
             var btnLabel = ({
                 finder: 'Generate finder chart',
+                survey: 'Load survey images',
                 rotation: 'Generate TESS rotation'
             })[ctype] || 'Generate';
             btnHtml = ''
@@ -663,6 +665,7 @@
 
     var CHART_API = {
         finder: "/api/data-portal/finder-chart",
+        survey: "/api/data-portal/survey-images",
         rotation: "/api/data-portal/tess-rotation",
         sed: "/api/astrometrics/sed",
         hr_diagram: "/api/astrometrics/hr-diagram"
@@ -670,6 +673,7 @@
 
     var CHART_STREAM_API = {
         finder: "/api/data-portal/finder-chart-stream",
+        survey: "/api/data-portal/survey-images-stream",
         rotation: "/api/data-portal/tess-rotation-stream"
     };
 
@@ -816,6 +820,7 @@
             return;
         }
         var closed = false;
+        var partial = {images: [], titles: []};
 
         function finish(err, payload) {
             if (closed) return;
@@ -834,6 +839,13 @@
             }
             if (msg.type === 'log') {
                 appendChartLog(host, msg.text || '');
+                return;
+            }
+            if (msg.type === 'image' && msg.item) {
+                // progressive panels: show each image as it arrives
+                partial.images.push(msg.item.image);
+                partial.titles.push(msg.item.title || '');
+                renderChartImages(host, partial);
                 return;
             }
             if (msg.type === 'done') {

@@ -1561,6 +1561,43 @@ def display_run_arguments(params: Any, command: str,
     wlog(params, '', display_params['LOG.HEADER'], **log_kwargs)
 
 
+def display_completion(params: Any = None, success: bool = True,
+                       recipename: str = '',
+                       duration: Optional[float] = None,
+                       printonly: bool = False,
+                       option: Optional[str] = None) -> None:
+    """Display the standard APERO recipe completion banner.
+
+    :param params: APERO logging parameters or None for profile-free defaults.
+    :param success: Whether the recipe or tool completed successfully.
+    :param recipename: Recipe name when not supplied in params.
+    :param duration: Optional elapsed time in seconds.
+    :param printonly: Whether to write only to the console.
+    :param option: Optional program identifier in console output.
+    :return: None.
+    """
+    display_params = wlog.minimal_params(params)
+    name = str(display_params.get('RECIPE', recipename))
+    log_kwargs = dict(printonly=printonly, option=option)
+    if success:
+        code = '40-003-00001'
+        header_kwargs = dict(log_kwargs)
+        message_kwargs = dict(log_kwargs)
+        level = 'info'
+    else:
+        code = '40-003-00005'
+        header_kwargs = dict(log_kwargs, colour='red')
+        message_kwargs = dict(log_kwargs, colour='red', sublevel=8)
+        level = 'warning'
+    message = textentry(code, args=[name])
+    if duration is not None:
+        message += f'\t({duration:.3f} seconds)'
+    message += f'\n  Time now {Time.now().iso}'
+    wlog(params, 'info', display_params['LOG.HEADER'], **header_kwargs)
+    wlog(params, level, message, **message_kwargs)
+    wlog(params, 'info', display_params['LOG.HEADER'], **header_kwargs)
+
+
 # =============================================================================
 # Activate Wlog (only need one)
 # =============================================================================

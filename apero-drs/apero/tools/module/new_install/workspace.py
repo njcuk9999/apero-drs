@@ -30,6 +30,7 @@ PathValue = Union[str, os.PathLike]
 MANIFEST = 'workspace.json'
 LOCK = '.workspace.lock'
 TEMP_PREFIX = '.workspace-tmp-'
+CURRENT_VERSION = 2
 DATA_KEYS = ('steps', 'decisions', 'inputs', 'outputs')
 MANIFEST_KEYS = set(DATA_KEYS) | {'version', 'workspace_id', 'revision',
                                   'instrument', 'base_instrument'}
@@ -246,7 +247,8 @@ def _validate(manifest: Any) -> None:
     _json_value(manifest)
     if type(manifest) is not dict or set(manifest) != MANIFEST_KEYS:
         raise ValueError('Invalid workspace manifest keys')
-    if type(manifest['version']) is not int or manifest['version'] != 1:
+    if (type(manifest['version']) is not int or
+            manifest['version'] != CURRENT_VERSION):
         raise ValueError('Unsupported workspace manifest version')
     revision = manifest['revision']
     if type(revision) is not int or revision < 0:
@@ -376,7 +378,8 @@ def reset_workspace(path: PathValue, protected_roots: List[PathValue],
             if expected_id != existing['workspace_id']:
                 raise ValueError('Workspace identity changed')
             manifest: dict[str, Any] = dict(
-                version=1, workspace_id=uuid.uuid4().hex, revision=0,
+                version=CURRENT_VERSION, workspace_id=uuid.uuid4().hex,
+                revision=0,
                 instrument=instrument, base_instrument=base_instrument)
             for key in DATA_KEYS:
                 manifest[key] = dict()
@@ -407,9 +410,9 @@ def create_workspace(path: PathValue, protected_roots: List[PathValue],
     :raises RuntimeError: If required POSIX primitives are unavailable.
     """
     selected = _paths(path, protected_roots)
-    manifest: dict[str, Any] = dict(version=1, workspace_id=uuid.uuid4().hex,
-                                    revision=0, instrument=instrument,
-                                    base_instrument=base_instrument)
+    manifest: dict[str, Any] = dict(
+        version=CURRENT_VERSION, workspace_id=uuid.uuid4().hex, revision=0,
+        instrument=instrument, base_instrument=base_instrument)
     for key in DATA_KEYS:
         manifest[key] = dict()
     manifest['inputs'] = dict() if inputs is None else inputs

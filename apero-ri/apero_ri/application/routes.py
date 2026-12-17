@@ -2218,6 +2218,16 @@ def register_data_portal_routes(app: Any) -> None:
         app._api_finder_chart_stream,
     )
     app.add_url_rule(
+        "/api/data-portal/survey-images",
+        "api_survey_images",
+        app._api_survey_images,
+    )
+    app.add_url_rule(
+        "/api/data-portal/survey-images-stream",
+        "api_survey_images_stream",
+        app._api_survey_images_stream,
+    )
+    app.add_url_rule(
         "/api/data-portal/tess-rotation",
         "api_tess_rotation",
         app._api_tess_rotation,

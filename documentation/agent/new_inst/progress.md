@@ -87,12 +87,67 @@
   results when an earlier decision changes. These are local POSIX safeguards,
   not a boundary against a hostile process with the same filesystem access.
 - `apero_new_inst.py` provides a profile-free CLI and a loopback-only GUI for
-  workspace creation/opening, source inventory and bounded raw-header
-  inspection. The GUI reveals only reachable steps; it does not yet classify
-  raw inputs, scaffold an instrument, execute a reduction or publish changes.
+  workspace creation/opening, source inventory, bounded raw-header review,
+  isolated instrument scaffolding and staged reduction commands. The GUI
+  reveals reachable steps and persists reviewed decisions. Publishing remains
+  a separate explicit action.
   Raw scanning is read-only and records uncertainty, but concurrent renames,
   modifications and hard links mean it is not a stable filesystem snapshot.
   Classification and subsequent processing must not treat it as one.
+
+## Configuration And Detector Review
+
+- Configuration has separate Constants, Keywords, File definitions, Recipes
+  and Sequences views. Lists/dictionaries have item add/remove controls;
+  booleans and option sets use selects. Reviewed and removed rows are hidden
+  by default, with independent visibility toggles.
+- CDict/KDict `onboarding=True` includes a definition; `False` excludes it;
+  dictionaries carry metadata; `None` remains unclassified. Instrument
+  overrides take precedence. Required general/science keywords are explicitly
+  marked in the default registry, and every instrument raw-group keyword is
+  included unless opted out. Loading review rescans changed copied/default
+  sources rather than trusting a legacy cache.
+- Documentation uses the shared Markdown renderer, with 420-character hover
+  previews and full Docs views. Recipes show source-derived raw/preprocessed
+  DPRTYPE inputs and missing definitions; sequences show recipe shortnames
+  and exclude recipes removed in the current review.
+- Every item has independent keep/remove and review states. Removed items
+  need not be confirmed. The manifest retains all decisions, and completion
+  writes `reports/configuration.json` for reporting to APERO developers.
+- Existing definitions open in the same editor as new definitions; their
+  names and groups remain fixed. Edits are staged in the workspace and applied
+  to the isolated scaffold on approval. Sequence selection preserves named
+  occurrences and shared recipes. Raw file rules can select generated as well
+  as raw APERO keyword identifiers.
+- Add-definition forms write only into the isolated scaffold. New constants,
+  keywords and raw rules have validated constructor fields. New recipes have
+  typed Python skeletons under `recipes/<instrument>/`; new sequences select
+  registered recipes. Recipes/sequences start `disabled=True` and are excluded
+  from recipe lookup and sequence execution until enabled.
+- Reviewed existing constant/keyword values reach the isolated profile YAML.
+  New unpublished definitions remain staged: they do not extend the installed
+  base-instrument registry automatically. Enabling a blank recipe does not
+  implement its algorithm. Stage plans reject excluded recipe/sequence
+  prerequisites and directly required detector time keywords.
+- Detector setup starts automatically and selects approved raw darks and
+  `LED_LED` inputs. It requires dark exposures plus at least three LED inputs
+  or an engineering flat, whose path can be entered or selected in a FITS file
+  browser. Missing raw inputs require adding files to the raw directory and
+  repeating Raw review. Detector thresholds use CDict descriptions/bounds and
+  are validated before execution.
+- `apero_static.py` is the general entrypoint, adapting the existing static
+  recipe definition to the selected instrument and calling the same detector
+  science. Both NIRPS modes use the NIRPS detector template. TODO: retire
+  instrument-specific entrypoints only after all instrument workflows are
+  certified. No instrument static script is removed by this change.
+- Onboarding runs use headless plot streaming and do not publish static assets
+  or prompt for repository/remote updates. Reopening the isolated profile does
+  not overwrite generated assets with packaged defaults.
+- Stage polling tracks manifest revisions, renders ANSI logs on a dark console
+  and refreshes streamed PNGs. Indexed serialized figures use the shared
+  Matplotlib zoom/pan viewer; PNG fallback remains available. Command
+  provenance is collapsed by default. Successful runs expose a reviewed
+  completion action rather than requiring manual evidence JSON.
 
 ## Phase 1 Pilot
 
@@ -171,6 +226,11 @@
   typed `RESET` confirmation. The reset remains anchored below the selected
   workspace and never follows a symlink outside it. Arbitrary nonempty
   directories cannot be reset.
+- Selecting or committing an existing workspace directory inspects its
+  manifest before the instrument and raw fields are required. A validated
+  workspace offers Open or guarded Reset and restores its saved instrument,
+  base instrument, raw directory and protected roots. Other nonempty
+  directories are rejected; inspection does not create or reset files.
 - Raw review distinguishes identity headers from view-only headers. Every
   nonignored identity group receives one unique APERO DPRTYPE; groups may be
   ignored, or a new DPRTYPE may be generated from registered identity headers

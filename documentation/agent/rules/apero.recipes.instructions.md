@@ -1,5 +1,22 @@
 # APERO recipes and plots
 
+## Recipe and tool startup
+- Normal APERO recipes and tools should run with an activated profile
+  (`DRS_UCONFIG`) and use `drs_startup.setup`, `drs_startup.run`, and
+  `drs_startup.end_main` for startup, execution, and completion. Register
+  their recipe definitions in the appropriate instrument registry. Use
+  `drs_startup.end_all` for tools that do not use `end_main` where applicable.
+- Tools that must run before installation or without an APERO profile must
+  remain profile-free and use the shared `aperocore` startup and completion
+  display helpers, as `apero_new_inst.py` does. Do not import profile-bound
+  startup modules just to show a banner, or duplicate the banner formatting.
+- Temporary profile-bound recipes or tools need not be added to the instrument
+  recipe definitions. Follow `apero_expmeter_spirou.py`: create a
+  `drs_dev.RecipeDefinition` and `drs_dev.TmpRecipe`, register the temporary
+  recipe with `RMOD.add`, and pass `rmod=RMOD` to `drs_startup.setup`. Use
+  `drs_dev.FileDefinition` and `drs_dev.TmpFitsFile` if temporary file
+  definitions are needed, then use the normal `run` and `end_main` lifecycle.
+
 ## APERO recipe structure: top-level principles
 - APERO recipe `__main__` functions should be top-level, easy to follow, and
   minimal in code — the less code in the recipe the better.

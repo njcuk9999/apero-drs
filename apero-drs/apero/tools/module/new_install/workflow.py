@@ -342,6 +342,27 @@ def complete_configuration(path: workspace.PathValue,
     if type(items) is not dict or set(items) != required:
         raise ValueError('Configuration item review is required')
     items = discovery.validate_review_items(review, items)
+    keyword_items = dict()
+    header_cards = dict()
+    for item in items['keywords']:
+        keyword_items[item['name']] = item
+        keyword_items[item.get('display_name', item['name'])] = item
+    for file_item in items['files']:
+        if file_item.get('included') is False:
+            continue
+        for hkey in file_item.get('hkeys', []):
+            keyword_name = hkey['keyword']
+            current_card = header_cards.get(keyword_name)
+            if (current_card is not None and hkey.get('header_key') and
+                    current_card != hkey['header_key']):
+                raise ValueError(
+                    'FITS card mapping for {0} conflicts across file rules. '
+                    'Use one card name everywhere.'.format(keyword_name))
+            if hkey.get('header_key'):
+                header_cards[keyword_name] = hkey['header_key']
+            keyword = keyword_items.get(hkey['keyword'])
+            if keyword is not None and hkey.get('header_key'):
+                keyword['value'] = hkey['header_key']
     decision = dict(approved=True, reviewed=sorted(reviewed), items=items)
     for group in ('constants', 'keywords'):
         included = [item for item in items[group]
@@ -351,6 +372,21 @@ def complete_configuration(path: workspace.PathValue,
     included_files = [item for item in items['files']
                       if item.get('included') is not False]
     scaffold.apply_file_values(path, protected_roots, included_files)
+    scaffold.apply_recipe_decisions(path, protected_roots, items)
+    report = dict(instrument=manifest['instrument'],
+                  base_instrument=manifest['base_instrument'], groups=dict())
+    for group in sorted(required):
+        report['groups'][group] = [
+            dict(name=item['name'], included=item.get('included', True),
+                 disabled=item.get('disabled', False),
+                 reviewed=item.get('confirmed', False),
+                 missing_dprtypes=item.get('missing_dprtypes', []))
+            for item in items[group]]
+    report_path = Path(path).resolve(strict=True) / 'reports'
+    report_path.mkdir(exist_ok=True)
+    report_path = report_path / 'configuration.json'
+    report_path.write_text(json.dumps(report, indent=2), encoding='utf-8')
+    decision['report'] = str(report_path)
     return controller.transition(path, protected_roots, expected_revision,
                                  'configuration', 'completed', decision)
 
@@ -426,13 +462,13 @@ def prepare_stage(path: workspace.PathValue,
         if type(checkout) is not str:
             raise ValueError('Source checkout is required for discovery')
         existing = manifest['outputs'].get('discovery')
-        if discovery.is_current(existing):
+        discovered = discovery.discover(path, protected_roots, checkout)
+        if discovery.is_current(existing) and existing == discovered:
             result = dict(existing)
             result['review'] = discovery.configuration_review(existing,
                                                                manifest)
             return dict(plan=plan, result=result,
                         revision=manifest['revision'])
-        discovered = discovery.discover(path, protected_roots, checkout)
         outputs = dict(manifest['outputs'])
         outputs['discovery'] = discovered
         updated = workspace.update_manifest(path, protected_roots,

@@ -229,6 +229,7 @@ def ri_object_page_view(
     base_dir = Path(app.args.data_dir or str(Path.home() / '.ari'))
 
     finder_cached = False
+    survey_cached = False
     try:
         from apero_ri.core.plot_cache import (
             load_cache_config, resolve_cache_root, is_cache_enabled,
@@ -249,6 +250,10 @@ def ri_object_page_view(
                     cache_root, profile['instrument'],
                     profile_id, objname)
                 finder_cached = fc_hit is not None
+                sv_hit = get_finder_cached(
+                    cache_root, profile['instrument'],
+                    profile_id, objname, section='survey_images')
+                survey_cached = sv_hit is not None
     except Exception:
         pass
 
@@ -302,6 +307,7 @@ def ri_object_page_view(
         'objname': objname,
         'api_url': '/api/data-portal/object-page',
         'finder_chart_cached': finder_cached,
+        'survey_images_cached': survey_cached,
         'tess_rotation_cached': tess_cached,
         'object_first_view': object_first_view,
         'sidebar_root': 'home.data_portal',

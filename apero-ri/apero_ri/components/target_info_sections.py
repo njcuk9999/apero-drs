@@ -19,7 +19,7 @@ Each section is one of:
     precision, editable, flaggable}``;
 
   * a **chart section** -- a placeholder card identified by
-    ``chart_type`` (``'finder'``, ``'rotation'``, ``'sed'``,
+    ``chart_type`` (``'finder'``, ``'survey'``, ``'rotation'``, ``'sed'``,
     ``'hr_diagram'``) that the client renders using its own logic.
 
 Layout order matches the user-requested grouping:
@@ -53,6 +53,7 @@ __NAME__ = 'apero_ri.components.target_info_sections'
 
 # Public chart types known to the client renderer.
 CHART_FINDER = 'finder'
+CHART_SURVEY = 'survey'
 CHART_ROTATION = 'rotation'
 CHART_SED = 'sed'
 CHART_HR = 'hr_diagram'
@@ -579,6 +580,17 @@ TARGET_INFO_SECTIONS: List[Dict[str, Any]] = [
         'chart_type': CHART_FINDER,
         'chart_id': 'op-finder-chart',
         'description': None,
+    },
+    {
+        'id': 'survey_images',
+        'title': 'Sky Survey Images',
+        'icon': 'fa-solid fa-satellite',
+        'kind': 'chart',
+        'chart_type': CHART_SURVEY,
+        'chart_id': 'op-survey-images-chart',
+        'description': ('Archival DSS, 2MASS, Pan-STARRS1 and SkyMapper '
+                        'images labelled with survey and date; yellow '
+                        'marks the target at the image epoch, cyan now.'),
     },
     {
         'id': 'rotation',

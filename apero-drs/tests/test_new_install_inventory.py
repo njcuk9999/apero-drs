@@ -554,7 +554,13 @@ def test_default_registry_definitions(filename: str,
     source = path.read_text(encoding='utf-8')
     entries = inventory.inventory_registries(source)
     assert entries
-    assert all(entry['operation'] == 'add' for entry in entries)
+    declarations = {(entry['name'], entry.get('group')) for entry in entries
+                    if entry['operation'] == 'add'}
+    for entry in entries:
+        assert entry['operation'] in ('add', 'set')
+        if entry['operation'] == 'set':
+            assert (entry['name'], entry.get('group')) in declarations
+            assert set(entry['keywords']) <= {'onboarding', 'source', 'group'}
     if filename == 'constants.py':
         duplicates = [entry for entry in entries
                       if 'shadows_line' in entry]

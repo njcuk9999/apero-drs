@@ -92,7 +92,8 @@ class DrsRecipe(object):
                  name: Union[str, None] = None,
                  filemod: Union[Any] = None,
                  params: Union[ParamDict, None] = None,
-                 path: Union[str, None] = None) -> None:
+                 path: Union[str, None] = None,
+                 disabled: bool = False) -> None:
         """
         Create a DRS Recipe object (one of these for each top 'user' level
         script (or recipe)
@@ -102,6 +103,7 @@ class DrsRecipe(object):
                      this recipe object
         :param filemod: ?
         :param params: ParamDict, if set the parameter dictionary of constants
+        :param disabled: Exclude an unfinished recipe from sequence execution.
 
         :returns: None
         """
@@ -109,6 +111,7 @@ class DrsRecipe(object):
         # _ = display_func('__init__', __NAME__, self.class_name)
         # get instrument
         self.instrument = instrument
+        self.disabled = disabled
         # deal with name
         if name is None:
             self.name = 'UnknownRecipe'
@@ -1809,17 +1812,25 @@ class DrsRunSequence:
     # set class name
     class_name = 'DrsRunSequence'
 
-    def __init__(self, name: str, instrument: str = 'None') -> None:
+    def __init__(self, name: str, instrument: str = 'None',
+                 disabled: bool = False, description: str = '',
+                 long_description: str = '') -> None:
         """
         Construct a Drs Run Sequence (used in processing a set of recipes)
 
         :param name: str, name of sequence
         :param instrument: str, the instrument this sequence belongs to
+        :param disabled: Exclude an unfinished sequence from execution.
+        :param description: Short sequence description.
+        :param long_description: Extended sequence documentation.
         """
         # set function name
         # _ = display_func('__init__', __NAME__, self.class_name)
         # set the name of the sequence
         self.name = name
+        self.disabled = disabled
+        self.description = description
+        self.long_description = long_description
         # set the instrument this sequence belongs to
         self.instrument = instrument
         # set up storage for recipes in this sequence (as a list)
@@ -2015,8 +2026,12 @@ class DrsRunSequence:
         recipemod = pconst.RECIPEMOD()
         # storage of sequences
         self.sequence = []
+        if self.disabled:
+            return
         # loop around the added recipes to sequence
         for add in self.adds:
+            if getattr(add['recipe'], 'disabled', False):
+                continue
             # set up new recipe
             frecipe = DrsRecipe(self.instrument)
             # copy from given recipe

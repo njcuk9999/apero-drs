@@ -59,6 +59,7 @@ CACHE_SECTIONS = [
     "object_plots",
     "debug_plots",
     "finder_charts",
+    "survey_images",
     "lbl_plots",
     "qc_graphs",
 ]
@@ -697,17 +698,21 @@ def put_finder_cached(
     key: str,
     payload: Dict[str, Any],
     generation_time: float = 0.0,
+    section: str = "finder_charts",
 ) -> None:
-    """Cache a finder chart result as individual PNG files + small JSON.
+    """Cache an image-set result as individual PNG files + small JSON.
 
     The *payload* dict must contain ``images`` (list of base64 strings),
-    ``bands``, ``titles``, ``title``, ``error``, and ``success``.
+    ``bands``, ``titles``, ``title``, ``error``, and ``success``, and may
+    contain ``groups`` (survey panel groups).
     Each image is decoded from base64 and stored as a raw ``.png`` file,
     eliminating the ~33 % base64 overhead from the on-disk cache.
+
+    :param section: Cache section (``finder_charts`` or ``survey_images``).
     """
     import base64 as _b64
 
-    d = _section_dir(cache_root, instrument, profile_id, "finder_charts")
+    d = _section_dir(cache_root, instrument, profile_id, section)
     d.mkdir(parents=True, exist_ok=True)
     safe = _safe_filename(key)
 
@@ -726,6 +731,7 @@ def put_finder_cached(
             "success": payload.get("success", True),
             "bands": payload.get("bands", []),
             "titles": payload.get("titles", []),
+            "groups": payload.get("groups", []),
             "title": payload.get("title", ""),
             "error": payload.get("error", ""),
             "image_files": image_files,
@@ -736,18 +742,21 @@ def put_finder_cached(
 
 
 def get_finder_cached(
-    cache_root: Path, instrument: str, profile_id: str, key: str
+    cache_root: Path, instrument: str, profile_id: str, key: str,
+    section: str = "finder_charts",
 ) -> Optional[Dict[str, Any]]:
-    """Load a cached finder chart, returning the full API payload (with base64
+    """Load a cached image set, returning the full API payload (with base64
     images) or *None* on miss.
 
     Raw PNG files are read and base64-encoded on the fly — this is fast
     (~1 ms per image) and keeps the on-disk cache compact.
+
+    :param section: Cache section (``finder_charts`` or ``survey_images``).
     """
     import base64 as _b64
 
     safe = _safe_filename(key)
-    d = _section_dir(cache_root, instrument, profile_id, "finder_charts")
+    d = _section_dir(cache_root, instrument, profile_id, section)
     meta_path = d / f"{safe}.json"
     if not meta_path.exists():
         return None
@@ -773,6 +782,7 @@ def get_finder_cached(
         "images": images,
         "bands": payload.get("bands", []),
         "titles": payload.get("titles", []),
+        "groups": payload.get("groups", []),
         "title": payload.get("title", ""),
         "error": payload.get("error", ""),
     }
