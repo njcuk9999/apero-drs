@@ -1,13 +1,7 @@
----
-description: "Apply to every UI change in ARI. Covers dark/light theme requirements, mobile-responsive rules, the permission system, instrument-specific config locations, and all architectural conventions learned from the codebase."
-name: "ARI General Rules"
-applyTo: "apero-ri/**"
----
-
 # ARI General Rules
 
 These rules apply to **every** change in `apero-ri/`. They complement the more
-specific `ari-new-page.instructions.md` and `ari-tables.instructions.md`.
+specific [page](apero.ri-pages.instructions.md) and [table](apero.ri-tables.instructions.md) rules.
 
 ---
 
@@ -245,3 +239,16 @@ APERO log line format: `HH:MM:SS.sss-!!|RECIPE_NAME[pid]|actual message`
   object inside a `<script>` block, then read from the global in your JS IIFE.
 - **Jinja `tojson` filter**: always use `{{ value | tojson }}` when embedding Python
   values in JS — never string-interpolate them directly.
+
+
+## Quick orientation
+| Area | Path |
+|------|------|
+| Flask application | `apero_ri/application/` |
+| Templates (Jinja2) | `apero_ri/templates/` |
+| Static assets | `apero_ri/static/` (CSS in `css/`, JS in `js/`) |
+| Core Python helpers | `apero_ri/core/` |
+| Async task modules | `apero_ri/tasks/` |
+| ARI API client helpers | `apero_ri/ari_api/` |
+| Resource config (YAML) | `apero_ri/resources/` |
+| Instruction files | `documentation/agent/rules/` |

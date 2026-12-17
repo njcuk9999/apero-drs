@@ -1,9 +1,3 @@
----
-description: "Use when adding or editing any ARI page, template, stylesheet, or front-end JS. Enforces page registration, permissions, sidebar wiring, all three themes (dark/light/standard) and mobile responsiveness for every new feature."
-name: "ARI New Page / New Content Rules"
-applyTo: "apero-ri/**"
----
-
 # ARI New Page / New Content Rules
 
 When adding a new page, template, stylesheet, JS module, or any
