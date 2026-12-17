@@ -12,7 +12,8 @@ the hedge delay instead of hanging the request.
 
 Services:
 
-- Gaia archive TAP (ESA, then the ARI Heidelberg mirror)
+- Gaia archive TAP (``drs_astrometrics.GAIA_TAPS``: ESA, then the ARI
+  Heidelberg mirror)
 - 2MASS point sources (IRSA cone search, IRSA TAP, VizieR CDS/CfA)
 - SIMBAD TAP (main server and mirrors from ``drs_simbad``)
 - HiPS cutouts through hips2fits (CDS alasky and its u-strasbg alias)
@@ -38,6 +39,7 @@ from astropy.io import fits
 from astropy.table import Table
 from astropy.wcs import WCS
 
+from apero.core import drs_astrometrics
 from aperocore.core import drs_simbad
 from aperocore.drs_lang import textentry
 from apero_ri.base import base
@@ -57,13 +59,6 @@ USER_AGENT = 'apero-ri-finder/1.0'
 CONNECT_TIMEOUT = 5.0
 # Seconds before a slow endpoint is hedged with the next mirror.
 HEDGE_DELAY = 6.0
-# Gaia archive TAP endpoints (main ESA archive, then Heidelberg mirror).
-GAIA_TAP_URLS = ['https://gea.esac.esa.int/tap-server/tap/sync',
-                 'https://gaia.ari.uni-heidelberg.de/tap/sync']
-# Gaia source table per release (identical schema on ESA and Heidelberg).
-GAIA_TABLES = dict(dr4='gaiadr4.gaia_source', dr3='gaiadr3.gaia_source',
-                   edr3='gaiaedr3.gaia_source', dr2='gaiadr2.gaia_source',
-                   dr1='gaiadr1.gaia_source')
 # noinspection SqlNoDataSourceInspection,SqlDialectInspection
 GAIA_ADQL = (
     'SELECT source_id,ra,dec,parallax,pmra,pmdec,phot_g_mean_mag,'
@@ -299,7 +294,8 @@ def gaia_cone(ra: float, dec: float, radius_deg: float, release: str,
     :raises ServiceError: If no endpoint answers.
     """
     # Build the ADQL once; ESA and Heidelberg share the table names.
-    adql = GAIA_ADQL.format(table=GAIA_TABLES[release], ra=ra, dec=dec,
+    table_name = drs_astrometrics.GAIA_RELEASE_TABLES[release]
+    adql = GAIA_ADQL.format(table=table_name, ra=ra, dec=dec,
                             rad=radius_deg)
 
     def _one(url: str, tmo: float) -> Table:
@@ -309,8 +305,9 @@ def gaia_cone(ra: float, dec: float, radius_deg: float, release: str,
         return _read_csv(_get(url, params, tmo, post=True).content)
 
     service = 'Gaia {0}'.format(release.upper())
-    table, url = hedged_fetch(service, GAIA_TAP_URLS, _one, log, tag,
-                              timeout=timeout)
+    # ESA archive first, then the Heidelberg mirror
+    table, url = hedged_fetch(service, drs_astrometrics.GAIA_TAPS, _one,
+                              log, tag, timeout=timeout)
     return table, host_of(url)
 
 
@@ -424,6 +421,7 @@ def simbad_resolve(name: str, log: Callable[[str], None], tag: str,
     """
     # Escape quotes so the identifier cannot break the ADQL literal.
     adql = SIMBAD_ADQL.format(name=str(name).replace("'", "''"))
+    # main server and mirrors, last responding server first
     urls = drs_simbad.ordered_simbad_urls(drs_simbad.SIMBAD_TAP_URLS)
 
     def _one(url: str, tmo: float) -> Table:
