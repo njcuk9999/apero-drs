@@ -2366,6 +2366,8 @@ class LogDatabase(DatabaseManager):
         # set name
         self.name = 'log'
         self.kind = 'log'
+        self.columns = self.pconst.LOG_DB_COLUMNS()
+        self.colnames = self.columns.names
         # set path
         self.database_settings(kind=self.kind)
 

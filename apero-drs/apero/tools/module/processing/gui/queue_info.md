@@ -63,6 +63,54 @@ split into:
 - **Template**: edit and save the named `sbatch` templates (resources and
   activation lines) used by Batch and Chain (`apero_queue.py init`).
 
+Click a task in **Status** to open its step report. Pending tasks show steps
+whose labels are known from the recipe; running tasks add dynamically named
+file and fiber steps. Code and Doc open the declared work function when one is
+available, or the recorded mark's source context otherwise. Queue plots appear
+beside the step that created them. The viewer follows the active attempt and
+reports when attempt ownership cannot be verified.
+
+Enable these optional features before starting the queue GUI or submitting
+queue work:
+
+```bash
+export APERO_QUEUE_PROGRESS=1
+export APERO_QUEUE_PLOTS=1
+apero_queue.py gui --headless
+```
+
+Progress recording is available independently with only
+`APERO_QUEUE_PROGRESS=1`. When queue plot streaming is enabled, plot mode 0
+produces summary plots; other plot modes and debug switches retain their normal
+behavior. Each attempt stores up to 200 PNGs and 250 MB of plot artifacts.
+Where possible, it also stores a private Matplotlib figure snapshot of up to
+20 MB so the viewer can provide interactive pan and zoom. Figures that cannot
+be serialized or exceed the limits remain static PNGs. Earlier attempts without
+snapshots cannot be made interactive without rerunning the task.
+
+Interactive snapshots are Python pickles: only use queue directories and
+workers controlled by trusted users. The queue checks the current attempt,
+owner, permissions and file type before loading them. Other processes running
+under the same Unix user are trusted; this does not protect against a
+compromised worker or same-user process. Remove queue tasks to clean up their
+stored progress and plots. The standalone dashboard is local to the queue
+machine by default; use an SSH tunnel or the authorized ARI proxy for remote
+viewing.
+
+The **Streamed plots** tab navigates from queue groups to tasks and plots,
+showing plot counts and available captions. The **Project Manage** tab browses
+configured profile roots, text and raster images, and FITS images, tables and
+plots. Raster previews are limited to 20 MB. The browser is read-only and does
+not delete or reset files. Through ARI, profile browsing and FITS access require
+queue setup administrator permission.
+
+Run, Batch and Chain each have per-action **Stream recipe progress** and
+**Stream plots** checkboxes. Their initial values follow the queue GUI's
+environment defaults, but changing a checkbox affects only that action. Plot
+streaming also enables progress capture so plots have an attempt identity.
+The displayed CLI equivalents include `--stream_progress` and
+`--stream_plots` options.
+
 ## Chain array task size
 
 Each queue group becomes a Slurm array. Each array task runs its assigned

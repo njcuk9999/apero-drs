@@ -13,7 +13,7 @@ import copy
 import os
 import warnings
 from collections.abc import Iterable
-from typing import Any, Dict, Generator, Tuple, Union
+from typing import Any, Dict, Generator, Optional, Tuple, Union
 
 import numpy as np
 from astropy import constants as cc
@@ -62,7 +62,8 @@ class Graph:
                  func: Any = None, filename: Union[str, None] = None,
                  description: Union[str, None] = None,
                  figsize: Union[Tuple[float, float], None] = None,
-                 dpi: Union[int, None] = None) -> None:
+                 dpi: Union[int, None] = None,
+                 onboarding: Optional[Dict[str, Any]] = None) -> None:
         """
         Construct a graph instance (there should be one of these instances for
         each type of graph) these graphs a linked to a plotting function:
@@ -83,6 +84,9 @@ class Graph:
                         summary plot saved to disk (kind=='summary')
         :param dpi: int, this is the dots per inch (resolution) for the summary
                     plot save to disk (kind=='summary')
+        :param onboarding: optional open-ended metadata for future onboarding
+                   inspection or parameter checkpoints; None means
+                   unclassified, not irrelevant
         """
         self.name = name
         # set kind
@@ -109,6 +113,8 @@ class Graph:
             self.dpi = 100
         else:
             self.dpi = dpi
+        # Isolate checkpoint metadata from the caller and other graph copies.
+        self.onboarding = copy.deepcopy(onboarding)
 
     @staticmethod
     def from_yaml(name: str, func: Any, yaml_dict: Dict[str, Any]
@@ -128,7 +134,8 @@ class Graph:
                       filename=yaml_entry.get('filename', None),
                       description=yaml_entry.get('description', None),
                       figsize=yaml_entry.get('figsize', None),
-                      dpi=yaml_entry.get('dpi', None))
+                      dpi=yaml_entry.get('dpi', None),
+                      onboarding=yaml_entry.get('onboarding'))
         # return the graph instance
         return graph
 
@@ -148,6 +155,7 @@ class Graph:
         kwargs['description'] = copy.deepcopy(self.description)
         kwargs['figsize'] = copy.deepcopy(self.figsize)
         kwargs['dpi'] = copy.deepcopy(self.dpi)
+        kwargs['onboarding'] = self.onboarding
         # return new instance
         return Graph(name, **kwargs)
 
@@ -769,6 +777,164 @@ def graph_test_plot_2(plotter: Plotter, graph: Graph,
         # ------------------------------------------------------------------
         # wrap up using plotter
         plotter.plotend(graph)
+
+
+# =============================================================================
+# Define preprocessing plotting functions
+# =============================================================================
+def _preprocessing_limits(image: np.ndarray) -> Tuple[float, float]:
+    """Find finite robust display limits, including empty and constant maps.
+
+    :param image: diagnostic image sample
+    :return: distinct lower and upper display limits
+    """
+    finite = image[np.isfinite(image)]
+    if finite.size == 0:
+        return 0.0, 1.0
+    lower, upper = mp.nanpercentile(finite, [1, 99])
+    if lower == upper:
+        upper = lower + max(1.0, abs(lower) * 0.01)
+    return float(lower), float(upper)
+
+
+def plot_preprocessing_maps(plotter: Plotter, graph: Graph,
+                            kwargs: Dict[str, Any]) -> None:
+    """Render bounded ramp or LED diagnostic maps in detector coordinates.
+
+    :param plotter: owning APERO plotter
+    :param graph: registered diagnostic graph
+    :param kwargs: images, label keys, detector shape and input basename
+    :return: None
+    """
+    if not plotter.plotstart(graph):
+        return
+    graph.set_filename(plotter.params, plotter.location,
+                       suffix=kwargs['filename'].replace('.', '_'))
+    fig, frames = graph.set_figure(plotter, nrows=2, ncols=2,
+                                   sharex=True, sharey=True)
+    height, width = kwargs['shape']
+    extent = (-0.5, width - 0.5, -0.5, height - 0.5)
+    for frame, image, label in zip(frames.ravel(), kwargs['images'],
+                                    kwargs['labels']):
+        lower, upper = _preprocessing_limits(image)
+        artist = frame.imshow(image, origin='lower', extent=extent,
+                               vmin=lower, vmax=upper, aspect='auto')
+        frame.set_title(str(textentry(label)), fontsize=10)
+        frame.set_xlabel(str(textentry('40-010-00110')))
+        frame.set_ylabel(str(textentry('40-010-00111')))
+        fig.colorbar(artist, ax=frame, shrink=0.8)
+    title = str(textentry(kwargs['title'])) + '\n' + kwargs['filename']
+    fig.suptitle(title, fontsize=10)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    plotter.plotend(graph)
+
+
+def plot_preprocessing_comparison(plotter: Plotter, graph: Graph,
+                                  kwargs: Dict[str, Any]) -> None:
+    """Compare sampled images across one preprocessing correction stage.
+
+    :param plotter: owning APERO plotter
+    :param graph: registered diagnostic graph
+    :param kwargs: before/after samples, detector shape and input basename
+    :return: None
+    """
+    if not plotter.plotstart(graph):
+        return
+    graph.set_filename(plotter.params, plotter.location,
+                       suffix=kwargs['filename'].replace('.', '_'))
+    before, after = kwargs['before'], kwargs['after']
+    difference = after - before
+    fig, frames = graph.set_figure(plotter, nrows=2, ncols=2)
+    height, width = kwargs['shape']
+    extent = (-0.5, width - 0.5, -0.5, height - 0.5)
+    combined = np.concatenate([before.ravel(), after.ravel()])
+    lower, upper = _preprocessing_limits(combined)
+    maps = [before, after, difference]
+    labels = ['40-010-00106', '40-010-00107', '40-010-00108']
+    for index, (image, label) in enumerate(zip(maps, labels)):
+        frame = frames.ravel()[index]
+        if index:
+            frame.sharex(frames[0, 0])
+            frame.sharey(frames[0, 0])
+        image_kwargs = dict(origin='lower', extent=extent, aspect='auto')
+        if index < 2:
+            image_kwargs.update(vmin=lower, vmax=upper)
+        else:
+            finite = np.abs(difference[np.isfinite(difference)])
+            limit = float(mp.nanpercentile(finite, 99)) if finite.size else 1
+            limit = max(limit, np.finfo(float).eps)
+            image_kwargs.update(vmin=-limit, vmax=limit, cmap='RdBu_r')
+        artist = frame.imshow(image, **image_kwargs)
+        frame.set_title(str(textentry(label)), fontsize=10)
+        frame.set_xlabel(str(textentry('40-010-00110')))
+        frame.set_ylabel(str(textentry('40-010-00111')))
+        for boundary in range(1, kwargs['amplifiers']):
+            position = boundary * width / kwargs['amplifiers'] - 0.5
+            frame.axvline(position, color='white', alpha=0.2, lw=0.4)
+        fig.colorbar(artist, ax=frame, shrink=0.8)
+    frame = frames[1, 1]
+    row_step = max(1, (height + 511) // 512)
+    rows = np.arange(before.shape[0]) * row_step
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        before_profile = mp.nanmedian(before, axis=1)
+        after_profile = mp.nanmedian(after, axis=1)
+    frame.plot(rows, before_profile, label=str(textentry(labels[0])))
+    frame.plot(rows, after_profile, label=str(textentry(labels[1])))
+    frame.set_title(str(textentry('40-010-00109')), fontsize=10)
+    frame.set_xlabel(str(textentry('40-010-00111')))
+    frame.set_ylabel('ADU/s')
+    frame.legend(fontsize=8)
+    title_args = [str(textentry(kwargs['title'])), kwargs['filename']]
+    title_args.extend(kwargs['invalid'])
+    fig.suptitle(str(textentry('40-010-00112', args=title_args)),
+                 fontsize=10)
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    plotter.plotend(graph)
+
+
+def plot_preprocessing_qc(plotter: Plotter, graph: Graph,
+                          kwargs: Dict[str, Any]) -> None:
+    """Display corruption metrics and the actual per-file QC decisions.
+
+    :param plotter: owning APERO plotter
+    :param graph: registered diagnostic graph
+    :param kwargs: RMS values, threshold, QC columns, shifts and basename
+    :return: None
+    """
+    if not plotter.plotstart(graph):
+        return
+    graph.set_filename(plotter.params, plotter.location,
+                       suffix=kwargs['filename'].replace('.', '_'))
+    fig, frames = graph.set_figure(plotter, nrows=1, ncols=2)
+    frames[0].bar(np.arange(4), kwargs['rms'])
+    frames[0].axhline(kwargs['threshold'], color='crimson', ls='--')
+    frames[0].set_xticks(np.arange(4))
+    labels = [str(textentry('40-010-00114', args=[index]))
+              for index in range(4)]
+    frames[0].set_xticklabels(labels)
+    frames[0].set_ylabel(str(textentry('40-010-00113')))
+    frames[0].set_title(str(textentry('40-010-00115')), fontsize=10)
+    frames[1].axis('off')
+    names, values, logic, passed = kwargs['qc']
+    rows = []
+    for name, value, rule, flag in zip(names, values, logic, passed):
+        status_key = '40-010-00116' if flag else '40-010-00117'
+        rows.append([name, str(value), rule, str(textentry(status_key))])
+    header_keys = ['40-010-00124', '40-010-00125', '40-010-00126',
+                   '40-010-00127']
+    headers = [str(textentry(key)) for key in header_keys]
+    table = frames[1].table(cellText=rows, colLabels=headers, loc='center',
+                            cellLoc='left')
+    table.auto_set_font_size(False)
+    table.set_fontsize(10)
+    table.auto_set_column_width([0, 1, 2, 3])
+    table.scale(1, 1.8)
+    title_args = [kwargs['filename'], *kwargs['shift']]
+    fig.suptitle(str(textentry('40-010-00118', args=title_args)),
+                 fontsize=10)
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    plotter.plotend(graph)
 
 
 # =============================================================================

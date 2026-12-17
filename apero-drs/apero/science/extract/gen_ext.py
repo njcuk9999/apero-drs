@@ -1129,10 +1129,12 @@ def main_extract(params: ParamDict, recipe: DrsRecipe, infile: DrsFitsFile,
     ref_fiber = next(spec.name for spec in fiber_specs
                      if spec.role == 'reference')
     # reference fiber must be processed first (leak correction depends on it)
-    if params['INPUTS']['FIBER'] == 'ALL':
+    input_fiber = params['INPUTS']['FIBER']
+    if input_fiber == 'ALL':
         fibertypes = [ref_fiber] + sci_fibers
     else:
-        fibertypes = [params['INPUTS']['FIBER']]
+        sci_fibers = [input_fiber]
+        fibertypes = [ref_fiber, input_fiber]
     # ------------------------------------------------------------------
     # Load shape calibration components
     # ------------------------------------------------------------------

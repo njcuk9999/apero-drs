@@ -1,4 +1,5 @@
 """Tests for the APERO queue process registry (Processes tab)."""
+import hashlib
 import os
 import runpy
 import socket
@@ -138,14 +139,57 @@ def test_fast_system_claim_moves_only_started_task(
     qid = group + '/' + run
     pending = qpath / 'pending' / group / run
     pending.parent.mkdir(parents=True)
-    pending.write_text('state: pending\nrunstring: recipe\n')
+    claim = 'a' * 32
+    pending.write_text('state: pending\nrunstring: recipe\n'
+                       'progress_reservation: ' + claim + '\n')
     move = functions['_system_move']
-    assert move(str(qpath), qid, 'running')
+    assert move(str(qpath), qid, 'running', claim)
     assert (qpath / 'running' / group / run).exists()
     assert not (qpath / 'pending' / group / run).exists()
-    assert not move(str(qpath), qid, 'running')
-    assert move(str(qpath), qid, 'success')
+    assert not move(str(qpath), qid, 'running', claim)
+    assert move(str(qpath), qid, 'success', claim)
     assert (qpath / 'complete' / group / run).exists()
+
+
+def test_fast_system_old_claim_cannot_complete_retry(tmp_path: Path) -> None:
+    """An earlier worker cannot finalize a replacement running claim.
+
+    :param tmp_path: Temporary queue root.
+    :return: None.
+    """
+    script = (Path(drs_queue.__file__).parents[2] / 'recipes' / 'bin' /
+              'apero_queue.py')
+    move = runpy.run_path(str(script))['_system_move']
+    qid = 'group/run.yaml'
+    running = tmp_path / 'running' / qid
+    running.parent.mkdir(parents=True)
+    running.write_text('state: running\nrunstring: true\n'
+                       'progress_claim: ' + 'b' * 32 + '\n')
+    assert not move(str(tmp_path), qid, 'success', 'a' * 32)
+    assert running.exists()
+    assert move(str(tmp_path), qid, 'success', 'b' * 32)
+
+
+def test_fast_system_concurrent_claims_have_one_owner(tmp_path: Path) -> None:
+    """Two independent workers cannot both acquire one reservation.
+
+    :param tmp_path: Temporary queue root.
+    :return: None.
+    """
+    qid = 'group/run.yaml'
+    pending = tmp_path / 'pending' / qid
+    pending.parent.mkdir(parents=True)
+    claim = 'a' * 32
+    pending.write_text('state: pending\nrunstring: true\n'
+                       'progress_reservation: ' + claim + '\n')
+    command = drs_queue._system_command(str(tmp_path), qid, 'running', claim)
+    workers = [subprocess.Popen(command, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE) for _ in range(2)]
+    results = [worker.communicate(timeout=20) for worker in workers]
+    assert sorted(worker.returncode for worker in workers) == [0, 1]
+    assert len(results) == 2
+    running = tmp_path / 'running' / qid
+    assert drs_queue.base.load_yaml(str(running))['progress_claim'] == claim
 
 
 def test_stop_chain_during_preparation_keeps_tasks_pending(
@@ -550,7 +594,7 @@ def test_full_idle_reset_preserves_templates(
     assert template.read_text() == 'settings'
     assert legacy.read_text() == 'legacy settings'
     assert not output.exists() and not chain.exists()
-    assert not (queue_path / drs_queue.QUEUE_LOCK_FILE).exists()
+    assert (queue_path / drs_queue.QUEUE_LOCK_FILE).exists()
     assert all((queue_path / state).is_dir()
                for state in drs_queue.QUEUE_SUB_DIRS)
 
@@ -608,6 +652,7 @@ def test_reset_scopes_task_artifacts(tmp_path: Path, monkeypatch: Any) -> None:
     drs_queue.setup_queue_directories(params)
     group = 'APERO-QUEUE-GROUP-test'
     qids = []
+    progress_dirs = []
     for index, state in enumerate(['complete', 'pending', 'running']):
         run = drs_queue.QUEUE_RUN_FORMAT.format(index)
         directory = queue_path / state / group
@@ -615,6 +660,14 @@ def test_reset_scopes_task_artifacts(tmp_path: Path, monkeypatch: Any) -> None:
         (directory / run).write_text('state: ' + state + '\n')
         qid = group + '/' + run
         qids.append(qid)
+        task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+        progress = queue_path / 'output' / 'progress' / task_hash
+        attempt = progress / ('a' * 32)
+        attempt.mkdir(parents=True)
+        (progress / ('a' * 32 + '.jsonl')).write_text(state)
+        (progress / 'current.json').write_text('{}')
+        (attempt / 'figure.png').write_text(state)
+        progress_dirs.append(progress)
         log = Path(drs_queue.get_task_log_path(str(queue_path), group, run))
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text(state)
@@ -629,6 +682,9 @@ def test_reset_scopes_task_artifacts(tmp_path: Path, monkeypatch: Any) -> None:
     assert drs_queue.reset_queue(params, ['complete']) == 1
     assert drs_queue.reset_queue(params, ['pending', 'running']) == 1
     assert template.read_text() == 'settings'
+    assert not progress_dirs[0].exists()
+    assert not progress_dirs[1].exists()
+    assert (progress_dirs[2] / ('a' * 32) / 'figure.png').exists()
     entries = drs_queue.list_queue_entries(params)
     assert [entry['state'] for entry in entries] == ['running']
     reader = stats.StatsReader()
@@ -636,6 +692,318 @@ def test_reset_scopes_task_artifacts(tmp_path: Path, monkeypatch: Any) -> None:
     assert [row['qid'] for row in reader.tasks] == [qids[2]]
     logs = list((queue_path / drs_queue.QUEUE_TASK_LOGS_DIR).rglob('*.log'))
     assert len(logs) == 1 and logs[0].read_text() == 'running'
+
+
+def test_reset_preserves_shared_and_held_progress(
+        tmp_path: Path, monkeypatch: Any) -> None:
+    """Keep artifacts referenced by another state or a live process.
+
+    :param tmp_path: Temporary queue profile.
+    :param monkeypatch: Runtime overrides.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    params['PATH.OTHER'] = str(tmp_path / 'other')
+    root = tmp_path / 'queue'
+    monkeypatch.setattr(drs_queue, 'get_queue_path', lambda params: str(root))
+    monkeypatch.setattr(drs_queue, 'WLOG', lambda *args, **kwargs: None)
+    drs_queue.setup_queue_directories(params)
+    group = 'APERO-QUEUE-GROUP-test'
+    qids = [group + '/' + drs_queue.QUEUE_RUN_FORMAT.format(index)
+            for index in range(4)]
+    for index, qid in enumerate(qids):
+        if index < 3:
+            record = root / 'complete' / qid
+            record.parent.mkdir(parents=True, exist_ok=True)
+            record.write_text('state: complete\n')
+        if index == 0:
+            record = root / 'pending' / qid
+            record.parent.mkdir(parents=True, exist_ok=True)
+            record.write_text('state: pending\n')
+        task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+        progress = root / 'output' / 'progress' / task_hash
+        progress.mkdir(parents=True)
+        (progress / 'current.json').write_text('{}')
+    proc_dir = drs_queue.get_proc_dir(params)
+    procs.register(proc_dir, 'run', 'active', pid=os.getpid(),
+                   qids=[qids[1]])
+    assert drs_queue.reset_queue(params, ['complete']) == 2
+    for index, qid in enumerate(qids):
+        task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+        progress = root / 'output' / 'progress' / task_hash
+        assert progress.exists() == (index != 2)
+    assert (root / 'complete' / qids[1]).exists()
+    assert (root / 'pending' / qids[0]).exists()
+
+
+@pytest.mark.parametrize('qids', [[], ['another/task']])
+def test_reset_preserves_progress_for_unidentified_active_process(
+        tmp_path: Path, monkeypatch: Any, qids: list) -> None:
+    """Incomplete active QIDs prevent uncertain progress cleanup.
+
+    :param tmp_path: Temporary queue profile.
+    :param monkeypatch: Runtime overrides.
+    :param qids: Empty or potentially truncated active QID list.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    params['PATH.OTHER'] = str(tmp_path / 'other')
+    root = tmp_path / 'queue'
+    monkeypatch.setattr(drs_queue, 'get_queue_path', lambda params: str(root))
+    drs_queue.setup_queue_directories(params)
+    qid = 'APERO-QUEUE-GROUP-test/' + drs_queue.QUEUE_RUN_FORMAT.format(0)
+    record = root / 'complete' / qid
+    record.parent.mkdir(parents=True)
+    record.write_text('state: complete\n')
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    pointer = root / 'output' / 'progress' / task_hash / 'current.json'
+    pointer.parent.mkdir(parents=True)
+    pointer.write_text('{}')
+    proc_dir = drs_queue.get_proc_dir(params)
+    procs.register(proc_dir, 'run', 'claiming', pid=os.getpid(), qids=qids)
+    monkeypatch.setattr(drs_queue.drs_queue_procs, 'MAX_QIDS', 1)
+    assert drs_queue.reset_queue(params, ['complete']) == 1
+    assert pointer.exists()
+
+
+@pytest.mark.parametrize('truncated', [False, True])
+def test_reset_preserves_finished_process_reference(
+        tmp_path: Path, monkeypatch: Any, truncated: bool) -> None:
+    """Retained finished records can share or omit task references.
+
+    :param tmp_path: Temporary queue profile.
+    :param monkeypatch: Runtime overrides.
+    :param truncated: Whether the process QID list may have been truncated.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    params['PATH.OTHER'] = str(tmp_path / 'other')
+    root = tmp_path / 'queue'
+    monkeypatch.setattr(drs_queue, 'get_queue_path', lambda params: str(root))
+    drs_queue.setup_queue_directories(params)
+    qid = 'APERO-QUEUE-GROUP-test/' + drs_queue.QUEUE_RUN_FORMAT.format(0)
+    record = root / 'complete' / qid
+    record.parent.mkdir(parents=True)
+    record.write_text('state: complete\n')
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    pointer = root / 'output' / 'progress' / task_hash / 'current.json'
+    pointer.parent.mkdir(parents=True)
+    pointer.write_text('{}')
+    proc_dir = drs_queue.get_proc_dir(params)
+    qids = ['another/task'] if truncated else [qid]
+    proc_id = procs.register(proc_dir, 'run', 'finished', qids=qids)
+    assert proc_id is not None
+    procs.finish(proc_dir, proc_id, 0)
+    if truncated:
+        monkeypatch.setattr(drs_queue.drs_queue_procs, 'MAX_QIDS', 1)
+    assert drs_queue.reset_queue(params, ['complete']) == 1
+    assert pointer.exists()
+
+
+def test_process_removal_does_not_remove_progress(
+        tmp_path: Path, monkeypatch: Any) -> None:
+    """Deleting a process record is not an explicit queue-task deletion.
+
+    :param tmp_path: Temporary queue profile.
+    :param monkeypatch: Runtime overrides.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    params['PATH.OTHER'] = str(tmp_path / 'other')
+    root = tmp_path / 'queue'
+    monkeypatch.setattr(drs_queue, 'get_queue_path', lambda params: str(root))
+    qid = 'APERO-QUEUE-GROUP-test/' + drs_queue.QUEUE_RUN_FORMAT.format(0)
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    pointer = root / 'output' / 'progress' / task_hash / 'current.json'
+    pointer.parent.mkdir(parents=True)
+    pointer.write_text('{}')
+    proc_dir = drs_queue.get_proc_dir(params)
+    proc_id = procs.register(proc_dir, 'run', 'finished', qids=[qid])
+    assert proc_id is not None
+    procs.finish(proc_dir, proc_id, 0)
+    result = gui.action_process(params, gui.GuiState(), 'remove', [proc_id])
+    assert result['success']
+    assert pointer.exists()
+
+
+def test_reset_serializes_progress_cleanup_with_requeue(
+        tmp_path: Path, monkeypatch: Any) -> None:
+    """A new task with the same QID cannot appear during its cleanup.
+
+    :param tmp_path: Temporary queue profile.
+    :param monkeypatch: Runtime overrides.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    params['PATH.OTHER'] = str(tmp_path / 'other')
+    root = tmp_path / 'queue'
+    monkeypatch.setattr(drs_queue, 'get_queue_path', lambda params: str(root))
+    drs_queue.setup_queue_directories(params)
+    qid = 'APERO-QUEUE-GROUP-test/' + drs_queue.QUEUE_RUN_FORMAT.format(0)
+    complete = root / 'complete' / qid
+    complete.parent.mkdir(parents=True)
+    complete.write_text('state: complete\n')
+    entered = threading.Event()
+    release = threading.Event()
+    requeued = threading.Event()
+    remove_progress = stats.remove_progress
+
+    def blocked_cleanup(queue_path: str, qids: list) -> None:
+        """Hold cleanup open while another thread tries to requeue.
+
+        :param queue_path: Queue root directory.
+        :param qids: Removed task identifiers.
+        :return: None.
+        """
+        entered.set()
+        assert release.wait(5)
+        remove_progress(queue_path, qids)
+
+    def requeue() -> None:
+        """Recreate the QID using the normal queue lock."""
+        with drs_queue.QueueLock(params):
+            pending = root / 'pending' / qid
+            pending.parent.mkdir(parents=True)
+            pending.write_text('state: pending\n')
+            requeued.set()
+
+    monkeypatch.setattr(stats, 'remove_progress', blocked_cleanup)
+    reset = threading.Thread(target=drs_queue.reset_queue,
+                             args=(params, ['complete']))
+    reset.start()
+    assert entered.wait(5)
+    worker = threading.Thread(target=requeue)
+    worker.start()
+    try:
+        assert not requeued.wait(0.2)
+    finally:
+        release.set()
+        reset.join(5)
+        worker.join(5)
+    assert not reset.is_alive() and not worker.is_alive()
+    assert requeued.is_set()
+
+
+@pytest.mark.parametrize('component', ['ancestor', 'root', 'output',
+                                       'progress', 'task'])
+def test_progress_cleanup_rejects_symlink_directories(
+        tmp_path: Path, component: str) -> None:
+    """Never traverse a symlink in the queue-owned artifact path.
+
+    :param tmp_path: Temporary queue and external directories.
+    :param component: Path component replaced by a symlink.
+    :return: None.
+    """
+    root = tmp_path / 'queue'
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    qid = 'group/run'
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    if component == 'ancestor':
+        link = tmp_path / 'linked'
+        root = link / 'queue'
+        target = outside / 'queue' / 'output' / 'progress' / task_hash
+    elif component == 'root':
+        link = root
+        target = outside / 'output' / 'progress' / task_hash
+    elif component == 'output':
+        root.mkdir()
+        link = root / 'output'
+        target = outside / 'progress' / task_hash
+    elif component == 'progress':
+        (root / 'output').mkdir(parents=True)
+        link = root / 'output' / 'progress'
+        target = outside / task_hash
+    else:
+        parent = root / 'output' / 'progress'
+        parent.mkdir(parents=True)
+        link = parent / task_hash
+        target = outside
+    target.mkdir(parents=True, exist_ok=True)
+    artifact = target / 'current.json'
+    artifact.write_text('external')
+    link.symlink_to(outside, target_is_directory=True)
+    stats.remove_progress(str(root), [qid])
+    assert artifact.read_text() == 'external'
+    assert link.is_symlink()
+
+
+def test_progress_cleanup_keeps_unknown_and_linked_files(
+    tmp_path: Path) -> None:
+    """Remove known regular artifacts only, leaving links and unknown files.
+
+    :param tmp_path: Temporary queue and external directories.
+    :return: None.
+    """
+    root = tmp_path / 'queue'
+    qid = 'group/run'
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    task_dir = root / 'output' / 'progress' / task_hash
+    attempt = task_dir / ('a' * 32)
+    attempt.mkdir(parents=True)
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    external = outside / 'figure.png'
+    external.write_text('external')
+    (task_dir / 'current.json').write_text('{}')
+    (task_dir / ('a' * 32 + '.jsonl')).write_text('events')
+    (task_dir / 'claim-{}.json'.format('b' * 32)).write_text('{}')
+    (task_dir / 'claim-{}.json.lock'.format('b' * 32)).write_text('')
+    (task_dir / ('c' * 32)).symlink_to(outside, target_is_directory=True)
+    (attempt / 'index.jsonl').write_text('index')
+    (attempt / 'image.png').write_text('image')
+    (attempt / 'image.mplfig').write_text('figure')
+    (attempt / 'linked.png').symlink_to(external)
+    (attempt / 'linked.mplfig').symlink_to(external)
+    (attempt / 'notes.txt').write_text('keep')
+    stats.remove_progress(str(root), [qid])
+    assert sorted(path.name for path in attempt.iterdir()) == [
+        'linked.mplfig', 'linked.png', 'notes.txt']
+    assert (task_dir / ('c' * 32)).is_symlink()
+    assert external.read_text() == 'external'
+
+
+def test_progress_cleanup_rejects_parent_components(tmp_path: Path) -> None:
+    """Do not normalize an ambiguous configured queue root for deletion.
+
+    :param tmp_path: Temporary queue root.
+    :return: None.
+    """
+    root = tmp_path / 'queue'
+    qid = 'group/run'
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    pointer = root / 'output' / 'progress' / task_hash / 'current.json'
+    pointer.parent.mkdir(parents=True)
+    pointer.write_text('{}')
+    queue_path = str(tmp_path / 'unused' / '..' / 'queue')
+    stats.remove_progress(queue_path, [qid])
+    assert pointer.exists()
+
+
+def test_deleted_claim_does_not_create_progress(
+        tmp_path: Path, monkeypatch: Any) -> None:
+    """A delayed claimed worker cannot recreate deleted task artifacts.
+
+    :param tmp_path: Temporary queue root.
+    :param monkeypatch: Runtime overrides.
+    :return: None.
+    """
+    monkeypatch.setenv('APERO_QUEUE_PROGRESS', '1')
+    root = tmp_path / 'queue'
+    root.mkdir()
+    stats_dir = root / 'output' / 'stats'
+    qid = 'group/run.yaml'
+    claim = 'a' * 32
+    argv = ['--stats', str(stats_dir), '--qid', qid, '--claim', claim,
+            '--', '/bin/true']
+    assert stats.main(argv) == 1
+    task = dict(group='group', run_file='run.yaml',
+                run_path=str(root / 'running' / qid), queue_path=str(root),
+                log_path=str(root / 'output' / 'task_logs' / 'run.log'),
+                stats_dir=str(stats_dir), progress_claim=claim,
+                runstring='/bin/true')
+    assert not drs_queue._run_task(task)[1]
+    assert not (root / 'output' / 'progress').exists()
 
 
 def test_remove_owned_unshared_logs(tmp_path: Path) -> None:
@@ -834,6 +1202,7 @@ def test_batch_script_wraps_recipe_with_executor(
     group_path.mkdir(parents=True)
     (group_path / run_file).write_text(
         'shortname: PP\n'
+        'progress_claim: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n'
         'recipe: apero_preprocess_spirou.py\n'
         'runstring: apero_preprocess_spirou.py NIGHT\n'
     )

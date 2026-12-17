@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -101,6 +102,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get files
     infiles = params['INPUTS']['FILES'][1]
     # check qc
@@ -141,6 +144,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -296,6 +301,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Calculate residual model and correct spectrum
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00912')))
         if not onlypreclean:
             cprops = telluric.calc_res_model(params, recipe, image, image1,
                                              trans_props, tpreprops, refprops,
@@ -368,6 +375,11 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Quality control
         # ------------------------------------------------------------------
+        # Link progress to the function performing this section's work.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')),
+                         func='apero.science.telluric.fit_tellu.'
+                               'fit_tellu_quality_control')
         qc_params, passed = telluric.fit_tellu_quality_control(params, infile,
                                                                tpreprops)
         # update recipe log
@@ -376,6 +388,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Save corrected E2DS to file
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00905')),
+                         func='apero.science.telluric.fit_tellu.'
+                               'fit_tellu_write_corrected')
         fargs = [infile, rawfiles, fiber, combine, nprops, wprops,
                  trans_props, cprops, qc_params, template_props, tpreprops]
         corrfile = telluric.fit_tellu_write_corrected(params, recipe, *fargs)
@@ -407,6 +423,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             if sfiber == fiber:
                 continue
             # else correct/create s1d/ and save
+            if progress.active():
+                 progress.mark(str(textentry('40-000-00903', args=[sfiber])),
+                            func='apero.science.telluric.fit_tellu.'
+                                'correct_other_science')
             coargs = [sfiber, infile, cprops, rawfiles, combine, qc_params,
                       template_props, tpreprops, trans_props]
             telluric.correct_other_science(params, recipe, *coargs,
@@ -432,6 +452,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Construct summary document
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00906')))
         telluric.fit_tellu_summary(recipe, it, params, qc_params, tpreprops,
                                    fiber)
         # ------------------------------------------------------------------

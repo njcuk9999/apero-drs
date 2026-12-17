@@ -19,6 +19,7 @@ from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 from aperocore import drs_lang
 from aperocore import math as mp
+from aperocore import progress
 from aperocore.core import drs_misc
 from apero.core import drs_database
 from aperocore.core import drs_log
@@ -63,6 +64,48 @@ pcheck = param_functions.PCheck(wlog=WLOG)
 # =============================================================================
 # Define functions
 # =============================================================================
+def localisation_plan(fibers: Optional[List[str]] = None,
+                      parent_path: Optional[List[str]] = None) -> List[dict]:
+    """Declare localisation phases and known fiber-specific work.
+
+    :param fibers: Ordered fiber groups, or None before input classification.
+    :param parent_path: Existing parent step names, or None for queue plans.
+    :return: JSON-friendly plan matching recipe progress paths.
+    """
+    loc_module = 'apero.science.calib.localisation.'
+    # These phases are known while a queue item is still pending.  The
+    # labels must match the corresponding progress marks in every recipe.
+    nodes = [progress.node(str(textentry('40-013-00901')),
+                           func='apero.core.drs_file.check_input_qc'),
+             progress.node(str(textentry('40-013-00902')))]
+    # Input headers determine the actual fiber groups.  Add their phases only
+    # once those groups are known, retaining the order used by the recipe.
+    for fiber in fibers or []:
+        steps = [('40-013-00903', None),
+                 ('40-013-00904', 'apero.science.calib.gen_calib.'
+                                  'calibrate_ppfile'),
+                 ('40-013-00905', loc_module + 'calc_localisation'),
+                 ('40-013-00906', loc_module + 'loc_quality_control')]
+        for key, function in steps:
+            label = str(textentry(key, args=[fiber]))
+            nodes.append(progress.node(label, func=function))
+    nodes.append(progress.node(str(textentry('40-013-00907')),
+                               func=loc_module + 'build_order_position_map'))
+    nodes.append(progress.node(str(textentry('40-013-00908')),
+                               func=loc_module +
+                               'write_localisation_files_multi'))
+    nodes.append(progress.node(str(textentry('40-013-00909')),
+                               func='apero.plotting.plotter.Plotter.'
+                                    'summary_document'))
+    # A queue run uses Recipe as its root; another progress writer may have
+    # already opened its own parent steps and must keep those paths intact.
+    if parent_path is None:
+        parent_path = ['Recipe']
+    for parent in reversed(parent_path):
+        nodes = [progress.node(parent, *nodes)]
+    return nodes
+
+
 def calculate_order_profile_old(params: ParamDict, image: np.ndarray,
                                 box_size: Optional[int] = None
                                 ) -> np.ndarray:

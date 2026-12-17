@@ -2,7 +2,7 @@ TEST1:
   kind: summary
   func: plot_functions.graph_test_plot_1
   dpi: 150
-  description: This is a test plot
+  description: Test line plot of the supplied x and y values.
   figsize:
   - 10
   - 10
@@ -10,7 +10,7 @@ TEST2:
   kind: debug
   func: plot_functions.graph_test_plot_1
   dpi: 100
-  description: TEST2
+  description: Test line plot of the supplied x and y values.
   figsize:
   - 6.4
   - 4.8
@@ -18,7 +18,7 @@ TEST3:
   kind: debug
   func: plot_functions.graph_test_plot_2
   dpi: 100
-  description: TEST3
+  description: Test line plots of the supplied x and y values by order.
   figsize:
   - 6.4
   - 4.8
@@ -26,15 +26,127 @@ TEST4:
   kind: summary
   func: plot_functions.graph_test_plot_2
   dpi: 100
-  description: TEST4
+  description: Test line plots of the supplied x and y values by order.
   figsize:
   - 6.4
   - 4.8
+PP_RAMP:
+  kind: debug
+  func: plot_functions.plot_preprocessing_maps
+  dpi: 120
+  description: >-
+    Sampled detector-coordinate maps of the input slope, ramp intercept,
+    slope uncertainty, and per-pixel integration time. Colour scales are
+    independently set from finite values; non-finite pixels are masked.
+  figsize: [12, 9]
+PP_DETECTOR:
+  kind: debug
+  func: plot_functions.plot_preprocessing_comparison
+  dpi: 120
+  description: >-
+    Sampled slope images before and after detector corrections, their
+    difference, and row-median profiles. The image panels share intensity
+    limits; vertical lines mark amplifier boundaries. Non-finite counts
+    refer to the full detector before rotation.
+  figsize: [12, 9]
+PP_REFERENCE:
+  kind: debug
+  func: plot_functions.plot_preprocessing_comparison
+  dpi: 120
+  description: >-
+    SPIROU slope images before and after reference-pixel, dark-amplifier,
+    and 1/f corrections, with their difference and sampled row medians.
+    Vertical lines mark amplifier boundaries.
+  figsize: [12, 9]
+PP_COSMICS:
+  kind: debug
+  func: plot_functions.plot_preprocessing_comparison
+  dpi: 120
+  description: >-
+    SPIROU slope images before and after cosmic-ray masking, their finite
+    difference, and sampled row medians. Full-image non-finite counts show
+    the change in masked pixels; the image panels are sampled.
+  figsize: [12, 9]
+PP_LED:
+  kind: debug
+  func: plot_functions.plot_preprocessing_maps
+  dpi: 120
+  description: >-
+    NIRPS slope before LED-flat division, the LED flat, and the corrected
+    slope, alongside binned invalid or zero flat coverage. Each coverage
+    bin is flagged if any underlying flat pixel is invalid or zero.
+  figsize: [12, 9]
+PP_QC:
+  kind: debug
+  func: plot_functions.plot_preprocessing_qc
+  dpi: 120
+  description: >-
+    Four normalized dark-ribbon corruption metrics and the RMS rejection
+    threshold, alongside the recorded detector shift and preprocessing QC
+    values, rejection conditions, and pass/fail results.
+  figsize: [14, 5]
+SUM_PP_RAMP:
+  kind: summary
+  func: plot_functions.plot_preprocessing_maps
+  dpi: 120
+  description: >-
+    Sampled detector-coordinate maps of the input slope, ramp intercept,
+    slope uncertainty, and per-pixel integration time. Colour scales are
+    independently set from finite values; non-finite pixels are masked.
+  figsize: [12, 9]
+SUM_PP_DETECTOR:
+  kind: summary
+  func: plot_functions.plot_preprocessing_comparison
+  dpi: 120
+  description: >-
+    Sampled slope images before and after detector corrections, their
+    difference, and row-median profiles. The image panels share intensity
+    limits; vertical lines mark amplifier boundaries. Non-finite counts
+    refer to the full detector before rotation.
+  figsize: [12, 9]
+SUM_PP_REFERENCE:
+  kind: summary
+  func: plot_functions.plot_preprocessing_comparison
+  dpi: 120
+  description: >-
+    SPIROU slope images before and after reference-pixel, dark-amplifier,
+    and 1/f corrections, with their difference and sampled row medians.
+    Vertical lines mark amplifier boundaries.
+  figsize: [12, 9]
+SUM_PP_COSMICS:
+  kind: summary
+  func: plot_functions.plot_preprocessing_comparison
+  dpi: 120
+  description: >-
+    SPIROU slope images before and after cosmic-ray masking, their finite
+    difference, and sampled row medians. Full-image non-finite counts show
+    the change in masked pixels; the image panels are sampled.
+  figsize: [12, 9]
+SUM_PP_LED:
+  kind: summary
+  func: plot_functions.plot_preprocessing_maps
+  dpi: 120
+  description: >-
+    NIRPS slope before LED-flat division, the LED flat, and the corrected
+    slope, alongside binned invalid or zero flat coverage. Each coverage
+    bin is flagged if any underlying flat pixel is invalid or zero.
+  figsize: [12, 9]
+SUM_PP_QC:
+  kind: summary
+  func: plot_functions.plot_preprocessing_qc
+  dpi: 120
+  description: >-
+    Four normalized dark-ribbon corruption metrics and the RMS rejection
+    threshold, alongside the recorded detector shift and preprocessing QC
+    values, rejection conditions, and pass/fail results.
+  figsize: [14, 5]
 DARK_IMAGE_REGIONS:
   kind: debug
   func: plot_functions.plot_dark_image_regions
   dpi: 100
-  description: DARK_IMAGE_REGIONS
+  description: >-
+    Dark image in detector coordinates, with the blue and red detector
+    regions marked for the dark-current comparison.
   figsize:
   - 6.4
   - 4.8
@@ -42,7 +154,9 @@ DARK_HISTOGRAM:
   kind: debug
   func: plot_functions.plot_dark_histogram
   dpi: 100
-  description: DARK_HISTOGRAM
+  description: >-
+    Normalized dark-current distributions for the full detector and its
+    blue and red regions, in ADU per second.
   figsize:
   - 6.4
   - 4.8
@@ -50,7 +164,9 @@ SUM_DARK_IMAGE_REGIONS:
   kind: summary
   func: plot_functions.plot_dark_image_regions
   dpi: 150
-  description: Plot to show dark image regions (blue, red and full)
+  description: >-
+    Dark image in detector coordinates, with the blue and red detector
+    regions marked for the dark-current comparison.
   figsize:
   - 10
   - 10
@@ -58,7 +174,9 @@ SUM_DARK_HISTOGRAM:
   kind: summary
   func: plot_functions.plot_dark_histogram
   dpi: 150
-  description: Plot to show the dark image regions as histograms
+  description: >-
+    Normalized dark-current distributions for the full detector and its
+    blue and red regions, in ADU per second.
   figsize:
   - 10
   - 10
@@ -66,7 +184,9 @@ BADPIX_MAP:
   kind: debug
   func: plot_functions.plot_badpix_map
   dpi: 100
-  description: BADPIX_MAP
+  description: >-
+    Detector-coordinate bad-pixel map, showing pixels flagged by the
+    calibration mask.
   figsize:
   - 6.4
   - 4.8
@@ -74,7 +194,9 @@ SUM_BADPIX_MAP:
   kind: summary
   func: plot_functions.plot_badpix_map
   dpi: 150
-  description: Bad pixel map
+  description: >-
+    Detector-coordinate bad-pixel map, showing pixels flagged by the
+    calibration mask.
   figsize:
   - 10
   - 10
@@ -82,7 +204,9 @@ LOC_WIDTH_REGIONS:
   kind: debug
   func: plot_functions.plot_loc_width_regions
   dpi: 100
-  description: LOC_WIDTH_REGIONS
+  description: >-
+    Initial and final fitted order-width coefficients versus order number,
+    shown separately for each polynomial coefficient.
   figsize:
   - 6.4
   - 4.8
@@ -90,7 +214,9 @@ LOC_FIBER_DOUBLET_PARITY:
   kind: debug
   func: plot_functions.plot_loc_fiber_doublet_parity
   dpi: 100
-  description: LOC_FIBER_DOUBLET_PARITY
+  description: >-
+    Measured order-center positions and polynomial fit versus order index,
+    with the residuals shown below for the fiber-doublet parity check.
   figsize:
   - 6.4
   - 4.8
@@ -98,7 +224,9 @@ LOC_GAP_ORDERS:
   kind: debug
   func: plot_functions.plot_loc_gap_orders
   dpi: 100
-  description: LOC_GAP_ORDERS
+  description: >-
+    Separation between consecutive order centers versus detector position.
+    Retained measurements and the fitted gap relation are overplotted.
   figsize:
   - 6.4
   - 4.8
@@ -106,7 +234,9 @@ LOC_IMAGE_FIT:
   kind: debug
   func: plot_functions.plot_loc_image_fit
   dpi: 100
-  description: LOC_IMAGE_FIT
+  description: >-
+    Localisation image with old and new order-center fits and fitted order
+    boundaries overlaid. Orange lines mark the detector regions.
   figsize:
   - 6.4
   - 4.8
@@ -114,7 +244,9 @@ LOC_IM_CORNER:
   kind: debug
   func: plot_functions.plot_loc_im_corner
   dpi: 100
-  description: LOC_IM_CORNER
+  description: >-
+    Detector-corner enlargements of the localisation image, overlaid with
+    fitted order centers and boundaries.
   figsize:
   - 6.4
   - 4.8
@@ -122,7 +254,8 @@ LOC_IM_REGIONS:
   kind: debug
   func: plot_functions.plot_loc_im_regions
   dpi: 100
-  description: LOC_IM_REGIONS
+  description: >-
+    Overlay of the detector-region masks used to select localisation data.
   figsize:
   - 6.4
   - 4.8
@@ -130,7 +263,9 @@ SUM_LOC_IM_FIT:
   kind: summary
   func: plot_functions.plot_loc_image_fit
   dpi: 300
-  description: Polynomial fits for localisation (overplotted on pre-processed image)
+  description: >-
+    Localisation image with old and new order-center fits and fitted order
+    boundaries overlaid. Orange lines mark the detector regions.
   figsize:
   - 12
   - 8
@@ -138,8 +273,9 @@ SUM_LOC_IM_CORNER:
   kind: summary
   func: plot_functions.plot_loc_im_corner
   dpi: 150
-  description: Zoom in polynomial fits for localisation (overplotted on pre-processed
-    image)
+  description: >-
+    Detector-corner enlargements of the localisation image, overlaid with
+    fitted order centers and boundaries.
   figsize:
   - 16
   - 10
@@ -147,7 +283,9 @@ SHAPE_DX:
   kind: debug
   func: plot_functions.plot_shape_dx
   dpi: 100
-  description: SHAPE_DX
+  description: >-
+    Two measured displacement maps and their difference, shown versus
+    detector width and order number.
   figsize:
   - 6.4
   - 4.8
@@ -155,7 +293,9 @@ SHAPE_LINEAR_TPARAMS:
   kind: debug
   func: plot_functions.plot_shape_linear_tparams
   dpi: 100
-  description: SHAPE_LINEAR_TPARAMS
+  description: >-
+    Coordinate differences between matched points versus their detector
+    positions, with binned statistics for the linear shape transform.
   figsize:
   - 6.4
   - 4.8
@@ -163,7 +303,9 @@ SHAPE_ANGLE_OFFSET_ALL:
   kind: debug
   func: plot_functions.plot_shape_angle_offset
   dpi: 100
-  description: SHAPE_ANGLE_OFFSET_ALL
+  description: >-
+    Measured order slopes and fitted slope relation, alongside the
+    cross-correlation map and retained offset measurements.
   figsize:
   - 6.4
   - 4.8
@@ -171,7 +313,9 @@ SHAPE_ANGLE_OFFSET:
   kind: debug
   func: plot_functions.plot_shape_angle_offset
   dpi: 100
-  description: SHAPE_ANGLE_OFFSET
+  description: >-
+    Measured order slopes and fitted slope relation, alongside the
+    cross-correlation map and retained offset measurements.
   figsize:
   - 6.4
   - 4.8
@@ -179,7 +323,9 @@ SHAPEL_ZOOM_SHIFT:
   kind: debug
   func: plot_functions.plot_shape_local_zoom_shift
   dpi: 100
-  description: SHAPEL_ZOOM_SHIFT
+  description: >-
+    Enlarged image regions before and after the local shape correction,
+    comparing the reference and shifted images.
   figsize:
   - 6.4
   - 4.8
@@ -187,7 +333,9 @@ SUM_SHAPE_ANGLE_OFFSET:
   kind: summary
   func: plot_functions.plot_shape_angle_offset
   dpi: 150
-  description: Plot to show angle and offset for each iteration
+  description: >-
+    Measured order slopes and fitted slope relation, alongside the
+    cross-correlation map and retained offset measurements.
   figsize:
   - 16
   - 10
@@ -195,7 +343,9 @@ SUM_SHAPEL_ZOOM_SHIFT:
   kind: summary
   func: plot_functions.plot_shape_local_zoom_shift
   dpi: 150
-  description: Zoom in to show before and after shape corrections.
+  description: >-
+    Enlarged image regions before and after the local shape correction,
+    comparing the reference and shifted images.
   figsize:
   - 16
   - 10
@@ -203,7 +353,9 @@ FLAT_ORDER_FIT_EDGES1:
   kind: debug
   func: plot_functions.plot_flat_order_fit_edges
   dpi: 100
-  description: FLAT_ORDER_FIT_EDGES1
+  description: >-
+    Flat-field order images before and after straightening, with the fitted
+    order centers and extraction boundaries overlaid.
   figsize:
   - 6.4
   - 4.8
@@ -211,7 +363,9 @@ EXTRACT_MODEL_BACKGROUND:
   kind: debug
   func: plot_functions.plot_extract_model_background
   dpi: 100
-  description: New model/background extraction products
+  description: >-
+    Science-frame model, background-subtracted science image, residual image
+    and hysteresis mask used in model-based extraction.
   figsize:
   - 12
   - 8
@@ -219,7 +373,9 @@ SUM_EXTRACT_MODEL_BACKGROUND:
   kind: summary
   func: plot_functions.plot_extract_model_background
   dpi: 150
-  description: Summary of model/background extraction products
+  description: >-
+    Science-frame model, background-subtracted science image, residual image
+    and hysteresis mask used in model-based extraction.
   figsize:
   - 12
   - 8
@@ -227,7 +383,9 @@ FLAT_ORDER_FIT_EDGES2:
   kind: debug
   func: plot_functions.plot_flat_order_fit_edges
   dpi: 100
-  description: FLAT_ORDER_FIT_EDGES2
+  description: >-
+    Flat-field order images before and after straightening, with the fitted
+    order centers and extraction boundaries overlaid.
   figsize:
   - 6.4
   - 4.8
@@ -235,7 +393,9 @@ FLAT_BLAZE_ORDER1:
   kind: debug
   func: plot_functions.plot_flat_blaze_order
   dpi: 100
-  description: FLAT_BLAZE_ORDER1
+  description: >-
+    Extracted flat spectrum and fitted blaze for one order, with the
+    resulting flat response shown against detector column below.
   figsize:
   - 6.4
   - 4.8
@@ -243,7 +403,9 @@ FLAT_BLAZE_ORDER2:
   kind: debug
   func: plot_functions.plot_flat_blaze_order
   dpi: 100
-  description: FLAT_BLAZE_ORDER2
+  description: >-
+    Extracted flat spectrum and fitted blaze for one order, with the
+    resulting flat response shown against detector column below.
   figsize:
   - 6.4
   - 4.8
@@ -251,7 +413,9 @@ FLAT_EDGE_ORDERS:
   kind: debug
   func: plot_functions.plot_flat_edge_orders
   dpi: 100
-  description: FLAT_EDGE_ORDERS
+  description: >-
+    Order-profile image and fractional flux at the left, right and combined
+    extraction edges. The dashed line marks the edge-flux QC limit.
   figsize:
   - 12
   - 6
@@ -259,7 +423,9 @@ SUM_FLAT_ORDER_FIT_EDGES:
   kind: summary
   func: plot_functions.plot_flat_order_fit_edges
   dpi: 150
-  description: Image fit (before and after straightening)
+  description: >-
+    Flat-field order images before and after straightening, with the fitted
+    order centers and extraction boundaries overlaid.
   figsize:
   - 16
   - 10
@@ -267,7 +433,9 @@ SUM_FLAT_BLAZE_ORDER:
   kind: summary
   func: plot_functions.plot_flat_blaze_order
   dpi: 150
-  description: Blaze fit and e2ds (top) and resulting flat (bottom)
+  description: >-
+    Extracted flat spectrum and fitted blaze for one order, with the
+    resulting flat response shown against detector column below.
   figsize:
   - 16
   - 10
@@ -275,7 +443,9 @@ FLAT_RESPONSE_ORDER1:
   kind: debug
   func: plot_functions.plot_flat_response_order
   dpi: 100
-  description: Per-order flat-field response profile (loop over all orders)
+  description: >-
+    Flat-field response along each selected order, normalized by its median,
+    with a zoomed region and its one-sigma uncertainty envelope.
   figsize:
   - 6.4
   - 4.8
@@ -283,7 +453,9 @@ FLAT_RESPONSE_ORDER2:
   kind: debug
   func: plot_functions.plot_flat_response_order
   dpi: 100
-  description: Flat-field response profile for a single order with error envelope
+  description: >-
+    Flat-field response along the selected order, normalized by its median,
+    with a zoomed region and its one-sigma uncertainty envelope.
   figsize:
   - 6.4
   - 4.8
@@ -291,7 +463,9 @@ SUM_FLAT_RESPONSE_ORDER:
   kind: summary
   func: plot_functions.plot_flat_response_order
   dpi: 150
-  description: Flat-field response profile (single order, with error envelope)
+  description: >-
+    Flat-field response along the selected order, normalized by its median,
+    with a zoomed region and its one-sigma uncertainty envelope.
   figsize:
   - 16
   - 10
@@ -299,7 +473,9 @@ SUM_FLAT_EDGE_ORDERS:
   kind: summary
   func: plot_functions.plot_flat_edge_orders
   dpi: 150
-  description: Flat check for flux on edge of orders (to monitor flux lost due to cutting off the top/bottom of orders during extraction)
+  description: >-
+    Order-profile image and fractional flux at the left, right and combined
+    extraction edges. The dashed line marks the edge-flux QC limit.
   figsize:
   - 12
   - 6
@@ -307,7 +483,9 @@ THERMAL_BACKGROUND:
   kind: debug
   func: plot_functions.plot_thermal_background
   dpi: 100
-  description: THERMAL_BACKGROUND
+  description: >-
+    Input spectrum and scaled thermal background versus wavelength, with
+    the sampled background region marked.
   figsize:
   - 6.4
   - 4.8
@@ -315,7 +493,9 @@ EXTRACT_SPECTRAL_ORDER1:
   kind: debug
   func: plot_functions.plot_extract_spectral_order
   dpi: 100
-  description: EXTRACT_SPECTRAL_ORDER1
+  description: >-
+    Extracted spectrum and blaze for an order, each median-normalized above;
+    the uncorrected and blaze-corrected spectra are compared below.
   figsize:
   - 6.4
   - 4.8
@@ -323,7 +503,9 @@ EXTRACT_SPECTRAL_ORDER2:
   kind: debug
   func: plot_functions.plot_extract_spectral_order
   dpi: 100
-  description: EXTRACT_SPECTRAL_ORDER2
+  description: >-
+    Extracted spectrum and blaze for an order, each median-normalized above;
+    the uncorrected and blaze-corrected spectra are compared below.
   figsize:
   - 6.4
   - 4.8
@@ -331,7 +513,9 @@ EXTRACT_S1D:
   kind: debug
   func: plot_functions.plot_extract_s1d
   dpi: 100
-  description: EXTRACT_S1D
+  description: >-
+    Extracted one-dimensional flux versus wavelength in the configured
+    wavelength intervals. Each panel uses percentile-based flux limits.
   figsize:
   - 6.4
   - 4.8
@@ -339,7 +523,9 @@ EXTRACT_S1D_WEIGHT:
   kind: debug
   func: plot_functions.plot_extract_s1d_weights
   dpi: 100
-  description: EXTRACT_S1D_WEIGHT
+  description: >-
+    One-dimensional extraction weight vector and flux before and after
+    division by the weights, shown over the configured wavelength intervals.
   figsize:
   - 6.4
   - 4.8
@@ -347,8 +533,9 @@ SUM_EXTRACT_SP_ORDER:
   kind: summary
   func: plot_functions.plot_extract_spectral_order
   dpi: 150
-  description: 'Wavelength against spectrum top: non blaze-corrected, bottom: blaze
-    corrected'
+  description: >-
+    Extracted spectrum and blaze for an order, each median-normalized above;
+    the uncorrected and blaze-corrected spectra are compared below.
   figsize:
   - 16
   - 10
@@ -356,7 +543,9 @@ SUM_EXTRACT_S1D:
   kind: summary
   func: plot_functions.plot_extract_s1d
   dpi: 150
-  description: 1D spectrum after blaze weighting (S1D)
+  description: >-
+    Extracted one-dimensional flux versus wavelength in the configured
+    wavelength intervals. Each panel uses percentile-based flux limits.
   figsize:
   - 16
   - 10
@@ -364,7 +553,9 @@ WAVE_WL_CAV:
   kind: debug
   func: plot_functions.plot_wave_wl_vs_cavity
   dpi: 100
-  description: WAVE_WL_CAV
+  description: >-
+    Fabry-Perot cavity length versus wavelength before and after the fit,
+    with model-minus-observed cavity residuals grouped by order below.
   figsize:
   - 6.4
   - 4.8
@@ -372,7 +563,9 @@ WAVE_HC_DIFF_HIST:
   kind: debug
   func: plot_functions.plot_wave_hc_diff_hist
   dpi: 100
-  description: WAVE_HC_DIFF_HIST
+  description: >-
+    Histograms of hollow-cathode velocity differences and of those
+    differences divided by their uncertainties.
   figsize:
   - 6.4
   - 4.8
@@ -380,7 +573,9 @@ WAVE_FIBER_COMPARISON:
   kind: debug
   func: plot_functions.plot_wave_fiber_comparison
   dpi: 100
-  description: WAVE_FIBER_COMPARISON
+  description: >-
+    Wavelength-dependent velocity residuals for a fiber and the reference
+    fiber, shown separately for selected spectral orders.
   figsize:
   - 6.4
   - 4.8
@@ -388,7 +583,9 @@ WAVE_FIBER_COMP:
   kind: debug
   func: plot_functions.plot_wave_fiber_comparison
   dpi: 100
-  description: WAVE_FIBER_COMP
+  description: >-
+    Wavelength-dependent velocity residuals for a fiber and the reference
+    fiber, shown separately for selected spectral orders.
   figsize:
   - 6.4
   - 4.8
@@ -396,7 +593,9 @@ SUM_WAVE_FIBER_COMP:
   kind: summary
   func: plot_functions.plot_wave_fiber_comparison
   dpi: 150
-  description: Fiber comparison plot
+  description: >-
+    Wavelength-dependent velocity residuals for a fiber and the reference
+    fiber, shown separately for selected spectral orders.
   figsize:
   - 16
   - 10
@@ -404,7 +603,9 @@ WAVE_SLINKY_EW_COV:
     kind: debug
     func: plot_functions.plot_wave_slinky_ew_cov
     dpi: 100
-    description: E-width fit for slinky calculation
+    description: >-
+      Velocity-residual covariance versus wavelength separation, with the
+      fitted Gaussian used to estimate the slinky correlation width.
     figsize:
     - 6.4
     - 4.8
@@ -412,7 +613,9 @@ WAVE_SLINKY_FIT:
     kind: debug
     func: plot_functions.plot_wave_slinky_fit
     dpi: 100
-    description: Slink correction for wavelength solution
+    description: >-
+      Wavelength-dependent velocity residuals and fitted slinky correction,
+      with the residuals after that correction shown below.
     figsize:
     - 6.4
     - 4.8
@@ -420,7 +623,9 @@ WAVE_HC_GUESS:
   kind: debug
   func: plot_functions.plot_wave_hc_guess
   dpi: 100
-  description: WAVE_HC_GUESS
+  description: >-
+    Normalized hollow-cathode spectrum in one order, with the initial
+    model for candidate calibration lines overplotted.
   figsize:
   - 6.4
   - 4.8
@@ -428,7 +633,9 @@ WAVE_HC_BRIGHTEST_LINES:
   kind: debug
   func: plot_functions.plot_wave_hc_brightest_lines
   dpi: 100
-  description: WAVE_HC_BRIGHTEST_LINES
+  description: >-
+    Hollow-cathode line velocity residuals versus wavelength for one fit
+    iteration, highlighting the selected brightest lines.
   figsize:
   - 6.4
   - 4.8
@@ -436,7 +643,9 @@ WAVE_HC_TFIT_GRID:
   kind: debug
   func: plot_functions.plot_wave_hc_tfit_grid
   dpi: 100
-  description: WAVE_HC_TFIT_GRID
+  description: >-
+    Calibration-line velocity residuals versus wavelength, estimated line
+    signal-to-noise, subpixel position and fitted line width.
   figsize:
   - 6.4
   - 4.8
@@ -444,7 +653,9 @@ WAVE_HC_RESMAP:
   kind: debug
   func: plot_functions.plot_wave_hc_resmap_old
   dpi: 100
-  description: WAVE_HC_RESMAP
+  description: >-
+    Calibration-line profiles and fitted profiles in velocity coordinates,
+    displayed across the detector resolution grid.
   figsize:
   - 20
   - 16
@@ -452,7 +663,9 @@ WAVE_RESMAP:
   kind: debug
   func: plot_functions.plot_wave_hc_resmap
   dpi: 100
-  description: WAVE_RESMAP
+  description: >-
+    Calibration-line profiles, fitted profiles and fit residuals in velocity
+    coordinates across the detector resolution grid.
   figsize:
   - 20
   - 16
@@ -460,7 +673,9 @@ WAVE_LITTROW_CHECK1:
   kind: debug
   func: plot_functions.plot_wave_littrow_check
   dpi: 100
-  description: WAVE_LITTROW_CHECK1
+  description: >-
+    Velocity difference from the Littrow relation versus order number,
+    evaluated at selected detector columns.
   figsize:
   - 6.4
   - 4.8
@@ -468,7 +683,9 @@ WAVE_LITTROW_EXTRAP1:
   kind: debug
   func: plot_functions.plot_wave_littrow_extrap
   dpi: 100
-  description: WAVE_LITTROW_EXTRAP1
+  description: >-
+    Extrapolated wavelength curves across detector pixels for each order,
+    with the selected fit positions marked.
   figsize:
   - 6.4
   - 4.8
@@ -476,7 +693,9 @@ WAVE_LITTROW_CHECK2:
   kind: debug
   func: plot_functions.plot_wave_littrow_check
   dpi: 100
-  description: WAVE_LITTROW_CHECK2
+  description: >-
+    Velocity difference from the Littrow relation versus order number,
+    evaluated at selected detector columns.
   figsize:
   - 6.4
   - 4.8
@@ -484,7 +703,9 @@ WAVE_LITTROW_EXTRAP2:
   kind: debug
   func: plot_functions.plot_wave_littrow_extrap
   dpi: 100
-  description: WAVE_LITTROW_EXTRAP2
+  description: >-
+    Extrapolated wavelength curves across detector pixels for each order,
+    with the selected fit positions marked.
   figsize:
   - 6.4
   - 4.8
@@ -492,7 +713,9 @@ WAVE_FP_FINAL_ORDER:
   kind: debug
   func: plot_functions.plot_wave_fp_final_order
   dpi: 100
-  description: WAVE_FP_FINAL_ORDER
+  description: >-
+    Fabry-Perot calibration spectrum versus wavelength for the selected
+    order, fiber and wavelength-solution iteration.
   figsize:
   - 6.4
   - 4.8
@@ -500,7 +723,9 @@ WAVE_FP_LWID_OFFSET:
   kind: debug
   func: plot_functions.plot_wave_fp_lwid_offset
   dpi: 100
-  description: WAVE_FP_LWID_OFFSET
+  description: >-
+    Measured local Fabry-Perot cavity-width offsets versus peak number,
+    with the fitted offset relation overplotted.
   figsize:
   - 6.4
   - 4.8
@@ -508,7 +733,9 @@ WAVE_FP_WAVE_RES:
   kind: debug
   func: plot_functions.plot_wave_fp_wave_res
   dpi: 100
-  description: WAVE_FP_WAVE_RES
+  description: >-
+    Difference between initial and updated Fabry-Perot wavelengths versus
+    the initial wavelength.
   figsize:
   - 6.4
   - 4.8
@@ -516,7 +743,9 @@ WAVE_FP_M_X_RES:
   kind: debug
   func: plot_functions.plot_wave_fp_m_x_res
   dpi: 100
-  description: WAVE_FP_M_X_RES
+  description: >-
+    Fabry-Perot peak-number fit residuals versus detector pixel, with
+    successive spectral orders offset vertically for comparison.
   figsize:
   - 6.4
   - 4.8
@@ -524,7 +753,9 @@ WAVE_FP_IPT_CWID_1MHC:
   kind: debug
   func: plot_functions.plot_wave_fp_ipt_cwid_1mhc
   dpi: 100
-  description: WAVE_FP_IPT_CWID_1MHC
+  description: >-
+    Estimated cavity width versus inverse Fabry-Perot peak number, with a
+    polynomial fit and its residuals.
   figsize:
   - 6.4
   - 4.8
@@ -532,7 +763,9 @@ WAVE_FP_IPT_CWID_LLHC:
   kind: debug
   func: plot_functions.plot_wave_fp_ipt_cwid_llhc
   dpi: 100
-  description: WAVE_FP_IPT_CWID_LLHC
+  description: >-
+    Estimated cavity width versus hollow-cathode wavelength, with a
+    polynomial fit and its residuals.
   figsize:
   - 6.4
   - 4.8
@@ -540,7 +773,9 @@ SUM_WAVE_FP_IPT_CWID_LLHC:
   kind: summary
   func: plot_functions.plot_wave_fp_ipt_cwid_llhc
   dpi: 150
-  description: FP peak number against cavity width offset
+  description: >-
+    Estimated cavity width versus hollow-cathode wavelength, with a
+    polynomial fit and its residuals.
   figsize:
   - 16
   - 10
@@ -548,7 +783,9 @@ WAVE_FP_LL_DIFF:
   kind: debug
   func: plot_functions.plot_wave_fp_ll_diff
   dpi: 100
-  description: WAVE_FP_LL_DIFF
+  description: >-
+    Differences between original and updated Fabry-Perot wavelengths versus
+    peak position, vertically offset by spectral order.
   figsize:
   - 6.4
   - 4.8
@@ -556,7 +793,9 @@ WAVE_FP_MULTI_ORDER:
   kind: debug
   func: plot_functions.plot_wave_fp_multi_order
   dpi: 100
-  description: WAVE_FP_MULTI_ORDER
+  description: >-
+    Normalized hollow-cathode spectra across spectral orders, displayed
+    on a logarithmic flux scale with selected calibration lines.
   figsize:
   - 6.4
   - 4.8
@@ -564,7 +803,8 @@ WAVE_FP_SINGLE_ORDER:
   kind: debug
   func: plot_functions.plot_wave_fp_single_order
   dpi: 100
-  description: WAVE_FP_SINGLE_ORDER
+  description: >-
+    Hollow-cathode spectrum versus wavelength for a selected spectral order.
   figsize:
   - 6.4
   - 4.8
@@ -572,7 +812,9 @@ WAVEREF_EXPECTED:
   kind: debug
   func: plot_functions.plot_waveref_expected
   dpi: 100
-  description: WAVEREF_EXPECTED
+  description: >-
+    Velocity difference from the expected reference wavelength solution
+    versus wavelength for the selected fiber and iteration.
   figsize:
   - 6.4
   - 4.8
@@ -580,7 +822,10 @@ WAVE_ORD_BAD:
   kind: debug
   func: plot_functions.plot_wave_ord_bad
   dpi: 100
-  description: WAVE_ORD_BAD
+  description: >-
+    Calibration-line candidates and fits for one order, with fitted-position
+    offsets, line widths and detection significance for accepted and
+    rejected lines.
   figsize:
   - 16
   - 12
@@ -588,7 +833,9 @@ WAVE_FP_COUNT_CORR:
   kind: debug
   func: plot_functions.plot_wave_fp_count_corr
   dpi: 100
-  description: WAVE_FP_COUNT_CORR
+  description: >-
+    Fabry-Perot peak-count residuals versus order during correction
+    iterations; vertical markers identify the orders being adjusted.
   figsize:
   - 6.4
   - 4.8
@@ -596,7 +843,9 @@ WAVENIGHT_ITERPLOT:
   kind: debug
   func: plot_functions.plot_wavenight_iterplot
   dpi: 100
-  description: WAVENIGHT_ITERPLOT
+  description: >-
+    Pixel differences versus reference wavelength for successive nightly
+    wavelength-calibration iterations.
   figsize:
   - 6.4
   - 4.8
@@ -604,7 +853,9 @@ SUM_WAVENIGHT_ITERPLOT:
   kind: summary
   func: plot_functions.plot_wavenight_iterplot
   dpi: 150
-  description: Wave night iteration plot
+  description: >-
+    Pixel differences versus reference wavelength for successive nightly
+    wavelength-calibration iterations.
   figsize:
   - 16
   - 10
@@ -612,7 +863,9 @@ WAVENIGHT_HISTPLOT:
   kind: debug
   func: plot_functions.plot_wavenight_histplot
   dpi: 100
-  description: WAVENIGHT_HISTPLOT
+  description: >-
+    Velocity-residual histograms for Fabry-Perot and hollow-cathode lines
+    before and after the nightly wavelength correction.
   figsize:
   - 6.4
   - 4.8
@@ -620,7 +873,9 @@ SUM_WAVENIGHT_HISTPLOT:
   kind: summary
   func: plot_functions.plot_wavenight_histplot
   dpi: 150
-  description: Wave night histogram plot
+  description: >-
+    Velocity-residual histograms for Fabry-Perot and hollow-cathode lines
+    before and after the nightly wavelength correction.
   figsize:
   - 16
   - 10
@@ -628,7 +883,9 @@ SUM_WAVE_LITTROW_CHECK:
   kind: summary
   func: plot_functions.plot_wave_littrow_check
   dpi: 150
-  description: Littrow check for the final solution
+  description: >-
+    Velocity difference from the Littrow relation versus order number,
+    evaluated at selected detector columns.
   figsize:
   - 16
   - 10
@@ -636,7 +893,9 @@ SUM_WAVE_LITTROW_EXTRAP:
   kind: summary
   func: plot_functions.plot_wave_littrow_extrap
   dpi: 150
-  description: Littrow extrapolation for the final solution
+  description: >-
+    Extrapolated wavelength curves across detector pixels for each order,
+    with the selected fit positions marked.
   figsize:
   - 16
   - 10
@@ -644,7 +903,9 @@ TELLU_SKYMODEL_REGION_PLOT:
   kind: debug
   func: plot_functions.plot_regions_sky_model
   dpi: 100
-  description: TELLU_SKYMODEL_REGION_PLOT
+  description: >-
+    Median sky spectra by order versus wavelength, with samples assigned to
+    the selected sky-model regions highlighted.
   figsize:
   - 6.4
   - 4.8
@@ -652,7 +913,9 @@ TELLU_SKYMODEL_MED:
   kind: debug
   func: plot_functions.plot_sky_model_med
   dpi: 100
-  description: TELLU_SKYMODEL_MED
+  description: >-
+    Individual binned sky spectra and their median model for the science and
+    calibration fibers in the selected wavelength region.
   figsize:
   - 6.4
   - 4.8
@@ -660,7 +923,8 @@ TELLU_SKYMODEL_LINEFIT:
   kind: debug
   func: plot_functions.plot_sky_model_line_fits
   dpi: 100
-  description: TELLU_SKYMODEL_LINEFIT
+  description: >-
+    Measured sky-line full widths at half maximum versus detector position.
   figsize:
   - 6.4
   - 4.8
@@ -668,7 +932,9 @@ TELLU_SKY_CORR_PLOT:
   kind: debug
   func: plot_functions.plot_tellu_sky_corr
   dpi: 100
-  description: TELLU_SKY_CORR_PLOT
+  description: >-
+    Original and sky-corrected spectra versus wavelength for the science
+    and calibration fibers where available.
   figsize:
   - 6.4
   - 4.8
@@ -676,7 +942,9 @@ TELLUP_WAVE_TRANS:
   kind: debug
   func: plot_functions.plot_mktellu_wave_flux
   dpi: 100
-  description: MKTELLU_WAVE_FLUX1
+  description: >-
+    Input spectrum, measured atmospheric transmission and spectral-energy
+    distribution samples and fit for one order.
   figsize:
   - 6.4
   - 4.8
@@ -684,7 +952,9 @@ MKTELLU_WAVE_FLUX2:
   kind: debug
   func: plot_functions.plot_mktellu_wave_flux
   dpi: 100
-  description: MKTELLU_WAVE_FLUX2
+  description: >-
+    Input spectrum, measured atmospheric transmission and spectral-energy
+    distribution samples and fit for one order.
   figsize:
   - 6.4
   - 4.8
@@ -692,8 +962,9 @@ SUM_MKTELLU_WAVE_FLUX:
   kind: summary
   func: plot_functions.plot_mktellu_wave_flux
   dpi: 150
-  description: Plot to show the measured transmission (and calcaulted SED) for input
-    rapidly rotating hot star
+  description: >-
+    Input spectrum, measured atmospheric transmission and spectral-energy
+    distribution samples and fit for one order.
   figsize:
   - 16
   - 10
@@ -701,7 +972,9 @@ MKTELLU_MODEL:
   kind: debug
   func: plot_functions.plot_mktellu_model
   dpi: 100
-  description: MKTELLU_MODEL
+  description: >-
+    Constant, water and dry-atmosphere components of the linearized
+    transmission model versus pixel number.
   figsize:
   - 6.4
   - 4.8
@@ -709,7 +982,9 @@ SUM_MKTELLU_MODEL:
   kind: summary
   func: plot_functions.plot_mktellu_model
   dpi: 150
-  description: Plot to show the linearized vectors for the transmission model
+  description: >-
+    Constant, water and dry-atmosphere components of the linearized
+    transmission model versus pixel number.
   figsize:
   - 16
   - 10
@@ -717,7 +992,9 @@ FTELLU_PCA_COMP1:
   kind: debug
   func: plot_functions.plot_ftellu_pca_comp
   dpi: 100
-  description: FTELLU_PCA_COMP1
+  description: >-
+    Telluric principal-component vectors versus wavelength for the
+    selected order and components.
   figsize:
   - 6.4
   - 4.8
@@ -725,7 +1002,9 @@ FTELLU_PCA_COMP2:
   kind: debug
   func: plot_functions.plot_ftellu_pca_comp
   dpi: 100
-  description: FTELLU_PCA_COMP2
+  description: >-
+    Telluric principal-component vectors versus wavelength for the
+    selected order and components.
   figsize:
   - 6.4
   - 4.8
@@ -733,7 +1012,9 @@ FTELLU_RECON_SPLINE1:
   kind: debug
   func: plot_functions.plot_ftellu_recon_spline
   dpi: 100
-  description: FTELLU_RECON_SPLINE1
+  description: >-
+    Normalized observed and template spectra alongside the recovered
+    absorption spectrum for a selected order.
   figsize:
   - 6.4
   - 4.8
@@ -741,7 +1022,9 @@ FTELLU_RECON_SPLINE2:
   kind: debug
   func: plot_functions.plot_ftellu_recon_spline
   dpi: 100
-  description: FTELLU_RECON_SPLINE2
+  description: >-
+    Normalized observed and template spectra alongside the recovered
+    absorption spectrum for a selected order.
   figsize:
   - 6.4
   - 4.8
@@ -749,7 +1032,9 @@ FTELLU_WAVE_SHIFT1:
   kind: debug
   func: plot_functions.plot_ftellu_wave_shift
   dpi: 100
-  description: FTELLU_WAVE_SHIFT1
+  description: >-
+    Observed spectrum and principal-component and TAPAS models before and
+    after the fitted wavelength shift, versus detector pixel.
   figsize:
   - 6.4
   - 4.8
@@ -757,7 +1042,9 @@ FTELLU_WAVE_SHIFT2:
   kind: debug
   func: plot_functions.plot_ftellu_wave_shift
   dpi: 100
-  description: FTELLU_WAVE_SHIFT2
+  description: >-
+    Observed spectrum and principal-component and TAPAS models before and
+    after the fitted wavelength shift, versus detector pixel.
   figsize:
   - 6.4
   - 4.8
@@ -765,7 +1052,9 @@ FTELLU_RECON_ABSO1:
   kind: debug
   func: plot_functions.plot_ftellu_recon_abso
   dpi: 100
-  description: FTELLU_RECON_ABSO1
+  description: >-
+    Normalized input, cleaned and template spectra with the reconstructed
+    telluric absorption for a selected order.
   figsize:
   - 6.4
   - 4.8
@@ -773,7 +1062,9 @@ FTELLU_RECON_ABSO2:
   kind: debug
   func: plot_functions.plot_ftellu_recon_abso
   dpi: 100
-  description: FTELLU_RECON_ABSO2
+  description: >-
+    Normalized input, cleaned and template spectra with the reconstructed
+    telluric absorption for a selected order.
   figsize:
   - 6.4
   - 4.8
@@ -781,7 +1072,9 @@ SUM_FTELLU_RECON_ABSO:
   kind: summary
   func: plot_functions.plot_ftellu_recon_abso
   dpi: 150
-  description: Results from the telluric fit
+  description: >-
+    Normalized input, cleaned and template spectra with the reconstructed
+    telluric absorption for a selected order.
   figsize:
   - 16
   - 10
@@ -789,7 +1082,9 @@ TELLUP_MEAN_RES:
   kind: debug
   func: plot_functions.plot_tellup_mean_res
   dpi: 100
-  description: TELLUP_MEAN_RES
+  description: >-
+    Water and dry-atmosphere spectral residuals versus optical depth,
+    with running-scatter error bars for the selected samples.
   figsize:
   - 6.4
   - 4.8
@@ -797,8 +1092,9 @@ SUM_TELLUP_MEAN_RES:
   kind: summary
   func: plot_functions.plot_tellup_mean_res
   dpi: 150
-  description: Plot to show the measured exponents of water and other species calculated
-    during the telluric pre-cleaning
+  description: >-
+    Water and dry-atmosphere spectral residuals versus optical depth,
+    with running-scatter error bars for the selected samples.
   figsize:
   - 16
   - 10
@@ -806,7 +1102,9 @@ TELLUP_ABSO_SPEC:
   kind: debug
   func: plot_functions.plot_tellup_abso_spec
   dpi: 100
-  description: TELLUP_ABSO_SPEC
+  description: >-
+    Normalized input spectrum, derived transmission and transmission-
+    corrected spectrum, with the prior-to-OH spectrum when available.
   figsize:
   - 6.4
   - 4.8
@@ -814,7 +1112,9 @@ SUM_TELLUP_ABSO_SPEC:
   kind: summary
   func: plot_functions.plot_tellup_abso_spec
   dpi: 150
-  description: Plot to the result of the telluric pre-cleaning
+  description: >-
+    Normalized input spectrum, derived transmission and transmission-
+    corrected spectrum, with the prior-to-OH spectrum when available.
   figsize:
   - 16
   - 10
@@ -822,7 +1122,9 @@ TELLUP_CLEAN_OH:
   kind: debug
   func: plot_functions.plot_tellup_clean_oh
   dpi: 100
-  description: TELLUP_CLEAN_OH
+  description: >-
+    Input spectrum compared with sky subtraction using the PCA model alone
+    and the PCA model plus individual line corrections.
   figsize:
   - 6.4
   - 4.8
@@ -830,7 +1132,9 @@ MKTEMP_BERV_COV:
   kind: debug
   func: plot_functions.plot_mktemp_berv_cov
   dpi: 100
-  description: MKTEMP_BERV_COV
+  description: >-
+    Template wavelength coverage as a percentage versus barycentric Earth
+    radial velocity.
   figsize:
   - 6.4
   - 4.8
@@ -838,7 +1142,9 @@ SUM_MKTEMP_BERV_COV:
   kind: summary
   func: plot_functions.plot_mktemp_berv_cov
   dpi: 150
-  description: Template coverage
+  description: >-
+    Template wavelength coverage as a percentage versus barycentric Earth
+    radial velocity.
   figsize:
   - 16
   - 10
@@ -846,7 +1152,9 @@ MKTEMP_S1D_DECONV:
   kind: debug
   func: plot_functions.plot_mktemp_deconv
   dpi: 100
-  description: MKTEMP_S1D_DECONV
+  description: >-
+    Input, deconvolved and reconvolved template spectra versus wavelength,
+    with measured-minus-reconvolved residuals below.
   figsize:
   - 6.4
   - 4.8
@@ -854,7 +1162,9 @@ TELLU_FINITE_RES_CORR:
   kind: debug
   func: plot_functions.plot_tellu_finite_res_corr
   dpi: 100
-  description: TELLU_FINITE_RES_CORR
+  description: >-
+    Spectrum before and after the finite-resolution correction, the
+    correction term and transmission for a representative order.
   figsize:
   - 6.4
   - 4.8
@@ -862,7 +1172,9 @@ FTELLU_RES_MODEL:
   kind: debug
   func: plot_functions.plot_ftellu_res_model
   dpi: 100
-  description: FTELLU_RES_MODEL
+  description: >-
+    Input and precleaned spectra before and after residual-model division,
+    with residual, absorption and combined transmission models below.
   figsize:
   - 6.4
   - 4.8
@@ -870,7 +1182,9 @@ SUM_FTELLU_RES_MODEL:
   kind: summary
   func: plot_functions.plot_ftellu_res_model
   dpi: 150
-  description: Results from the telluric residual model fit
+  description: >-
+    Input and precleaned spectra before and after residual-model division,
+    with residual, absorption and combined transmission models below.
   figsize:
   - 16
   - 10
@@ -878,7 +1192,9 @@ CCF_RV_FIT_LOOP:
   kind: debug
   func: plot_functions.plot_ccf_rv_fit
   dpi: 100
-  description: CCF_RV_FIT_LOOP
+  description: >-
+    Cross-correlation function and fitted radial-velocity profile, with
+    data-minus-fit residuals below.
   figsize:
   - 6.4
   - 4.8
@@ -886,7 +1202,9 @@ CCF_RV_FIT:
   kind: debug
   func: plot_functions.plot_ccf_rv_fit
   dpi: 100
-  description: CCF_RV_FIT
+  description: >-
+    Cross-correlation function and fitted radial-velocity profile, with
+    data-minus-fit residuals below.
   figsize:
   - 6.4
   - 4.8
@@ -894,7 +1212,9 @@ CCF_SWAVE_REF:
   kind: debug
   func: plot_functions.plot_ccf_swave_ref
   dpi: 100
-  description: CCF_SWAVE_REF
+  description: >-
+    Reference spectrum versus wavelength for the selected order and fiber
+    used in cross-correlation.
   figsize:
   - 6.4
   - 4.8
@@ -902,7 +1222,9 @@ CCF_PHOTON_UNCERT:
   kind: debug
   func: plot_functions.plot_ccf_photon_uncert
   dpi: 100
-  description: CCF_PHOTON_UNCERT
+  description: >-
+    Photon-noise radial-velocity uncertainty by spectral order, comparing
+    the spectrum-based and available cross-correlation estimates.
   figsize:
   - 6.4
   - 4.8
@@ -910,7 +1232,9 @@ SUM_CCF_RV_FIT:
   kind: summary
   func: plot_functions.plot_ccf_rv_fit
   dpi: 100
-  description: SUM_CCF_RV_FIT
+  description: >-
+    Cross-correlation function and fitted radial-velocity profile, with
+    data-minus-fit residuals below.
   figsize:
   - 6.4
   - 4.8
@@ -918,7 +1242,9 @@ SUM_CCF_PHOTON_UNCERT:
   kind: summary
   func: plot_functions.plot_ccf_photon_uncert
   dpi: 100
-  description: SUM_CCF_PHOTON_UNCERT
+  description: >-
+    Photon-noise radial-velocity uncertainty by spectral order, comparing
+    the spectrum-based and available cross-correlation estimates.
   figsize:
   - 6.4
   - 4.8
@@ -926,7 +1252,9 @@ POLAR_FIT_CONT:
   kind: debug
   func: plot_functions.plot_polar_fit_cont
   dpi: 100
-  description: POLAR_FIT_CONT
+  description: >-
+    Polarimetric spectrum and fitted continuum with accepted and rejected
+    samples. The lower panel shows residuals and rejection thresholds.
   figsize:
   - 6.4
   - 4.8
@@ -934,7 +1262,9 @@ POLAR_CONTINUUM:
   kind: debug
   func: plot_functions.plot_polar_continuum
   dpi: 100
-  description: POLAR_CONTINUUM
+  description: >-
+    Degree of polarization versus wavelength, with continuum samples and
+    the fitted continuum polarization.
   figsize:
   - 6.4
   - 4.8
@@ -942,7 +1272,9 @@ POLAR_RESULTS:
   kind: debug
   func: plot_functions.plot_polar_results
   dpi: 100
-  description: POLAR_RESULTS
+  description: >-
+    Polarization spectrum and the two null polarization spectra versus
+    wavelength.
   figsize:
   - 6.4
   - 4.8
@@ -950,7 +1282,9 @@ POLAR_STOKES_I:
   kind: debug
   func: plot_functions.plot_polar_stoke_i
   dpi: 100
-  description: POLAR_STOKES_I
+  description: >-
+    Stokes I spectrum with uncertainties, continuum samples and the
+    fitted continuum used for normalization.
   figsize:
   - 6.4
   - 4.8
@@ -958,7 +1292,9 @@ POLAR_LSD:
   kind: debug
   func: plot_functions.plot_polar_lsd
   dpi: 100
-  description: POLAR_LSD
+  description: >-
+    Least-squares-deconvolved Stokes I, polarized Stokes and null profiles
+    versus velocity, with uncertainties and the Stokes I model.
   figsize:
   - 6.4
   - 4.8
@@ -966,7 +1302,9 @@ LOGSTATS_BAR:
   kind: show
   func: plot_functions.plot_logstats_bar
   dpi: 100
-  description: LOGSTATS_BAR
+  description: >-
+    Recipe counts started, passing QC and finished, with the corresponding
+    percentages failing QC or left unfinished.
   figsize:
   - 6.4
   - 4.8
@@ -974,7 +1312,9 @@ STATS_TIMING_PLOT:
   kind: show
   func: plot_functions.plot_stats_timing_plot
   dpi: 100
-  description: STATS_TIMING_PLOT
+  description: >-
+    Recipe duration distributions and durations versus elapsed time since
+    the first call, grouped by recipe.
   figsize:
   - 6.4
   - 4.8
@@ -982,7 +1322,9 @@ STAT_QC_RECIPE_PLOT:
   kind: show
   func: plot_functions.plot_stats_qc_recipe_plot
   dpi: 100
-  description: STAT_QC_RECIPE_PLOT
+  description: >-
+    Recorded recipe quality-control values versus observation date, with
+    applicable limits and categories indicated.
   figsize:
   - 6.4
   - 4.8
@@ -990,7 +1332,9 @@ STAT_RAM_PLOT:
   kind: show
   func: plot_functions.plot_stats_ram_plot
   dpi: 100
-  description: STAT_RAM_PLOT
+  description: >-
+    Mean memory usage over time and the start and end times of individual
+    recipe runs, colored by recipe.
   figsize:
   - 6.4
   - 4.8
@@ -998,7 +1342,9 @@ STATIC_DET:
   kind: debug
   func: plot_functions.plot_static_det_plot
   dpi: 100
-  description: STATIC_DET
+  description: >-
+    Original dark-amplifier image, reconstructed amplifier signal and
+    corrected residual for the static detector calibration.
   figsize:
     - 10
     - 8
@@ -1006,7 +1352,9 @@ SUM_STATIC_DET:
   kind: summary
   func: plot_functions.plot_static_det_plot
   dpi: 100
-  description: SUM_STATIC_DET
+  description: >-
+    Original dark-amplifier image, reconstructed amplifier signal and
+    corrected residual for the static detector calibration.
   figsize:
     - 10
     - 8
@@ -1014,7 +1362,9 @@ STATIC_WAVE_MIDDLE:
   kind: debug
   func: plot_static_wave_middle_plot
   dpi: 100
-  description: STATIC_WAVE_MIDDLE
+  description: >-
+    Middle-pixel Fabry-Perot cavity estimates versus order and residuals
+    from their fit, distinguishing retained and rejected orders.
   figsize:
     - 10
     - 8
@@ -1022,7 +1372,9 @@ SUM_STATIC_WAVE_MIDDLE:
   kind: summary
   func: plot_static_wave_middle_plot
   dpi: 100
-  description: SUM_STATIC_WAVE_MIDDLE
+  description: >-
+    Middle-pixel Fabry-Perot cavity estimates versus order and residuals
+    from their fit, distinguishing retained and rejected orders.
   figsize:
     - 10
     - 8
@@ -1030,7 +1382,9 @@ STATIC_WAVE_FINAL:
   kind: debug
   func: plot_static_wave_final_plot
   dpi: 100
-  description: STATIC_WAVE_FINAL
+  description: >-
+    Hollow-cathode and Fabry-Perot spectra across all orders on the final
+    static wavelength solution, with logarithmic flux axes.
   figsize:
     - 10
     - 8
@@ -1038,7 +1392,9 @@ SUM_STATIC_WAVE_FINAL:
   kind: summary
   func: plot_static_wave_final_plot
   dpi: 100
-  description: SUM_STATIC_WAVE_FINAL
+  description: >-
+    Hollow-cathode and Fabry-Perot spectra across all orders on the final
+    static wavelength solution, with logarithmic flux axes.
   figsize:
     - 10
     - 8
@@ -1046,7 +1402,7 @@ IMAGE:
   kind: show
   func: plot_functions.plot_image
   dpi: 100
-  description: IMAGE
+  description: Image of the supplied array using the requested display limits.
   figsize:
   - 6.4
   - 4.8
@@ -1054,7 +1410,7 @@ PLOT:
   kind: show
   func: plot_functions.plot_plot
   dpi: 100
-  description: PLOT
+  description: Line plot of the supplied x and y values.
   figsize:
   - 6.4
   - 4.8

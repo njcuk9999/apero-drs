@@ -142,6 +142,8 @@ class DrsRecipe(object):
         self.filters = dict()
         self.reference = False
         self.allowedfibers = None
+        # None means unclassified, not excluded from onboarding.
+        self.onboarding: Optional[Dict[str, Any]] = None
         # switch for RECAL_TEMPLATES
         #    (should be False unless added in sequences)
         self.template_required = False
@@ -1083,6 +1085,7 @@ class DrsRecipe(object):
         self.filters = dict(recipe.filters)
         self.reference = bool(recipe.reference)
         self.allowedfibers = copy.deepcopy(recipe.allowedfibers)
+        self.onboarding = copy.deepcopy(recipe.onboarding)
         # switch for RECAL_TEMPLATES
         #    (should be False unless added in sequences)
         self.template_required = bool(recipe.template_required)
@@ -1887,7 +1890,8 @@ class DrsRunSequence:
             rkwargs: Union[Dict[str, List[DrsInputFile]], None] = None,
             template_required: bool = False,
             recipe_kind: Union[str, None] = None,
-            calib_required: Optional[bool] = None) -> None:
+            calib_required: Optional[bool] = None,
+            onboarding: Optional[Dict[str, Any]] = None) -> None:
         """
         Add a recipe to the sequence, can overwrite default recipe behaviour
         with the name (shortname), reference, fiber keys and add more specialised
@@ -1943,6 +1947,8 @@ class DrsRunSequence:
                                (used in precheck to know which calibrations are
                                 required and should be checked and which should
                                 not)
+        :param onboarding: optional descriptive metadata for this occurrence;
+                   None means unclassified, not excluded
 
         :return: None - updates DrsRunSequence.adds
         """
@@ -1959,6 +1965,8 @@ class DrsRunSequence:
         add_set['template_required'] = template_required
         add_set['recipe_kind'] = recipe_kind
         add_set['calib_required'] = calib_required
+        # The same recipe can have different metadata at each occurrence.
+        add_set['onboarding'] = copy.deepcopy(onboarding)
         # deal with adding recipe arguments
         if rargs is None:
             rargs = dict()
@@ -2013,6 +2021,8 @@ class DrsRunSequence:
             frecipe = DrsRecipe(self.instrument)
             # copy from given recipe
             frecipe.copy(add['recipe'])
+            # Keep each processed occurrence independent of its registration.
+            frecipe.onboarding = copy.deepcopy(add['onboarding'])
             # set params
             frecipe.params = params
             # set filemod and recipemod

@@ -21,6 +21,7 @@ from aperocore.gui import diff
 from aperocore.gui import files
 from aperocore.gui import jobs
 from aperocore.gui import procs
+from aperocore.gui import progress_tree
 from aperocore.gui import slurm
 from aperocore.gui import webapp
 from aperocore.gui import yaml_outline
@@ -47,6 +48,45 @@ MOD:
 # =============================================================================
 # Define tests
 # =============================================================================
+def test_progress_tree_expands_loop_templates() -> None:
+    """Loop items retain planned children, function metadata and statuses."""
+    template = dict(name='Correct', func='module.correct', children=[])
+    plan = [dict(name='Files', loop=True, children=[template])]
+    root = dict(path=[], children=progress_tree.plan_nodes(plan, []))
+    loop = root['children'][0]
+    assert loop['children'] == []
+    progress_tree.add_items(loop, ['first', 'second'])
+    first = progress_tree.find(root, ['Files', 'first', 'Correct'])
+    second = progress_tree.find(root, ['Files', 'second', 'Correct'])
+    assert first['func'] == second['func'] == 'module.correct'
+    first['status'] = 'complete'
+    second['status'] = 'running'
+    loop['status'] = 'running'
+    loop['children'][1]['status'] = 'running'
+    assert progress_tree.current(root['children']) == [
+        'Files', 'second', 'Correct']
+    assert progress_tree.count(root['children']) == dict(done=1, total=2)
+    progress_tree.finish_tree(root['children'], 'failed', 'failed')
+    assert second['status'] == 'failed'
+
+
+def test_progress_tree_merges_events_and_finishes() -> None:
+    """Recorded loops expand their plans and leave unrun work distinct."""
+    template = dict(name='Correct', func='module.correct', children=[])
+    plan = [dict(name='Files', loop=True, children=[template])]
+    events = [dict(event='step_start', path=['Files'], items=['a', 'b']),
+              dict(event='step_start', path=['Files', 'a', 'Correct']),
+              dict(event='step_end', path=['Files', 'a', 'Correct'],
+                   status='complete'),
+              dict(event='run_end', status='failed')]
+    tree = progress_tree.from_events(plan, events)
+    loop = tree[0]
+    assert loop['status'] == 'failed'
+    assert loop['children'][0]['children'][0]['status'] == 'complete'
+    assert loop['children'][1]['children'][0]['status'] == 'not run'
+    assert loop['children'][0]['children'][0]['func'] == 'module.correct'
+
+
 def test_diff_rows_and_stats() -> None:
     """Changed lines pair up with character spans; inserts are counted."""
     result = diff.side_by_side('a\nhello world\nc\n', 'a\nhello there\nc\nd\n')
@@ -243,6 +283,44 @@ def test_progress_steps_and_marks() -> None:
     with progress.step('D'):
         progress.mark('E')
     assert not progress.active()
+
+
+def test_progress_publish_plan_is_optional_and_guarded() -> None:
+    """Publish structured plans only when a writer is installed."""
+    from aperocore import progress
+    plan = [progress.node('Correct', func='module.correct')]
+    progress.set_writer(None)
+    progress.publish_plan(plan, fiber_groups=['AB'])
+    events = []
+    progress.set_writer(lambda event, **fields: events.append((event, fields)))
+    try:
+        progress.publish_plan(plan, fiber_groups=['AB'])
+    finally:
+        progress.set_writer(None)
+    assert events == [('plan', dict(plan=plan, fiber_groups=['AB']))]
+    progress.set_writer(lambda event, **fields: 1 / 0)
+    try:
+        progress.publish_plan(plan)
+    finally:
+        progress.set_writer(None)
+
+
+def test_progress_work_function_metadata() -> None:
+    """Record explicit work functions without changing unannotated events."""
+    from aperocore import progress
+    events = []
+    progress.set_writer(lambda event, **fields: events.append(
+        dict(event=event, **fields)))
+    try:
+        with progress.step('Recipe'):
+            progress.mark('Measure', func='module.measure')
+    finally:
+        progress.set_writer(None)
+    starts = [event for event in events if event['event'] == 'step_start']
+    assert 'func' not in starts[0]
+    assert starts[1]['func'] == 'module.measure'
+    tree = progress_tree.from_events([], events)
+    assert tree[0]['children'][0]['func'] == 'module.measure'
 
 
 def test_code_view_functions_and_blocks(tmp_path: Path) -> None:

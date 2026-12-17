@@ -4002,6 +4002,35 @@ item.comment = 'Used by apero_queue.py gui --headless.'
 langlist.add(item)
 
 # =============================================================================
+# QUEUE_RECIPE_STREAM_PROGRESS_HELP
+# =============================================================================
+item = langlist.create('QUEUE_RECIPE_STREAM_PROGRESS_HELP', kind='HELP')
+item.value['ENG'] = ('Record queue task progress steps; defaults to the '
+                     'APERO_QUEUE_PROGRESS environment setting')
+item.value['FR'] = ('Enregistrer les étapes de progression des tâches ; '
+                    'par défaut, utiliser le paramètre APERO_QUEUE_PROGRESS')
+item.value['ES'] = ('Registrar los pasos de progreso de las tareas; por '
+                    'defecto, usar el ajuste APERO_QUEUE_PROGRESS')
+item.arguments = 'None'
+item.comment = 'Used by apero_queue.py run, batch and chain.'
+langlist.add(item)
+
+# =============================================================================
+# QUEUE_RECIPE_STREAM_PLOTS_HELP
+# =============================================================================
+item = langlist.create('QUEUE_RECIPE_STREAM_PLOTS_HELP', kind='HELP')
+item.value['ENG'] = ('Stream generated queue plots as PNG; also records '
+                     'progress and defaults to APERO_QUEUE_PLOTS')
+item.value['FR'] = ('Diffuser les graphiques générés en PNG ; enregistre '
+                    'aussi la progression et utilise APERO_QUEUE_PLOTS '
+                    'par défaut')
+item.value['ES'] = ('Transmitir gráficos generados como PNG; también '
+                    'registra el progreso y usa APERO_QUEUE_PLOTS por defecto')
+item.arguments = 'None'
+item.comment = 'Used by apero_queue.py run, batch and chain.'
+langlist.add(item)
+
+# =============================================================================
 # QUEUE_RECIPE_HOST_HELP
 # =============================================================================
 item = langlist.create('QUEUE_RECIPE_HOST_HELP', kind='HELP')

@@ -31,6 +31,2413 @@ __release__ = base.__release__
 # Get the language list
 langlist = drs_lang_list.LanguageList(__NAME__)
 
+item = langlist.create('40-530-00001', kind='text')
+item.value['ENG'] = 'Prepare an isolated onboarding workspace.'
+item.value['FR'] = 'Préparer un espace isolé pour la mise en service.'
+item.value['ES'] = 'Preparar un espacio aislado para la incorporación.'
+item.arguments = 'None'
+item.comment = 'Onboarding CLI description'
+langlist.add(item)
+
+item = langlist.create('40-530-00002', kind='text')
+item.value['ENG'] = 'Create an isolated workspace.'
+item.value['FR'] = 'Créer un espace isolé.'
+item.value['ES'] = 'Crear un espacio aislado.'
+item.arguments = 'None'
+item.comment = 'Onboarding init command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00003', kind='text')
+item.value['ENG'] = 'Show visible stage states.'
+item.value['FR'] = 'Afficher les états des étapes visibles.'
+item.value['ES'] = 'Mostrar los estados de las etapas visibles.'
+item.arguments = 'None'
+item.comment = 'Onboarding status command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00004', kind='text')
+item.value['ENG'] = 'Inspect explicit source files without executing them.'
+item.value['FR'] = 'Examiner les fichiers source sans les exécuter.'
+item.value['ES'] = 'Examinar archivos fuente sin ejecutarlos.'
+item.arguments = 'None'
+item.comment = 'Onboarding inventory command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00005', kind='text')
+item.value['ENG'] = 'Workspace directory; its parent must exist.'
+item.value['FR'] = "Répertoire de travail ; son parent doit exister."
+item.value['ES'] = 'Directorio de trabajo; su directorio padre debe existir.'
+item.arguments = 'None'
+item.comment = 'Onboarding workspace option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00006', kind='text')
+item.value['ENG'] = 'Name of the new instrument.'
+item.value['FR'] = 'Nom du nouvel instrument.'
+item.value['ES'] = 'Nombre del nuevo instrumento.'
+item.arguments = 'None'
+item.comment = 'Onboarding instrument option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00007', kind='text')
+item.value['ENG'] = 'Supported base instrument.'
+item.value['FR'] = 'Instrument de base pris en charge.'
+item.value['ES'] = 'Instrumento base compatible.'
+item.arguments = 'None'
+item.comment = 'Onboarding base option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00008', kind='text')
+item.value['ENG'] = 'Existing raw-data root to protect.'
+item.value['FR'] = 'Racine existante des données brutes à protéger.'
+item.value['ES'] = 'Raíz existente de datos sin procesar que se protegerá.'
+item.arguments = 'None'
+item.comment = 'Onboarding raw root option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00009', kind='text')
+item.value['ENG'] = 'Optional location where a workspace cannot be created.'
+item.value['FR'] = 'Emplacement facultatif où créer un espace est interdit.'
+item.value['ES'] = 'Ubicación opcional donde no se puede crear un espacio.'
+item.arguments = 'None'
+item.comment = 'Onboarding excluded workspace location option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00010', kind='text')
+item.value['ENG'] = 'Recipe definitions source file.'
+item.value['FR'] = 'Fichier source des définitions de recettes.'
+item.value['ES'] = 'Archivo fuente de definiciones de recetas.'
+item.arguments = 'None'
+item.comment = 'Onboarding recipe definitions option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00011', kind='text')
+item.value['ENG'] = 'File definitions source file.'
+item.value['FR'] = 'Fichier source des définitions de fichiers.'
+item.value['ES'] = 'Archivo fuente de definiciones de archivos.'
+item.arguments = 'None'
+item.comment = 'Onboarding file definitions option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00012', kind='text')
+item.value['ENG'] = 'Constants source file.'
+item.value['FR'] = 'Fichier source des constantes.'
+item.value['ES'] = 'Archivo fuente de constantes.'
+item.arguments = 'None'
+item.comment = 'Onboarding constants option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00013', kind='text')
+item.value['ENG'] = 'Keywords source file.'
+item.value['FR'] = 'Fichier source des mots-clés.'
+item.value['ES'] = 'Archivo fuente de palabras clave.'
+item.arguments = 'None'
+item.comment = 'Onboarding keywords option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00014', kind='text')
+item.value['ENG'] = 'Include legacy registry overrides.'
+item.value['FR'] = 'Inclure les substitutions de registre historiques.'
+item.value['ES'] = 'Incluir modificaciones de registros antiguos.'
+item.arguments = 'None'
+item.comment = 'Onboarding legacy inventory option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00015', kind='text')
+item.value['ENG'] = 'Workspace initialized; no workflow has been run.'
+item.value['FR'] = 'Espace initialisé ; aucun traitement exécuté.'
+item.value['ES'] = 'Espacio inicializado; no se ejecutó ningún proceso.'
+item.arguments = 'None'
+item.comment = 'Onboarding initialization success message'
+langlist.add(item)
+
+item = langlist.create('40-530-00016', kind='text')
+item.value['ENG'] = 'Operation failed; check the inputs and safety boundaries.'
+item.value['FR'] = 'Échec ; vérifier les entrées et les limites de sécurité.'
+item.value['ES'] = 'Error; revise las entradas y los límites de seguridad.'
+item.arguments = 'None'
+item.comment = 'Onboarding sanitized failure message'
+langlist.add(item)
+
+item = langlist.create('40-530-00017', kind='text')
+item.value['ENG'] = ('Initialization may be incomplete; existing data was '
+                     'not removed. Inspect the workspace before retrying.')
+item.value['FR'] = ("Initialisation peut-être incomplète ; aucune donnée "
+                    "existante supprimée. Examiner l'espace avant réessai.")
+item.value['ES'] = ('Inicialización posiblemente incompleta; no se '
+                    'eliminaron datos. Revise el espacio antes de reintentar.')
+item.arguments = 'None'
+item.comment = 'Onboarding partial initialization failure message'
+langlist.add(item)
+
+item = langlist.create('40-530-00018', kind='text')
+item.value['ENG'] = 'Invalid command or arguments; use --help.'
+item.value['FR'] = 'Commande ou arguments invalides ; utiliser --help.'
+item.value['ES'] = 'Comando o argumentos no válidos; use --help.'
+item.arguments = 'None'
+item.comment = 'Onboarding sanitized argument error'
+langlist.add(item)
+
+item = langlist.create('40-530-00019', kind='text')
+item.value['ENG'] = 'Show this help message and exit.'
+item.value['FR'] = "Afficher cette aide et quitter."
+item.value['ES'] = 'Mostrar esta ayuda y salir.'
+item.arguments = 'None'
+item.comment = 'Onboarding help option description'
+langlist.add(item)
+
+item = langlist.create('40-530-00020', kind='text')
+item.value['ENG'] = 'Commands'
+item.value['FR'] = 'Commandes'
+item.value['ES'] = 'Comandos'
+item.arguments = 'None'
+item.comment = 'Onboarding subcommand section title'
+langlist.add(item)
+
+item = langlist.create('40-530-00021', kind='text')
+item.value['ENG'] = 'Options'
+item.value['FR'] = 'Options'
+item.value['ES'] = 'Opciones'
+item.arguments = 'None'
+item.comment = 'Onboarding options section title'
+langlist.add(item)
+
+item = langlist.create('40-530-00022', kind='text')
+item.value['ENG'] = 'Usage'
+item.value['FR'] = 'Utilisation'
+item.value['ES'] = 'Uso'
+item.arguments = 'None'
+item.comment = 'Onboarding command usage label'
+langlist.add(item)
+
+item = langlist.create('40-530-00023', kind='text')
+item.value['ENG'] = 'Scan selected raw FITS header cards with fixed limits.'
+item.value['FR'] = 'Examiner les cartes FITS brutes avec des limites fixes.'
+item.value['ES'] = 'Examinar tarjetas FITS originales con límites fijos.'
+item.arguments = 'None'
+item.comment = 'Onboarding raw scan command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00024', kind='text')
+item.value['ENG'] = 'FITS header card to inspect; repeat for each card.'
+item.value['FR'] = 'Carte FITS à examiner ; répéter pour chaque carte.'
+item.value['ES'] = 'Tarjeta FITS que examinar; repetir para cada tarjeta.'
+item.arguments = 'None'
+item.comment = 'Onboarding raw scan card option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00025', kind='text')
+item.value['ENG'] = 'Compare explicit registry source expressions.'
+item.value['FR'] = 'Comparer les expressions des registres fournis.'
+item.value['ES'] = 'Comparar expresiones de los registros proporcionados.'
+item.arguments = 'None'
+item.comment = 'Onboarding registry comparison command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00026', kind='text')
+item.value['ENG'] = 'Default constants source file.'
+item.value['FR'] = 'Fichier source des constantes par défaut.'
+item.value['ES'] = 'Archivo fuente de constantes predeterminadas.'
+item.arguments = 'None'
+item.comment = 'Onboarding comparison default constants option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00027', kind='text')
+item.value['ENG'] = 'Default keywords source file.'
+item.value['FR'] = 'Fichier source des mots-clés par défaut.'
+item.value['ES'] = 'Archivo fuente de palabras clave predeterminadas.'
+item.arguments = 'None'
+item.comment = 'Onboarding comparison default keywords option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00028', kind='text')
+item.value['ENG'] = 'Instrument name and source files; repeat for each.'
+item.value['FR'] = 'Nom et fichiers source de chaque instrument.'
+item.value['ES'] = 'Nombre y archivos fuente de cada instrumento.'
+item.arguments = 'None'
+item.comment = 'Onboarding comparison instrument option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00029', kind='text')
+item.value['ENG'] = 'Audit explicit fiber declarations and methods.'
+item.value['FR'] = 'Examiner les déclarations et méthodes de fibres.'
+item.value['ES'] = 'Examinar declaraciones y métodos de fibras.'
+item.arguments = 'None'
+item.comment = 'Onboarding fiber audit command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00030', kind='text')
+item.value['ENG'] = 'Recipe definitions source file to audit.'
+item.value['FR'] = 'Fichier des définitions de recettes à examiner.'
+item.value['ES'] = 'Archivo de definiciones de recetas que examinar.'
+item.arguments = 'None'
+item.comment = 'Onboarding fiber audit recipe option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00031', kind='text')
+item.value['ENG'] = 'Instrument source file to audit.'
+item.value['FR'] = 'Fichier source de l’instrument à examiner.'
+item.value['ES'] = 'Archivo fuente del instrumento que examinar.'
+item.arguments = 'None'
+item.comment = 'Onboarding fiber audit instrument option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00032', kind='text')
+item.value['ENG'] = 'NAME'
+item.value['FR'] = 'NOM'
+item.value['ES'] = 'NOMBRE'
+item.arguments = 'None'
+item.comment = 'Onboarding comparison instrument name placeholder'
+langlist.add(item)
+
+item = langlist.create('40-530-00033', kind='text')
+item.value['ENG'] = 'PATH'
+item.value['FR'] = 'CHEMIN'
+item.value['ES'] = 'RUTA'
+item.arguments = 'None'
+item.comment = 'Onboarding source path placeholder'
+langlist.add(item)
+
+item = langlist.create('40-530-00034', kind='text')
+item.value['ENG'] = 'KEYWORDS_PATH'
+item.value['FR'] = 'CHEMIN_MOTS_CLES'
+item.value['ES'] = 'RUTA_PALABRAS_CLAVE'
+item.arguments = 'None'
+item.comment = 'Onboarding keywords path placeholder'
+langlist.add(item)
+
+item = langlist.create('40-530-00040', kind='text')
+item.value['ENG'] = 'Open the local onboarding interface.'
+item.value['FR'] = "Ouvrir l'interface locale de mise en service."
+item.value['ES'] = 'Abrir la interfaz local de incorporación.'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00041', kind='text')
+item.value['ENG'] = 'Local port; zero selects an available port.'
+item.value['FR'] = 'Port local ; zéro choisit un port disponible.'
+item.value['ES'] = 'Puerto local; cero elige un puerto disponible.'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI port option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00042', kind='text')
+item.value['ENG'] = 'Do not open a browser.'
+item.value['FR'] = 'Ne pas ouvrir de navigateur.'
+item.value['ES'] = 'No abrir un navegador.'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI headless option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00043', kind='text')
+item.value['ENG'] = 'Onboarding interface: {0}'
+item.value['FR'] = 'Interface de mise en service : {0}'
+item.value['ES'] = 'Interfaz de incorporación: {0}'
+item.arguments = ['url']
+item.comment = 'Onboarding GUI bound local URL'
+langlist.add(item)
+
+item = langlist.create('40-530-00044', kind='text')
+item.value['ENG'] = 'Instrument onboarding'
+item.value['FR'] = 'Mise en service d’un instrument'
+item.value['ES'] = 'Incorporación de instrumentos'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI page title'
+langlist.add(item)
+
+item = langlist.create('40-530-00045', kind='text')
+item.value['ENG'] = 'Workspace directory'
+item.value['FR'] = 'Répertoire de travail'
+item.value['ES'] = 'Directorio de trabajo'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI workspace input label'
+langlist.add(item)
+
+item = langlist.create('40-530-00046', kind='text')
+item.value['ENG'] = 'Instrument name'
+item.value['FR'] = "Nom de l’instrument"
+item.value['ES'] = 'Nombre del instrumento'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI instrument input label'
+langlist.add(item)
+
+item = langlist.create('40-530-00047', kind='text')
+item.value['ENG'] = 'Base instrument'
+item.value['FR'] = 'Instrument de base'
+item.value['ES'] = 'Instrumento base'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI base instrument label'
+langlist.add(item)
+
+item = langlist.create('40-530-00048', kind='text')
+item.value['ENG'] = 'Existing raw directory'
+item.value['FR'] = 'Répertoire existant des données brutes'
+item.value['ES'] = 'Directorio existente de datos originales'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI raw directory label'
+langlist.add(item)
+
+item = langlist.create('40-530-00049', kind='text')
+item.value['ENG'] = 'Excluded workspace locations (optional)'
+item.value['FR'] = 'Emplacements exclus (facultatif)'
+item.value['ES'] = 'Ubicaciones excluidas (opcional)'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI excluded workspace locations label'
+langlist.add(item)
+
+item = langlist.create('40-530-00050', kind='text')
+item.value['ENG'] = 'Create workspace'
+item.value['FR'] = 'Créer un espace'
+item.value['ES'] = 'Crear espacio'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI create action'
+langlist.add(item)
+
+item = langlist.create('40-530-00051', kind='text')
+item.value['ENG'] = 'Open workspace'
+item.value['FR'] = 'Ouvrir un espace'
+item.value['ES'] = 'Abrir espacio'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI open action'
+langlist.add(item)
+
+item = langlist.create('40-530-00052', kind='text')
+item.value['ENG'] = 'Stage navigation'
+item.value['FR'] = 'Navigation des étapes'
+item.value['ES'] = 'Navegación de etapas'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI stage navigation heading'
+langlist.add(item)
+
+item = langlist.create('40-530-00053', kind='text')
+item.value['ENG'] = 'Unavailable in this interface'
+item.value['FR'] = 'Indisponible dans cette interface'
+item.value['ES'] = 'No disponible en esta interfaz'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI unavailable stage label'
+langlist.add(item)
+
+item = langlist.create('40-530-00054', kind='text')
+item.value['ENG'] = 'Identify your raw files'
+item.value['FR'] = 'Identifier vos fichiers bruts'
+item.value['ES'] = 'Identificar sus archivos originales'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI scan action'
+langlist.add(item)
+
+item = langlist.create('40-530-00055', kind='text')
+item.value['ENG'] = 'Find the headers in your files'
+item.value['FR'] = 'Trouver les en-têtes de vos fichiers'
+item.value['ES'] = 'Encontrar las cabeceras de sus archivos'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI requested cards label'
+langlist.add(item)
+
+item = langlist.create('40-530-00056', kind='text')
+item.value['ENG'] = 'Header observations'
+item.value['FR'] = 'Observations des en-têtes'
+item.value['ES'] = 'Observaciones de cabeceras'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI scan results heading'
+langlist.add(item)
+
+item = langlist.create('40-530-00057', kind='text')
+item.value['ENG'] = 'No workspace open'
+item.value['FR'] = 'Aucun espace ouvert'
+item.value['ES'] = 'Ningún espacio abierto'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI initial state'
+langlist.add(item)
+
+item = langlist.create('40-530-00058', kind='text')
+item.value['ENG'] = 'Request rejected.'
+item.value['FR'] = 'Requête refusée.'
+item.value['ES'] = 'Solicitud rechazada.'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI request token failure'
+langlist.add(item)
+
+item = langlist.create('40-530-00059', kind='text')
+item.value['ENG'] = 'Request unavailable.'
+item.value['FR'] = 'Requête indisponible.'
+item.value['ES'] = 'Solicitud no disponible.'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI sanitized HTTP failure'
+langlist.add(item)
+
+item = langlist.create('40-530-00060', kind='text')
+item.value['ENG'] = 'Workspace open'
+item.value['FR'] = 'Espace ouvert'
+item.value['ES'] = 'Espacio abierto'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI open state'
+langlist.add(item)
+
+item = langlist.create('40-530-00061', kind='text')
+item.value['ENG'] = 'Visible to controller'
+item.value['FR'] = 'Visible par le contrôleur'
+item.value['ES'] = 'Visible para el controlador'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI visible navigation label'
+langlist.add(item)
+
+item = langlist.create('40-530-00062', kind='text')
+item.value['ENG'] = 'Pending'
+item.value['FR'] = 'En attente'
+item.value['ES'] = 'Pendiente'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI pending stage status'
+langlist.add(item)
+
+item = langlist.create('40-530-00063', kind='text')
+item.value['ENG'] = 'Completed'
+item.value['FR'] = 'Terminée'
+item.value['ES'] = 'Completada'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI completed stage status'
+langlist.add(item)
+
+item = langlist.create('40-530-00064', kind='text')
+item.value['ENG'] = 'Skipped'
+item.value['FR'] = 'Ignorée'
+item.value['ES'] = 'Omitida'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI skipped stage status'
+langlist.add(item)
+
+item = langlist.create('40-530-00065', kind='text')
+item.value['ENG'] = 'Stale'
+item.value['FR'] = 'Périmée'
+item.value['ES'] = 'Desactualizada'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI stale stage status'
+langlist.add(item)
+
+item = langlist.create('40-530-00066', kind='text')
+item.value['ENG'] = ('Creation failed; initialization may be incomplete. '
+                     'Inspect the workspace before retrying.')
+item.value['FR'] = ('Création échouée ; initialisation peut-être incomplète. '
+                    'Examiner l’espace avant de réessayer.')
+item.value['ES'] = ('Falló la creación; la inicialización puede estar '
+                    'incompleta. Revise el espacio antes de reintentar.')
+item.arguments = 'None'
+item.comment = 'Onboarding GUI partial creation failure'
+langlist.add(item)
+
+item = langlist.create('40-530-00067', kind='text')
+item.value['ENG'] = 'Workspace'
+item.value['FR'] = 'Espace de travail'
+item.value['ES'] = 'Espacio de trabajo'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI workspace stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00068', kind='text')
+item.value['ENG'] = 'Raw data'
+item.value['FR'] = 'Données brutes'
+item.value['ES'] = 'Datos originales'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI raw stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00069', kind='text')
+item.value['ENG'] = 'Instrument scaffold'
+item.value['FR'] = 'Structure de l’instrument'
+item.value['ES'] = 'Estructura del instrumento'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI scaffold stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00070', kind='text')
+item.value['ENG'] = 'Configuration'
+item.value['FR'] = 'Configuration'
+item.value['ES'] = 'Configuración'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI configuration stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00071', kind='text')
+item.value['ENG'] = 'Detector static calibration'
+item.value['FR'] = 'Calibration statique du détecteur'
+item.value['ES'] = 'Calibración estática del detector'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI detector stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00072', kind='text')
+item.value['ENG'] = 'Preprocessing'
+item.value['FR'] = 'Prétraitement'
+item.value['ES'] = 'Preprocesamiento'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI preprocess stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00073', kind='text')
+item.value['ENG'] = 'Reference calibrations before wavelength'
+item.value['FR'] = 'Calibrations de référence avant longueur d’onde'
+item.value['ES'] = 'Calibraciones de referencia antes de longitud de onda'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI reference before wavelength stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00074', kind='text')
+item.value['ENG'] = 'Night calibrations before wavelength'
+item.value['FR'] = 'Calibrations de nuit avant longueur d’onde'
+item.value['ES'] = 'Calibraciones nocturnas antes de longitud de onda'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI night before wavelength stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00075', kind='text')
+item.value['ENG'] = 'Extract lamps'
+item.value['FR'] = 'Extraction des lampes'
+item.value['ES'] = 'Extracción de lámparas'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI lamp extraction stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00076', kind='text')
+item.value['ENG'] = 'Static wavelength calibration'
+item.value['FR'] = 'Calibration statique en longueur d’onde'
+item.value['ES'] = 'Calibración estática de longitud de onda'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI static wavelength stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00077', kind='text')
+item.value['ENG'] = 'Reference calibrations after wavelength'
+item.value['FR'] = 'Calibrations de référence après longueur d’onde'
+item.value['ES'] = 'Calibraciones de referencia después de longitud de onda'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI reference after wavelength stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00078', kind='text')
+item.value['ENG'] = 'Night calibrations after wavelength'
+item.value['FR'] = 'Calibrations de nuit après longueur d’onde'
+item.value['ES'] = 'Calibraciones nocturnas después de longitud de onda'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI night after wavelength stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00079', kind='text')
+item.value['ENG'] = 'Review'
+item.value['FR'] = 'Révision'
+item.value['ES'] = 'Revisión'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI review stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00080', kind='text')
+item.value['ENG'] = 'Publish'
+item.value['FR'] = 'Publication'
+item.value['ES'] = 'Publicación'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI publish stage'
+langlist.add(item)
+
+item = langlist.create('40-530-00081', kind='text')
+item.value['ENG'] = 'Revision'
+item.value['FR'] = 'Révision'
+item.value['ES'] = 'Revisión'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI workspace revision label'
+langlist.add(item)
+
+item = langlist.create('40-530-00082', kind='text')
+item.value['ENG'] = 'Inputs changed; open the workspace again.'
+item.value['FR'] = 'Entrées modifiées ; rouvrir l’espace.'
+item.value['ES'] = 'Entradas modificadas; vuelva a abrir el espacio.'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI changed inputs message'
+langlist.add(item)
+
+item = langlist.create('40-530-00083', kind='text')
+item.value['ENG'] = 'Select at least one FITS card.'
+item.value['FR'] = 'Choisir au moins une carte FITS.'
+item.value['ES'] = 'Seleccione al menos una tarjeta FITS.'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI missing cards message'
+langlist.add(item)
+
+item = langlist.create('40-530-00084', kind='text')
+item.value['ENG'] = 'Working'
+item.value['FR'] = 'Traitement en cours'
+item.value['ES'] = 'Procesando'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI busy state'
+langlist.add(item)
+
+item = langlist.create('40-530-00085', kind='text')
+item.value['ENG'] = 'File'
+item.value['FR'] = 'Fichier'
+item.value['ES'] = 'Archivo'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI observation file column'
+langlist.add(item)
+
+item = langlist.create('40-530-00086', kind='text')
+item.value['ENG'] = 'Card'
+item.value['FR'] = 'Carte'
+item.value['ES'] = 'Tarjeta'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI observation card column'
+langlist.add(item)
+
+item = langlist.create('40-530-00087', kind='text')
+item.value['ENG'] = 'Value'
+item.value['FR'] = 'Valeur'
+item.value['ES'] = 'Valor'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI observation value column'
+langlist.add(item)
+
+item = langlist.create('40-530-00088', kind='text')
+item.value['ENG'] = 'No observations'
+item.value['FR'] = 'Aucune observation'
+item.value['ES'] = 'Sin observaciones'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI empty observations label'
+langlist.add(item)
+
+item = langlist.create('40-530-00089', kind='text')
+item.value['ENG'] = 'Scan notices'
+item.value['FR'] = 'Avis de recherche'
+item.value['ES'] = 'Avisos de exploración'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI scan notices heading'
+langlist.add(item)
+
+item = langlist.create('40-530-00090', kind='text')
+item.value['ENG'] = 'Skipped links'
+item.value['FR'] = 'Liens ignorés'
+item.value['ES'] = 'Enlaces omitidos'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI skipped links label'
+langlist.add(item)
+
+item = langlist.create('40-530-00091', kind='text')
+item.value['ENG'] = 'Errors'
+item.value['FR'] = 'Erreurs'
+item.value['ES'] = 'Errores'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI scan errors label'
+langlist.add(item)
+
+item = langlist.create('40-530-00092', kind='text')
+item.value['ENG'] = 'Limits reached'
+item.value['FR'] = 'Limites atteintes'
+item.value['ES'] = 'Límites alcanzados'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI scan truncations label'
+langlist.add(item)
+
+item = langlist.create('40-530-00093', kind='text')
+item.value['ENG'] = 'en'
+item.value['FR'] = 'fr'
+item.value['ES'] = 'es'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI document language code'
+langlist.add(item)
+
+item = langlist.create('40-530-00094', kind='text')
+item.value['ENG'] = 'Not visible to controller'
+item.value['FR'] = 'Non visible par le contrôleur'
+item.value['ES'] = 'No visible para el controlador'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI hidden navigation state'
+langlist.add(item)
+
+item = langlist.create('40-530-00095', kind='text')
+item.value['ENG'] = 'Stage transitions unavailable'
+item.value['FR'] = 'Transitions entre étapes indisponibles'
+item.value['ES'] = 'Transiciones entre etapas no disponibles'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI stage action availability'
+langlist.add(item)
+
+item = langlist.create('40-530-00096', kind='text')
+item.value['ENG'] = 'Prepare one guided stage'
+item.value['FR'] = 'Préparer une étape guidée'
+item.value['ES'] = 'Preparar una etapa guiada'
+item.arguments = 'None'
+item.comment = 'Onboarding prepare command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00097', kind='text')
+item.value['ENG'] = 'Guided stage identifier'
+item.value['FR'] = 'Identifiant de l’étape guidée'
+item.value['ES'] = 'Identificador de la etapa guiada'
+item.arguments = 'None'
+item.comment = 'Onboarding stage option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00098', kind='text')
+item.value['ENG'] = 'Stage-specific JSON options'
+item.value['FR'] = 'Options JSON propres à l’étape'
+item.value['ES'] = 'Opciones JSON propias de la etapa'
+item.arguments = 'None'
+item.comment = 'Onboarding stage options help'
+langlist.add(item)
+
+item = langlist.create('40-530-00099', kind='text')
+item.value['ENG'] = 'Revalidate reviewed raw observations'
+item.value['FR'] = 'Revérifier les observations brutes examinées'
+item.value['ES'] = 'Revalidar las observaciones brutas revisadas'
+item.arguments = 'None'
+item.comment = 'Onboarding raw revalidation command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00100', kind='text')
+item.value['ENG'] = 'Record an explicit guided-stage transition'
+item.value['FR'] = 'Enregistrer une transition explicite d’étape'
+item.value['ES'] = 'Registrar una transición explícita de etapa'
+item.arguments = 'None'
+item.comment = 'Onboarding transition command help'
+langlist.add(item)
+
+item = langlist.create('40-530-00101', kind='text')
+item.value['ENG'] = 'JSON decision or evidence object'
+item.value['FR'] = 'Objet JSON de décision ou de preuve'
+item.value['ES'] = 'Objeto JSON de decisión o evidencia'
+item.arguments = 'None'
+item.comment = 'Onboarding transition decision help'
+langlist.add(item)
+
+item = langlist.create('40-530-00102', kind='text')
+item.value['ENG'] = 'Prepare stage'
+item.value['FR'] = 'Préparer l’étape'
+item.value['ES'] = 'Preparar etapa'
+item.arguments = 'None'
+item.comment = 'Onboarding stage prepare action'
+langlist.add(item)
+
+item = langlist.create('40-530-00103', kind='text')
+item.value['ENG'] = 'Revalidate raw data'
+item.value['FR'] = 'Revérifier les données brutes'
+item.value['ES'] = 'Revalidar datos brutos'
+item.arguments = 'None'
+item.comment = 'Onboarding raw revalidation action'
+langlist.add(item)
+
+item = langlist.create('40-530-00104', kind='text')
+item.value['ENG'] = 'Complete with evidence'
+item.value['FR'] = 'Terminer avec preuve'
+item.value['ES'] = 'Completar con evidencia'
+item.arguments = 'None'
+item.comment = 'Onboarding stage completion action'
+langlist.add(item)
+
+item = langlist.create('40-530-00105', kind='text')
+item.value['ENG'] = 'Skip with reason'
+item.value['FR'] = 'Ignorer avec justification'
+item.value['ES'] = 'Omitir con motivo'
+item.arguments = 'None'
+item.comment = 'Onboarding stage skip action'
+langlist.add(item)
+
+item = langlist.create('40-530-00106', kind='text')
+item.value['ENG'] = 'Evidence JSON'
+item.value['FR'] = 'Preuve JSON'
+item.value['ES'] = 'Evidencia JSON'
+item.arguments = 'None'
+item.comment = 'Onboarding evidence JSON label'
+langlist.add(item)
+
+item = langlist.create('40-530-00107', kind='text')
+item.value['ENG'] = 'Run stage'
+item.value['FR'] = 'Exécuter l’étape'
+item.value['ES'] = 'Ejecutar etapa'
+item.arguments = 'None'
+item.comment = 'Onboarding stage run action'
+langlist.add(item)
+
+item = langlist.create('40-530-00108', kind='text')
+item.value['ENG'] = 'Browse directory'
+item.value['FR'] = 'Parcourir le répertoire'
+item.value['ES'] = 'Explorar directorio'
+item.arguments = 'None'
+item.comment = 'Onboarding directory browser action'
+langlist.add(item)
+
+item = langlist.create('40-530-00109', kind='text')
+item.value['ENG'] = 'Add excluded location'
+item.value['FR'] = 'Ajouter un emplacement exclu'
+item.value['ES'] = 'Añadir una ubicación excluida'
+item.arguments = 'None'
+item.comment = 'Onboarding excluded workspace location add action'
+langlist.add(item)
+
+item = langlist.create('40-530-00110', kind='text')
+item.value['ENG'] = 'Remove excluded location'
+item.value['FR'] = 'Retirer l’emplacement exclu'
+item.value['ES'] = 'Quitar ubicación excluida'
+item.arguments = 'None'
+item.comment = 'Onboarding excluded workspace location remove action'
+langlist.add(item)
+
+item = langlist.create('40-530-00111', kind='text')
+item.value['ENG'] = (
+    'Workspace: an empty, isolated directory for profile files, staged '
+    'code, runs and products.'
+)
+item.value['FR'] = (
+    'Espace : répertoire vide et isolé pour le profil, le code, les '
+    'exécutions et les produits.'
+)
+item.value['ES'] = (
+    'Espacio: directorio vacío y aislado para perfil, código, ejecuciones '
+    'y productos.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding workspace field short help'
+langlist.add(item)
+
+item = langlist.create('40-530-00112', kind='text')
+item.value['ENG'] = (
+    'Raw directory: existing observation directory, read-only and '
+    'rescanned before approval.'
+)
+item.value['FR'] = (
+    'Données brutes : répertoire existant en lecture seule, revérifié '
+    'avant approbation.'
+)
+item.value['ES'] = (
+    'Datos brutos: directorio existente de solo lectura, revalidado antes '
+    'de aprobar.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding raw directory field short help'
+langlist.add(item)
+
+item = langlist.create('40-530-00113', kind='text')
+item.value['ENG'] = (
+    'Instrument: the new instrument name stored with this workspace.'
+)
+item.value['FR'] = (
+    'Instrument : nom du nouvel instrument enregistré dans cet espace.'
+)
+item.value['ES'] = 'Instrumento: nombre nuevo guardado con este espacio.'
+item.arguments = 'None'
+item.comment = 'Onboarding instrument field short help'
+langlist.add(item)
+
+item = langlist.create('40-530-00114', kind='text')
+item.value['ENG'] = (
+    'Base instrument: existing APERO instrument copied into the isolated '
+    'scaffold.'
+)
+item.value['FR'] = (
+    'Instrument de base : instrument APERO copié dans l’espace isolé.'
+)
+item.value['ES'] = (
+    'Instrumento base: instrumento APERO copiado al espacio aislado.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding base instrument field short help'
+langlist.add(item)
+
+item = langlist.create('40-530-00115', kind='text')
+item.value['ENG'] = (
+    'Optional existing directories where the workspace cannot be placed. '
+    'These add placement guards; they are not a filesystem sandbox.'
+)
+item.value['FR'] = (
+    'Répertoires existants facultatifs où l’espace ne peut pas être placé. '
+    'Cette liste limite le placement, sans isoler le système de fichiers.'
+)
+item.value['ES'] = (
+    'Directorios existentes opcionales donde no puede ubicarse el espacio. '
+    'La lista limita la ubicación, pero no aísla el sistema de archivos.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding excluded locations field short help'
+langlist.add(item)
+
+item = langlist.create('40-530-00116', kind='text')
+item.value['ENG'] = 'Docs'
+item.value['FR'] = 'Docs'
+item.value['ES'] = 'Docs'
+item.arguments = 'None'
+item.comment = 'Onboarding documentation tab'
+langlist.add(item)
+
+item = langlist.create('40-530-00117', kind='text')
+item.value['ENG'] = 'Workspace field guide'
+item.value['FR'] = 'Guide des champs de l’espace'
+item.value['ES'] = 'Guía de campos del espacio'
+item.arguments = 'None'
+item.comment = 'Onboarding workspace documentation heading'
+langlist.add(item)
+
+item = langlist.create('40-530-00118', kind='text')
+item.value['ENG'] = (
+    'The workspace may be an existing empty directory or a new final '
+    'directory below an existing parent. Onboarding stores a versioned '
+    'manifest, isolated profile, copied instrument scaffold, run files, '
+    'logs, progress, plots and products here. The raw directory, APERO '
+    'checkout and any listed exclusions may not overlap the workspace.'
+)
+item.value['FR'] = (
+    'L’espace peut être vide ou être un nouveau répertoire sous un parent '
+    'existant. Il contient le manifeste, le profil isolé, la copie de '
+    'l’instrument, les exécutions, journaux, progrès, graphiques et '
+    'produits. Les données brutes, le dépôt APERO et les emplacements '
+    'exclus ne doivent pas le chevaucher.'
+)
+item.value['ES'] = (
+    'El espacio puede ser un directorio vacío o uno nuevo bajo un padre '
+    'existente. Contiene el manifiesto, perfil aislado, instrumento '
+    'copiado, ejecuciones, registros, progreso, gráficos y productos. Los '
+    'datos brutos, el repositorio APERO y las ubicaciones excluidas no '
+    'pueden solaparse con él.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding workspace long documentation'
+langlist.add(item)
+
+item = langlist.create('40-530-00119', kind='text')
+item.value['ENG'] = (
+    'Raw files have headers describing an observation. Select header keys '
+    'whose values distinguish the file types, then review the groups of '
+    'files with matching values. For example, SPIRou uses OBSTYPE and fiber '
+    'positions; NIRPS uses ESO DPR TYPE and ESO DPR CATG. The review '
+    'records only the scanned files, not a rule for future files. APERO '
+    'checks that those files have not changed before accepting the review.'
+)
+item.value['FR'] = (
+    'Les en-têtes décrivent chaque observation. Choisissez des clés dont '
+    'les valeurs distinguent les types, puis vérifiez les groupes de '
+    'fichiers correspondants. SPIRou utilise notamment OBSTYPE et les '
+    'positions de fibres ; NIRPS utilise ESO DPR TYPE et ESO DPR CATG. '
+    'La revue ne définit pas de règle pour les futurs fichiers. APERO '
+    'vérifie que les fichiers examinés n’ont pas changé avant validation.'
+)
+item.value['ES'] = (
+    'Las cabeceras describen cada observación. Elija claves cuyos valores '
+    'distingan los tipos y revise los grupos de archivos coincidentes. '
+    'SPIRou usa OBSTYPE y las posiciones de fibra; NIRPS usa ESO DPR TYPE '
+    'y ESO DPR CATG. La revisión no define reglas para archivos futuros. '
+    'APERO comprueba que los archivos no hayan cambiado antes de aprobar.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding raw directory long documentation'
+langlist.add(item)
+
+item = langlist.create('40-530-00120', kind='text')
+item.value['ENG'] = (
+    'Instrument is the new name for this isolated definition. Base '
+    'instrument chooses the existing APERO instrument whose instrument '
+    'modules and recipe structure are copied as a starting point; neither '
+    'changes the installed APERO profile.'
+)
+item.value['FR'] = (
+    'Instrument est le nouveau nom de la définition isolée. L’instrument '
+    'de base choisit les modules et la structure des recettes APERO à '
+    'copier comme point de départ ; aucun profil installé n’est modifié.'
+)
+item.value['ES'] = (
+    'Instrumento es el nombre nuevo de la definición aislada. El '
+    'instrumento base elige los módulos y la estructura de recetas APERO '
+    'que se copian como punto de partida; no se modifica ningún perfil '
+    'instalado.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding instrument selection long documentation'
+langlist.add(item)
+
+item = langlist.create('40-530-00121', kind='text')
+item.value['ENG'] = (
+    'Onboarding is intended to keep its outputs in the workspace, but '
+    'launched recipes are not confined by a filesystem sandbox. This '
+    'optional list adds a placement guard: the '
+    'workspace itself cannot be placed inside or around these locations. '
+    'Use it for shared data or existing profiles where even creating a '
+    'workspace would be undesirable. The raw directory and APERO checkout '
+    'are excluded automatically and need not be listed.'
+)
+item.value['FR'] = (
+    'L’intégration vise à garder ses résultats dans l’espace, mais les '
+    'recettes lancées ne sont pas isolées par le système de fichiers. '
+    'Cette liste facultative ajoute une garde '
+    'de positionnement : l’espace ne peut être créé dans ou autour de ces '
+    'emplacements. Utilisez-la pour des données partagées ou des profils '
+    'existants. Les données brutes et le dépôt APERO sont exclus '
+    'automatiquement.'
+)
+item.value['ES'] = (
+    'La integración pretende mantener sus resultados en el espacio, pero '
+    'las recetas ejecutadas no están aisladas por el sistema de archivos. '
+    'Esta lista opcional impide '
+    'ubicar el espacio dentro o alrededor de esos lugares. Úsela para '
+    'datos compartidos o perfiles existentes. Los datos brutos y el '
+    'repositorio APERO se excluyen automáticamente.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding excluded locations long documentation'
+langlist.add(item)
+
+item = langlist.create('40-530-00122', kind='text')
+item.value['ENG'] = 'Choose this directory'
+item.value['FR'] = 'Choisir ce répertoire'
+item.value['ES'] = 'Elegir este directorio'
+item.arguments = 'None'
+item.comment = 'Onboarding directory picker choose action'
+langlist.add(item)
+
+item = langlist.create('40-530-00123', kind='text')
+item.value['ENG'] = 'Cancel'
+item.value['FR'] = 'Annuler'
+item.value['ES'] = 'Cancelar'
+item.arguments = 'None'
+item.comment = 'Onboarding directory picker cancel action'
+langlist.add(item)
+
+item = langlist.create('40-530-00124', kind='text')
+item.value['ENG'] = 'Home'
+item.value['FR'] = 'Accueil'
+item.value['ES'] = 'Inicio'
+item.arguments = 'None'
+item.comment = 'Onboarding directory picker home action'
+langlist.add(item)
+
+item = langlist.create('40-530-00125', kind='text')
+item.value['ENG'] = (
+    'Inspecting raw headers identifies what each FITS file contains without '
+    'reading image pixels. This lets APERO distinguish darks, flats and '
+    'lamps before it starts calibration.'
+)
+item.value['FR'] = (
+    'L’examen des en-têtes identifie le contenu de chaque fichier FITS sans '
+    'lire les pixels. APERO peut ainsi distinguer les noirs, plats et '
+    'lampes avant la calibration.'
+)
+item.value['ES'] = (
+    'Revisar las cabeceras identifica cada archivo FITS sin leer píxeles. '
+    'Así APERO distingue oscuras, planos y lámparas antes de calibrar.'
+)
+item.arguments = 'None'
+item.comment = 'Why raw FITS header review is required'
+langlist.add(item)
+
+item = langlist.create('40-530-00126', kind='text')
+item.value['ENG'] = (
+    'Read header names from raw FITS files without changing them.'
+)
+item.value['FR'] = (
+    'Indexer les noms d’en-tête de tous les fichiers FITS bornés.'
+)
+item.value['ES'] = 'Indexar nombres de cabecera en los archivos FITS limitados.'
+item.arguments = 'None'
+item.comment = 'Raw header index action help'
+langlist.add(item)
+
+item = langlist.create('40-530-00127', kind='text')
+item.value['ENG'] = 'Find available headers'
+item.value['FR'] = 'Trouver les en-têtes disponibles'
+item.value['ES'] = 'Buscar cabeceras disponibles'
+item.arguments = 'None'
+item.comment = 'Raw header index action label'
+langlist.add(item)
+
+item = langlist.create('40-530-00128', kind='text')
+item.value['ENG'] = 'Select header names to read'
+item.value['FR'] = 'Choisir les en-têtes à lire'
+item.value['ES'] = 'Elegir cabeceras para leer'
+item.arguments = 'None'
+item.comment = 'Raw selected header names heading'
+langlist.add(item)
+
+item = langlist.create('40-530-00129', kind='text')
+item.value['ENG'] = 'Read selected headers'
+item.value['FR'] = 'Lire les en-têtes choisis'
+item.value['ES'] = 'Leer cabeceras elegidas'
+item.arguments = 'None'
+item.comment = 'Raw selected header scan action'
+langlist.add(item)
+
+item = langlist.create('40-530-00130', kind='text')
+item.value['ENG'] = 'Approve classifications and continue'
+item.value['FR'] = 'Approuver les classifications et continuer'
+item.value['ES'] = 'Aprobar clasificaciones y continuar'
+item.arguments = 'None'
+item.comment = 'Raw approval action'
+langlist.add(item)
+
+item = langlist.create('40-530-00131', kind='text')
+item.value['ENG'] = 'Next step'
+item.value['FR'] = 'Étape suivante'
+item.value['ES'] = 'Siguiente paso'
+item.arguments = 'None'
+item.comment = 'Onboarding next-step action'
+langlist.add(item)
+
+item = langlist.create('40-530-00132', kind='text')
+item.value['ENG'] = 'Set up this step'
+item.value['FR'] = 'Préparer cette étape'
+item.value['ES'] = 'Preparar este paso'
+item.arguments = 'None'
+item.comment = 'Plain-language stage preparation action'
+langlist.add(item)
+
+item = langlist.create('40-530-00133', kind='text')
+item.value['ENG'] = 'Review and finish this step'
+item.value['FR'] = 'Vérifier et terminer cette étape'
+item.value['ES'] = 'Revisar y terminar este paso'
+item.arguments = 'None'
+item.comment = 'Plain-language stage completion action'
+langlist.add(item)
+
+item = langlist.create('40-530-00134', kind='text')
+item.value['ENG'] = 'Choose a file type for every row before continuing.'
+item.value['FR'] = 'Choisir un type pour chaque ligne avant de continuer.'
+item.value['ES'] = 'Elija un tipo para cada fila antes de continuar.'
+item.arguments = 'None'
+item.comment = 'Raw classification validation message'
+langlist.add(item)
+
+item = langlist.create('40-530-00135', kind='text')
+item.value['ENG'] = 'Raw file'
+item.value['FR'] = 'Fichier brut'
+item.value['ES'] = 'Archivo bruto'
+item.arguments = 'None'
+item.comment = 'Raw classification table file column'
+langlist.add(item)
+
+item = langlist.create('40-530-00136', kind='text')
+item.value['ENG'] = 'Observed values'
+item.value['FR'] = 'Valeurs observées'
+item.value['ES'] = 'Valores observados'
+item.arguments = 'None'
+item.comment = 'Raw classification table value column'
+langlist.add(item)
+
+item = langlist.create('40-530-00137', kind='text')
+item.value['ENG'] = 'File type'
+item.value['FR'] = 'Type de fichier'
+item.value['ES'] = 'Tipo de archivo'
+item.arguments = 'None'
+item.comment = 'Raw classification table type column'
+langlist.add(item)
+
+item = langlist.create('40-530-00138', kind='text')
+item.value['ENG'] = 'What are we trying to identify?'
+item.value['FR'] = 'Que cherchons-nous à identifier ?'
+item.value['ES'] = '¿Qué estamos intentando identificar?'
+item.arguments = 'None'
+item.comment = 'Raw identity explanation heading'
+langlist.add(item)
+
+item = langlist.create('40-530-00139', kind='text')
+item.value['ENG'] = (
+    'APERO needs to recognize each kind of raw file from its header, not '
+    'just its filename. Select headers whose values distinguish the '
+    'different observations. Files with matching values are grouped for '
+    'your review. Check that the selected headers distinguish every type; '
+    'this review records the observed files, not a rule for future files.'
+)
+item.value['FR'] = (
+    'APERO doit reconnaître chaque type de fichier grâce à ses en-têtes, '
+    'pas seulement à son nom. Choisissez des en-têtes qui distinguent les '
+    'observations. Les fichiers de mêmes valeurs sont groupés pour votre '
+    'revue. Vérifiez que chaque type est distinct : cette revue enregistre '
+    'les fichiers observés, pas une règle pour les fichiers futurs.'
+)
+item.value['ES'] = (
+    'APERO debe reconocer cada tipo de archivo por su cabecera, no solo '
+    'por su nombre. Elija cabeceras que distingan las observaciones. Los '
+    'archivos con valores iguales se agrupan para su revisión. Compruebe '
+    'que cada tipo sea distinto: esta revisión registra los archivos '
+    'observados, no una regla para archivos futuros.'
+)
+item.arguments = 'None'
+item.comment = 'Plain-language raw file identity explanation'
+langlist.add(item)
+
+item = langlist.create('40-530-00140', kind='text')
+item.value['ENG'] = (
+    'SPIRou example: OBSTYPE says whether an exposure is a dark, flat, '
+    'comparison or science observation; SBCCAS_P, SBCREF_P and SBCALI_P '
+    'then identify which source was sent to each fiber.'
+)
+item.value['FR'] = (
+    'Exemple SPIRou : OBSTYPE indique sombre, plat, comparaison ou science ; '
+    'SBCCAS_P, SBCREF_P et SBCALI_P indiquent la source de chaque fibre.'
+)
+item.value['ES'] = (
+    'Ejemplo SPIRou: OBSTYPE indica oscuro, plano, comparación o ciencia; '
+    'SBCCAS_P, SBCREF_P y SBCALI_P identifican la fuente de cada fibra.'
+)
+item.arguments = 'None'
+item.comment = 'SPIRou raw header identity example'
+langlist.add(item)
+
+item = langlist.create('40-530-00141', kind='text')
+item.value['ENG'] = (
+    'NIRPS example: HIERARCH ESO DPR TYPE and HIERARCH ESO DPR CATG identify '
+    'the observation and its fiber-lamp combination. OBJECT is then useful '
+    'for recognizing the target during science exposures.'
+)
+item.value['FR'] = (
+    'Exemple NIRPS : HIERARCH ESO DPR TYPE et HIERARCH ESO DPR CATG '
+    'identifient l’observation et les sources des fibres. OBJECT aide à '
+    'reconnaître la cible lors des expositions scientifiques.'
+)
+item.value['ES'] = (
+    'Ejemplo NIRPS: HIERARCH ESO DPR TYPE y HIERARCH ESO DPR CATG '
+    'identifican la observación y las fuentes de fibra. OBJECT ayuda a '
+    'reconocer el objeto en exposiciones científicas.'
+)
+item.arguments = 'None'
+item.comment = 'NIRPS raw header identity example'
+langlist.add(item)
+
+item = langlist.create('40-530-00142', kind='text')
+item.value['ENG'] = (
+    'The table groups files that have the same selected header values. '
+    'Choose the APERO file type once for each unique combination; the '
+    'choice is applied to every listed file in that group.'
+)
+item.value['FR'] = (
+    'Le tableau regroupe les fichiers partageant les valeurs choisies. '
+    'Choisissez le type APERO une fois par combinaison unique ; ce choix '
+    's’applique à tous les fichiers du groupe.'
+)
+item.value['ES'] = (
+    'La tabla agrupa archivos con los mismos valores elegidos. Elija el '
+    'tipo APERO una vez por combinación; la elección se aplica a todos '
+    'los archivos del grupo.'
+)
+item.arguments = 'None'
+item.comment = 'Raw signature grouping explanation'
+langlist.add(item)
+
+item = langlist.create('40-530-00143', kind='text')
+item.value['ENG'] = (
+    'Create an isolated starting point in the workspace. APERO source, '
+    'profiles and raw files are read but not edited.'
+)
+item.value['FR'] = (
+    'Créer un point de départ isolé dans l’espace. Les sources, profils et '
+    'données APERO sont lus sans être modifiés.'
+)
+item.value['ES'] = (
+    'Crear un punto de partida aislado. Se leen las fuentes, perfiles y '
+    'datos APERO sin modificarlos.'
+)
+item.arguments = 'None'
+item.comment = 'Plain-language setup stage purpose'
+langlist.add(item)
+
+item = langlist.create('40-530-00144', kind='text')
+item.value['ENG'] = (
+    'Use the reviewed files to build the detector response and preprocess '
+    'the data. This creates products inside the workspace.'
+)
+item.value['FR'] = (
+    'Utiliser les fichiers vérifiés pour établir la réponse du détecteur '
+    'et prétraiter les données dans l’espace.'
+)
+item.value['ES'] = (
+    'Usar los archivos revisados para construir la respuesta del detector '
+    'y preprocesar los datos dentro del espacio.'
+)
+item.arguments = 'None'
+item.comment = 'Plain-language calibration stage purpose'
+langlist.add(item)
+
+item = langlist.create('40-530-00145', kind='text')
+item.value['ENG'] = (
+    'Process reference, night and lamp data in sequence so each later step '
+    'uses reviewed products from the earlier step.'
+)
+item.value['FR'] = (
+    'Traiter les références, nuits et lampes en séquence afin que chaque '
+    'étape utilise les produits vérifiés de la précédente.'
+)
+item.value['ES'] = (
+    'Procesar referencias, noches y lámparas en secuencia para que cada '
+    'paso use productos revisados del anterior.'
+)
+item.arguments = 'None'
+item.comment = 'Plain-language processing stage purpose'
+langlist.add(item)
+
+item = langlist.create('40-530-00146', kind='text')
+item.value['ENG'] = 'Build the first wavelength solution from identified lamps.'
+item.value['FR'] = 'Construire la première solution en longueur d’onde.'
+item.value['ES'] = 'Construir la primera solución de longitud de onda.'
+item.arguments = 'None'
+item.comment = 'Plain-language wavelength stage purpose'
+langlist.add(item)
+
+item = langlist.create('40-530-00147', kind='text')
+item.value['ENG'] = (
+    'Review the resulting files and decisions before anything is considered '
+    'ready for publication.'
+)
+item.value['FR'] = (
+    'Vérifier les fichiers et décisions avant toute publication.'
+)
+item.value['ES'] = (
+    'Revisar los archivos y decisiones antes de cualquier publicación.'
+)
+item.arguments = 'None'
+item.comment = 'Plain-language review stage purpose'
+langlist.add(item)
+
+item = langlist.create('40-530-00148', kind='text')
+item.value['ENG'] = '{0} selected'
+item.value['FR'] = '{0} sélectionnés'
+item.value['ES'] = '{0} seleccionados'
+item.arguments = ['count']
+item.comment = 'Selected raw header count'
+langlist.add(item)
+
+item = langlist.create('40-530-00149', kind='text')
+item.value['ENG'] = 'in {0} files'
+item.value['FR'] = 'dans {0} fichiers'
+item.value['ES'] = 'en {0} archivos'
+item.arguments = ['count']
+item.comment = 'Raw header occurrence count'
+langlist.add(item)
+
+item = langlist.create('40-530-00150', kind='text')
+item.value['ENG'] = '{0} files with this identity'
+item.value['FR'] = '{0} fichiers avec cette identité'
+item.value['ES'] = '{0} archivos con esta identidad'
+item.arguments = ['count']
+item.comment = 'Raw signature group file count'
+langlist.add(item)
+
+item = langlist.create('40-530-00151', kind='text')
+item.value['ENG'] = 'Choose a file type'
+item.value['FR'] = 'Choisir un type de fichier'
+item.value['ES'] = 'Elegir un tipo de archivo'
+item.arguments = 'None'
+item.comment = 'Raw signature type placeholder'
+langlist.add(item)
+
+item = langlist.create('40-530-00152', kind='text')
+item.value['ENG'] = (
+    'APERO names a type as {science fiber}_{calibration fiber}. For example, '
+    'OBJ_FP has the object in the science fiber and Fabry-Perot in the '
+    'calibration fiber. FP_FP is Fabry-Perot in both fibers; HCONE_HCONE '
+    'is hollow-cathode lamp one in both. Select the exact APERO DPRTYPE. '
+    'For SPIRou, choose DARK_DARK_INT for internal darks and DARK_DARK_TEL '
+    'for telescope darks.'
+)
+item.value['FR'] = (
+    'APERO nomme un type {fibre scientifique}_{fibre de calibration}. '
+    'OBJ_FP signifie objet dans la fibre scientifique et Fabry-Perot dans '
+    'la fibre de calibration. FP_FP est Fabry-Perot dans les deux fibres ; '
+    'HCONE_HCONE est la première lampe à cathode creuse dans les deux. '
+    'Choisissez le DPRTYPE APERO exact. Pour SPIRou, utilisez '
+    'DARK_DARK_INT pour les sombres internes et DARK_DARK_TEL pour le '
+    'télescope.'
+)
+item.value['ES'] = (
+    'APERO nombra un tipo {fibra científica}_{fibra de calibración}. OBJ_FP '
+    'significa objeto en la fibra científica y Fabry-Perot en la de '
+    'calibración. FP_FP usa Fabry-Perot en ambas; HCONE_HCONE usa la '
+    'primera lámpara de cátodo hueco. Elija el DPRTYPE APERO exacto. En '
+    'SPIRou, use DARK_DARK_INT para oscuros internos y DARK_DARK_TEL para '
+    'los del telescopio.'
+)
+item.arguments = 'None'
+item.comment = 'Required raw calibration identities explanation'
+langlist.add(item)
+
+item = langlist.create('40-530-00153', kind='text')
+item.value['ENG'] = 'Missing required identities: {0}'
+item.value['FR'] = 'Identités requises manquantes : {0}'
+item.value['ES'] = 'Faltan identidades requeridas: {0}'
+item.arguments = ['identities']
+item.comment = 'Missing raw calibration identities validation'
+langlist.add(item)
+
+item = langlist.create('40-530-00154', kind='text')
+item.value['ENG'] = (
+    'Some files could not be inspected or the scan reached a limit. '
+    'Resolve the issues below and read the headers again before continuing.'
+)
+item.value['FR'] = (
+    'Certains fichiers sont illisibles ou une limite a été atteinte. '
+    'Résolvez les problèmes ci-dessous et relisez les en-têtes.'
+)
+item.value['ES'] = (
+    'Algunos archivos no se pudieron inspeccionar o se alcanzó un límite. '
+    'Resuelva los problemas indicados y vuelva a leer las cabeceras.'
+)
+item.arguments = 'None'
+item.comment = 'Incomplete raw header review message'
+langlist.add(item)
+
+item = langlist.create('40-530-00155', kind='text')
+item.value['ENG'] = 'Dark / dark (both fibers blocked)'
+item.value['FR'] = 'Sombre / sombre (deux fibres bloquées)'
+item.value['ES'] = 'Oscuro / oscuro (ambas fibras bloqueadas)'
+item.arguments = 'None'
+item.comment = 'Raw identity choice dark dark'
+langlist.add(item)
+
+item = langlist.create('40-530-00156', kind='text')
+item.value['ENG'] = 'Dark / flat (calibration fiber illuminated)'
+item.value['FR'] = 'Sombre / plat (fibre de calibration éclairée)'
+item.value['ES'] = 'Oscuro / plano (fibra de calibración iluminada)'
+item.arguments = 'None'
+item.comment = 'Raw identity choice dark flat'
+langlist.add(item)
+
+item = langlist.create('40-530-00157', kind='text')
+item.value['ENG'] = 'Flat / dark (science fiber illuminated)'
+item.value['FR'] = 'Plat / sombre (fibre scientifique éclairée)'
+item.value['ES'] = 'Plano / oscuro (fibra científica iluminada)'
+item.arguments = 'None'
+item.comment = 'Raw identity choice flat dark'
+langlist.add(item)
+
+item = langlist.create('40-530-00158', kind='text')
+item.value['ENG'] = 'Flat / flat (both fibers illuminated)'
+item.value['FR'] = 'Plat / plat (deux fibres éclairées)'
+item.value['ES'] = 'Plano / plano (ambas fibras iluminadas)'
+item.arguments = 'None'
+item.comment = 'Raw identity choice flat flat'
+langlist.add(item)
+
+item = langlist.create('40-530-00159', kind='text')
+item.value['ENG'] = 'FP / FP (Fabry-Perot in both fibers)'
+item.value['FR'] = 'FP / FP (Fabry-Perot dans les deux fibres)'
+item.value['ES'] = 'FP / FP (Fabry-Perot en ambas fibras)'
+item.arguments = 'None'
+item.comment = 'Raw identity choice FP FP'
+langlist.add(item)
+
+item = langlist.create('40-530-00160', kind='text')
+item.value['ENG'] = 'HC / HC (hollow-cathode lamp in both fibers)'
+item.value['FR'] = 'HC / HC (lampe à cathode creuse dans les deux fibres)'
+item.value['ES'] = 'HC / HC (lámpara de cátodo hueco en ambas fibras)'
+item.arguments = 'None'
+item.comment = 'Raw identity choice HC HC'
+langlist.add(item)
+
+item = langlist.create('40-530-00161', kind='text')
+item.value['ENG'] = 'FP / HC (Fabry-Perot / hollow-cathode lamp)'
+item.value['FR'] = 'FP / HC (Fabry-Perot / lampe à cathode creuse)'
+item.value['ES'] = 'FP / HC (Fabry-Perot / lámpara de cátodo hueco)'
+item.arguments = 'None'
+item.comment = 'Raw identity choice FP HC'
+langlist.add(item)
+
+item = langlist.create('40-530-00162', kind='text')
+item.value['ENG'] = 'HC / FP (hollow-cathode lamp / Fabry-Perot)'
+item.value['FR'] = 'HC / FP (lampe à cathode creuse / Fabry-Perot)'
+item.value['ES'] = 'HC / FP (lámpara de cátodo hueco / Fabry-Perot)'
+item.arguments = 'None'
+item.comment = 'Raw identity choice HC FP'
+langlist.add(item)
+
+item = langlist.create('40-530-00163', kind='text')
+item.value['ENG'] = 'Science or target observation'
+item.value['FR'] = 'Observation scientifique ou cible'
+item.value['ES'] = 'Observación científica o de objeto'
+item.arguments = 'None'
+item.comment = 'Raw identity choice object'
+langlist.add(item)
+
+item = langlist.create('40-530-00164', kind='text')
+item.value['ENG'] = 'Other observation'
+item.value['FR'] = 'Autre observation'
+item.value['ES'] = 'Otra observación'
+item.arguments = 'None'
+item.comment = 'Raw identity choice other'
+langlist.add(item)
+
+item = langlist.create('40-530-00165', kind='text')
+item.value['ENG'] = 'Advanced: manual stage decisions'
+item.value['FR'] = 'Avancé : décisions manuelles des étapes'
+item.value['ES'] = 'Avanzado: decisiones manuales de etapas'
+item.arguments = 'None'
+item.comment = 'Onboarding expert stage controls heading'
+langlist.add(item)
+
+item = langlist.create('40-530-00166', kind='text')
+item.value['ENG'] = (
+    'Guided review for this step is not yet available. These manual '
+    'controls are intended for an APERO expert.'
+)
+item.value['FR'] = (
+    'La revue guidée de cette étape n’est pas encore disponible. Ces '
+    'commandes manuelles sont destinées à un expert APERO.'
+)
+item.value['ES'] = (
+    'La revisión guiada de este paso aún no está disponible. Estos '
+    'controles manuales son para un experto de APERO.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding expert stage controls explanation'
+langlist.add(item)
+
+item = langlist.create('40-530-00167', kind='text')
+item.value['ENG'] = (
+    'Found {0} recipes, {1} reference steps, {2} calibration steps, '
+    '{3} constants and {4} keywords.'
+)
+item.value['FR'] = (
+    '{0} recettes, {1} étapes de référence, {2} étapes de calibration, '
+    '{3} constantes et {4} mots-clés trouvés.'
+)
+item.value['ES'] = (
+    'Se encontraron {0} recetas, {1} pasos de referencia, {2} pasos de '
+    'calibración, {3} constantes y {4} palabras clave.'
+)
+item.arguments = ['recipes', 'reference', 'calibration', 'constants',
+                  'keywords']
+item.comment = 'Onboarding configuration discovery summary'
+langlist.add(item)
+
+item = langlist.create('40-530-00168', kind='text')
+item.value['ENG'] = (
+    'Could not approve this review. Files may have changed or a required '
+    'type may be missing. Read the headers again and review the groups.'
+)
+item.value['FR'] = (
+    'Impossible d’approuver cette revue. Des fichiers ont peut-être changé '
+    'ou un type manque. Relisez les en-têtes et vérifiez les groupes.'
+)
+item.value['ES'] = (
+    'No se pudo aprobar la revisión. Quizá cambiaron archivos o falta un '
+    'tipo. Vuelva a leer las cabeceras y revise los grupos.'
+)
+item.arguments = 'None'
+item.comment = 'Raw review approval failure guidance'
+langlist.add(item)
+
+item = langlist.create('40-530-00169', kind='text')
+item.value['ENG'] = 'Not present'
+item.value['FR'] = 'Absent'
+item.value['ES'] = 'No presente'
+item.arguments = 'None'
+item.comment = 'Missing selected raw header value'
+langlist.add(item)
+
+item = langlist.create('40-530-00170', kind='text')
+item.value['ENG'] = (
+    'The workspace directory is not empty. Choose a new or empty directory, '
+    'or use Open workspace if this directory already has a manifest.'
+)
+item.value['FR'] = (
+    'Le répertoire n’est pas vide. Choisissez un répertoire neuf ou vide, '
+    'ou utilisez Ouvrir si un manifeste existe déjà.'
+)
+item.value['ES'] = (
+    'El directorio no está vacío. Elija uno nuevo o vacío, o use Abrir si '
+    'ya existe un manifiesto.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding nonempty workspace creation error'
+langlist.add(item)
+
+item = langlist.create('40-530-00171', kind='text')
+item.value['ENG'] = (
+    'The workspace overlaps the raw directory, APERO checkout or an '
+    'excluded location. Choose a separate directory.'
+)
+item.value['FR'] = (
+    'L’espace chevauche les données brutes, le dépôt APERO ou un emplacement '
+    'exclu. Choisissez un répertoire distinct.'
+)
+item.value['ES'] = (
+    'El espacio se solapa con los datos brutos, APERO o una ubicación '
+    'excluida. Elija un directorio separado.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding overlapping workspace creation error'
+langlist.add(item)
+
+item = langlist.create('40-530-00172', kind='text')
+item.value['ENG'] = (
+    'The workspace parent directory does not exist. Browse to an existing '
+    'parent, then choose a new or empty final directory.'
+)
+item.value['FR'] = (
+    'Le parent de l’espace n’existe pas. Parcourez vers un parent existant, '
+    'puis choisissez un nouveau répertoire final.'
+)
+item.value['ES'] = (
+    'El directorio padre no existe. Busque un padre existente y elija un '
+    'directorio final nuevo o vacío.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding missing workspace parent error'
+langlist.add(item)
+
+item = langlist.create('40-530-00173', kind='text')
+item.value['ENG'] = (
+    'The raw directory does not exist or is not a directory. Use the browse '
+    'button to select an existing raw-data directory.'
+)
+item.value['FR'] = (
+    'Le répertoire brut n’existe pas ou n’est pas un répertoire. Utilisez '
+    'le bouton de parcours pour choisir les données brutes.'
+)
+item.value['ES'] = (
+    'El directorio bruto no existe o no es un directorio. Use el botón para '
+    'seleccionar un directorio de datos existente.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding missing raw directory creation error'
+langlist.add(item)
+
+item = langlist.create('40-530-00174', kind='text')
+item.value['ENG'] = (
+    'Workspace creation was rejected. Check directory permissions, '
+    'symbolic links and that all selected paths are existing directories.'
+)
+item.value['FR'] = (
+    'La création a été refusée. Vérifiez les permissions, liens symboliques '
+    'et que les chemins choisis sont des répertoires existants.'
+)
+item.value['ES'] = (
+    'Se rechazó la creación. Revise permisos, enlaces simbólicos y que las '
+    'rutas seleccionadas sean directorios existentes.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding generic workspace creation diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00175', kind='text')
+item.value['ENG'] = 'Add header key'
+item.value['FR'] = 'Ajouter une clé d’en-tête'
+item.value['ES'] = 'Añadir una clave de cabecera'
+item.arguments = 'None'
+item.comment = 'Raw header picker add action'
+langlist.add(item)
+
+item = langlist.create('40-530-00176', kind='text')
+item.value['ENG'] = (
+    'Choose a few header keys whose values distinguish the file types. '
+    'Recommended keys for the selected instrument are added first.'
+)
+item.value['FR'] = (
+    'Choisissez quelques clés dont les valeurs distinguent les types. Les '
+    'clés recommandées pour l’instrument sont ajoutées en premier.'
+)
+item.value['ES'] = (
+    'Elija claves cuyos valores distingan los tipos. Primero se añaden las '
+    'recomendadas para el instrumento seleccionado.'
+)
+item.arguments = 'None'
+item.comment = 'Raw selected header guidance'
+langlist.add(item)
+
+item = langlist.create('40-530-00177', kind='text')
+item.value['ENG'] = 'Search key, comment or example value'
+item.value['FR'] = 'Rechercher clé, commentaire ou valeur exemple'
+item.value['ES'] = 'Buscar clave, comentario o valor de ejemplo'
+item.arguments = 'None'
+item.comment = 'Raw header picker search placeholder'
+langlist.add(item)
+
+item = langlist.create('40-530-00178', kind='text')
+item.value['ENG'] = 'Done'
+item.value['FR'] = 'Terminer'
+item.value['ES'] = 'Listo'
+item.arguments = 'None'
+item.comment = 'Raw header picker close action'
+langlist.add(item)
+
+item = langlist.create('40-530-00179', kind='text')
+item.value['ENG'] = 'No comment in FITS header'
+item.value['FR'] = 'Aucun commentaire dans l’en-tête FITS'
+item.value['ES'] = 'Sin comentario en la cabecera FITS'
+item.arguments = 'None'
+item.comment = 'Missing raw header comment label'
+langlist.add(item)
+
+item = langlist.create('40-530-00180', kind='text')
+item.value['ENG'] = 'No value example'
+item.value['FR'] = 'Aucun exemple de valeur'
+item.value['ES'] = 'Sin ejemplo de valor'
+item.arguments = 'None'
+item.comment = 'Missing raw header example label'
+langlist.add(item)
+
+item = langlist.create('40-530-00181', kind='text')
+item.value['ENG'] = 'Added'
+item.value['FR'] = 'Ajouté'
+item.value['ES'] = 'Añadido'
+item.arguments = 'None'
+item.comment = 'Raw header picker selected label'
+langlist.add(item)
+
+item = langlist.create('40-530-00182', kind='text')
+item.value['ENG'] = 'Add'
+item.value['FR'] = 'Ajouter'
+item.value['ES'] = 'Añadir'
+item.arguments = 'None'
+item.comment = 'Raw header picker row add action'
+langlist.add(item)
+
+item = langlist.create('40-530-00183', kind='text')
+item.value['ENG'] = 'Previous'
+item.value['FR'] = 'Précédent'
+item.value['ES'] = 'Anterior'
+item.arguments = 'None'
+item.comment = 'Raw header picker previous page action'
+langlist.add(item)
+
+item = langlist.create('40-530-00184', kind='text')
+item.value['ENG'] = 'Next'
+item.value['FR'] = 'Suivant'
+item.value['ES'] = 'Siguiente'
+item.arguments = 'None'
+item.comment = 'Raw header picker next page action'
+langlist.add(item)
+
+item = langlist.create('40-530-00185', kind='text')
+item.value['ENG'] = 'Matches: {0}'
+item.value['FR'] = 'Correspondances : {0}'
+item.value['ES'] = 'Coincidencias: {0}'
+item.arguments = ['count']
+item.comment = 'Raw header picker match count'
+langlist.add(item)
+
+item = langlist.create('40-530-00186', kind='text')
+item.value['ENG'] = 'Page {0} of {1}'
+item.value['FR'] = 'Page {0} sur {1}'
+item.value['ES'] = 'Página {0} de {1}'
+item.arguments = ['page', 'pages']
+item.comment = 'Raw header picker page count'
+langlist.add(item)
+
+item = langlist.create('40-530-00187', kind='text')
+item.value['ENG'] = 'Remove {0}'
+item.value['FR'] = 'Retirer {0}'
+item.value['ES'] = 'Quitar {0}'
+item.arguments = ['name']
+item.comment = 'Selected raw header remove action'
+langlist.add(item)
+
+item = langlist.create('40-530-00188', kind='text')
+item.value['ENG'] = 'Existing workspace options'
+item.value['FR'] = 'Options de l’espace existant'
+item.value['ES'] = 'Opciones del espacio existente'
+item.arguments = 'None'
+item.comment = 'Existing workspace choice heading'
+langlist.add(item)
+
+item = langlist.create('40-530-00189', kind='text')
+item.value['ENG'] = (
+    'This directory is already an APERO onboarding workspace.'
+)
+item.value['FR'] = 'Ce répertoire est déjà un espace APERO.'
+item.value['ES'] = 'Este directorio ya es un espacio APERO.'
+item.arguments = 'None'
+item.comment = 'Existing onboarding workspace choice message'
+langlist.add(item)
+
+item = langlist.create('40-530-00190', kind='text')
+item.value['ENG'] = 'Type RESET exactly to confirm the workspace reset.'
+item.value['FR'] = 'Saisir RESET exactement pour confirmer.'
+item.value['ES'] = 'Escriba RESET exactamente para confirmar.'
+item.arguments = 'None'
+item.comment = 'Onboarding reset confirmation validation'
+langlist.add(item)
+
+item = langlist.create('40-530-00191', kind='text')
+item.value['ENG'] = (
+    'Reset was not completed. Reopen the existing workspace and verify that '
+    'it has not changed.'
+)
+item.value['FR'] = (
+    'La réinitialisation a échoué. Rouvrez l’espace existant et vérifiez '
+    'qu’il n’a pas changé.'
+)
+item.value['ES'] = (
+    'No se completó el reinicio. Abra de nuevo el espacio y compruebe que '
+    'no haya cambiado.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding reset failure message'
+langlist.add(item)
+
+item = langlist.create('40-530-00192', kind='text')
+item.value['ENG'] = 'Workspace already exists'
+item.value['FR'] = 'L’espace existe déjà'
+item.value['ES'] = 'El espacio ya existe'
+item.arguments = 'None'
+item.comment = 'Existing workspace dialog title'
+langlist.add(item)
+
+item = langlist.create('40-530-00193', kind='text')
+item.value['ENG'] = (
+    'This directory is a validated APERO onboarding workspace. Open it '
+    'with its saved settings, or reset it and start with the settings '
+    'currently shown.'
+)
+item.value['FR'] = (
+    'Ce répertoire est un espace APERO validé. Ouvrez-le avec ses réglages '
+    'enregistrés ou réinitialisez-le avec les réglages affichés.'
+)
+item.value['ES'] = (
+    'Este directorio es un espacio APERO validado. Ábralo con sus ajustes '
+    'guardados o reinícielo con los ajustes mostrados.'
+)
+item.arguments = 'None'
+item.comment = 'Existing workspace choice explanation'
+langlist.add(item)
+
+item = langlist.create('40-530-00194', kind='text')
+item.value['ENG'] = 'Open existing workspace'
+item.value['FR'] = 'Ouvrir l’espace existant'
+item.value['ES'] = 'Abrir el espacio existente'
+item.arguments = 'None'
+item.comment = 'Open existing workspace action'
+langlist.add(item)
+
+item = langlist.create('40-530-00195', kind='text')
+item.value['ENG'] = 'Reset workspace'
+item.value['FR'] = 'Réinitialiser l’espace'
+item.value['ES'] = 'Reiniciar el espacio'
+item.arguments = 'None'
+item.comment = 'Reset onboarding workspace action'
+langlist.add(item)
+
+item = langlist.create('40-530-00196', kind='text')
+item.value['ENG'] = (
+    'This deletes only the contents of the validated APERO workspace shown '
+    'above. Type RESET to confirm.'
+)
+item.value['FR'] = (
+    'Seul le contenu de l’espace APERO validé ci-dessus sera supprimé. '
+    'Saisir RESET pour confirmer.'
+)
+item.value['ES'] = (
+    'Solo se eliminará el contenido del espacio APERO validado. Escriba '
+    'RESET para confirmar.'
+)
+item.arguments = 'None'
+item.comment = 'Reset onboarding workspace warning'
+langlist.add(item)
+
+item = langlist.create('40-530-00197', kind='text')
+item.value['ENG'] = (
+    'Read the copied and base instrument definitions without importing or '
+    'running them. This read-only scan identifies constants, keywords, raw '
+    'file rules, recipes and sequences that can be reviewed before '
+    'calibration starts.'
+)
+item.value['FR'] = (
+    'Lire les définitions copiées et de base sans les importer ni les '
+    'exécuter. Cette analyse en lecture seule identifie les constantes, '
+    'mots-clés, règles de fichiers bruts, recettes et séquences à vérifier '
+    'avant la calibration.'
+)
+item.value['ES'] = (
+    'Leer las definiciones copiadas y base sin importarlas ni ejecutarlas. '
+    'Este análisis de solo lectura identifica constantes, palabras clave, '
+    'reglas de archivos brutos, recetas y secuencias para revisar antes de '
+    'calibrar.'
+)
+item.arguments = 'None'
+item.comment = 'Configuration guided step purpose'
+langlist.add(item)
+
+item = langlist.create('40-530-00198', kind='text')
+item.value['ENG'] = 'Load definition review'
+item.value['FR'] = 'Charger la revue des définitions'
+item.value['ES'] = 'Cargar revisión de definiciones'
+item.arguments = 'None'
+item.comment = 'Configuration discovery action'
+langlist.add(item)
+
+item = langlist.create('40-530-00199', kind='text')
+item.value['ENG'] = 'Review source groups'
+item.value['FR'] = 'Vérifier les groupes source'
+item.value['ES'] = 'Revisar grupos fuente'
+item.arguments = 'None'
+item.comment = 'Configuration review heading'
+langlist.add(item)
+
+item = langlist.create('40-530-00200', kind='text')
+item.value['ENG'] = (
+    'Confirm that each group matches what the new instrument needs. This '
+    'records review only; it does not modify APERO source files.'
+)
+item.value['FR'] = (
+    'Confirmer que chaque groupe correspond au nouvel instrument. Cette '
+    'action enregistre uniquement la revue.'
+)
+item.value['ES'] = (
+    'Confirme que cada grupo corresponde al nuevo instrumento. Esta acción '
+    'solo registra la revisión.'
+)
+item.arguments = 'None'
+item.comment = 'Configuration review explanation'
+langlist.add(item)
+
+item = langlist.create('40-530-00201', kind='text')
+item.value['ENG'] = 'Constants'
+item.value['FR'] = 'Constantes'
+item.value['ES'] = 'Constantes'
+item.arguments = 'None'
+item.comment = 'Configuration constants review group'
+langlist.add(item)
+
+item = langlist.create('40-530-00202', kind='text')
+item.value['ENG'] = 'Keywords'
+item.value['FR'] = 'Mots-clés'
+item.value['ES'] = 'Palabras clave'
+item.arguments = 'None'
+item.comment = 'Configuration keywords review group'
+langlist.add(item)
+
+item = langlist.create('40-530-00203', kind='text')
+item.value['ENG'] = 'File definitions'
+item.value['FR'] = 'Définitions de fichiers'
+item.value['ES'] = 'Definiciones de archivos'
+item.arguments = 'None'
+item.comment = 'Configuration file definitions review group'
+langlist.add(item)
+
+item = langlist.create('40-530-00204', kind='text')
+item.value['ENG'] = 'Sequences'
+item.value['FR'] = 'Séquences'
+item.value['ES'] = 'Secuencias'
+item.arguments = 'None'
+item.comment = 'Configuration sequences review group'
+langlist.add(item)
+
+item = langlist.create('40-530-00205', kind='text')
+item.value['ENG'] = 'Recipes'
+item.value['FR'] = 'Recettes'
+item.value['ES'] = 'Recetas'
+item.arguments = 'None'
+item.comment = 'Configuration recipes review group'
+langlist.add(item)
+
+item = langlist.create('40-530-00206', kind='text')
+item.value['ENG'] = (
+    'The workspace changed while this page was open. Refresh, then run '
+    'Configuration again.'
+)
+item.value['FR'] = (
+    'L’espace a changé pendant l’affichage. Actualiser puis relancer la '
+    'configuration.'
+)
+item.value['ES'] = (
+    'El espacio cambió mientras estaba abierta la página. Actualice y vuelva '
+    'a ejecutar la configuración.'
+)
+item.arguments = 'None'
+item.comment = 'Configuration stale workspace diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00207', kind='text')
+item.value['ENG'] = (
+    'The copied instrument scaffold is missing or incomplete. Return to '
+    'Scaffold and set it up again.'
+)
+item.value['FR'] = (
+    'La copie de l’instrument est absente ou incomplète. Revenir à Échafaud '
+    'et la recréer.'
+)
+item.value['ES'] = (
+    'Falta o está incompleta la copia del instrumento. Vuelva a Plantilla '
+    'y créela de nuevo.'
+)
+item.arguments = 'None'
+item.comment = 'Configuration missing scaffold diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00208', kind='text')
+item.value['ENG'] = (
+    'The previous stage is not complete. Open it in the side navigation, '
+    'finish it, then return to Configuration.'
+)
+item.value['FR'] = (
+    'L’étape précédente est incomplète. Ouvrez-la dans la navigation, '
+    'terminez-la puis revenez à Configuration.'
+)
+item.value['ES'] = (
+    'El paso anterior no está completo. Ábralo en la navegación, termínelo '
+    'y vuelva a Configuración.'
+)
+item.arguments = 'None'
+item.comment = 'Configuration prerequisite diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00209', kind='text')
+item.value['ENG'] = (
+    'APERO could not inspect the copied source files. Restart the GUI from '
+    'the APERO checkout and retry; if it repeats, the scaffold needs repair.'
+)
+item.value['FR'] = (
+    'APERO n’a pas pu examiner les sources copiées. Redémarrer depuis le '
+    'dépôt APERO puis réessayer ; sinon, réparer la copie.'
+)
+item.value['ES'] = (
+    'APERO no pudo inspeccionar las fuentes copiadas. Reinicie desde el '
+    'repositorio APERO; si se repite, repare la copia.'
+)
+item.arguments = 'None'
+item.comment = 'Configuration generic source diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00210', kind='text')
+item.value['ENG'] = 'Identity key'
+item.value['FR'] = 'Clé d’identité'
+item.value['ES'] = 'Clave de identidad'
+item.arguments = 'None'
+item.comment = 'Raw header used to identify file type'
+langlist.add(item)
+
+item = langlist.create('40-530-00211', kind='text')
+item.value['ENG'] = 'View only'
+item.value['FR'] = 'Affichage seulement'
+item.value['ES'] = 'Solo visualización'
+item.arguments = 'None'
+item.comment = 'Raw header displayed but not used for identity'
+langlist.add(item)
+
+item = langlist.create('40-530-00212', kind='text')
+item.value['ENG'] = 'Ignore this identity group for now'
+item.value['FR'] = 'Ignorer ce groupe pour le moment'
+item.value['ES'] = 'Ignorar este grupo por ahora'
+item.arguments = 'None'
+item.comment = 'Raw identity group ignore action'
+langlist.add(item)
+
+item = langlist.create('40-530-00213', kind='text')
+item.value['ENG'] = 'Define a new APERO DPRTYPE'
+item.value['FR'] = 'Définir un nouveau DPRTYPE APERO'
+item.value['ES'] = 'Definir un DPRTYPE APERO nuevo'
+item.arguments = 'None'
+item.comment = 'Raw identity group new DPRTYPE action'
+langlist.add(item)
+
+item = langlist.create('40-530-00214', kind='text')
+item.value['ENG'] = 'New DPRTYPE name'
+item.value['FR'] = 'Nom du nouveau DPRTYPE'
+item.value['ES'] = 'Nombre del DPRTYPE nuevo'
+item.arguments = 'None'
+item.comment = 'New DPRTYPE name field'
+langlist.add(item)
+
+item = langlist.create('40-530-00215', kind='text')
+item.value['ENG'] = (
+    'Each APERO DPRTYPE may be used by only one identity group. Add another '
+    'identity key or change the classification for the duplicate group.'
+)
+item.value['FR'] = (
+    'Un DPRTYPE APERO ne peut appartenir qu’à un seul groupe. Ajouter une '
+    'clé d’identité ou modifier le groupe dupliqué.'
+)
+item.value['ES'] = (
+    'Cada DPRTYPE APERO solo puede pertenecer a un grupo. Añada otra clave '
+    'de identidad o cambie la clasificación duplicada.'
+)
+item.arguments = 'None'
+item.comment = 'Duplicate DPRTYPE identity diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00216', kind='text')
+item.value['ENG'] = 'Choose at least one Identity key before reading headers.'
+item.value['FR'] = 'Choisir au moins une clé d’identité avant la lecture.'
+item.value['ES'] = 'Elija al menos una clave de identidad antes de leer.'
+item.arguments = 'None'
+item.comment = 'Missing raw identity header diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00217', kind='text')
+item.value['ENG'] = (
+    'Copy the selected base instrument definitions into this workspace. '
+    'APERO source files remain unchanged; Configuration will review the copy.'
+)
+item.value['FR'] = (
+    'Copier les définitions de l’instrument de base dans cet espace. Les '
+    'sources APERO restent inchangées ; Configuration examinera la copie.'
+)
+item.value['ES'] = (
+    'Copiar las definiciones del instrumento base en este espacio. Las '
+    'fuentes APERO no cambian; Configuración revisará la copia.'
+)
+item.arguments = 'None'
+item.comment = 'Guided instrument scaffold purpose'
+langlist.add(item)
+
+item = langlist.create('40-530-00218', kind='text')
+item.value['ENG'] = 'Create isolated instrument copy'
+item.value['FR'] = 'Créer la copie isolée de l’instrument'
+item.value['ES'] = 'Crear copia aislada del instrumento'
+item.arguments = 'None'
+item.comment = 'Guided instrument scaffold action'
+langlist.add(item)
+
+item = langlist.create('40-530-00219', kind='text')
+item.value['ENG'] = (
+    'The target scaffold directory already has files that were not created '
+    'by this workspace. Choose another workspace or inspect the directory; '
+    'nothing was deleted.'
+)
+item.value['FR'] = (
+    'Le répertoire cible contient des fichiers qui ne proviennent pas de '
+    'cet espace. Rien n’a été supprimé.'
+)
+item.value['ES'] = (
+    'El directorio objetivo contiene archivos no creados por este espacio. '
+    'No se eliminó nada.'
+)
+item.arguments = 'None'
+item.comment = 'Scaffold target nonempty diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00220', kind='text')
+item.value['ENG'] = (
+    'The base instrument source is unavailable. Reopen the GUI from the '
+    'APERO checkout and retry.'
+)
+item.value['FR'] = (
+    'La source de l’instrument de base est indisponible. Rouvrir l’interface '
+    'depuis le dépôt APERO et réessayer.'
+)
+item.value['ES'] = (
+    'No está disponible la fuente base. Reinicie desde el repositorio APERO '
+    'y vuelva a intentarlo.'
+)
+item.arguments = 'None'
+item.comment = 'Scaffold source unavailable diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00221', kind='text')
+item.value['ENG'] = 'The APERO instrument copy is ready for review.'
+item.value['FR'] = 'La copie APERO de l’instrument est prête à vérifier.'
+item.value['ES'] = 'La copia APERO está lista para revisar.'
+item.arguments = 'None'
+item.comment = 'Scaffold preparation success message'
+langlist.add(item)
+
+item = langlist.create('40-530-00222', kind='text')
+item.value['ENG'] = 'Something needs attention'
+item.value['FR'] = 'Une correction est nécessaire'
+item.value['ES'] = 'Se requiere atención'
+item.arguments = 'None'
+item.comment = 'Onboarding error popup title'
+langlist.add(item)
+
+item = langlist.create('40-530-00223', kind='text')
+item.value['ENG'] = (
+    'The raw files changed after they were reviewed. Return to Find available '
+    'headers, read the headers again, and review the classifications.'
+)
+item.value['FR'] = (
+    'Les fichiers bruts ont changé après la revue. Relire les en-têtes et '
+    'revérifier les classifications.'
+)
+item.value['ES'] = (
+    'Los archivos brutos cambiaron tras la revisión. Vuelva a leer las '
+    'cabeceras y revise las clasificaciones.'
+)
+item.arguments = 'None'
+item.comment = 'Raw observations changed approval diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00224', kind='text')
+item.value['ENG'] = (
+    'Required APERO calibration types are still missing. This review needs '
+    'dark, dark/flat, flat/dark, flat/flat and a paired FP/HC lamp set.'
+)
+item.value['FR'] = (
+    'Il manque des types de calibration APERO : sombre, sombre/plat, '
+    'plat/sombre, plat/plat et une paire de lampes FP/HC.'
+)
+item.value['ES'] = (
+    'Faltan tipos de calibración APERO: oscuro, oscuro/plano, plano/oscuro, '
+    'plano/plano y un par de lámparas FP/HC.'
+)
+item.arguments = 'None'
+item.comment = 'Missing raw calibration types diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00225', kind='text')
+item.value['ENG'] = (
+    'The new DPRTYPE cannot be generated from the selected identity keys. '
+    'Each identity key must be a registered APERO keyword and have one value '
+    'for every file in the group.'
+)
+item.value['FR'] = (
+    'Le nouveau DPRTYPE ne peut pas être généré avec ces clés. Chaque clé '
+    'doit être un mot-clé APERO enregistré avec une valeur unique.'
+)
+item.value['ES'] = (
+    'No se puede generar el DPRTYPE nuevo con estas claves. Cada clave debe '
+    'ser una palabra clave APERO registrada con un solo valor por archivo.'
+)
+item.arguments = 'None'
+item.comment = 'Invalid custom raw DPRTYPE definition diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00226', kind='text')
+item.value['ENG'] = (
+    'One identity group has no APERO classification. Choose an exact '
+    'DPRTYPE, define a new DPRTYPE, or explicitly ignore that group.'
+)
+item.value['FR'] = (
+    'Un groupe n’a pas de classification APERO. Choisir un DPRTYPE exact, '
+    'définir un nouveau type ou ignorer ce groupe.'
+)
+item.value['ES'] = (
+    'Un grupo no tiene clasificación APERO. Elija un DPRTYPE exacto, defina '
+    'uno nuevo o ignore explícitamente el grupo.'
+)
+item.arguments = 'None'
+item.comment = 'Missing raw classification diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00227', kind='text')
+item.value['ENG'] = (
+    'The isolated APERO profile is incomplete. It exists in the workspace but '
+    'does not contain the five required YAML files. Inspect or reset the '
+    'workspace; existing contents were not deleted.'
+)
+item.value['FR'] = (
+    'Le profil APERO isolé est incomplet. Il ne contient pas les cinq YAML '
+    'requis. Examiner ou réinitialiser l’espace ; rien n’a été supprimé.'
+)
+item.value['ES'] = (
+    'El perfil APERO aislado está incompleto. No contiene los cinco YAML '
+    'requeridos. Revise o reinicie el espacio; no se eliminó contenido.'
+)
+item.arguments = 'None'
+item.comment = 'Incomplete onboarding profile diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00228', kind='text')
+item.value['ENG'] = (
+    'The Detector static template is unavailable for this base instrument. '
+    'Reopen the GUI from the APERO checkout and retry.'
+)
+item.value['FR'] = (
+    'Le modèle statique détecteur est indisponible pour cet instrument. '
+    'Rouvrir l’interface depuis le dépôt APERO.'
+)
+item.value['ES'] = (
+    'No está disponible la plantilla estática del detector. Reinicie desde '
+    'el repositorio APERO.'
+)
+item.arguments = 'None'
+item.comment = 'Detector static template diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00229', kind='text')
+item.value['ENG'] = (
+    'Detector static is not ready yet. Complete the Raw, Instrument scaffold '
+    'and Configuration steps, then return here.'
+)
+item.value['FR'] = (
+    'Le statique détecteur n’est pas prêt. Terminer les données brutes, la '
+    'copie et la configuration avant de revenir.'
+)
+item.value['ES'] = (
+    'El estático del detector no está listo. Complete Datos brutos, Plantilla '
+    'y Configuración antes de volver.'
+)
+item.arguments = 'None'
+item.comment = 'Detector static prerequisite diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00230', kind='text')
+item.value['ENG'] = (
+    'APERO could not prepare the Detector static command. Check the isolated '
+    'profile and the generated run YAML; no APERO source assets were changed.'
+)
+item.value['FR'] = (
+    'APERO n’a pas pu préparer la commande statique détecteur. Vérifier le '
+    'profil isolé et le YAML ; aucune source APERO n’a été modifiée.'
+)
+item.value['ES'] = (
+    'APERO no pudo preparar el comando estático. Revise el perfil aislado y '
+    'el YAML; no se modificaron fuentes APERO.'
+)
+item.arguments = 'None'
+item.comment = 'Detector static generic preparation diagnostic'
+langlist.add(item)
+
+item = langlist.create('40-530-00231', kind='text')
+item.value['ENG'] = 'Stop the process holding the selected local port first.'
+item.value['FR'] = "Arrêter d’abord le processus utilisant le port local."
+item.value['ES'] = 'Detener primero el proceso que usa el puerto local.'
+item.arguments = 'None'
+item.comment = 'Onboarding GUI kill option help'
+langlist.add(item)
+
+item = langlist.create('40-530-00232', kind='text')
+item.value['ENG'] = 'Step activity'
+item.value['FR'] = 'Activité de l’étape'
+item.value['ES'] = 'Actividad del paso'
+item.arguments = 'None'
+item.comment = 'Completed onboarding step activity panel title'
+langlist.add(item)
+
+item = langlist.create('40-530-00233', kind='text')
+item.value['ENG'] = 'Edit or rerun this step'
+item.value['FR'] = 'Modifier ou relancer cette étape'
+item.value['ES'] = 'Editar o volver a ejecutar este paso'
+item.arguments = 'None'
+item.comment = 'Onboarding completed step edit or rerun action'
+langlist.add(item)
+
+item = langlist.create('40-530-00234', kind='text')
+item.value['ENG'] = (
+    'Edit this step and rerun it? Later completed steps will be marked stale '
+    'until they are reviewed again.'
+)
+item.value['FR'] = (
+    'Modifier et relancer cette étape ? Les étapes suivantes seront marquées '
+    'comme périmées jusqu’à leur nouvelle revue.'
+)
+item.value['ES'] = (
+    '¿Editar y repetir este paso? Los pasos posteriores quedarán obsoletos '
+    'hasta que se revisen de nuevo.'
+)
+item.arguments = 'None'
+item.comment = 'Onboarding edit or rerun confirmation'
+langlist.add(item)
+
+item = langlist.create('40-530-00235', kind='text')
+item.value['ENG'] = 'Show reviewed'
+item.value['FR'] = 'Afficher les elements verifies'
+item.value['ES'] = 'Mostrar revisados'
+item.arguments = 'None'
+item.comment = 'Configuration reviewed definition visibility'
+langlist.add(item)
+
+item = langlist.create('40-530-00236', kind='text')
+item.value['ENG'] = 'Show removed'
+item.value['FR'] = 'Afficher les elements retires'
+item.value['ES'] = 'Mostrar eliminados'
+item.arguments = 'None'
+item.comment = 'Configuration removed definition visibility'
+langlist.add(item)
+
+item = langlist.create('40-530-00237', kind='text')
+item.value['ENG'] = 'Show command line commands for this set'
+item.value['FR'] = 'Afficher les commandes pour cet ensemble'
+item.value['ES'] = 'Mostrar comandos para este conjunto'
+item.arguments = 'None'
+item.comment = 'Collapsed onboarding command provenance panel'
+langlist.add(item)
+
+item = langlist.create('40-530-00238', kind='text')
+item.value['ENG'] = 'Review results and continue'
+item.value['FR'] = 'Verifier les resultats et continuer'
+item.value['ES'] = 'Revisar resultados y continuar'
+item.arguments = 'None'
+item.comment = 'Approve successful stage products and advance'
+langlist.add(item)
+
 item = langlist.create('ARI_DIAGNOSTICS_ERROR', kind='text')
 item.value['ENG'] = 'Diagnostics request could not be completed: {0}'
 item.value['FR'] = 'La demande de diagnostic a echoue : {0}'
@@ -8747,6 +11154,340 @@ item.comment = ('Used in: recipes/nirps_ha/apero_loc_nirps_ha.py, '
 langlist.add(item)
 
 # =============================================================================
+# APERO recipe progress sections
+# =============================================================================
+item = langlist.create('40-000-00901', kind='all-code')
+item.value['ENG'] = 'Prepare recipe inputs'
+item.value['FR'] = 'Préparation des entrées de la recette'
+item.value['ES'] = 'Preparación de las entradas de la receta'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00902', kind='all-code')
+item.value['ENG'] = 'Process input file {0}'
+item.value['FR'] = 'Traitement du fichier d’entrée {0}'
+item.value['ES'] = 'Procesamiento del archivo de entrada {0}'
+item.arguments = ['number']
+item.comment = 'Used in: instrument science recipe file loops'
+langlist.add(item)
+
+item = langlist.create('40-000-00903', kind='all-code')
+item.value['ENG'] = 'Process fiber {0}'
+item.value['FR'] = 'Traitement de la fibre {0}'
+item.value['ES'] = 'Procesamiento de la fibra {0}'
+item.arguments = ['fiber']
+item.comment = 'Used in: instrument science recipe fiber loops'
+langlist.add(item)
+
+item = langlist.create('40-000-00904', kind='all-code')
+item.value['ENG'] = 'Check quality'
+item.value['FR'] = 'Contrôle qualité'
+item.value['ES'] = 'Control de calidad'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00905', kind='all-code')
+item.value['ENG'] = 'Write output products'
+item.value['FR'] = 'Écriture des produits de sortie'
+item.value['ES'] = 'Escritura de los productos de salida'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00906', kind='all-code')
+item.value['ENG'] = 'Construct summary'
+item.value['FR'] = 'Construction du résumé'
+item.value['ES'] = 'Construcción del resumen'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00907', kind='all-code')
+item.value['ENG'] = 'Identify bad pixels'
+item.value['FR'] = 'Identification des pixels défectueux'
+item.value['ES'] = 'Identificación de píxeles defectuosos'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00908', kind='all-code')
+item.value['ENG'] = 'Calibrate input image'
+item.value['FR'] = 'Calibration de l’image d’entrée'
+item.value['ES'] = 'Calibración de la imagen de entrada'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00909', kind='all-code')
+item.value['ENG'] = 'Extract spectra'
+item.value['FR'] = 'Extraction des spectres'
+item.value['ES'] = 'Extracción de espectros'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00910', kind='all-code')
+item.value['ENG'] = 'Calculate wavelength solution'
+item.value['FR'] = 'Calcul de la solution en longueur d’onde'
+item.value['ES'] = 'Cálculo de la solución de longitud de onda'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00911', kind='all-code')
+item.value['ENG'] = 'Calculate cross-correlation'
+item.value['FR'] = 'Calcul de la corrélation croisée'
+item.value['ES'] = 'Cálculo de la correlación cruzada'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00912', kind='all-code')
+item.value['ENG'] = 'Correct telluric absorption'
+item.value['FR'] = 'Correction de l’absorption tellurique'
+item.value['ES'] = 'Corrección de la absorción telúrica'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00913', kind='all-code')
+item.value['ENG'] = 'Build data cubes'
+item.value['FR'] = 'Construction des cubes de données'
+item.value['ES'] = 'Construcción de cubos de datos'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00914', kind='all-code')
+item.value['ENG'] = 'Calculate model'
+item.value['FR'] = 'Calcul du modèle'
+item.value['ES'] = 'Cálculo del modelo'
+item.arguments = 'None'
+item.comment = 'Used in: instrument science recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00915', kind='all-code')
+item.value['ENG'] = 'Identify sky line regions'
+item.value['FR'] = 'Identification des régions de raies du ciel'
+item.value['ES'] = 'Identificación de regiones de líneas del cielo'
+item.arguments = 'None'
+item.comment = 'Used in: sky-model recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00916', kind='all-code')
+item.value['ENG'] = 'Build reference calibration'
+item.value['FR'] = 'Construction de la calibration de référence'
+item.value['ES'] = 'Construcción de la calibración de referencia'
+item.arguments = 'None'
+item.comment = 'Used in: instrument reference recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00917', kind='all-code')
+item.value['ENG'] = 'Calculate shape solution'
+item.value['FR'] = 'Calcul de la solution de forme'
+item.value['ES'] = 'Cálculo de la solución de forma'
+item.arguments = 'None'
+item.comment = 'Used in: instrument shape recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00918', kind='all-code')
+item.value['ENG'] = 'Run LBL with the object template'
+item.value['FR'] = 'Exécution de LBL avec le modèle de l’objet'
+item.value['ES'] = 'Ejecución de LBL con la plantilla del objeto'
+item.arguments = 'None'
+item.comment = 'Used in: instrument LBL recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00919', kind='all-code')
+item.value['ENG'] = 'Run LBL with the comparison template'
+item.value['FR'] = 'Exécution de LBL avec le modèle de comparaison'
+item.value['ES'] = 'Ejecución de LBL con la plantilla de comparación'
+item.arguments = 'None'
+item.comment = 'Used in: instrument LBL recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00920', kind='all-code')
+item.value['ENG'] = 'Prepare LBL reference files'
+item.value['FR'] = 'Préparation des fichiers de référence LBL'
+item.value['ES'] = 'Preparación de los archivos de referencia LBL'
+item.arguments = 'None'
+item.comment = 'Used in: instrument LBL reference recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00921', kind='all-code')
+item.value['ENG'] = 'Postprocess product {0}'
+item.value['FR'] = 'Post-traitement du produit {0}'
+item.value['ES'] = 'Posprocesamiento del producto {0}'
+item.arguments = ['product']
+item.comment = 'Used in: instrument postprocessing recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00922', kind='all-code')
+item.value['ENG'] = 'Correct detector image'
+item.value['FR'] = 'Correction de l’image du détecteur'
+item.value['ES'] = 'Corrección de la imagen del detector'
+item.arguments = 'None'
+item.comment = 'Used in: instrument preprocessing recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00923', kind='all-code')
+item.value['ENG'] = 'Measure dark image'
+item.value['FR'] = 'Mesure de l’image sombre'
+item.value['ES'] = 'Medición de la imagen oscura'
+item.arguments = 'None'
+item.comment = 'Used in: instrument dark recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00924', kind='all-code')
+item.value['ENG'] = 'Build LBL template'
+item.value['FR'] = 'Construction du modèle LBL'
+item.value['ES'] = 'Construcción de la plantilla LBL'
+item.arguments = 'None'
+item.comment = 'Used in: instrument LBL mask recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00925', kind='all-code')
+item.value['ENG'] = 'Build LBL mask'
+item.value['FR'] = 'Construction du masque LBL'
+item.value['ES'] = 'Construcción de la máscara LBL'
+item.arguments = 'None'
+item.comment = 'Used in: instrument LBL mask recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00926', kind='all-code')
+item.value['ENG'] = 'Calculate telluric absorption'
+item.value['FR'] = 'Calcul de l’absorption tellurique'
+item.value['ES'] = 'Cálculo de la absorción telúrica'
+item.arguments = 'None'
+item.comment = 'Used in: instrument telluric recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00927', kind='all-code')
+item.value['ENG'] = 'Build preprocessing reference mask'
+item.value['FR'] = 'Construction du masque de référence de prétraitement'
+item.value['ES'] = 'Construcción de la máscara de referencia de preprocesado'
+item.arguments = 'None'
+item.comment = 'Used in: preprocessing reference recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00928', kind='all-code')
+item.value['ENG'] = 'Build LED flat'
+item.value['FR'] = 'Construction du flat LED'
+item.value['ES'] = 'Construcción del flat LED'
+item.arguments = 'None'
+item.comment = 'Used in: preprocessing reference recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00929', kind='all-code')
+item.value['ENG'] = 'Calculate blaze models'
+item.value['FR'] = 'Calcul des modèles de blaze'
+item.value['ES'] = 'Cálculo de los modelos de blaze'
+item.arguments = 'None'
+item.comment = 'Used in: instrument flat recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00930', kind='all-code')
+item.value['ENG'] = 'Correct reference leakage'
+item.value['FR'] = 'Correction de la fuite de référence'
+item.value['ES'] = 'Corrección de la fuga de referencia'
+item.arguments = 'None'
+item.comment = 'Used in: instrument leakage reference recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00931', kind='all-code')
+item.value['ENG'] = 'Compute science-fiber CCF'
+item.value['FR'] = 'Calcul de la CCF de la fibre scientifique'
+item.value['ES'] = 'Cálculo de la CCF de la fibra científica'
+item.arguments = 'None'
+item.comment = 'Used in: instrument CCF recipes'
+langlist.add(item)
+
+item = langlist.create('40-000-00932', kind='all-code')
+item.value['ENG'] = 'Compute reference-fiber CCF'
+item.value['FR'] = 'Calcul de la CCF de la fibre de référence'
+item.value['ES'] = 'Cálculo de la CCF de la fibra de referencia'
+item.arguments = 'None'
+item.comment = 'Used in: instrument CCF recipes'
+langlist.add(item)
+
+# =============================================================================
+# APERO localisation progress sections
+# =============================================================================
+item = langlist.create('40-013-00901', kind='all-code')
+item.value['ENG'] = 'Prepare localisation inputs'
+item.value['FR'] = 'Préparation des entrées de localisation'
+item.value['ES'] = 'Preparación de las entradas de localización'
+item.arguments = 'None'
+item.comment = 'Used in: instrument localisation recipes'
+langlist.add(item)
+
+item = langlist.create('40-013-00902', kind='all-code')
+item.value['ENG'] = 'Group inputs by fiber'
+item.value['FR'] = 'Regroupement des entrées par fibre'
+item.value['ES'] = 'Agrupación de entradas por fibra'
+item.arguments = 'None'
+item.comment = 'Used in: instrument localisation recipes'
+langlist.add(item)
+
+item = langlist.create('40-013-00903', kind='all-code')
+item.value['ENG'] = 'Prepare fiber group {0}'
+item.value['FR'] = 'Préparation du groupe de fibres {0}'
+item.value['ES'] = 'Preparación del grupo de fibras {0}'
+item.arguments = ['fiber']
+item.comment = 'Used in: instrument localisation recipes'
+langlist.add(item)
+
+item = langlist.create('40-013-00904', kind='all-code')
+item.value['ENG'] = 'Calibrate fiber group {0}'
+item.value['FR'] = 'Calibration du groupe de fibres {0}'
+item.value['ES'] = 'Calibración del grupo de fibras {0}'
+item.arguments = ['fiber']
+item.comment = 'Used in: instrument localisation recipes'
+langlist.add(item)
+
+item = langlist.create('40-013-00905', kind='all-code')
+item.value['ENG'] = 'Localize orders for fiber group {0}'
+item.value['FR'] = 'Localisation des ordres du groupe de fibres {0}'
+item.value['ES'] = 'Localización de órdenes del grupo de fibras {0}'
+item.arguments = ['fiber']
+item.comment = 'Used in: instrument localisation recipes'
+langlist.add(item)
+
+item = langlist.create('40-013-00906', kind='all-code')
+item.value['ENG'] = 'Check quality for fiber group {0}'
+item.value['FR'] = 'Contrôle qualité du groupe de fibres {0}'
+item.value['ES'] = 'Control de calidad del grupo de fibras {0}'
+item.arguments = ['fiber']
+item.comment = 'Used in: instrument localisation recipes'
+langlist.add(item)
+
+item = langlist.create('40-013-00907', kind='all-code')
+item.value['ENG'] = 'Build combined order maps'
+item.value['FR'] = 'Construction des cartes combinées des ordres'
+item.value['ES'] = 'Construcción de mapas combinados de órdenes'
+item.arguments = 'None'
+item.comment = 'Used in: instrument localisation recipes'
+langlist.add(item)
+
+item = langlist.create('40-013-00908', kind='all-code')
+item.value['ENG'] = 'Write combined localisation calibration'
+item.value['FR'] = 'Écriture de la calibration combinée de localisation'
+item.value['ES'] = 'Escritura de la calibración combinada de localización'
+item.arguments = 'None'
+item.comment = 'Used in: instrument localisation recipes'
+langlist.add(item)
+
+item = langlist.create('40-013-00909', kind='all-code')
+item.value['ENG'] = 'Write localisation summary'
+item.value['FR'] = 'Écriture du résumé de localisation'
+item.value['ES'] = 'Escritura del resumen de localización'
+item.arguments = 'None'
+item.comment = 'Used in: instrument localisation recipes'
+langlist.add(item)
+
+# =============================================================================
 # 09-015-00001
 # =============================================================================
 item = langlist.create('09-015-00001', kind='error-code')
@@ -15654,9 +18395,9 @@ langlist.add(item)
 # 40-010-00028
 # =============================================================================
 item = langlist.create('40-010-00028', kind='all-code')
-item.value['ENG'] = 'Applying NIRPS detector corrections'
-item.value['FR'] = 'Application des corrections du détecteur NIRPS'
-item.value['ES'] = 'Aplicando correcciones del detector NIRPS'
+item.value['ENG'] = 'Applying detector corrections'
+item.value['FR'] = 'Application des corrections du détecteur'
+item.value['ES'] = 'Aplicando correcciones del detector'
 item.arguments = 'None'
 item.comment = ('Used in: recipes/nirps_ha/apero_preprocess_nirps_ha.py, '
                 'recipes/nirps_he/apero_preprocess_nirps_he.py')
@@ -15940,6 +18681,233 @@ item.value['ES'] = '\t Depuración guardada en: {0}'
 item.arguments = '{0}=debugabspath'
 item.comment = ('Used in: tools/recipes/nirps_ha/apero_pphotpix_nirps_ha.py, '
                 'tools/recipes/spirou/apero_pphotpix_spirou.py')
+langlist.add(item)
+
+# =============================================================================
+# 40-010-00100
+# =============================================================================
+item = langlist.create('40-010-00100', kind='all-code')
+item.value['ENG'] = 'Input slope [ADU/s]'
+item.value['FR'] = 'Pente brute [ADU/s]'
+item.value['ES'] = 'Pendiente de entrada [ADU/s]'
+item.arguments = 'None'
+item.comment = 'Preprocessing diagnostic slope map title'
+langlist.add(item)
+
+item = langlist.create('40-010-00101', kind='all-code')
+item.value['ENG'] = 'Ramp intercept [ADU]'
+item.value['FR'] = 'Ordonnée de la rampe [ADU]'
+item.value['ES'] = 'Intercepto de la rampa [ADU]'
+item.arguments = 'None'
+item.comment = 'Preprocessing diagnostic intercept map title'
+langlist.add(item)
+
+item = langlist.create('40-010-00102', kind='all-code')
+item.value['ENG'] = 'Input / derived slope uncertainty'
+item.value['FR'] = 'Incertitude de pente brute / calculée'
+item.value['ES'] = 'Incertidumbre de pendiente de entrada / calculada'
+item.arguments = 'None'
+item.comment = 'Preprocessing diagnostic uncertainty map title'
+langlist.add(item)
+
+item = langlist.create('40-010-00103', kind='all-code')
+item.value['ENG'] = 'Pixel integration time [s]'
+item.value['FR'] = "Temps d'intégration par pixel [s]"
+item.value['ES'] = 'Tiempo de integración por píxel [s]'
+item.arguments = 'None'
+item.comment = 'Preprocessing diagnostic integration-time map title'
+langlist.add(item)
+
+item = langlist.create('40-010-00104', kind='all-code')
+item.value['ENG'] = 'LED flat [relative response]'
+item.value['FR'] = 'Flat LED [réponse relative]'
+item.value['ES'] = 'Flat LED [respuesta relativa]'
+item.arguments = 'None'
+item.comment = 'NIRPS preprocessing LED-flat map title'
+langlist.add(item)
+
+item = langlist.create('40-010-00105', kind='all-code')
+item.value['ENG'] = 'Invalid / zero LED flat (any pixel per bin)'
+item.value['FR'] = 'Flat LED invalide / nul (tout pixel par case)'
+item.value['ES'] = 'Flat LED inválido / cero (cualquier píxel por bloque)'
+item.arguments = 'None'
+item.comment = 'NIRPS preprocessing LED-flat invalid coverage title'
+langlist.add(item)
+
+item = langlist.create('40-010-00106', kind='all-code')
+item.value['ENG'] = 'Before [ADU/s]'
+item.value['FR'] = 'Avant [ADU/s]'
+item.value['ES'] = 'Antes [ADU/s]'
+item.arguments = 'None'
+item.comment = 'Preprocessing diagnostic pre-correction image label'
+langlist.add(item)
+
+item = langlist.create('40-010-00107', kind='all-code')
+item.value['ENG'] = 'After [ADU/s]'
+item.value['FR'] = 'Après [ADU/s]'
+item.value['ES'] = 'Después [ADU/s]'
+item.arguments = 'None'
+item.comment = 'Preprocessing diagnostic post-correction image label'
+langlist.add(item)
+
+item = langlist.create('40-010-00108', kind='all-code')
+item.value['ENG'] = 'After - before [ADU/s]'
+item.value['FR'] = 'Après - avant [ADU/s]'
+item.value['ES'] = 'Después - antes [ADU/s]'
+item.arguments = 'None'
+item.comment = 'Preprocessing diagnostic difference image label'
+langlist.add(item)
+
+item = langlist.create('40-010-00109', kind='all-code')
+item.value['ENG'] = 'Row medians of sampled detector columns'
+item.value['FR'] = 'Médianes par ligne des colonnes échantillonnées'
+item.value['ES'] = 'Medianas por fila de columnas muestreadas'
+item.arguments = 'None'
+item.comment = 'Preprocessing sampled row-profile title'
+langlist.add(item)
+
+item = langlist.create('40-010-00110', kind='all-code')
+item.value['ENG'] = 'Detector x [pixel]'
+item.value['FR'] = 'Détecteur x [pixel]'
+item.value['ES'] = 'Detector x [píxel]'
+item.arguments = 'None'
+item.comment = 'Preprocessing diagnostic horizontal axis label'
+langlist.add(item)
+
+item = langlist.create('40-010-00111', kind='all-code')
+item.value['ENG'] = 'Detector y [pixel]'
+item.value['FR'] = 'Détecteur y [pixel]'
+item.value['ES'] = 'Detector y [píxel]'
+item.arguments = 'None'
+item.comment = 'Preprocessing diagnostic vertical axis label'
+langlist.add(item)
+
+item = langlist.create('40-010-00112', kind='all-code')
+item.value['ENG'] = '{0}\n{1}\nNon-finite pixels (full image): {2} -> {3}'
+item.value['FR'] = '{0}\n{1}\nPixels non finis (image entière) : {2} -> {3}'
+item.value['ES'] = '{0}\n{1}\nPíxeles no finitos (imagen completa): {2} -> {3}'
+item.arguments = '{0}=stage {1}=input basename {2}=before {3}=after'
+item.comment = 'Preprocessing correction figure title and invalid counts'
+langlist.add(item)
+
+item = langlist.create('40-010-00113', kind='all-code')
+item.value['ENG'] = 'Normalized dark-ribbon RMS'
+item.value['FR'] = 'RMS normalisé de la bande sombre'
+item.value['ES'] = 'RMS normalizado de la franja oscura'
+item.arguments = 'None'
+item.comment = 'Preprocessing corruption diagnostic axis label'
+langlist.add(item)
+
+item = langlist.create('40-010-00114', kind='all-code')
+item.value['ENG'] = 'RMS{0}'
+item.value['FR'] = 'RMS{0}'
+item.value['ES'] = 'RMS{0}'
+item.arguments = '{0}=diagnostic index'
+item.comment = 'Preprocessing corruption diagnostic tick label'
+langlist.add(item)
+
+item = langlist.create('40-010-00115', kind='all-code')
+item.value['ENG'] = 'Corruption metrics and rejection threshold'
+item.value['FR'] = 'Indicateurs de corruption et seuil de rejet'
+item.value['ES'] = 'Indicadores de corrupción y umbral de rechazo'
+item.arguments = 'None'
+item.comment = 'Preprocessing corruption diagnostic title'
+langlist.add(item)
+
+item = langlist.create('40-010-00116', kind='all-code')
+item.value['ENG'] = 'PASS'
+item.value['FR'] = 'RÉUSSI'
+item.value['ES'] = 'APROBADO'
+item.arguments = 'None'
+item.comment = 'Preprocessing QC pass label'
+langlist.add(item)
+
+item = langlist.create('40-010-00117', kind='all-code')
+item.value['ENG'] = 'FAIL'
+item.value['FR'] = 'ÉCHEC'
+item.value['ES'] = 'FALLO'
+item.arguments = 'None'
+item.comment = 'Preprocessing QC failure label'
+langlist.add(item)
+
+item = langlist.create('40-010-00118', kind='all-code')
+item.value['ENG'] = '{0}\nRecorded detector shift: dx={1}, dy={2} pixels'
+item.value['FR'] = '{0}\nDécalage du détecteur : dx={1}, dy={2} pixels'
+item.value['ES'] = '{0}\nDesplazamiento del detector: dx={1}, dy={2} píxeles'
+item.arguments = '{0}=input basename {1}=x shift {2}=y shift'
+item.comment = 'Preprocessing QC figure title with recorded shift'
+langlist.add(item)
+
+item = langlist.create('40-010-00119', kind='all-code')
+item.value['ENG'] = 'Detector corrections (sampled maps, before rotation)'
+item.value['FR'] = 'Corrections du détecteur (échantillons, avant rotation)'
+item.value['ES'] = 'Correcciones del detector (muestras, antes de rotar)'
+item.arguments = 'None'
+item.comment = 'Preprocessing detector correction stage title'
+langlist.add(item)
+
+item = langlist.create('40-010-00120', kind='all-code')
+item.value['ENG'] = 'Reference / dark-amplifier / 1/f corrections (sampled)'
+item.value['FR'] = 'Corrections référence / amplis sombres / 1/f (échantillons)'
+item.value['ES'] = 'Correcciones referencia / amplificadores / 1/f (muestras)'
+item.arguments = 'None'
+item.comment = 'SPIROU preprocessing reference correction stage title'
+langlist.add(item)
+
+item = langlist.create('40-010-00121', kind='all-code')
+item.value['ENG'] = 'Cosmic masking (sampled maps)'
+item.value['FR'] = 'Masquage des cosmiques (échantillons)'
+item.value['ES'] = 'Enmascarado de cósmicos (muestras)'
+item.arguments = 'None'
+item.comment = 'SPIROU preprocessing cosmic masking stage title'
+langlist.add(item)
+
+item = langlist.create('40-010-00122', kind='all-code')
+item.value['ENG'] = 'LED-flat division (sampled maps)'
+item.value['FR'] = 'Division par le flat LED (échantillons)'
+item.value['ES'] = 'División por el flat LED (muestras)'
+item.arguments = 'None'
+item.comment = 'NIRPS preprocessing LED-flat diagnostic title'
+langlist.add(item)
+
+item = langlist.create('40-010-00123', kind='all-code')
+item.value['ENG'] = 'Ramp inputs (sampled detector maps)'
+item.value['FR'] = 'Données de rampe (échantillons du détecteur)'
+item.value['ES'] = 'Datos de rampa (muestras del detector)'
+item.arguments = 'None'
+item.comment = 'Preprocessing ramp-input diagnostic figure title'
+langlist.add(item)
+
+item = langlist.create('40-010-00124', kind='all-code')
+item.value['ENG'] = 'Metric'
+item.value['FR'] = 'Indicateur'
+item.value['ES'] = 'Indicador'
+item.arguments = 'None'
+item.comment = 'Preprocessing QC metric column heading'
+langlist.add(item)
+
+item = langlist.create('40-010-00125', kind='all-code')
+item.value['ENG'] = 'Value'
+item.value['FR'] = 'Valeur'
+item.value['ES'] = 'Valor'
+item.arguments = 'None'
+item.comment = 'Preprocessing QC value column heading'
+langlist.add(item)
+
+item = langlist.create('40-010-00126', kind='all-code')
+item.value['ENG'] = 'Rejection condition'
+item.value['FR'] = 'Condition de rejet'
+item.value['ES'] = 'Condición de rechazo'
+item.arguments = 'None'
+item.comment = 'Preprocessing QC failure-rule column heading'
+langlist.add(item)
+
+item = langlist.create('40-010-00127', kind='all-code')
+item.value['ENG'] = 'Status'
+item.value['FR'] = 'Statut'
+item.value['ES'] = 'Estado'
+item.arguments = 'None'
+item.comment = 'Preprocessing QC status column heading'
 langlist.add(item)
 
 # =============================================================================
@@ -26236,6 +29204,731 @@ item.value['FR'] = 'File : client {0} connecte a DRS_UCONFIG {1}'
 item.value['ES'] = 'Cola: cliente {0} conectado a DRS_UCONFIG {1}'
 item.arguments = '{0}=client IP address, {1}=worker DRS_UCONFIG'
 item.comment = 'Used in: tools/module/processing/drs_queue_gui.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00069
+# =============================================================================
+item = langlist.create('40-513-00069', kind='all-code')
+item.value['ENG'] = 'Loading progress...'
+item.value['FR'] = 'Chargement de la progression...'
+item.value['ES'] = 'Cargando progreso...'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# =============================================================================
+# 40-513-00070 to 40-513-00102: queue progress and plot viewer
+# =============================================================================
+item = langlist.create('40-513-00070', kind='all-code')
+item.value['ENG'] = 'Task progress'
+item.value['FR'] = 'Progression de la tâche'
+item.value['ES'] = 'Progreso de la tarea'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00071', kind='all-code')
+item.value['ENG'] = 'Progress is unavailable for this log.'
+item.value['FR'] = 'Progression indisponible pour ce journal.'
+item.value['ES'] = 'Progreso no disponible para este registro.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00072', kind='all-code')
+item.value['ENG'] = 'No progress is available for this task.'
+item.value['FR'] = 'Aucune progression disponible pour cette tâche.'
+item.value['ES'] = 'No hay progreso disponible para esta tarea.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00073', kind='all-code')
+item.value['ENG'] = 'Attempt: {0}'
+item.value['FR'] = 'Tentative : {0}'
+item.value['ES'] = 'Intento: {0}'
+item.arguments = ['{0}=attempt identifier']
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00074', kind='all-code')
+item.value['ENG'] = 'Attempt ownership unverified'
+item.value['FR'] = 'Appartenance de la tentative non vérifiée'
+item.value['ES'] = 'Propiedad del intento sin verificar'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00075', kind='all-code')
+item.value['ENG'] = 'Earlier events omitted'
+item.value['FR'] = 'Événements précédents omis'
+item.value['ES'] = 'Se omitieron eventos anteriores'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00076', kind='all-code')
+item.value['ENG'] = 'No progress steps recorded.'
+item.value['FR'] = 'Aucune étape de progression enregistrée.'
+item.value['ES'] = 'No se registraron etapas de progreso.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00077', kind='all-code')
+item.value['ENG'] = 'Started: {0}'
+item.value['FR'] = 'Début : {0}'
+item.value['ES'] = 'Inicio: {0}'
+item.arguments = ['{0}=start time']
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00078', kind='all-code')
+item.value['ENG'] = 'Ended: {0}'
+item.value['FR'] = 'Fin : {0}'
+item.value['ES'] = 'Fin: {0}'
+item.arguments = ['{0}=end time']
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00079', kind='all-code')
+item.value['ENG'] = 'Progress: {0}'
+item.value['FR'] = 'Progression : {0}'
+item.value['ES'] = 'Progreso: {0}'
+item.arguments = ['{0}=completed amount and optional total']
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00080', kind='all-code')
+item.value['ENG'] = 'Source: {0}'
+item.value['FR'] = 'Source : {0}'
+item.value['ES'] = 'Origen: {0}'
+item.arguments = ['{0}=source location']
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00081', kind='all-code')
+item.value['ENG'] = 'Error: {0}'
+item.value['FR'] = 'Erreur : {0}'
+item.value['ES'] = 'Error: {0}'
+item.arguments = ['{0}=error detail']
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00082', kind='all-code')
+item.value['ENG'] = 'Other plots'
+item.value['FR'] = 'Autres graphiques'
+item.value['ES'] = 'Otros gráficos'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00083', kind='all-code')
+item.value['ENG'] = 'Plots are unavailable for this log.'
+item.value['FR'] = 'Graphiques indisponibles pour ce journal.'
+item.value['ES'] = 'Gráficos no disponibles para este registro.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00084', kind='all-code')
+item.value['ENG'] = 'Plots are unavailable.'
+item.value['FR'] = 'Graphiques indisponibles.'
+item.value['ES'] = 'Gráficos no disponibles.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00085', kind='all-code')
+item.value['ENG'] = 'Retry plots'
+item.value['FR'] = 'Réessayer les graphiques'
+item.value['ES'] = 'Reintentar gráficos'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00086', kind='all-code')
+item.value['ENG'] = 'Plots are unavailable without an attempt.'
+item.value['FR'] = 'Graphiques indisponibles sans tentative.'
+item.value['ES'] = 'Gráficos no disponibles sin un intento.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00087', kind='all-code')
+item.value['ENG'] = 'Loading plots...'
+item.value['FR'] = 'Chargement des graphiques...'
+item.value['ES'] = 'Cargando gráficos...'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00088', kind='all-code')
+item.value['ENG'] = 'No plots available for this attempt.'
+item.value['FR'] = 'Aucun graphique disponible pour cette tentative.'
+item.value['ES'] = 'No hay gráficos disponibles para este intento.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00089', kind='all-code')
+item.value['ENG'] = 'Select a plot from the progress steps.'
+item.value['FR'] = 'Sélectionner un graphique parmi les étapes.'
+item.value['ES'] = 'Seleccione un gráfico de las etapas de progreso.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00090', kind='all-code')
+item.value['ENG'] = 'Plots are unavailable for this attempt.'
+item.value['FR'] = 'Graphiques indisponibles pour cette tentative.'
+item.value['ES'] = 'Gráficos no disponibles para este intento.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00091', kind='all-code')
+item.value['ENG'] = 'Retry image'
+item.value['FR'] = "Réessayer l'image"
+item.value['ES'] = 'Reintentar imagen'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00092', kind='all-code')
+item.value['ENG'] = 'Plot image is unavailable.'
+item.value['FR'] = 'Image du graphique indisponible.'
+item.value['ES'] = 'Imagen del gráfico no disponible.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00093', kind='all-code')
+item.value['ENG'] = 'Progress is unavailable.'
+item.value['FR'] = 'Progression indisponible.'
+item.value['ES'] = 'Progreso no disponible.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00094', kind='all-code')
+item.value['ENG'] = 'running'
+item.value['FR'] = 'en cours'
+item.value['ES'] = 'en curso'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00095', kind='all-code')
+item.value['ENG'] = 'complete'
+item.value['FR'] = 'terminé'
+item.value['ES'] = 'completado'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00096', kind='all-code')
+item.value['ENG'] = 'failed'
+item.value['FR'] = 'échec'
+item.value['ES'] = 'fallido'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00097', kind='all-code')
+item.value['ENG'] = 'pending'
+item.value['FR'] = 'en attente'
+item.value['ES'] = 'pendiente'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00098', kind='all-code')
+item.value['ENG'] = 'unknown'
+item.value['FR'] = 'inconnu'
+item.value['ES'] = 'desconocido'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00099', kind='all-code')
+item.value['ENG'] = 'View source'
+item.value['FR'] = 'Voir le code source'
+item.value['ES'] = 'Ver código fuente'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00100', kind='all-code')
+item.value['ENG'] = 'Documentation'
+item.value['FR'] = 'Documentation'
+item.value['ES'] = 'Documentación'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00101', kind='all-code')
+item.value['ENG'] = 'Source is unavailable for this step.'
+item.value['FR'] = 'Le code source est indisponible pour cette étape.'
+item.value['ES'] = 'El código fuente no está disponible para este paso.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00102', kind='all-code')
+item.value['ENG'] = 'Loading source...'
+item.value['FR'] = 'Chargement du code source...'
+item.value['ES'] = 'Cargando código fuente...'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00103', kind='all-code')
+item.value['ENG'] = 'Stream recipe progress'
+item.value['FR'] = 'Diffuser la progression de la recette'
+item.value['ES'] = 'Transmitir el progreso de la receta'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00104', kind='all-code')
+item.value['ENG'] = 'Stream plots'
+item.value['FR'] = 'Diffuser les graphiques'
+item.value['ES'] = 'Transmitir gráficos'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+item = langlist.create('40-513-00105', kind='all-code')
+item.value['ENG'] = ('Plot streaming also records progress. Plot mode 0 '
+                     'generates summary plots for streamed queue tasks.')
+item.value['FR'] = ('La diffusion des graphiques enregistre aussi la '
+                    'progression. Le mode 0 produit des graphiques de '
+                    'résumé pour les tâches diffusées.')
+item.value['ES'] = ('La transmisión de gráficos también registra el progreso '
+                    'y el modo 0 genera gráficos de resumen para las '
+                    'tareas transmitidas.')
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00106
+# =============================================================================
+item = langlist.create('40-513-00106', kind='all-code')
+item.value['ENG'] = 'Select a queue task to inspect its progress.'
+item.value['FR'] = 'Sélectionner une tâche pour afficher sa progression.'
+item.value['ES'] = 'Seleccione una tarea para ver su progreso.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00107
+# =============================================================================
+item = langlist.create('40-513-00107', kind='all-code')
+item.value['ENG'] = 'Refresh report'
+item.value['FR'] = 'Actualiser le rapport'
+item.value['ES'] = 'Actualizar informe'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00108
+# =============================================================================
+item = langlist.create('40-513-00108', kind='all-code')
+item.value['ENG'] = 'Log'
+item.value['FR'] = 'Journal'
+item.value['ES'] = 'Registro'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00109
+# =============================================================================
+item = langlist.create('40-513-00109', kind='all-code')
+item.value['ENG'] = 'Code'
+item.value['FR'] = 'Code'
+item.value['ES'] = 'Código'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00110
+# =============================================================================
+item = langlist.create('40-513-00110', kind='all-code')
+item.value['ENG'] = 'Doc'
+item.value['FR'] = 'Doc'
+item.value['ES'] = 'Doc'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00111
+# =============================================================================
+item = langlist.create('40-513-00111', kind='all-code')
+item.value['ENG'] = 'Plots'
+item.value['FR'] = 'Graphiques'
+item.value['ES'] = 'Gráficos'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00112
+# =============================================================================
+item = langlist.create('40-513-00112', kind='all-code')
+item.value['ENG'] = 'No progress steps recorded for this task.'
+item.value['FR'] = 'Aucune étape de progression enregistrée pour cette tâche.'
+item.value['ES'] = 'No hay pasos de progreso registrados para esta tarea.'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00113
+# =============================================================================
+item = langlist.create('40-513-00113', kind='all-code')
+item.value['ENG'] = 'Duration: {0}'
+item.value['FR'] = 'Durée : {0}'
+item.value['ES'] = 'Duración: {0}'
+item.arguments = ['{0}=elapsed time']
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00114
+# =============================================================================
+item = langlist.create('40-513-00114', kind='all-code')
+item.value['ENG'] = 'Queue state: {0}'
+item.value['FR'] = 'État de la file : {0}'
+item.value['ES'] = 'Estado de la cola: {0}'
+item.arguments = ['{0}=queue state']
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00115
+# =============================================================================
+item = langlist.create('40-513-00115', kind='all-code')
+item.value['ENG'] = 'Step'
+item.value['FR'] = 'Étape'
+item.value['ES'] = 'Paso'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00116
+# =============================================================================
+item = langlist.create('40-513-00116', kind='all-code')
+item.value['ENG'] = 'Started'
+item.value['FR'] = 'Début'
+item.value['ES'] = 'Inicio'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00117
+# =============================================================================
+item = langlist.create('40-513-00117', kind='all-code')
+item.value['ENG'] = 'Duration'
+item.value['FR'] = 'Durée'
+item.value['ES'] = 'Duración'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00118
+# =============================================================================
+item = langlist.create('40-513-00118', kind='all-code')
+item.value['ENG'] = 'Status'
+item.value['FR'] = 'État'
+item.value['ES'] = 'Estado'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00119
+# =============================================================================
+item = langlist.create('40-513-00119', kind='all-code')
+item.value['ENG'] = 'Progress'
+item.value['FR'] = 'Progression'
+item.value['ES'] = 'Progreso'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00120
+# =============================================================================
+item = langlist.create('40-513-00120', kind='all-code')
+item.value['ENG'] = 'Actions'
+item.value['FR'] = 'Actions'
+item.value['ES'] = 'Acciones'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00121
+# =============================================================================
+item = langlist.create('40-513-00121', kind='all-code')
+item.value['ENG'] = 'Back to tasks'
+item.value['FR'] = 'Retour aux tâches'
+item.value['ES'] = 'Volver a las tareas'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00122
+# =============================================================================
+item = langlist.create('40-513-00122', kind='all-code')
+item.value['ENG'] = ('Select a task to inspect its report. Choose Log in the '
+                     'report to open the task log.')
+item.value['FR'] = ('Sélectionner une tâche pour afficher son rapport. '
+                    'Choisir Journal dans le rapport pour ouvrir le journal.')
+item.value['ES'] = ('Seleccione una tarea para ver su informe. Elija Registro '
+                    'en el informe para abrir el registro de la tarea.')
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/processing/gui/queue_template.html'
+langlist.add(item)
+
+# =============================================================================
+# 40-513-00123
+# =============================================================================
+item = langlist.create('40-513-00123', kind='all-code')
+item.value['ENG'] = 'Queue group'
+item.value['FR'] = 'Groupe de file'
+item.value['ES'] = 'Grupo de cola'
+item.arguments = 'None'
+item.comment = 'Queue streamed plots group selector'
+langlist.add(item)
+
+item = langlist.create('40-513-00124', kind='all-code')
+item.value['ENG'] = 'Task'
+item.value['FR'] = 'Tâche'
+item.value['ES'] = 'Tarea'
+item.arguments = 'None'
+item.comment = 'Queue streamed plots task selector'
+langlist.add(item)
+
+item = langlist.create('40-513-00125', kind='all-code')
+item.value['ENG'] = 'Select a task'
+item.value['FR'] = 'Sélectionner une tâche'
+item.value['ES'] = 'Seleccione una tarea'
+item.arguments = 'None'
+item.comment = 'Queue streamed plots empty task selector'
+langlist.add(item)
+
+item = langlist.create('40-513-00126', kind='all-code')
+item.value['ENG'] = 'Streamed plots'
+item.value['FR'] = 'Graphiques diffusés'
+item.value['ES'] = 'Gráficos transmitidos'
+item.arguments = 'None'
+item.comment = 'Queue streamed plots gallery heading'
+langlist.add(item)
+
+item = langlist.create('40-513-00127', kind='all-code')
+item.value['ENG'] = 'Close'
+item.value['FR'] = 'Fermer'
+item.value['ES'] = 'Cerrar'
+item.arguments = 'None'
+item.comment = 'Queue streamed plot overlay close button'
+langlist.add(item)
+
+item = langlist.create('40-513-00128', kind='all-code')
+item.value['ENG'] = 'Project Manage'
+item.value['FR'] = 'Gestion du projet'
+item.value['ES'] = 'Gestión de proyecto'
+item.arguments = 'None'
+item.comment = 'Queue profile data browser tab'
+langlist.add(item)
+
+item = langlist.create('40-513-00129', kind='all-code')
+item.value['ENG'] = 'Profile data'
+item.value['FR'] = 'Données du profil'
+item.value['ES'] = 'Datos del perfil'
+item.arguments = 'None'
+item.comment = 'Queue profile data root selector'
+langlist.add(item)
+
+item = langlist.create('40-513-00130', kind='all-code')
+item.value['ENG'] = 'Up'
+item.value['FR'] = 'Dossier parent'
+item.value['ES'] = 'Carpeta superior'
+item.arguments = 'None'
+item.comment = 'Queue profile data browser parent button'
+langlist.add(item)
+
+item = langlist.create('40-513-00131', kind='all-code')
+item.value['ENG'] = 'Name'
+item.value['FR'] = 'Nom'
+item.value['ES'] = 'Nombre'
+item.arguments = 'None'
+item.comment = 'Queue profile data browser name column'
+langlist.add(item)
+
+item = langlist.create('40-513-00132', kind='all-code')
+item.value['ENG'] = 'Size'
+item.value['FR'] = 'Taille'
+item.value['ES'] = 'Tamaño'
+item.arguments = 'None'
+item.comment = 'Queue profile data browser size column'
+langlist.add(item)
+
+item = langlist.create('40-513-00133', kind='all-code')
+item.value['ENG'] = 'Modified'
+item.value['FR'] = 'Modifié'
+item.value['ES'] = 'Modificado'
+item.arguments = 'None'
+item.comment = 'Queue profile data browser modification column'
+langlist.add(item)
+
+item = langlist.create('40-513-00134', kind='all-code')
+item.value['ENG'] = 'Read-only profile data browser'
+item.value['FR'] = 'Explorateur des données du profil en lecture seule'
+item.value['ES'] = 'Explorador de datos del perfil de solo lectura'
+item.arguments = 'None'
+item.comment = 'Queue project manager scope label'
+langlist.add(item)
+
+item = langlist.create('40-513-00135', kind='all-code')
+item.value['ENG'] = 'Back'
+item.value['FR'] = 'Retour'
+item.value['ES'] = 'Volver'
+item.arguments = 'None'
+item.comment = 'Queue plot browser navigation button'
+langlist.add(item)
+
+item = langlist.create('40-513-00136', kind='all-code')
+item.value['ENG'] = 'Filter names'
+item.value['FR'] = 'Filtrer les noms'
+item.value['ES'] = 'Filtrar nombres'
+item.arguments = 'None'
+item.comment = 'Queue plot browser filter label'
+langlist.add(item)
+
+item = langlist.create('40-513-00137', kind='all-code')
+item.value['ENG'] = 'Raw observations and detector inputs.'
+item.value['FR'] = 'Observations brutes et données du détecteur.'
+item.value['ES'] = 'Observaciones brutas y datos del detector.'
+item.arguments = 'None'
+item.comment = 'APERO profile raw directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00138', kind='all-code')
+item.value['ENG'] = 'Preprocessed detector images.'
+item.value['FR'] = 'Images du détecteur prétraitées.'
+item.value['ES'] = 'Imágenes preprocesadas del detector.'
+item.arguments = 'None'
+item.comment = 'APERO profile preprocessing directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00139', kind='all-code')
+item.value['ENG'] = 'Reduced science and calibration products.'
+item.value['FR'] = 'Produits scientifiques et de calibration réduits.'
+item.value['ES'] = 'Productos científicos y de calibración reducidos.'
+item.arguments = 'None'
+item.comment = 'APERO profile reduced directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00140', kind='all-code')
+item.value['ENG'] = 'Calibration files and reference products.'
+item.value['FR'] = 'Fichiers de calibration et produits de référence.'
+item.value['ES'] = 'Archivos de calibración y productos de referencia.'
+item.arguments = 'None'
+item.comment = 'APERO profile calibration directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00141', kind='all-code')
+item.value['ENG'] = 'Telluric calibration and correction products.'
+item.value['FR'] = 'Produits de calibration et correction tellurique.'
+item.value['ES'] = 'Productos de calibración y corrección telúrica.'
+item.arguments = 'None'
+item.comment = 'APERO profile telluric directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00142', kind='all-code')
+item.value['ENG'] = 'Final output products.'
+item.value['FR'] = 'Produits finaux.'
+item.value['ES'] = 'Productos finales.'
+item.arguments = 'None'
+item.comment = 'APERO profile output directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00143', kind='all-code')
+item.value['ENG'] = 'Recipe and pipeline logs.'
+item.value['FR'] = 'Journaux des recettes et du pipeline.'
+item.value['ES'] = 'Registros de recetas y del procesamiento.'
+item.arguments = 'None'
+item.comment = 'APERO profile log directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00144', kind='all-code')
+item.value['ENG'] = 'Saved recipe plots and summaries.'
+item.value['FR'] = 'Graphiques et résumés des recettes enregistrés.'
+item.value['ES'] = 'Gráficos y resúmenes guardados de las recetas.'
+item.arguments = 'None'
+item.comment = 'APERO profile plot directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00145', kind='all-code')
+item.value['ENG'] = 'Line-by-line analysis products.'
+item.value['FR'] = 'Produits de l’analyse raie par raie.'
+item.value['ES'] = 'Productos del análisis línea por línea.'
+item.arguments = 'None'
+item.comment = 'APERO profile LBL directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00146', kind='all-code')
+item.value['ENG'] = 'Queue and other profile data.'
+item.value['FR'] = 'File de traitement et autres données du profil.'
+item.value['ES'] = 'Cola y otros datos del perfil.'
+item.arguments = 'None'
+item.comment = 'APERO profile other directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00147', kind='all-code')
+item.value['ENG'] = 'Processing run definitions.'
+item.value['FR'] = 'Définitions des traitements.'
+item.value['ES'] = 'Definiciones de ejecución del procesamiento.'
+item.arguments = 'None'
+item.comment = 'APERO profile run directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00148', kind='all-code')
+item.value['ENG'] = 'Instrument reference assets and static files.'
+item.value['FR'] = 'Ressources de référence et fichiers statiques.'
+item.value['ES'] = 'Recursos de referencia y archivos estáticos.'
+item.arguments = 'None'
+item.comment = 'APERO profile assets directory description'
+langlist.add(item)
+
+item = langlist.create('40-513-00149', kind='all-code')
+item.value['ENG'] = 'Expand all'
+item.value['FR'] = 'Tout développer'
+item.value['ES'] = 'Expandir todo'
+item.arguments = 'None'
+item.comment = 'Queue progress tree expand button'
+langlist.add(item)
+
+item = langlist.create('40-513-00150', kind='all-code')
+item.value['ENG'] = 'Collapse finished'
+item.value['FR'] = 'Réduire les étapes terminées'
+item.value['ES'] = 'Contraer pasos terminados'
+item.arguments = 'None'
+item.comment = 'Queue progress tree restore default expansion button'
 langlist.add(item)
 
 # =============================================================================

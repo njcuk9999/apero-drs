@@ -16,6 +16,7 @@ from typing import Any, Generator, List, Tuple, Union
 import matplotlib
 import numpy as np
 from astropy.table import Table
+from matplotlib import _pylab_helpers
 
 from aperocore.base import base
 from aperocore import drs_lang
@@ -98,6 +99,9 @@ class Plotter:
             self.plotoption = params['GLOBAL.PLOT_MODE']
         else:
             self.plotoption = mode
+        if (self.plotoption == 0 and os.environ.get('APERO_QUEUE_PLOTS') == '1'
+                and os.environ.get('APEROCORE_PLOT_STREAM_DIR')):
+            self.plotoption = 1
         # yaml and names are not to start with
         self.yaml = None
         self.names = []
@@ -133,11 +137,14 @@ class Plotter:
         # ------------------------------------------------------------------
         # matplotlib modules
         self.backend = None
-        self.plt = None
+        self.plt: Any = None
         self.matplotlib = None
         self.axes_grid1 = None
         # track whether the current plot call is forced
         self.force_plot_active = False
+        self._stream_baseline = None
+        self._stream_touched = set()
+        self._stream_selected = []
 
     def set_location(self, iteration: int = 0) -> None:
         """
@@ -307,10 +314,46 @@ class Plotter:
         # record whether this call is running in forced plotting mode
         prev_force = self.force_plot_active
         self.force_plot_active = _force
+        previous_baseline = self._stream_baseline
+        previous_touched = self._stream_touched
+        previous_selected = self._stream_selected
+        original_figure = None
+        original_gcf = None
+        if os.environ.get('APEROCORE_PLOT_STREAM_DIR'):
+            self._stream_baseline = dict()
+            self._stream_touched = set()
+            self._stream_selected = []
+            self._reset_stream_baseline()
+            original_figure = self.plt.figure
+            original_gcf = self.plt.gcf
+
+            def select_figure(*args: Any, **kwargs: Any) -> Any:
+                """Record explicit figure selection during this plot call."""
+                figure = original_figure(*args, **kwargs)
+                if figure not in self._stream_selected:
+                    self._stream_selected.append(figure)
+                return figure
+
+            def current_figure() -> Any:
+                """Record access to the current figure during this plot."""
+                figure = original_gcf()
+                if figure not in self._stream_selected:
+                    self._stream_selected.append(figure)
+                return figure
+
+            self.plt.figure = select_figure
+            self.plt.gcf = current_figure
         try:
             # execute the plotting function
             plot_inst.func(self, plot_inst, kwargs)
         finally:
+            if self._stream_baseline is not previous_baseline:
+                self.plt.figure = original_figure
+                self.plt.gcf = original_gcf
+                self._restore_stream_callbacks()
+                self._stream_baseline = previous_baseline
+                self._stream_touched = previous_touched
+                self._stream_selected = previous_selected
             # restore the previous forced plotting state after this plot
             self.force_plot_active = prev_force
         # ------------------------------------------------------------------
@@ -334,7 +377,7 @@ class Plotter:
             if self.force_plot_active:
                 return True
             # if we are in interactive mode turn it on
-            if self.plotoption == 2:
+            if self.plotoption == 2 and not self._headless_stream():
                 self.interactive(True)
             # if we are in any mode that is non-zero turn plotting on
             if self.plotoption > 1:
@@ -368,6 +411,7 @@ class Plotter:
 
         :return: None - saves / closes plots
         """
+        self._stream_plot(graph)
         # deal with debug plots
         if graph.kind == 'debug':
             # a forced debug plot must always be shown immediately
@@ -382,10 +426,11 @@ class Plotter:
             # if plot = 1 we are in interactive mode
             elif self.plotoption == 2:
                 self.interactive(False)
-                # add debug plots
-                self.debug_graphs[graph.name] = graph.copy()
-                # mark that we have plots active
-                self.plots_active = True
+                if not self._headless_stream():
+                    # add debug plots
+                    self.debug_graphs[graph.name] = graph.copy()
+                    # mark that we have plots active
+                    self.plots_active = True
             # if plot = 2 we need to show the plot
             elif self.plotoption == 3:
                 # only show if backend is interactive
@@ -411,6 +456,101 @@ class Plotter:
             self.plt.close()
         else:
             pass
+        if self._stream_baseline is not None:
+            self._reset_stream_baseline()
+
+    def _headless_stream(self) -> bool:
+        """Return whether streaming is enabled in a headless Linux session."""
+        enabled = bool(os.environ.get('APEROCORE_PLOT_STREAM_DIR'))
+        linux = platform.system().lower() == 'linux'
+        display = os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')
+        return enabled and linux and not display
+
+    def _restore_stream_callbacks(self) -> None:
+        """Restore retained figures' original matplotlib stale callbacks."""
+        if self._stream_baseline is not None:
+            for figure, callback in self._stream_baseline.items():
+                figure.stale_callback = callback
+
+    def _reset_stream_baseline(self) -> None:
+        """Track open figure identities and subsequent changes to them."""
+        self._restore_stream_callbacks()
+        self._stream_baseline = dict()
+        self._stream_touched = set()
+        self._stream_selected = []
+        managers = _pylab_helpers.Gcf.get_all_fig_managers()
+        for manager in managers:
+            figure = manager.canvas.figure
+            previous = figure.stale_callback
+            self._stream_baseline[figure] = previous
+
+            def track_stale(artist: Any, stale: bool,
+                            callback: Any = previous) -> None:
+                """Record changes while preserving the original callback."""
+                if stale:
+                    self._stream_touched.add(artist)
+                if callback is not None:
+                    callback(artist, stale)
+
+            figure.stale_callback = track_stale
+
+    def _stream_plot(self, graph: Graph) -> None:
+        """
+        Stream figures created or modified since the previous plot boundary.
+
+        :param graph: Graph, the plot identity and description
+        :return: None
+        """
+        if not os.environ.get('APEROCORE_PLOT_STREAM_DIR'):
+            return
+        if self._stream_baseline is None:
+            figures = [self.plt.gcf()] if self.plt.get_fignums() else []
+        else:
+            managers = _pylab_helpers.Gcf.get_all_fig_managers()
+            figures = [manager.canvas.figure for manager in managers]
+            figures = [figure for figure in figures
+                       if figure not in self._stream_baseline
+                       or figure in self._stream_touched]
+            figures = self._stream_selected + [
+                figure for figure in figures
+                if figure not in self._stream_selected]
+            self._restore_stream_callbacks()
+        for figure in figures:
+            self._stream_figure(graph, figure)
+            if (graph.kind == 'debug' and self.plotoption == 2
+                and self._headless_stream()):
+                self.plt.close(figure)
+
+    def _stream_figure(self, graph: Graph, figure: Any) -> None:
+        """Stream one figure, restoring its original GUI metadata afterward.
+
+        :param graph: Graph, the plot identity and description
+        :param figure: matplotlib Figure to stream
+        :return: None
+        """
+        try:
+            from aperocore.gui import mpl_stream
+            missing = object()
+            previous = getattr(figure, 'gui_info', missing)
+            info = dict(previous) if isinstance(previous, dict) else dict()
+            info['name'] = graph.name
+            info['description'] = graph.description
+            func = graph.func
+            if func is not None:
+                func_type = type(func)
+                module = getattr(func, '__module__', func_type.__module__)
+                name = getattr(func, '__qualname__', func_type.__qualname__)
+                info['func'] = '{0}.{1}'.format(module, name)
+            figure.gui_info = info
+            try:
+                mpl_stream.stream_figure(figure)
+            finally:
+                if previous is missing:
+                    del figure.gui_info
+                else:
+                    figure.gui_info = previous
+        except Exception:
+            return
 
     def _backend_can_show(self) -> bool:
         """Return True when the current matplotlib backend supports GUI."""
@@ -441,6 +581,13 @@ class Plotter:
         :return: Generator - yield the value in the list asked for by the user
                  or ends loop if user wishes
         """
+        if self._headless_stream():
+            try:
+                values = list(looplist)
+            except Exception:
+                raise AperoCodedException(self.params, '00-003-00038')
+            yield from values
+            return
         # must run in plot mode 2
         if self.plotoption == 2:
             current_mode = 1
@@ -573,6 +720,8 @@ class Plotter:
 
         :return: None, closes all plots if user selected "Y"
         """
+        if self._headless_stream():
+            return
         # make sure we have plots open
         if not self.plots_active:
             return
@@ -1376,6 +1525,7 @@ class Plotter:
         cond1 = (not self.has_debugs or self.plotoption == 1) and (
                  self.plotoption < 2)
         cond2 = not force
+        headless_stream = self._headless_stream()
         # mode 0 is now no plotting whatsoever
         if cond0:
             self.plt = None
@@ -1386,7 +1536,7 @@ class Plotter:
             return
         # ------------------------------------------------------------------
         # both conditions are met set to Agg (no plotting)
-        if cond1 and cond2:
+        if (cond1 and cond2) or headless_stream:
             matplotlib.use('Agg')
             import matplotlib.pyplot as plt
             from mpl_toolkits import axes_grid1

@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -108,6 +109,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # set up plotting (no plotting before this)
     recipe.plot.set_location()
     # get files
@@ -147,6 +150,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     lprops_all = dict()
 
     for _fiber in params['CAL.FIBER.INDIVIDUAL']:
+        if progress.active():
+            progress.mark(str(textentry('40-000-00903', args=[_fiber])),
+                          func='apero.science.calib.localisation.'
+                               'get_coefficients')
         lprops_all[_fiber] = localisation.get_coefficients(params, recipe,
                                                            fpheader, _fiber,
                                                            merge=True,
@@ -227,6 +234,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ----------------------------------------------------------------------
         # match files by date and median to produce reference fp
         # ----------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00916')),
+                          func='apero.science.calib.shape.construct_ref_fp')
         cargs = [params, recipe, fpprops['DPRTYPE'], fp_table, fpimage]
         # fpcube, fp_table = shape.construct_REF_FP(*cargs)
         ref_fp, fp_table = shape.construct_ref_fp(*cargs)
@@ -239,6 +249,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Calculate dx shape map
     # ----------------------------------------------------------------------
+    # Track the displacement map calculated from the reference FP.
+    if progress.active():
+        progress.mark(str(textentry('40-000-00917')),
+                      func='apero.science.calib.shape.calculate_dxmap')
     cargs = [ref_fp, lprops_all, fiber]
     dout = shape.calculate_dxmap(params, recipe, *cargs)
     dxmap, max_dxmap_std, max_dxmap_info, dxrms = dout
@@ -302,6 +316,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # Quality control
     # ------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00904')),
+                  func='apero.science.calib.shape.shape_ref_qc')
     qc_params, passed = shape.shape_ref_qc(params, dxrms, qc_params)
     # update recipe log
     recipe.log.add_qc(qc_params, passed)
@@ -335,6 +352,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # Construct summary document
     # ------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00906')),
+                  func='apero.science.calib.shape.write_shape_ref_summary')
     shape.write_shape_ref_summary(recipe, params, fp_table, qc_params)
     # ------------------------------------------------------------------
     # update recipe log file

@@ -16,8 +16,8 @@ login and compute nodes without extra packages. Each writing process uses
 its own json-lines files (no locking between processes), all inside
 {QUEUE.PATH}/output/stats.
 
-This file only uses the standard library: batch/chain scripts run it
-directly by path to wrap a task command:
+Batch/chain scripts run this file directly by path to wrap a task command.
+Claimed launches also use PyYAML to validate the queue record:
 
     python drs_queue_stats.py --stats DIR --qid QID --shortname PP
         --recipe apero_preprocess.py --mode batch -- <command>
@@ -29,14 +29,19 @@ Created on 2026-10-28
 import argparse
 from contextlib import contextmanager
 import fcntl
+import hashlib
 import json
 import os
+import re
+import signal
 import socket
+import stat
 import subprocess
 import sys
 import threading
 import tempfile
 import time
+import uuid
 from typing import Any, Dict, Iterator, List, Optional
 
 # =============================================================================
@@ -55,6 +60,181 @@ except (AttributeError, ValueError, OSError):
     CLOCK_TICKS = 100
 # serialises writes from monitor threads of the same process
 _WRITE_LOCK = threading.Lock()
+_ATTEMPT_NAME = re.compile(r'^[0-9a-f]{32}$')
+_PROGRESS_FILE = re.compile(
+    r'^(?:[0-9a-f]{32}\.jsonl|current\.json|'
+    r'claim-[0-9a-f]{32}\.json(?:\.lock)?)$')
+
+
+@contextmanager
+def queue_lock(queue_path: str, timeout: float = 60.0,
+               wait: float = 0.1) -> Iterator[None]:
+    """Lock queue state transitions across processes and hosts.
+
+    :param queue_path: Queue root directory.
+    :param timeout: Maximum wait in seconds.
+    :param wait: Delay between lock attempts.
+    :return: Context holding the queue lock.
+    """
+    lock_path = os.path.join(queue_path, 'apero_queue.lock')
+    with open(lock_path, 'a') as lock_file:
+        started = time.monotonic()
+        while True:
+            try:
+                fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() - started >= timeout:
+                    raise TimeoutError(lock_path)
+                time.sleep(wait)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
+def prepare_claim(queue_path: str, qid: str, claim: str) -> None:
+    """Hide legacy pointers until this claim publishes its own attempt.
+
+    :param queue_path: Queue root directory.
+    :param qid: Queue task identifier.
+    :param claim: Newly allocated claim identity.
+    :return: None.
+    """
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    directory = os.path.join(queue_path, 'output', 'progress', task_hash)
+    try:
+        os.makedirs(directory, exist_ok=True)
+        pointer = os.path.join(directory, 'claim-' + claim + '.json')
+        with open(pointer, 'x', encoding='utf-8') as stream:
+            stream.write('{}')
+    except (OSError, UnicodeError):
+        pass
+
+
+def progress_environment(stats_dir: Optional[str], qid: str,
+                         claim: Optional[str] = None,
+                         stream_progress: Optional[bool] = None,
+                         stream_plots: Optional[bool] = None
+                         ) -> Dict[str, str]:
+    """Build an isolated child environment for one queue attempt.
+
+    :param stats_dir: Queue-owned statistics directory, or None.
+    :param qid: Queue task identifier.
+    :param claim: Claim identity captured while the queue was locked.
+    :param stream_progress: Explicit progress setting, or None for env default.
+    :param stream_plots: Explicit plot setting, or None for env default.
+    :return: Child environment with an optional progress file.
+    """
+    env = dict(os.environ)
+    env.pop('APERO_PROGRESS_FILE', None)
+    env.pop('APERO_PROGRESS_CLAIM', None)
+    env.pop('APERO_PROGRESS_QUEUE', None)
+    env.pop('APERO_PROGRESS_LOG_MARKERS', None)
+    env.pop('APEROCORE_PLOT_STREAM_DIR', None)
+    env.pop('APEROCORE_PLOT_STREAM_MAX_FILES', None)
+    env.pop('APEROCORE_PLOT_STREAM_MAX_TOTAL_MB', None)
+    if stream_progress is None:
+        stream_progress = env.get('APERO_QUEUE_PROGRESS') == '1'
+    if stream_plots is None:
+        stream_plots = env.get('APERO_QUEUE_PLOTS') == '1'
+    stream_plots = bool(stream_plots and stream_progress)
+    env['APERO_QUEUE_PROGRESS'] = '1' if stream_progress else '0'
+    env['APERO_QUEUE_PLOTS'] = '1' if stream_plots else '0'
+    if not stream_progress or not stats_dir:
+        return env
+    env['APERO_PROGRESS_LOG_MARKERS'] = '1'
+    try:
+        task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+        directory = os.path.join(os.path.dirname(stats_dir), 'progress',
+                                 task_hash)
+        attempt = uuid.uuid4().hex + '.jsonl'
+        os.makedirs(directory, exist_ok=True)
+        env['APERO_PROGRESS_FILE'] = os.path.join(directory, attempt)
+        if claim:
+            env['APERO_PROGRESS_CLAIM'] = claim
+            env['APERO_PROGRESS_QUEUE'] = os.path.dirname(
+                os.path.dirname(stats_dir))
+    except (OSError, ValueError, UnicodeError):
+        pass
+    if stream_plots and env.get('APERO_PROGRESS_FILE'):
+        plot_dir = os.path.join(directory, attempt[:-6])
+        try:
+            os.makedirs(plot_dir, mode=0o700, exist_ok=False)
+        except OSError:
+            pass
+        else:
+            env['APEROCORE_PLOT_STREAM_DIR'] = plot_dir
+            env['APEROCORE_PLOT_STREAM_MAX_MB'] = '20'
+            env['APEROCORE_PLOT_STREAM_MAX_FILES'] = '200'
+            env['APEROCORE_PLOT_STREAM_MAX_TOTAL_MB'] = '250'
+    return env
+
+
+def publish_progress(env: Dict[str, str], qid: str) -> None:
+    """Atomically identify an attempt after its process has started.
+
+    :param env: Child environment produced by progress_environment.
+    :param qid: Queue task identifier.
+    :return: None.
+    """
+    path = env.get('APERO_PROGRESS_FILE')
+    if not path:
+        return
+    directory = os.path.dirname(path)
+    claim = env.get('APERO_PROGRESS_CLAIM')
+    pointer_name = 'current.json'
+    if claim:
+        if len(claim) != 32 or any(char not in '0123456789abcdef'
+                                   for char in claim):
+            return
+        root = env.get('APERO_PROGRESS_QUEUE')
+        parts = qid.split('/')
+        if not root or len(parts) != 2:
+            return
+        if any(part in ('', '.', '..') for part in parts):
+            return
+        import yaml
+        try:
+            with open(os.path.join(root, 'running', *parts),
+                      encoding='utf-8') as stream:
+                record = yaml.safe_load(stream)
+        except (OSError, UnicodeError, yaml.YAMLError):
+            return
+        if not isinstance(record, dict):
+            return
+        if record.get('progress_claim') != claim:
+            return
+        pointer_name = 'claim-' + claim + '.json'
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', dir=directory,
+                                         encoding='utf-8',
+                                         delete=False) as pointer:
+            temporary = pointer.name
+            json.dump(dict(qid=qid, file=os.path.basename(path)), pointer)
+        destination = os.path.join(directory, pointer_name)
+        if claim:
+            with open(destination + '.lock', 'a') as lock_file:
+                fcntl.flock(lock_file, fcntl.LOCK_EX)
+                try:
+                    with open(destination, 'r', encoding='utf-8') as stream:
+                        previous = stream.read()
+                except FileNotFoundError:
+                    previous = ''
+                if previous in ('', '{}'):
+                    os.replace(temporary, destination)
+                fcntl.flock(lock_file, fcntl.LOCK_UN)
+        else:
+            os.replace(temporary, destination)
+    except (OSError, ValueError, UnicodeError):
+        pass
+    finally:
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
 
 
 @contextmanager
@@ -73,6 +253,94 @@ def _store_lock(stats_dir: str) -> Iterator[None]:
                 yield
             finally:
                 fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
+def remove_progress(queue_path: str, qids: List[str]) -> None:
+    """Remove recognized progress and plot files for orphaned task IDs.
+
+    The caller must hold the queue lock while checking task ownership.
+
+    :param queue_path: Queue root directory.
+    :param qids: Task IDs whose artifacts are no longer referenced.
+    :return: None.
+    """
+    if not qids or '..' in queue_path.split(os.path.sep):
+        return
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    descriptors = []
+    try:
+        directory = os.open(os.path.sep, flags)
+        descriptors.append(directory)
+        components = os.path.abspath(queue_path).split(os.path.sep)
+        for component in filter(None, components):
+            directory = os.open(component, flags, dir_fd=directory)
+            descriptors.append(directory)
+        for component in ('output', 'progress'):
+            directory = os.open(component, flags, dir_fd=directory)
+            descriptors.append(directory)
+        for qid in set(qids):
+            task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+            try:
+                task_dir = os.open(task_hash, flags, dir_fd=directory)
+            except OSError:
+                continue
+            try:
+                for name in os.listdir(task_dir):
+                    if _PROGRESS_FILE.fullmatch(name):
+                        _unlink_regular(task_dir, name)
+                    elif _ATTEMPT_NAME.fullmatch(name):
+                        _remove_plot_attempt(task_dir, name, flags)
+            finally:
+                os.close(task_dir)
+            try:
+                os.rmdir(task_hash, dir_fd=directory)
+            except OSError:
+                pass
+    except (OSError, UnicodeError):
+        pass
+    finally:
+        for descriptor in reversed(descriptors):
+            os.close(descriptor)
+
+
+def _unlink_regular(directory: int, name: str) -> None:
+    """Unlink a regular file without following a symbolic link.
+
+    :param directory: Open parent directory descriptor.
+    :param name: File name relative to the parent.
+    :return: None.
+    """
+    try:
+        mode = os.stat(name, dir_fd=directory, follow_symlinks=False).st_mode
+        if stat.S_ISREG(mode):
+            os.unlink(name, dir_fd=directory)
+    except OSError:
+        pass
+
+
+def _remove_plot_attempt(directory: int, name: str, flags: int) -> None:
+    """Remove recognized files from a single streamed plot attempt.
+
+    :param directory: Open task directory descriptor.
+    :param name: Attempt directory name.
+    :param flags: No-follow directory open flags.
+    :return: None.
+    """
+    try:
+        attempt = os.open(name, flags, dir_fd=directory)
+    except OSError:
+        return
+    try:
+        for filename in os.listdir(attempt):
+            if (filename == 'index.jsonl' or filename.endswith('.png')
+                    or filename.endswith('.mplfig')):
+                _unlink_regular(attempt, filename)
+    finally:
+        os.close(attempt)
+    try:
+        os.rmdir(name, dir_fd=directory)
+    except OSError:
+        pass
 
 
 def remove_qids(stats_dir: str, qids: List[str]) -> None:
@@ -225,7 +493,8 @@ class TaskMonitor:
     """
     def __init__(self, stats_dir: Optional[str], qid: str, shortname: str,
                  recipe: str = '', mode: str = 'run',
-                 interval: Optional[float] = None) -> None:
+                 interval: Optional[float] = None,
+                 claim: Optional[str] = None) -> None:
         """
         :param stats_dir: str or None, the stats directory (None disables)
         :param qid: str, the queue id "{group}/{run_file}"
@@ -234,11 +503,14 @@ class TaskMonitor:
         :param mode: str, 'run', 'batch' or 'chain'
         :param interval: float or None, seconds between samples (None uses
                          SAMPLE_INTERVAL)
+        :param claim: Claim identity for this attempt, if present.
         """
         self.stats_dir = stats_dir
         self.info = dict(qid=qid, group=str(qid).split('/')[0],
                          shortname=shortname, recipe=recipe, mode=mode,
                          host=socket.gethostname())
+        if claim:
+            self.info['progress_claim'] = claim
         self.interval = SAMPLE_INTERVAL if interval is None else interval
         self.pid = None
         self.start = None
@@ -325,6 +597,8 @@ class TaskMonitor:
                       cpu=round(100 * _rate('cpu_s'), 1),
                       read_mb_s=_rate('read_mb'),
                       write_mb_s=_rate('write_mb'))
+        if 'progress_claim' in self.info:
+            sample['progress_claim'] = self.info['progress_claim']
         sample.update(_host_usage())
         return sample
 
@@ -466,6 +740,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument('--shortname', default='')
     parser.add_argument('--recipe', default='')
     parser.add_argument('--mode', default='batch')
+    parser.add_argument('--claim', default=None)
+    parser.add_argument('--stream-progress', choices=['0', '1'], default=None)
+    parser.add_argument('--stream-plots', choices=['0', '1'], default=None)
     parser.add_argument('command', nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     command = list(args.command)
@@ -474,8 +751,57 @@ def main(argv: Optional[List[str]] = None) -> int:
     if len(command) == 0:
         parser.error('no command given')
     monitor = TaskMonitor(args.stats, args.qid, args.shortname,
-                          recipe=args.recipe, mode=args.mode)
-    process = subprocess.Popen(command, start_new_session=True)
+                          recipe=args.recipe, mode=args.mode,
+                          claim=args.claim)
+    stream_progress = (None if args.stream_progress is None else
+                       args.stream_progress == '1')
+    stream_plots = (None if args.stream_plots is None else
+                    args.stream_plots == '1')
+    if args.claim:
+        import yaml
+        root = os.path.dirname(os.path.dirname(args.stats))
+        parts = args.qid.split('/')
+        if len(parts) != 2 or any(part in ('', '.', '..') for part in parts):
+            return 1
+        run_path = os.path.join(root, 'running', *parts)
+        with queue_lock(root):
+            try:
+                with open(run_path, encoding='utf-8') as stream:
+                    record = yaml.safe_load(stream)
+            except (OSError, yaml.YAMLError):
+                return 1
+            if not isinstance(record, dict):
+                return 1
+            if record.get('progress_claim') != args.claim:
+                return 1
+            if not record.get('progress_started'):
+                return 1
+            env = progress_environment(
+                args.stats, args.qid, args.claim,
+                stream_progress=stream_progress, stream_plots=stream_plots)
+            process = subprocess.Popen(command, start_new_session=True,
+                                       env=env)
+            try:
+                record['pid'] = process.pid
+                record['pid_host'] = socket.gethostname()
+                temporary = run_path + '.' + uuid.uuid4().hex + '.tmp'
+                with open(temporary, 'w', encoding='utf-8') as stream:
+                    yaml.safe_dump(record, stream, sort_keys=False)
+                os.replace(temporary, run_path)
+            except Exception:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                raise
+            publish_progress(env, args.qid)
+    else:
+        env = progress_environment(
+            args.stats, args.qid, stream_progress=stream_progress,
+            stream_plots=stream_plots)
+        process = subprocess.Popen(command, start_new_session=True, env=env)
+        publish_progress(env, args.qid)
     monitor.begin(process.pid)
     try:
         returncode = process.wait()

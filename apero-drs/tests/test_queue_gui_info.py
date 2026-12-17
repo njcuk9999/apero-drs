@@ -1,14 +1,19 @@
 """Tests for the queue GUI Info tab and its shared ARI docs include."""
+import html as html_mod
 import http.client
 import json
+import re
 import subprocess
 import threading
 import webbrowser
 from http.server import ThreadingHTTPServer
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from aperocore import drs_lang
+from aperocore.drs_lang.tables import default_text
 from apero import dev
 from apero.tools.module.documentation import ari_docs
 from apero.tools.module.processing import drs_queue_gui
@@ -25,6 +30,57 @@ def test_queue_action_rejects_traversal() -> None:
                                          'group/../../other/run.yaml')
     assert not result['success']
     assert result['stopped'] == 0
+
+
+def test_stream_options_reach_all_gui_queue_actions(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run, Batch and Chain forward the selected stream values."""
+    params = dev.get_base_params('SPIROU')
+    calls = []
+
+    def start_action(name: str, callback: Any,
+                     args: tuple) -> bool:
+        """Execute a GUI action synchronously in this test."""
+        callback(*args)
+        return True
+
+    state = SimpleNamespace(cancel=None, add_message=lambda *args: None,
+                            start_action=start_action)
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'local_runs_blocked',
+                        lambda params: False)
+
+    def run_queue(*args: Any, **kwargs: Any) -> dict:
+        """Capture run settings and return a queue summary."""
+        calls.append(('run', kwargs['stream_progress'],
+                      kwargs['stream_plots']))
+        return dict(message='run complete')
+
+    def batch_queue(*args: Any, **kwargs: Any) -> dict:
+        """Capture batch settings and return an empty script list."""
+        calls.append(('batch', kwargs['stream_progress'],
+                      kwargs['stream_plots']))
+        return dict(message='batch complete', scripts=[])
+
+    def chain_queue(*args: Any, **kwargs: Any) -> dict:
+        """Capture chain settings and return an empty chain summary."""
+        calls.append(('chain', kwargs['stream_progress'],
+                      kwargs['stream_plots']))
+        return dict(message='chain complete', chain_dir=None,
+                    submit_script=None)
+
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'queue_run', run_queue)
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'batch_queue', batch_queue)
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'chain_queue', chain_queue)
+
+    drs_queue_gui.action_run(params, state, stream_progress=False,
+                             stream_plots=False)
+    drs_queue_gui.action_batch(params, state, per_batch=1,
+                               stream_progress=True, stream_plots=False)
+    drs_queue_gui.action_chain(params, state, per_batch=1,
+                               stream_progress=True, stream_plots=True)
+
+    assert calls == [('run', False, False), ('batch', True, False),
+                     ('chain', True, True)]
 
 
 def test_headless_profile_listing_handles_missing_registry(
@@ -441,6 +497,116 @@ def test_chain_array_help_is_rendered_and_associated(
     assert 'aria-describedby="chain-per-help"' in html
     for key in ['40-513-00052', '40-513-00053', '40-513-00054']:
         assert drs_queue_gui.textentry(key) in html
+
+
+@pytest.mark.parametrize('language', ['ENG', 'FR', 'ES'])
+def test_queue_viewer_translations(language: str, monkeypatch: Any) -> None:
+    """Resolve and inject every viewer label in each supported language.
+
+    :param language: Language code to check.
+    :param monkeypatch: Isolated language and queue settings.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'get_queue_path',
+                        lambda params: '/queue')
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'get_queue_mpmode',
+                        lambda params: 'linear')
+    monkeypatch.setattr(drs_queue_gui, 'textentry',
+                        lambda key: drs_lang.textentry(key,
+                                                       language=language))
+    html = drs_queue_gui.render_dashboard(params)
+    match = re.search(r'var lvText = (.*);', html)
+    assert match is not None
+    labels = json.loads(match.group(1))
+    assert len(labels) == 54
+    assert 'XX_VIEWER_' not in html
+    assert 'XX_STREAM_' not in html
+    assert 'XX_REPORT_' not in html
+    assert 'id="task-report-close" type="button">{0}</button>'.format(
+        html_mod.escape(labels['reportClose'])) in html
+    assert '<details class="lv-progress" open>' not in html
+    for number in range(69, 123):
+        key = '40-513-{0:05d}'.format(number)
+        item = default_text.langlist.language_dict[key]
+        value = str(drs_lang.textentry(key, language=language))
+        assert item.value[language] and item.comment
+        assert value != key and value in labels.values()
+        if number in (73, 77, 78, 79, 80, 81, 113, 114):
+            assert len(item.arguments) == 1
+            formatted = drs_lang.textentry(key, args=['TEST'],
+                                           language=language)
+            assert 'TEST' in str(formatted)
+        else:
+            assert item.arguments == 'None'
+
+
+def test_queue_viewer_translation_escaping(monkeypatch: Any) -> None:
+    """Keep translation text inside the script and report-button contexts.
+
+    :param monkeypatch: Isolated translations and queue settings.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'get_queue_path',
+                        lambda params: '/queue')
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'get_queue_mpmode',
+                        lambda params: 'linear')
+    lookup = drs_queue_gui.textentry
+    attack = '</script><script>alert("x")</script>&'
+    monkeypatch.setattr(drs_queue_gui, 'textentry',
+                        lambda key: attack if key in ('40-513-00069',
+                                                      '40-513-00070',
+                                                      '40-513-00121',
+                                                      '40-513-00126',
+                                                      '40-513-00137')
+                        else lookup(key))
+    html = drs_queue_gui.render_dashboard(params)
+    match = re.search(r'var lvText = (.*);', html)
+    assert match is not None
+    assert '<' not in match.group(1) and '&' not in match.group(1)
+    labels = json.loads(match.group(1))
+    assert labels['loadingProgress'] == attack
+    assert labels['heading'] == attack
+    assert labels['reportClose'] == attack
+    assert 'type="button">&lt;/script&gt;' in html
+    assert 'data-label="&lt;/script&gt;' in html
+    root_match = re.search(r'var projectRootText = (.*);', html)
+    assert root_match is not None
+    assert '<' not in root_match.group(1) and '&' not in root_match.group(1)
+    assert json.loads(root_match.group(1))['RAW'] == attack
+    assert attack not in html
+
+
+@pytest.mark.parametrize(('progress', 'plots', 'progress_checked',
+                          'plots_checked'), [
+    ('1', '1', True, True),
+    ('1', '0', True, False),
+    ('0', '1', False, False),
+])
+def test_stream_checkbox_defaults_follow_environment(
+        monkeypatch: Any, progress: str, plots: str,
+        progress_checked: bool, plots_checked: bool) -> None:
+    """Default controls follow env flags and never enable plots alone."""
+    params = dev.get_base_params('SPIROU')
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'get_queue_path',
+                        lambda params: '/queue')
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'get_queue_mpmode',
+                        lambda params: 'linear')
+    monkeypatch.setenv('APERO_QUEUE_PROGRESS', progress)
+    monkeypatch.setenv('APERO_QUEUE_PLOTS', plots)
+
+    html = drs_queue_gui.render_dashboard(params)
+
+    for mode in ['run', 'batch', 'chain']:
+        progress_input = re.search(
+            r'<input id="{0}-stream-progress"[^>]*>'.format(mode), html)
+        plots_input = re.search(
+            r'<input id="{0}-stream-plots"[^>]*>'.format(mode), html)
+        assert progress_input is not None
+        assert plots_input is not None
+        assert ('checked' in progress_input.group(0)) == progress_checked
+        assert ('checked' in plots_input.group(0)) == plots_checked
 
 
 def test_render_info_html_escapes_html(tmp_path):

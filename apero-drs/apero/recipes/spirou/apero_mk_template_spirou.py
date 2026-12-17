@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -104,6 +105,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get the object name
     objname = params['INPUTS']['OBJNAME']
     # load object database (yaml-backed)
@@ -193,6 +196,11 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Make data cubes
     # ----------------------------------------------------------------------
+    # Link progress to the function performing this section's work.
+    if progress.active():
+        progress.mark(str(textentry('40-000-00913')),
+                      func='apero.science.telluric.template_tellu.'
+                          'make_template_cubes')
     cargs = [object_filenames, infile, refprops, nprops, fiber, qc_params,
              flag_hotstar]
     cprops = telluric.make_template_cubes(params, recipe, *cargs,
@@ -232,6 +240,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # print/log quality control (all assigned previously)
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00904')),
+                      func='apero.science.telluric.template_tellu.'
+                          'mk_template_qc')
     qc_params, passed = telluric.mk_template_qc(params, qc_params)
     # update recipe log
     recipe.log.add_qc(qc_params, passed)
@@ -239,6 +251,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Write cubes and median to file
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00905')),
+                      func='apero.science.telluric.template_tellu.'
+                          'mk_template_write')
     # write e2ds cubes + median
     margs = [infile, cprops, filetype, fiber, refprops, qc_params]
     template_file = telluric.mk_template_write(params, recipe, *margs)
@@ -273,6 +289,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Construct summary document
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00906')))
     telluric.mk_template_summary(recipe, params, cprops, template_file,
                                  qc_params)
 

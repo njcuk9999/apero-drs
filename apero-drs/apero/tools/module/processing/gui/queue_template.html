@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>APERO Queue</title>
 <!-- shared aperocore state summary buttons (also used by pogos_gui) -->
+<link rel="stylesheet" href="static/core/gui_base.css">
 <link rel="stylesheet" href="static/core/gui_summary.css">
+<script src="static/core/gui_core.js"></script>
+<script src="static/core/gui_files.js"></script>
 <script src="static/core/gui_summary.js"></script>
 <script>
 // apply the saved theme before first paint (dark is the default)
@@ -159,6 +162,76 @@ tr.failed { background: #fadddd; }
 .content-block { margin-top: 12px; }
 #control-content { margin-top: 14px; }
 #status-content { margin-top: 14px; }
+.task-report { padding: 0; }
+.task-report-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.task-report-head .grow { flex: 1; }
+.task-report-note { color: var(--muted); margin: 8px 0; }
+.task-report .table-scroll { overflow-x: auto; }
+.task-report table { width: 100%; min-width: 760px; }
+.task-report-head .small { min-width: 0; overflow-wrap: anywhere; }
+.task-report td, .task-report th { vertical-align: middle; }
+.task-report td { padding-top: 5px; padding-bottom: 5px; }
+.task-report tr.running td { background: rgba(42,125,225,0.08); }
+.task-report tr.pending td { color: var(--muted); }
+.task-report-actions button { padding: 2px 8px; min-width: 46px; }
+.task-report-actions button:disabled { cursor: default; opacity: 0.3; }
+.task-report-actions .plots-ready { border-color: #3fb950; color: #3fb950; }
+.task-report-actions .plots-wait:disabled { opacity: 0.5; }
+.task-report-actions .plots-none:disabled { opacity: 0.25; }
+.task-report-toggle { width: 20px; padding: 0; border: 0; background: none;
+                      color: inherit; }
+.task-report-progress { min-width: 140px; }
+.task-report-progress progress { display: block; width: 140px; height: 12px;
+                                accent-color: var(--accent); }
+.task-report-dialog { width: min(1120px, 94vw); max-height: 90vh;
+    padding: 16px; color: #253045; background: #fff;
+    border: 1px solid var(--border); border-radius: 6px; }
+[data-theme="dark"] .task-report-dialog { color: #c9d1d9; background: #161b22;
+    border-color: #30363d; }
+.task-report-dialog::backdrop { background: rgba(0,0,0,0.65); }
+.task-report-dialog .task-report-preview { margin: 0; border: 0; padding: 0; }
+.task-report-dialog .preview-close { float: right; }
+.task-report-dialog figure { margin: 12px 0; }
+.task-report-dialog img { max-height: 70vh; }
+.queue-plot-controls { display: flex; gap: 10px; align-items: end;
+    flex-wrap: wrap; margin-bottom: 12px; }
+.queue-plot-controls label { display: flex; flex-direction: column; gap: 4px; }
+.queue-plot-controls select { max-width: min(440px, 85vw); }
+.queue-plot-gallery { display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
+.queue-plot-gallery[hidden], .queue-plot-list[hidden] { display: none; }
+.queue-plot-gallery figure { margin: 0; border: 1px solid #888;
+    padding: 8px; border-radius: 4px; }
+.queue-plot-gallery img { width: 100%; height: 190px; object-fit: contain; }
+.queue-plot-gallery button { width: 100%; padding: 0; background: transparent;
+    border: 0; cursor: pointer; }
+.queue-plot-list button { border: 0; background: none; color: var(--accent);
+    cursor: pointer; text-align: left; padding: 4px; overflow-wrap: anywhere; }
+.queue-plot-list td:last-child, .queue-plot-list th:last-child {
+    text-align: right; white-space: nowrap; }
+.task-report-name { white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-report-actions { white-space: nowrap; text-align: right; }
+.task-report-actions button { margin-left: 3px; }
+.task-report tr.selected { outline: 1px solid var(--accent); }
+.task-report-preview { margin-top: 12px; border-top: 1px solid var(--border);
+                      padding-top: 10px; }
+.task-report-preview[hidden] { display: none; }
+.task-report-preview pre { background: #f6f8fa; border: 1px solid #d0d7de;
+                           border-radius: 6px; padding: 8px; overflow: auto;
+                           max-height: 45vh; }
+[data-theme="dark"] .task-report-preview pre { background: #0d1117;
+    border-color: #30363d; }
+.task-report-preview .queue-plot-gallery img { margin: 0; max-height: 190px; }
+.task-report-preview .code-line { display: block; white-space: pre; }
+.task-report-preview .code-no { display: inline-block; min-width: 48px;
+                                 padding-right: 10px; text-align: right;
+                                 color: var(--muted); user-select: none; }
+.task-report-preview .code-line.mark { background: rgba(227,179,65,0.22); }
+.task-report-preview .py-c { color: #8b949e; font-style: italic; }
+.task-report-preview .py-s { color: #a5d6ff; }
+.task-report-preview .py-k { color: #ff7b72; }
+[data-theme="light"] .task-report-preview .py-s { color: #0a3069; }
+[data-theme="light"] .task-report-preview .py-k { color: #cf222e; }
 #status-controls { padding-bottom: 12px; border-bottom: 1px solid #e2e2e2;
                    margin-bottom: 14px; }
 #activity { margin-top: 18px; }
@@ -258,6 +331,25 @@ html[data-theme="dark"] .gp-text-failed { color: #ff7b72; }
 .lv-banner { display: none; padding: 5px 12px; font-size: 12px;
              background: #2d2a12; color: #e3b341;
              border-bottom: 1px solid #30363d; }
+.lv-progress { max-height: 35%; overflow: auto; padding: 8px 12px;
+               border-bottom: 1px solid #30363d; font-size: 12px;
+               overflow-wrap: anywhere; }
+.lv-progress summary { cursor: pointer; font-weight: bold; }
+.lv-progress-note { color: #8b949e; margin: 6px 0; }
+.lv-progress ul { margin: 4px 0; padding-left: 22px; }
+.lv-progress li { margin: 4px 0; }
+.lv-progress-status { color: #a5d6ff; font-weight: bold; }
+.lv-progress-detail { color: #8b949e; }
+.lv-source-panel pre { max-height: 35vh; overflow: auto; white-space: pre-wrap;
+                       overflow-wrap: anywhere; }
+.lv-plot-panel { border-top: 1px solid #30363d; margin-top: 8px;
+                 padding-top: 8px; }
+.lv-plot-panel img { display: block; max-width: 100%; max-height: 45vh;
+                     object-fit: contain; margin-top: 8px; }
+.lv-plot-list button { margin: 3px 4px 3px 0; }
+.stream-controls { display: flex; flex-wrap: wrap; gap: 8px 18px;
+                   margin: 10px 0; }
+.stream-controls label { display: inline-flex; align-items: center; gap: 6px; }
 .lv-bodies { flex: 1; position: relative; min-height: 0; }
 .lv-body { position: absolute; inset: 0; overflow: auto; display: none;
            padding: 6px 0; font-size: 12px; line-height: 1.45;
@@ -744,6 +836,12 @@ XX_APP_ICON_BODY_XX
         <button id="tab-btn-status" onclick="setTab('status')">
             Status
         </button>
+        <button id="tab-btn-plots" onclick="setTab('plots')">
+            XX_PLOT_GALLERY_XX
+        </button>
+        <button id="tab-btn-project" onclick="setTab('project')">
+            XX_PROJECT_TAB_XX
+        </button>
         <button id="tab-btn-stats" onclick="setTab('stats')">
             Stats
         </button>
@@ -931,6 +1029,14 @@ Slurm - use Batch Script or Chain Batch Script.</div>
 <option value="pool">pool</option>
 <option value="process">process</option>
 </select>
+<div class="stream-controls">
+<label><input id="run-stream-progress" type="checkbox"
+    XX_RUN_STREAM_PROGRESS_CHECKED_XX
+    onchange="syncStreamOptions('run')"> XX_STREAM_PROGRESS_LABEL_XX</label>
+<label title="XX_STREAM_PLOTS_HELP_XX"><input id="run-stream-plots"
+    type="checkbox" XX_RUN_STREAM_PLOTS_CHECKED_XX
+    onchange="syncStreamOptions('run')"> XX_STREAM_PLOTS_LABEL_XX</label>
+</div>
 <br><button id="btn-run" class="primary"
             onclick="doRun()">&#9654; Run</button>
 </div></div></div>
@@ -959,6 +1065,14 @@ Build classic sbatch scripts from the next queue group.
  style="width:auto"> Submit via sbatch</label>
 <label><input id="batch-dry" type="checkbox"
  style="width:auto"> Dry run (print commands only)</label>
+<div class="stream-controls">
+<label><input id="batch-stream-progress" type="checkbox"
+    XX_BATCH_STREAM_PROGRESS_CHECKED_XX
+    onchange="syncStreamOptions('batch')"> XX_STREAM_PROGRESS_LABEL_XX</label>
+<label title="XX_STREAM_PLOTS_HELP_XX"><input id="batch-stream-plots"
+    type="checkbox" XX_BATCH_STREAM_PLOTS_CHECKED_XX
+    onchange="syncStreamOptions('batch')"> XX_STREAM_PLOTS_LABEL_XX</label>
+</div>
 <br><button id="btn-batch" class="primary"
             onclick="doBatch()">&#9654; Create batches</button>
 </div></div></div>
@@ -990,6 +1104,14 @@ Build dependency-chained Slurm arrays so queue groups run strictly in order.
  style="width:auto"> Submit via sbatch</label>
 <label><input id="chain-dry" type="checkbox"
  style="width:auto"> Dry run (print commands only)</label>
+<div class="stream-controls">
+<label><input id="chain-stream-progress" type="checkbox"
+    XX_CHAIN_STREAM_PROGRESS_CHECKED_XX
+    onchange="syncStreamOptions('chain')"> XX_STREAM_PROGRESS_LABEL_XX</label>
+<label title="XX_STREAM_PLOTS_HELP_XX"><input id="chain-stream-plots"
+    type="checkbox" XX_CHAIN_STREAM_PLOTS_CHECKED_XX
+    onchange="syncStreamOptions('chain')"> XX_STREAM_PLOTS_LABEL_XX</label>
+</div>
 <br><button id="btn-chain" class="primary"
             onclick="doChain()">&#9654; Create chain</button>
 </div></div></div>
@@ -1266,10 +1388,7 @@ running.
 </div>
 
 <div id="tab-status" class="tabpage">
-<div class="tabdesc">
-Inspect queue state per group: click a group to see its tasks, click a
-task to view its log.
-</div>
+<div class="tabdesc">XX_STATUS_TAB_DESC_XX</div>
 <div class="section-card summary-card">
 <div class="summary" id="summary-status"></div>
 </div>
@@ -1340,8 +1459,79 @@ task to view its log.
 </tr></thead>
 <tbody id="qbody"></tbody>
 </table>
+<section id="task-report" class="task-report" hidden>
+<div class="task-report-head">
+    <strong id="task-report-title"></strong>
+    <span id="task-report-state" class="badge"></span>
+    <span id="task-report-meta" class="muted small"></span>
+    <span class="grow"></span>
+    <button type="button" onclick="taskReportExpand()">XX_STEPS_EXPAND_XX</button>
+    <button type="button" onclick="taskReportCollapseFinished()">XX_STEPS_COLLAPSE_XX</button>
+    <button id="task-report-refresh" type="button">XX_REPORT_REFRESH_XX</button>
+    <button id="task-report-log" type="button">XX_REPORT_LOG_XX</button>
+    <button id="task-report-close" type="button">XX_REPORT_CLOSE_XX</button>
+</div>
+<div id="task-report-note" class="task-report-note"></div>
+<div class="table-scroll">
+<table id="task-report-table">
+<thead><tr><th>XX_REPORT_STEP_XX</th><th>XX_REPORT_STARTED_XX</th>
+<th>XX_REPORT_DURATION_XX</th><th>XX_REPORT_STATUS_XX</th>
+<th>XX_REPORT_PROGRESS_XX</th><th>XX_REPORT_ACTIONS_XX</th></tr></thead>
+<tbody id="task-report-body"></tbody>
+</table>
+</div>
+</section>
+<dialog id="task-report-dialog" class="task-report-dialog"
+    oncancel="taskReportClosePreview()">
+<div id="task-report-preview" class="task-report-preview" hidden></div>
+</dialog>
 </div>
 </div>
+
+<div id="tab-plots" class="tabpage">
+<div class="section-card">
+<div class="queue-plot-controls">
+<button id="queue-plot-back" type="button" onclick="queuePlotsBack()" hidden>XX_PLOT_BACK_XX</button>
+<strong id="queue-plot-heading" data-label="XX_PLOT_GALLERY_XX">XX_PLOT_GALLERY_XX</strong>
+<input id="queue-plot-filter" type="search" placeholder="XX_PLOT_FILTER_XX"
+    aria-label="XX_PLOT_FILTER_XX" oninput="queuePlotsRenderList()">
+<button type="button" onclick="queuePlotsRefresh()">XX_REPORT_REFRESH_XX</button>
+</div>
+<div id="queue-plot-note" role="status" class="muted"></div>
+<div id="queue-plot-list" class="table-scroll queue-plot-list">
+<table><thead><tr><th>XX_PROJECT_NAME_XX</th><th>XX_REPORT_STATUS_XX</th>
+<th>XX_PLOT_GALLERY_XX</th></tr></thead><tbody id="queue-plot-body"></tbody>
+</table></div>
+<div id="queue-plot-gallery" class="queue-plot-gallery"></div>
+</div>
+</div>
+<div id="tab-project" class="tabpage">
+<div class="section-card">
+<div class="muted small">XX_PROJECT_SCOPE_XX</div>
+<div id="project-note" class="muted" role="status"></div>
+<div id="project-home" class="gui-nav-cards"></div>
+<div id="project-browser" hidden>
+<div class="queue-plot-controls">
+<button type="button" onclick="projectHome()">XX_PLOT_BACK_XX</button>
+<button id="project-up" type="button" onclick="projectBrowse(projectState.parent)">XX_PROJECT_UP_XX</button>
+<strong id="project-root-title"></strong>
+<input id="project-filter" type="search" placeholder="XX_PLOT_FILTER_XX"
+    aria-label="XX_PLOT_FILTER_XX" oninput="projectRender()">
+<button type="button" onclick="projectBrowse(projectState.path)">XX_REPORT_REFRESH_XX</button>
+</div>
+<div id="project-path" class="mono"></div>
+<div class="table-scroll"><table><thead><tr>
+<th>XX_PROJECT_NAME_XX</th><th>XX_PROJECT_SIZE_XX</th>
+<th>XX_PROJECT_MODIFIED_XX</th></tr></thead>
+<tbody id="project-body"></tbody></table></div>
+</div>
+</div>
+</div>
+<dialog id="project-file-dialog" class="task-report-dialog">
+<button type="button" onclick="document.getElementById('project-file-dialog').close()">XX_PLOT_CLOSE_XX</button>
+<h3 id="project-file-title"></h3>
+<div class="task-report-preview"><pre id="project-file-text"></pre></div>
+</dialog>
 
 <div id="tab-stats" class="tabpage">
 <div class="tabdesc">
@@ -1594,7 +1784,8 @@ function setTab(tabName) {
     if (resetBlocksTabs && ['generate', 'run', 'actions'].indexOf(tabName) >= 0) {
         return;
     }
-    ['info', 'generate', 'run', 'actions', 'processes', 'status', 'stats']
+    ['info', 'generate', 'run', 'actions', 'processes', 'status', 'plots',
+     'project', 'stats']
     .forEach(function (name) {
         var active = (name === tabName);
         document.getElementById('tab-' + name).classList.toggle(
@@ -1603,6 +1794,8 @@ function setTab(tabName) {
             'active', active);
     });
     if (tabName === 'status') { render(); }
+    if (tabName === 'plots') { queuePlotsRefresh(); }
+    if (tabName === 'project') { projectRoots(); }
     if (tabName === 'processes') { refreshProcesses(); }
     if (tabName === 'stats') { refreshStats(); }
 }
@@ -1789,6 +1982,7 @@ function setStateFilters(states) {
 }
 
 function showGroups() {
+    if (taskReport.qid) { taskReportClose(); }
     if (savedGroupFilters !== null) {
         setStateFilters(savedGroupFilters);
         savedGroupFilters = null;
@@ -1800,6 +1994,7 @@ function showGroups() {
 }
 
 function showEntries(group) {
+    if (taskReport.qid) { taskReportClose(); }
     if (statusView === 'groups') {
         groupsPage = page;
         // group-level filters describe groups, not the tasks inside them
@@ -1823,9 +2018,18 @@ function setPageSize(value) {
 
 function render() {
     var groups = statusView === 'groups';
-    document.getElementById('gtable').style.display = groups ? '' : 'none';
-    document.getElementById('qtable').style.display = groups ? 'none' : '';
+    var report = !!taskReport.qid;
+    document.getElementById('gtable').style.display =
+        groups && !report ? '' : 'none';
+    document.getElementById('qtable').style.display =
+        !groups && !report ? '' : 'none';
+    document.getElementById('status-controls').hidden = report;
+    document.getElementById('task-report').hidden = !report;
     renderGroupBar();
+    if (report) {
+        taskReportRender();
+        return;
+    }
     var start = page * pageLen();
     var end = Math.min(start + pageLen(), view.length);
     if (groups) {
@@ -1962,10 +2166,831 @@ function renderEntries(start, end) {
             '<td class="runstring">' +
             escapeHtml(row.runstring || '') + '</td>' +
             actions;
-        tr.title = 'Click to view log';
-        tr.addEventListener('click', lvRowClick.bind(null, row));
+        tr.title = lvText.reportSelect;
+        if (taskReport.qid === qid) { tr.classList.add('selected'); }
+        tr.addEventListener('click', taskReportSelect.bind(null, row));
         tbody.appendChild(tr);
     }
+}
+
+var taskReport = {qid: null, row: null, data: null, plots: null,
+                  preview: null, loading: false, request: 0, open: {}};
+
+function taskReportSelect(row, event) {
+    if (event && event.target.closest('select, option, button, a, input')) {
+        return;
+    }
+    if (window.getSelection().toString() !== '') { return; }
+    taskReport.qid = row.group + '/' + row.run;
+    taskReport.row = row;
+    taskReport.data = null;
+    taskReport.plots = null;
+    taskReport.preview = null;
+    taskReport.loading = false;
+    taskReport.open = {};
+    taskReport.request += 1;
+    document.getElementById('task-report').hidden = false;
+    document.getElementById('task-report-preview').hidden = true;
+    render();
+    taskReportRender();
+    refreshTaskReport();
+    document.getElementById('task-report').scrollIntoView({
+        block: 'nearest', behavior: 'smooth'});
+}
+
+function taskReportClose() {
+    taskReportClosePreview();
+    taskReport.qid = null;
+    taskReport.row = null;
+    taskReport.data = null;
+    taskReport.plots = null;
+    taskReport.preview = null;
+    taskReport.loading = false;
+    taskReport.request += 1;
+    document.getElementById('task-report').hidden = true;
+    render();
+}
+
+function taskReportTree(tree) {
+    function adapt(entry) {
+        var node = Object.assign({}, entry);
+        node.key = JSON.stringify(node.path);
+        node.status = node.status === 'not run' ? 'skipped' : node.status;
+        node.source = typeof node.src_file === 'string' ? node.src_file : '';
+        node.sourceLine = Number.isInteger(node.src_line) ? node.src_line : null;
+        node.leavesTotal = node.leaves_total;
+        node.leavesDone = node.leaves_done;
+        node.children = (node.children || []).map(adapt);
+        return node;
+    }
+    return (Array.isArray(tree) ? tree : []).map(adapt);
+}
+
+function taskReportExpand() {
+    if (!taskReport.data) { return; }
+    var roots = taskReportTree(taskReport.data.tree);
+    GUI.setStepTreeOpen(roots, taskReport.open, function (node) {
+        return node.key;
+    }, true);
+    taskReportRender();
+}
+
+function taskReportCollapseFinished() {
+    taskReport.open = {};
+    taskReportRender();
+}
+
+function taskReportDuration(node) {
+    if (typeof node.started !== 'number') { return ''; }
+    var end = typeof node.ended === 'number' ? node.ended : Date.now() / 1000;
+    var seconds = Math.max(0, Math.floor(end - node.started));
+    var hours = Math.floor(seconds / 3600);
+    var minutes = Math.floor((seconds % 3600) / 60);
+    var remain = seconds % 60;
+    var stamp = [hours, minutes, remain].map(function (value) {
+        return String(value).padStart(2, '0');
+    });
+    return stamp.join(':');
+}
+
+function taskReportFormat(template, value) {
+    return template.replace(/\{0\}/g, function () { return String(value); });
+}
+
+function taskReportTime(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) { return ''; }
+    var date = new Date(value * 1000);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString();
+}
+
+function taskReportAction(label, disabled, callback) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.disabled = !!disabled;
+    button.onclick = callback;
+    return button;
+}
+
+function taskReportPlotsFor(node) {
+    var reportPlots = taskReport.plots;
+    if (!reportPlots || !Array.isArray(reportPlots.plots)) { return []; }
+    return reportPlots.plots.filter(function (plot) {
+        return plot.step && Array.isArray(plot.step.path) &&
+            plot.step.path.length >= node.path.length &&
+            node.path.every(function (part, index) {
+                return plot.step.path[index] === part;
+            });
+    });
+}
+
+function taskReportRender() {
+    var panel = document.getElementById('task-report');
+    var body = document.getElementById('task-report-body');
+    var title = document.getElementById('task-report-title');
+    var state = document.getElementById('task-report-state');
+    var meta = document.getElementById('task-report-meta');
+    var note = document.getElementById('task-report-note');
+    if (!taskReport.qid || !taskReport.row) {
+        panel.hidden = true;
+        return;
+    }
+    panel.hidden = false;
+    title.textContent = taskReport.row.recipe || taskReport.row.run;
+    var data = taskReport.data;
+    var queueState = data && data.state || taskReport.row.state;
+    state.textContent = lvText[queueState] || lvText.unknown;
+    state.className = 'badge s-' + (queueState || 'unknown');
+    meta.textContent = taskReport.qid + (data && data.attempt ?
+        ' · ' + taskReportFormat(lvText.attempt, data.attempt) : '');
+    body.replaceChildren();
+    if (data && data.stale) { note.textContent = lvText.stale; }
+    else if (!data) { note.textContent = lvText.loadingProgress; }
+    else if (data.error) { note.textContent = lvText.progressUnavailable; }
+    else if ((!Array.isArray(data.events) || !data.events.length) &&
+             (!data.plan || !data.plan.length)) {
+        note.textContent = lvText.reportNoSteps;
+    }
+    else { note.textContent = ''; }
+    if (!data || !Array.isArray(data.events)) { return; }
+    var roots = taskReportTree(data.tree);
+    var plotsAvailable = !!taskReport.plots;
+    function appendNodes(nodes, depth) {
+        nodes.forEach(function (node) {
+            var row = document.createElement('tr');
+            row.className = node.status;
+            var name = document.createElement('td');
+            name.className = 'task-report-name';
+            name.style.paddingLeft = (depth * 18 + 8) + 'px';
+            name.textContent = node.name;
+            var open = taskReport.open && taskReport.open[node.key];
+            if (open === undefined) {
+                open = depth < 2 || node.status !== 'complete';
+            }
+            if (node.children.length) {
+                var toggle = taskReportAction(open ? '\u25be' : '\u25b8',
+                    false, function () {
+                        taskReport.open = taskReport.open || {};
+                        taskReport.open[node.key] = !open;
+                        taskReportRender();
+                    });
+                toggle.className = 'task-report-toggle';
+                toggle.setAttribute('aria-expanded', String(open));
+                toggle.setAttribute('aria-label', node.name);
+                name.textContent = '';
+                name.append(toggle, node.name);
+            }
+            var started = document.createElement('td');
+            started.textContent = taskReportTime(node.started);
+            var duration = document.createElement('td');
+            duration.textContent = taskReportDuration(node);
+            var statusCell = document.createElement('td');
+            var badge = document.createElement('span');
+            badge.className = 'badge s-' + node.status;
+            badge.textContent = lvText[node.status] || lvText.unknown;
+            statusCell.appendChild(badge);
+            var progress = document.createElement('td');
+            progress.className = 'task-report-progress';
+            var total = typeof node.total === 'number' ? node.total :
+                (node.children.length ? node.leavesTotal : null);
+            var done = typeof node.done === 'number' ? node.done :
+                (node.children.length ? node.leavesDone : 0);
+            if (total || typeof node.done === 'number') {
+                var bar = document.createElement('progress');
+                bar.max = total || Math.max(1, done);
+                bar.value = done;
+                var label = document.createElement('span');
+                label.className = 'small';
+                label.textContent = done + (total ? ' / ' + total : '');
+                progress.append(bar, label);
+            }
+            progress.title = node.detail || '';
+            var actions = document.createElement('td');
+            actions.className = 'task-report-actions';
+            var sourceAvailable = !!node.func ||
+                (!!node.source && node.sourceLine !== null);
+            actions.appendChild(taskReportAction(lvText.reportLog,
+                node.status === 'pending',
+                function () {
+                    openLog(taskReport.qid, taskReport.row, true);
+                    var search = document.getElementById('lv-search');
+                    if (search) {
+                        search.value = 'APERO PROGRESS | ' +
+                            node.path.join(' / ');
+                        lvSearchChanged();
+                    }
+                }));
+            actions.appendChild(taskReportAction(lvText.reportCode,
+                !sourceAvailable, function () {
+                    taskReportLoadSource(node, 'code');
+                }));
+            actions.appendChild(taskReportAction(lvText.reportDoc,
+                !sourceAvailable, function () {
+                    taskReportLoadSource(node, 'doc');
+                }));
+            var plots = taskReportPlotsFor(node);
+            var plotLabel = lvText.reportPlots + (plots.length ?
+                ' (' + plots.length + ')' : '');
+            var plotButton = taskReportAction(plotLabel,
+                !plotsAvailable || plots.length === 0, function () {
+                    taskReportShowPlots(node);
+                });
+            plotButton.className = plots.length ? 'plots-ready' :
+                (['pending', 'running'].indexOf(node.status) >= 0 ?
+                    'plots-wait' : 'plots-none');
+            plotButton.title = plots.length ? plotLabel : lvText.noPlots;
+            actions.appendChild(plotButton);
+            row.append(name, started, duration, statusCell, progress, actions);
+            body.appendChild(row);
+            if (open) { appendNodes(node.children, depth + 1); }
+        });
+    }
+    appendNodes(roots, 0);
+}
+
+function taskReportPythonHtml(text) {
+    var out = '';
+    var last = 0;
+    var match;
+    var pattern = /(#.*$)|('''|"""|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\b(def|class|return|if|elif|else|for|while|in|not|and|or|import|from|as|with|try|except|finally|raise|yield|lambda|None|True|False|self)\b/g;
+    while ((match = pattern.exec(text)) !== null) {
+        out += escapeHtml(text.substring(last, match.index));
+        var kind = match[1] ? 'c' : (match[2] ? 's' : 'k');
+        out += '<span class="py-' + kind + '">' +
+            escapeHtml(match[0]) + '</span>';
+        last = match.index + match[0].length;
+    }
+    return out + escapeHtml(text.substring(last));
+}
+
+function queuePlotLightbox(qid, attempt, plots, index) {
+    var reportDialog = document.getElementById('task-report-dialog');
+    var reopen = reportDialog && reportDialog.open;
+    if (reopen) { reportDialog.close(); }
+    var items = plots.map(function (plot) {
+        var query = '?qid=' + encodeURIComponent(qid) + '&attempt=' +
+            encodeURIComponent(attempt) + '&file=' +
+            encodeURIComponent(plot.file);
+        var item = {path: plot.file, name: plot.title || plot.name || plot.file,
+                    title: plot.title || plot.name || plot.file,
+                    description: plot.description || '',
+                    url: apiUrl('/api/plot_png' + query)};
+        if (plot.interactive) {
+            item.open = function () {
+                return GUI.post('api/figure/open', {qid: qid,
+                    attempt: attempt, file: plot.file}, 60000);
+            };
+        }
+        return item;
+    });
+    GUI.lightbox(items, index, {onclose: function () {
+        if (reopen && taskReport.preview && !reportDialog.open) {
+            reportDialog.showModal();
+        }
+    }});
+}
+
+function taskReportRenderPreview() {
+    var preview = document.getElementById('task-report-preview');
+    preview.replaceChildren();
+    var item = taskReport.preview;
+    preview.hidden = !item;
+    var dialog = document.getElementById('task-report-dialog');
+    if (dialog) {
+        if (item && !dialog.open) { dialog.showModal(); }
+        if (!item && dialog.open) { dialog.close(); }
+    }
+    if (!item) { return; }
+    var close = taskReportAction('\u00d7', false, taskReportClosePreview);
+    close.className = 'preview-close';
+    close.setAttribute('aria-label', lvText.reportClose);
+    preview.appendChild(close);
+    var heading = document.createElement('h4');
+    heading.textContent = item.title || '';
+    preview.appendChild(heading);
+    if (item.loading) {
+        var loading = document.createElement('p');
+        loading.textContent = lvText.loadingSource;
+        preview.appendChild(loading);
+        return;
+    }
+    if (item.error) {
+        var error = document.createElement('p');
+        error.textContent = lvText.sourceUnavailable;
+        preview.appendChild(error);
+        return;
+    }
+    if (item.kind === 'doc') {
+        var functionName = document.createElement('div');
+        functionName.className = 'muted small';
+        functionName.textContent = item.data.function || item.data.file;
+        preview.appendChild(functionName);
+        var doc = document.createElement('pre');
+        doc.textContent = item.data.doc || '';
+        preview.appendChild(doc);
+        return;
+    }
+    if (item.kind === 'code') {
+        var file = document.createElement('div');
+        file.className = 'muted small mono';
+        file.textContent = item.data.file + ':' + item.data.line +
+            (item.data.function ? ' · ' + item.data.function : '');
+        preview.appendChild(file);
+        var code = document.createElement('pre');
+        code.className = 'code-view';
+        code.innerHTML = item.data.lines.map(function (line) {
+            var marked = line[0] === item.data.line ? ' mark' : '';
+            return '<span class="code-line' + marked + '">' +
+                '<span class="code-no">' + line[0] + '</span>' +
+                taskReportPythonHtml(line[1]) + '</span>';
+        }).join('');
+        preview.appendChild(code);
+        return;
+    }
+    if (item.kind === 'plots') {
+        if (!item.plots.length) {
+            var none = document.createElement('p');
+            none.textContent = lvText.noPlots;
+            preview.appendChild(none);
+            return;
+        }
+        var gallery = document.createElement('div');
+        gallery.className = 'queue-plot-gallery';
+        preview.appendChild(gallery);
+        item.plots.forEach(function (plot, index) {
+            var card = document.createElement('figure');
+            var button = document.createElement('button');
+            var image = document.createElement('img');
+            var query = '?qid=' + encodeURIComponent(taskReport.qid) +
+                '&attempt=' + encodeURIComponent(taskReport.data.attempt) +
+                '&file=' + encodeURIComponent(plot.file);
+            image.src = apiUrl('/api/plot_png' + query);
+            image.alt = plot.title || plot.name || plot.file;
+            image.onerror = function () {
+                image.hidden = true;
+                var retry = taskReportAction(lvText.reportRefresh, false,
+                    function () {
+                        image.hidden = false;
+                        image.src = apiUrl('/api/plot_png' + query) +
+                            '&v=' + Date.now();
+                        retry.remove();
+                    });
+                card.appendChild(retry);
+            };
+            button.type = 'button';
+            button.onclick = function () {
+                queuePlotLightbox(taskReport.qid, taskReport.data.attempt,
+                                  item.plots, index);
+            };
+            button.appendChild(image);
+            card.appendChild(button);
+            var caption = document.createElement('figcaption');
+            caption.textContent = plot.title || plot.name || plot.file;
+            card.appendChild(caption);
+            if (plot.description) {
+                var description = document.createElement('p');
+                description.textContent = plot.description;
+                card.appendChild(description);
+            }
+            gallery.appendChild(card);
+        });
+    }
+}
+
+function taskReportClosePreview() {
+    taskReport.preview = null;
+    taskReportRenderPreview();
+}
+
+function taskReportLoadSource(node, kind) {
+    if (!taskReport.data || (!node.func && !taskReport.data.attempt)) { return; }
+    var request = {qid: taskReport.qid,
+                   attempt: taskReport.data.attempt || null,
+                   path: node.path, kind: kind};
+    taskReport.preview = {kind: kind, loading: true,
+        title: node.name, path: request.path};
+    var preview = taskReport.preview;
+    taskReportRenderPreview();
+    var query = '?qid=' + encodeURIComponent(request.qid);
+    if (request.attempt) {
+        query += '&attempt=' + encodeURIComponent(request.attempt);
+    }
+    var route = '/api/source';
+    if (node.func) {
+        route = '/api/step_function';
+        query += '&function=' + encodeURIComponent(node.func);
+    } else {
+        query += '&file=' + encodeURIComponent(node.source) +
+            '&line=' + node.sourceLine;
+    }
+    apiFetch(route + query).then(function (data) {
+        if (taskReport.preview !== preview ||
+            taskReport.qid !== request.qid || !taskReport.data ||
+                (taskReport.data.attempt || null) !== request.attempt ||
+                JSON.stringify(taskReport.preview.path) !==
+                    JSON.stringify(request.path)) { return; }
+        taskReport.preview = {kind: kind, title: node.name,
+                             data: data, error: !!data.error};
+        taskReport.preview.path = request.path;
+        taskReportRenderPreview();
+    }).catch(function () {
+        if (taskReport.qid !== request.qid ||
+            taskReport.preview !== preview) { return; }
+        taskReport.preview = {kind: kind, title: node.name, error: true};
+        taskReportRenderPreview();
+    });
+    taskReport.preview.path = request.path;
+}
+
+function taskReportShowPlots(node) {
+    var plots = taskReportPlotsFor(node);
+    taskReport.preview = {kind: 'plots', title: node.name, plots: plots,
+                          path: node.path};
+    taskReportRenderPreview();
+}
+
+function refreshTaskReport() {
+    if (!taskReport.qid || taskReport.loading) { return; }
+    var qid = taskReport.qid;
+    var previousAttempt = taskReport.data && taskReport.data.attempt;
+    var request = ++taskReport.request;
+    taskReport.loading = true;
+    var url = '/api/progress?qid=' + encodeURIComponent(qid);
+    if (previousAttempt) {
+        url += '&attempt=' + encodeURIComponent(previousAttempt);
+    }
+    apiFetch(url).then(function (data) {
+        if (taskReport.qid !== qid || taskReport.request !== request) {
+            return;
+        }
+        taskReport.loading = false;
+        if (!data || data.qid !== qid || data.error ||
+                !Array.isArray(data.events)) {
+            taskReport.data = {error: true, events: []};
+            taskReport.plots = null;
+            taskReportRender();
+            return;
+        }
+        var changed = previousAttempt !== data.attempt || data.reset;
+        taskReport.data = data;
+        if (changed) {
+            taskReport.plots = null;
+            taskReportClosePreview();
+        }
+        taskReportRender();
+        if (!data.attempt) { taskReport.plots = null; return; }
+        var plotUrl = '/api/plots?qid=' + encodeURIComponent(qid) +
+            '&attempt=' + encodeURIComponent(data.attempt);
+        apiFetch(plotUrl).then(function (plots) {
+            if (taskReport.qid !== qid || !taskReport.data ||
+                    taskReport.data.attempt !== data.attempt) { return; }
+            taskReport.plots = plots && !plots.error ? plots : {plots: []};
+            var preview = taskReport.preview;
+            if (preview && preview.kind === 'plots' && preview.path) {
+                var currentPlots = taskReportPlotsFor({path: preview.path});
+                if (JSON.stringify(currentPlots) !==
+                        JSON.stringify(preview.plots)) {
+                    preview.plots = currentPlots;
+                    taskReportRenderPreview();
+                }
+            }
+            taskReportRender();
+        }).catch(function () {
+            if (taskReport.qid !== qid || !taskReport.data ||
+                    taskReport.data.attempt !== data.attempt) { return; }
+            taskReport.plots = {plots: []};
+            taskReportRender();
+        });
+    }).catch(function () {
+        if (taskReport.qid !== qid || taskReport.request !== request) {
+            return;
+        }
+        taskReport.loading = false;
+        taskReport.data = {error: true, events: []};
+        taskReportRender();
+    });
+}
+
+var queuePlots = {groups: [], group: '', qid: '', attempt: '', request: 0,
+                  inventoryRequest: 0, signature: '', view: 'groups'};
+
+function queuePlotsOption(select, value, label) {
+    var option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    select.appendChild(option);
+}
+
+function queuePlotsRefresh() {
+    var request = ++queuePlots.inventoryRequest;
+    apiFetch('/api/plot_inventory').then(function (data) {
+        if (request !== queuePlots.inventoryRequest) { return; }
+        if (!data || !Array.isArray(data.groups)) { throw new Error(); }
+        queuePlots.groups = data.groups;
+        queuePlotsRenderList();
+        document.getElementById('queue-plot-note').textContent =
+            data.truncated ? lvText.truncated : '';
+        if (queuePlots.view === 'plots') { queuePlotsSetTask(queuePlots.qid); }
+    }).catch(function () {
+        if (request !== queuePlots.inventoryRequest) { return; }
+        document.getElementById('queue-plot-note').textContent =
+            lvText.plotsUnavailable;
+    });
+}
+
+function queuePlotsSetGroup(group) {
+    queuePlots.group = group;
+    queuePlots.qid = '';
+    queuePlots.view = 'tasks';
+    document.getElementById('queue-plot-filter').value = '';
+    queuePlotsRenderList();
+}
+
+function queuePlotsBack() {
+    queuePlots.request += 1;
+    queuePlots.qid = '';
+    queuePlots.signature = '';
+    queuePlots.view = queuePlots.view === 'plots' ? 'tasks' : 'groups';
+    if (queuePlots.view === 'groups') { queuePlots.group = ''; }
+    document.getElementById('queue-plot-filter').value = '';
+    document.getElementById('queue-plot-note').textContent = '';
+    queuePlotsRenderList();
+    queuePlotsRefresh();
+}
+
+function queuePlotsRenderList() {
+    var view = queuePlots.view;
+    document.getElementById('queue-plot-back').hidden = view === 'groups';
+    document.getElementById('queue-plot-list').hidden = view === 'plots';
+    document.getElementById('queue-plot-gallery').hidden = view !== 'plots';
+    var filter = document.getElementById('queue-plot-filter');
+    filter.hidden = view === 'plots';
+    var heading = document.getElementById('queue-plot-heading');
+    heading.textContent = view === 'groups' ? heading.dataset.label :
+        (view === 'tasks' ? queuePlots.group : queuePlots.qid);
+    if (view === 'plots') { return; }
+    var body = document.getElementById('queue-plot-body');
+    body.replaceChildren();
+    var selected = queuePlots.groups.filter(function (group) {
+        return group.name === queuePlots.group;
+    })[0];
+    var rows = view === 'groups' ? queuePlots.groups :
+        (selected ? selected.tasks : []);
+    var query = filter.value.trim().toLowerCase();
+    rows.filter(function (row) {
+        return [row.name || row.run, row.recipe || ''].join(' ')
+            .toLowerCase().indexOf(query) >= 0;
+    }).forEach(function (entry) {
+        var row = document.createElement('tr');
+        var name = document.createElement('td');
+        var button = document.createElement('button');
+        var state = document.createElement('td');
+        var count = document.createElement('td');
+        button.type = 'button';
+        button.textContent = view === 'groups' ? entry.name :
+            [entry.recipe, entry.run].filter(Boolean).join(' ');
+        button.onclick = function () {
+            if (view === 'groups') { queuePlotsSetGroup(entry.name); }
+            else { queuePlotsSetTask(entry.qid); }
+        };
+        name.appendChild(button);
+        state.textContent = entry.state || '';
+        count.textContent = String(entry.count);
+        row.append(name, state, count);
+        body.appendChild(row);
+    });
+}
+
+function queuePlotsSetTask(qid) {
+    var request = ++queuePlots.request;
+    var changedTask = queuePlots.qid !== qid;
+    queuePlots.qid = qid;
+    queuePlots.view = 'plots';
+    queuePlotsRenderList();
+    if (changedTask) {
+        queuePlots.attempt = '';
+        queuePlots.signature = '';
+        document.getElementById('queue-plot-gallery').replaceChildren();
+    }
+    var note = document.getElementById('queue-plot-note');
+    if (!qid) { note.textContent = ''; return; }
+    if (changedTask) { note.textContent = lvText.loadingPlots; }
+    apiFetch('/api/progress?qid=' + encodeURIComponent(qid)).then(
+        function (progress) {
+            if (request !== queuePlots.request) { return null; }
+            if (!progress || progress.error || progress.qid !== qid) {
+                throw new Error();
+            }
+            if (!progress.attempt) {
+                queuePlots.attempt = '';
+                queuePlots.signature = '';
+                document.getElementById('queue-plot-gallery').replaceChildren();
+                note.textContent = lvText.plotsNoAttempt;
+                return null;
+            }
+            queuePlots.attempt = progress.attempt;
+            var query = '?qid=' + encodeURIComponent(qid) + '&attempt=' +
+                encodeURIComponent(progress.attempt);
+            return apiFetch('/api/plots' + query);
+        }).then(function (data) {
+            if (request !== queuePlots.request || !data) { return; }
+                if (data.error || data.qid !== qid ||
+                    data.attempt !== queuePlots.attempt ||
+                    !Array.isArray(data.plots)) { throw new Error(); }
+            note.textContent = data.plots.length ? '' : lvText.noPlots;
+            var gallery = document.getElementById('queue-plot-gallery');
+            var signature = queuePlots.attempt + ':' +
+                JSON.stringify(data.plots);
+            if (signature === queuePlots.signature) { return; }
+            queuePlots.signature = signature;
+            gallery.replaceChildren();
+            data.plots.forEach(function (plot, index) {
+                var figure = document.createElement('figure');
+                var button = document.createElement('button');
+                var image = document.createElement('img');
+                var caption = document.createElement('figcaption');
+                var query = '?qid=' + encodeURIComponent(qid) + '&attempt=' +
+                    encodeURIComponent(queuePlots.attempt) + '&file=' +
+                    encodeURIComponent(plot.file);
+                var source = apiUrl('/api/plot_png' + query);
+                var title = plot.title || plot.name || plot.file;
+                image.src = source;
+                image.alt = title;
+                caption.textContent = title;
+                button.onclick = function () {
+                    queuePlotLightbox(qid, data.attempt, data.plots, index);
+                };
+                button.appendChild(image);
+                figure.append(button, caption);
+                if (plot.description) {
+                    var description = document.createElement('p');
+                    description.textContent = plot.description;
+                    figure.appendChild(description);
+                }
+                gallery.appendChild(figure);
+            });
+        }).catch(function () {
+            if (request === queuePlots.request) {
+                note.textContent = lvText.plotsUnavailable;
+            }
+        });
+}
+
+var projectRootText = XX_PROJECT_ROOTS_TEXT_XX;
+var projectState = {root: '', roots: {}, path: '', parent: null, entries: [],
+                    request: 0};
+
+function projectRoots() {
+    var request = ++projectState.request;
+    apiFetch('/api/project_roots').then(function (data) {
+        if (request !== projectState.request) { return; }
+        if (!data || !data.roots) { throw new Error(); }
+        projectState.roots = data.roots;
+        projectHome();
+    }).catch(function () {
+        if (request === projectState.request) {
+            document.getElementById('project-note').textContent =
+                lvText.sourceUnavailable;
+        }
+    });
+}
+
+function projectHome() {
+    projectState.request += 1;
+    projectState.root = '';
+    document.getElementById('project-home').hidden = false;
+    document.getElementById('project-browser').hidden = true;
+    document.getElementById('project-note').textContent = '';
+    var home = document.getElementById('project-home');
+    home.replaceChildren();
+    var icons = {RAW: '\u21e9', PP: '\u25a6', RED: '\u2726', CALIB: '\u2696',
+        TELLU: '\u2601', OUT: '\u21e7', LOG: '\u2630', PLOT: '\u25a5',
+        LBL: '\u223f', OTHER: '\u22ef', RUN: '\u25b6', ASSETS: '\u2699'};
+    Object.keys(projectState.roots).sort().forEach(function (name) {
+        var card = document.createElement('button');
+        var icon = document.createElement('span');
+        var title = document.createElement('strong');
+        var description = document.createElement('span');
+        var path = document.createElement('span');
+        card.type = 'button';
+        card.className = 'gui-nav-card';
+        card.setAttribute('data-view', name);
+        icon.className = 'gui-nav-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = icons[name] || '\u25a3';
+        title.textContent = name;
+        description.className = 'gui-nav-description';
+        description.textContent = projectRootText[name] || '';
+        path.className = 'muted small mono';
+        path.textContent = projectState.roots[name];
+        card.append(icon, title, description, path);
+        home.appendChild(card);
+    });
+    GUI.bindNavigationCards(home, projectOpen);
+}
+
+function projectOpen(root) {
+    if (!projectState.roots[root]) { return; }
+    projectState.root = root;
+    document.getElementById('project-home').hidden = true;
+    document.getElementById('project-browser').hidden = false;
+    document.getElementById('project-root-title').textContent = root;
+    document.getElementById('project-filter').value = '';
+    projectBrowse('');
+}
+
+function projectBrowse(path) {
+    var root = projectState.root;
+    var request = ++projectState.request;
+    var note = document.getElementById('project-note');
+    var query = '?root=' + encodeURIComponent(root) + '&path=' +
+        encodeURIComponent(path || '');
+    apiFetch('/api/project_list' + query).then(function (data) {
+        if (request !== projectState.request) { return; }
+        if (!data || data.error || !Array.isArray(data.entries)) {
+            throw new Error();
+        }
+        projectState.path = data.path;
+        projectState.parent = data.parent;
+        document.getElementById('project-path').textContent = data.path;
+        document.getElementById('project-up').disabled = !data.parent;
+        note.textContent = data.truncated ? lvText.truncated : '';
+        projectState.entries = data.entries;
+        projectRender();
+    }).catch(function () {
+        if (request === projectState.request) {
+            note.textContent = lvText.sourceUnavailable;
+        }
+    });
+}
+
+function projectRender() {
+    var body = document.getElementById('project-body');
+    body.replaceChildren();
+    var root = projectState.root;
+    var query = document.getElementById('project-filter').value.toLowerCase();
+    projectState.entries.filter(function (entry) {
+        return entry.name.toLowerCase().indexOf(query) >= 0;
+    }).forEach(function (entry) {
+            var row = document.createElement('tr');
+            var name = document.createElement('td');
+            var size = document.createElement('td');
+            var modified = document.createElement('td');
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = (entry.kind === 'dir' ? '\u25b8 ' : '') +
+                entry.name;
+            var image = entry.kind === 'image' &&
+                /\.(png|jpe?g|gif|webp)$/i.test(entry.name);
+            button.disabled = entry.kind !== 'dir' && entry.kind !== 'text' &&
+                entry.kind !== 'fits' && !image;
+            button.onclick = function () {
+                if (entry.kind === 'dir') { projectBrowse(entry.path); }
+                else if (entry.kind === 'fits') {
+                    GUI.viewFits(entry.path, {download: false});
+                }
+                else if (image) { projectShowImages(root, entry); }
+                else { projectRead(root, entry); }
+            };
+            name.appendChild(button);
+            size.textContent = entry.size === null ? '' : lvFmtBytes(entry.size);
+            modified.textContent = entry.mtime ?
+                new Date(entry.mtime * 1000).toLocaleString() : '';
+            row.append(name, size, modified);
+            body.appendChild(row);
+    });
+}
+
+function projectShowImages(root, selected) {
+    var images = projectState.entries.filter(function (entry) {
+        return entry.kind === 'image' &&
+            /\.(png|jpe?g|gif|webp)$/i.test(entry.name);
+    });
+    var index = images.indexOf(selected);
+    var items = images.map(function (entry) {
+        var query = '?root=' + encodeURIComponent(root) + '&path=' +
+            encodeURIComponent(entry.path);
+        return {name: entry.name, url: apiUrl('/api/project_image' + query)};
+    });
+    GUI.lightbox(items, index);
+}
+
+function projectRead(root, entry) {
+    var request = ++projectState.request;
+    var query = '?root=' + encodeURIComponent(root) + '&path=' +
+        encodeURIComponent(entry.path);
+    apiFetch('/api/project_text' + query).then(function (data) {
+        if (request !== projectState.request) { return; }
+        if (!data || data.error) { throw new Error(); }
+        document.getElementById('project-file-title').textContent = entry.name;
+        document.getElementById('project-file-text').textContent = data.text;
+        document.getElementById('project-file-dialog').showModal();
+    }).catch(function () {
+        if (request === projectState.request) {
+            document.getElementById('project-note').textContent =
+                lvText.sourceUnavailable;
+        }
+    });
 }
 
 function prevPage() {
@@ -2067,7 +3092,7 @@ function buildRunCli() {
     if (ntasks !== '') {
         cmd += ' --ntasks ' + ntasks;
     }
-    return cmd;
+    return cmd + buildStreamCliArgs('run');
 }
 
 function buildBatchCli() {
@@ -2083,7 +3108,7 @@ function buildBatchCli() {
     }
     cmd += ' --submit ' + (submit ? 'True' : 'False');
     cmd += ' --dry_run ' + (dryRun ? 'True' : 'False');
-    return cmd;
+    return cmd + buildStreamCliArgs('batch');
 }
 
 function buildChainCli() {
@@ -2097,7 +3122,25 @@ function buildChainCli() {
     }
     cmd += ' --submit ' + (submit ? 'True' : 'False');
     cmd += ' --dry_run ' + (dryRun ? 'True' : 'False');
-    return cmd;
+    return cmd + buildStreamCliArgs('chain');
+}
+
+function buildStreamCliArgs(mode) {
+    var progress = document.getElementById(
+        mode + '-stream-progress').checked;
+    var plots = progress && document.getElementById(
+        mode + '-stream-plots').checked;
+    return ' --stream_progress ' + (progress ? 'True' : 'False') +
+        ' --stream_plots ' + (plots ? 'True' : 'False');
+}
+
+function syncStreamOptions(mode) {
+    var progress = document.getElementById(
+        mode + '-stream-progress').checked;
+    var plots = document.getElementById(mode + '-stream-plots');
+    plots.disabled = !progress;
+    if (!progress) { plots.checked = false; }
+    updateCliCommands();
 }
 
 function buildResetCli() {
@@ -3917,7 +4960,13 @@ function doRun() {
     var cores = document.getElementById('run-cores').value;
     var ntasks = document.getElementById('run-ntasks').value;
     var mpmode = document.getElementById('run-mpmode').value;
-    apiPost('/api/run', {cores: cores, mpmode: mpmode, ntasks: ntasks},
+    var streamProgress = document.getElementById(
+        'run-stream-progress').checked;
+    var streamPlots = streamProgress && document.getElementById(
+        'run-stream-plots').checked;
+    apiPost('/api/run', {cores: cores, mpmode: mpmode, ntasks: ntasks,
+                         stream_progress: streamProgress,
+                         stream_plots: streamPlots},
             function (data) { refreshState(); });
 }
 
@@ -3927,9 +4976,14 @@ function doBatch() {
     var num = document.getElementById('batch-n').value;
     var submit = document.getElementById('batch-submit').checked;
     var dryRun = document.getElementById('batch-dry').checked;
+    var streamProgress = document.getElementById(
+        'batch-stream-progress').checked;
+    var streamPlots = streamProgress && document.getElementById(
+        'batch-stream-plots').checked;
     apiPost('/api/batch',
             {template: tpl, per_batch: per, n_batches: num,
-             submit: submit, dry_run: dryRun},
+             submit: submit, dry_run: dryRun,
+             stream_progress: streamProgress, stream_plots: streamPlots},
             function (data) { refreshState(); });
 }
 
@@ -3938,9 +4992,14 @@ function doChain() {
     var per = document.getElementById('chain-per').value;
     var submit = document.getElementById('chain-submit').checked;
     var dryRun = document.getElementById('chain-dry').checked;
+    var streamProgress = document.getElementById(
+        'chain-stream-progress').checked;
+    var streamPlots = streamProgress && document.getElementById(
+        'chain-stream-plots').checked;
     apiPost('/api/chain',
             {template: tpl, per_batch: per,
-             submit: submit, dry_run: dryRun},
+             submit: submit, dry_run: dryRun,
+             stream_progress: streamProgress, stream_plots: streamPlots},
             function (data) { refreshState(); });
 }
 
@@ -3984,7 +5043,14 @@ function handleRowAction(selectEl, qid) {
             return;
         }
         apiPost('/api/run', {qid: qid, cores: 1, ntasks: 1,
-                            mpmode: 'linear'}, function (data) {
+                            mpmode: 'linear',
+                            stream_progress: document.getElementById(
+                                'run-stream-progress').checked,
+                            stream_plots: document.getElementById(
+                                'run-stream-progress').checked &&
+                                document.getElementById(
+                                    'run-stream-plots').checked},
+                function (data) {
             if (!data.started) { alert(data.message); }
             refreshAll();
         });
@@ -4128,7 +5194,20 @@ bindSort('qtable', entrySort);
 })();
 
 document.getElementById('run-mpmode').value = defaultMpmode;
+document.getElementById('task-report-refresh')
+    .addEventListener('click', refreshTaskReport);
+document.getElementById('task-report-log')
+    .addEventListener('click', function () {
+        if (taskReport.qid) {
+            openLog(taskReport.qid, taskReport.row, true);
+        }
+    });
+document.getElementById('task-report-close')
+    .addEventListener('click', taskReportClose);
 applyTheme(document.documentElement.getAttribute('data-theme'));
+syncStreamOptions('run');
+syncStreamOptions('batch');
+syncStreamOptions('chain');
 updateCliCommands();
 refreshAll();
 loadQueueProfiles();
@@ -4141,6 +5220,19 @@ document.getElementById('resetdata-part')
     .addEventListener('change', updateCliCommands);
 setInterval(refreshState, 2000);
 setInterval(autoRefreshStatus, 2000);
+setInterval(refreshTaskReport, 2000);
+setInterval(function () {
+    if (!document.hidden && document.getElementById('tab-plots')
+            .classList.contains('active') && queuePlots.qid) {
+        queuePlotsSetTask(queuePlots.qid);
+    }
+}, 3000);
+setInterval(function () {
+    if (!document.hidden && document.getElementById('tab-plots')
+            .classList.contains('active') && queuePlots.view !== 'plots') {
+        queuePlotsRefresh();
+    }
+}, 10000);
 setInterval(autoRefreshProcesses, 3000);
 setInterval(autoRefreshStats, 15000);
 window.addEventListener('resize', function () {
@@ -4150,6 +5242,7 @@ window.addEventListener('resize', function () {
 refreshProcesses();
 </script>
 
+XX_SHARED_LIGHTBOX_XX
 <div id="logviewer">
 <div class="lv-panel" role="dialog" aria-label="Task logs">
 <div class="lv-tabs" id="lv-tabs"></div>
@@ -4190,6 +5283,11 @@ refreshProcesses();
             title="Copy all visible (filtered) lines">Copy</button>
 </div>
 <div id="lv-banner" class="lv-banner"></div>
+<div hidden>
+    <div id="lv-progress"></div>
+    <div id="lv-source" class="lv-plot-panel lv-source-panel"></div>
+    <div id="lv-plot" class="lv-plot-panel"></div>
+</div>
 <div id="lv-bodies" class="lv-bodies"></div>
 <div id="lv-status" class="lv-status"></div>
 </div>
@@ -4200,6 +5298,7 @@ refreshProcesses();
 // Task log viewer: one tab per queue task, live streaming for running
 //   tasks, search/filter with highlighting and ANSI colour rendering
 // ---------------------------------------------------------------------
+var lvText = XX_VIEWER_TEXT_XX;
 var lvTabs = {};
 var lvOrder = [];
 var lvActive = null;
@@ -4478,6 +5577,458 @@ function lvResetTab(tab) {
     tab.body.innerHTML = '';
 }
 
+function lvFormat(template, value) {
+    return template.replace(/\{0\}/g, function () { return String(value); });
+}
+
+function lvProgressRender(tab) {
+    var container = document.getElementById('lv-progress');
+    container.replaceChildren();
+    var note = document.createElement('div');
+    note.className = 'lv-progress-note';
+    container.appendChild(note);
+    if (!tab || tab.qid.indexOf('proc:') === 0) {
+        note.textContent = lvText.progressLog;
+        return;
+    }
+    var data = tab.progress;
+    if (!data) {
+        note.textContent = tab.progressError || lvText.loadingProgress;
+        return;
+    }
+    if (!data.attempt) {
+        note.textContent = tab.progressError || lvText.progressNone;
+        return;
+    }
+    var notes = [lvFormat(lvText.attempt, data.attempt)];
+    if (data.stale) { notes.push(lvText.stale); }
+    if (data.truncated) { notes.push(lvText.truncated); }
+    if (tab.progressError) { notes.push(tab.progressError); }
+    note.textContent = notes.join(' | ');
+    var roots = [];
+    var nodes = new Map();
+    function ensure(path) {
+        var parent = null;
+        path.forEach(function (name, index) {
+            var key = JSON.stringify(path.slice(0, index + 1));
+            var node = nodes.get(key);
+            if (!node) {
+                node = {key: key, name: name, status: 'unknown', children: []};
+                nodes.set(key, node);
+                (parent ? parent.children : roots).push(node);
+            }
+            parent = node;
+        });
+        return parent;
+    }
+    (Array.isArray(data.events) ? data.events : []).forEach(function (event) {
+        if (!event || !Array.isArray(event.path) || !event.path.length ||
+            event.path.length > 100 ||
+                !event.path.every(function (name) {
+                    return typeof name === 'string';
+                })) { return; }
+        if (['step_start', 'step_end', 'step_advance', 'step_items']
+                .indexOf(event.event) === -1) { return; }
+        var node = ensure(event.path);
+        if (event.event === 'step_start') {
+            if (node.started !== undefined) {
+                function removeNode(child) {
+                    child.children.forEach(removeNode);
+                    nodes.delete(child.key);
+                }
+                node.children.forEach(removeNode);
+                node.children = [];
+            }
+            node.status = 'running';
+            node.started = event.time;
+            node.ended = null;
+            node.error = null;
+            node.source = typeof event.src_file === 'string' ?
+                event.src_file : '';
+            node.sourceLine = Number.isInteger(event.src_line) ?
+                event.src_line : null;
+            node.done = null;
+            node.total = event.total;
+            node.detail = null;
+        } else if (event.event === 'step_end') {
+            node.status = event.status === 'complete' ||
+                          event.status === 'failed' ? event.status : 'unknown';
+            node.ended = event.time;
+            node.error = typeof event.error === 'string' ? event.error : null;
+        } else if (event.event === 'step_advance') {
+            node.done = event.done;
+            node.total = event.total;
+            node.detail = typeof event.detail === 'string' ? event.detail : null;
+        }
+        if (Array.isArray(event.items)) {
+            event.items.forEach(function (item) {
+                if (typeof item !== 'string') { return; }
+                var child = ensure(event.path.concat([item]));
+                if (child.status === 'unknown') { child.status = 'pending'; }
+            });
+        }
+    });
+    var plots = lvPlotEntries(tab);
+    var unmatched = plots.filter(function (plot) {
+        var path = plot.step && plot.step.path;
+        return !Array.isArray(path) || !nodes.has(JSON.stringify(path));
+    });
+    if (!roots.length) {
+        var empty = document.createElement('div');
+        empty.className = 'lv-progress-note';
+        empty.textContent = lvText.noSteps;
+        container.appendChild(empty);
+    }
+    function timestamp(value) {
+        if (typeof value !== 'number' || !Number.isFinite(value)) { return ''; }
+        var date = new Date(value * 1000);
+        return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+    }
+    function renderNodes(entries, parent) {
+        var list = document.createElement('ul');
+        parent.appendChild(list);
+        entries.forEach(function (node) {
+            var item = document.createElement('li');
+            var label = document.createElement('span');
+            label.textContent = node.name + ' ';
+            item.appendChild(label);
+            var status = document.createElement('span');
+            status.className = 'lv-progress-status';
+            status.textContent = '[' + lvText[node.status] + ']';
+            item.appendChild(status);
+            var details = [];
+            if (timestamp(node.started)) { details.push(lvFormat(lvText.started, timestamp(node.started))); }
+            if (timestamp(node.ended)) { details.push(lvFormat(lvText.ended, timestamp(node.ended))); }
+            if (typeof node.done === 'number') {
+                var amount = node.done +
+                    (typeof node.total === 'number' ? ' / ' + node.total : '');
+                details.push(lvFormat(lvText.progress, amount));
+            }
+            if (node.detail) { details.push(node.detail); }
+            if (node.source) {
+                var location = node.source.split(/[\\/]/).pop();
+                if (node.sourceLine !== null) {
+                    location += ':' + node.sourceLine;
+                }
+                details.push(lvFormat(lvText.source, location));
+            }
+            if (node.error) { details.push(lvFormat(lvText.error, node.error)); }
+            if (details.length) {
+                var detail = document.createElement('div');
+                detail.className = 'lv-progress-detail';
+                detail.textContent = details.join(' | ');
+                item.appendChild(detail);
+            }
+            if (node.source && node.sourceLine !== null) {
+                var sourceButton = document.createElement('button');
+                sourceButton.type = 'button';
+                sourceButton.textContent = lvText.viewSource;
+                sourceButton.onclick = function () {
+                    lvSourceLoad(tab, node.source, node.sourceLine);
+                };
+                item.appendChild(sourceButton);
+            }
+            lvPlotButtons(tab, plots.filter(function (plot) {
+                return plot.step && Array.isArray(plot.step.path) &&
+                    JSON.stringify(plot.step.path) === node.key;
+            }), item);
+            list.appendChild(item);
+            if (node.children.length) { renderNodes(node.children, item); }
+        });
+    }
+    if (roots.length) { renderNodes(roots, container); }
+    if (unmatched.length) {
+        var other = document.createElement('div');
+        other.textContent = lvText.otherPlots;
+        container.appendChild(other);
+        lvPlotButtons(tab, unmatched, container);
+    }
+}
+
+function lvSourceRender(tab) {
+    var container = document.getElementById('lv-source');
+    container.replaceChildren();
+    var source = tab && tab.source;
+    if (!source) { return; }
+    var note = document.createElement('div');
+    note.className = 'lv-progress-note';
+    container.appendChild(note);
+    if (source.loading) {
+        note.textContent = lvText.loadingSource;
+        return;
+    }
+    if (source.error) {
+        note.textContent = lvText.sourceUnavailable;
+        return;
+    }
+    var heading = document.createElement('strong');
+    heading.textContent = source.file + ':' + source.line;
+    container.appendChild(heading);
+    if (source.doc) {
+        var docHeading = document.createElement('h4');
+        docHeading.textContent = lvText.sourceDocumentation;
+        container.appendChild(docHeading);
+        var doc = document.createElement('p');
+        doc.textContent = source.doc;
+        container.appendChild(doc);
+    }
+    var code = document.createElement('pre');
+    code.textContent = (Array.isArray(source.lines) ? source.lines : [])
+        .map(function (item) {
+            return String(item[0]).padStart(5, ' ') + ': ' + item[1];
+        }).join('\n');
+    container.appendChild(code);
+}
+
+function lvSourceLoad(tab, file, line) {
+    if (!tab || !tab.progress || !tab.progress.attempt ||
+            !Number.isInteger(line) || line < 1) { return; }
+    var qid = lvPlotParam(tab.qid);
+    var attempt = lvPlotParam(tab.progress.attempt);
+    var sourceFile = lvPlotParam(file);
+    if (qid === null || attempt === null || sourceFile === null) { return; }
+    var request = {attempt: tab.progress.attempt, file: file, line: line};
+    tab.sourceRequest = request;
+    tab.source = {loading: true};
+    lvSourceRender(tab);
+    var url = '/api/source?qid=' + qid + '&attempt=' + attempt +
+        '&file=' + sourceFile + '&line=' + line;
+    apiFetch(url).then(function (data) {
+        if (lvTabs[tab.qid] !== tab || tab.sourceRequest !== request ||
+                !tab.progress || tab.progress.attempt !== request.attempt) {
+            return;
+        }
+        tab.source = data && !data.error ? data : {error: true};
+        lvSourceRender(tab);
+    }).catch(function () {
+        if (lvTabs[tab.qid] !== tab || tab.sourceRequest !== request) { return; }
+        tab.source = {error: true};
+        lvSourceRender(tab);
+    });
+}
+
+var lvPlotEpoch = 0;
+
+function lvPlotParam(value) {
+    if (typeof value !== 'string' || !value || value.length > 4096 ||
+            /[\x00-\x1f\x7f]/.test(value)) { return null; }
+    try { return encodeURIComponent(value); } catch (err) { return null; }
+}
+
+function lvPlotFile(value) {
+    return lvPlotParam(value) !== null && !value.startsWith('/') &&
+        value.indexOf('\\') === -1 && /\.png$/i.test(value) &&
+        value.split('/').every(function (part) {
+            return part && part !== '.' && part !== '..';
+        });
+}
+
+function lvPlotEntries(tab) {
+    if (!tab || !tab.progress || !tab.plots ||
+            tab.plots.attempt !== tab.progress.attempt) { return []; }
+    return tab.plots.plots.filter(function (plot) {
+        return plot && lvPlotFile(plot.file);
+    });
+}
+
+function lvPlotButtons(tab, plots, parent) {
+    if (!plots.length) { return; }
+    var list = document.createElement('div');
+    list.className = 'lv-plot-list';
+    plots.forEach(function (plot) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = typeof plot.title === 'string' && plot.title ||
+            typeof plot.name === 'string' && plot.name || plot.file;
+        button.onclick = function () {
+            tab.plotSelected = plot.file;
+            tab.plotImageFailed = false;
+            lvPlotRender(tab);
+        };
+        list.appendChild(button);
+    });
+    parent.appendChild(list);
+}
+
+function lvPlotRender(tab) {
+    var container = document.getElementById('lv-plot');
+    container.replaceChildren();
+    if (tab) { tab.plotImage = null; }
+    var note = document.createElement('div');
+    note.className = 'lv-progress-note';
+    container.appendChild(note);
+    if (!tab || tab.qid.indexOf('proc:') === 0) {
+        note.textContent = lvText.plotsLog;
+        return;
+    }
+    if (tab.plotError) {
+        note.textContent = lvText.plotsUnavailable;
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = lvText.retryPlots;
+        retry.onclick = function () { lvPollPlots(tab); };
+        container.appendChild(retry);
+        return;
+    }
+    var plots = lvPlotEntries(tab);
+    if (!tab.progress || !tab.progress.attempt) {
+        note.textContent = lvText.plotsNoAttempt;
+        return;
+    }
+    if (!tab.plots || tab.plots.attempt !== tab.progress.attempt) {
+        note.textContent = lvText.loadingPlots;
+        return;
+    }
+    if (!plots.length) {
+        note.textContent = lvText.noPlots;
+        return;
+    }
+    var selected = plots.find(function (plot) {
+        return plot.file === tab.plotSelected;
+    });
+    if (!selected) {
+        note.textContent = lvText.selectPlot;
+        return;
+    }
+    var qid = lvPlotParam(tab.qid);
+    var attempt = lvPlotParam(tab.progress.attempt);
+    if (qid === null || attempt === null) {
+        note.textContent = lvText.plotsAttempt;
+        return;
+    }
+    note.textContent = typeof selected.description === 'string' ?
+        selected.description : '';
+    var heading = document.createElement('strong');
+    heading.textContent = typeof selected.title === 'string' && selected.title ||
+        typeof selected.name === 'string' && selected.name || selected.file;
+    container.appendChild(heading);
+    if (tab.plotImageFailed) {
+        var imageRetry = document.createElement('button');
+        imageRetry.type = 'button';
+        imageRetry.textContent = lvText.retryImage;
+        imageRetry.onclick = function () {
+            tab.plotImageFailed = false;
+            lvPlotRender(tab);
+        };
+        note.textContent = lvText.imageUnavailable;
+        container.appendChild(imageRetry);
+        return;
+    }
+    var image = document.createElement('img');
+    var imageEpoch = lvPlotEpoch;
+    var imageAttempt = tab.progress.attempt;
+    tab.plotImage = image;
+    tab.plotImageUpdated = Date.now();
+    tab.plotImageVersion = Math.max(tab.plotImageUpdated,
+                                    (tab.plotImageVersion || 0) + 1);
+    image.alt = heading.textContent;
+    image.onerror = function () {
+        if (lvOpen && lvTabs[tab.qid] === tab && lvActive === tab.qid &&
+                lvPlotEpoch === imageEpoch && tab.plotImage === image &&
+                tab.progress && tab.progress.attempt === imageAttempt &&
+                tab.plotSelected === selected.file) {
+            tab.plotImageFailed = true;
+            lvPlotRender(tab);
+        }
+    };
+    image.src = apiUrl('/api/plot_png?qid=' + qid +
+        '&attempt=' + attempt +
+        '&file=' + lvPlotParam(selected.file) +
+        '&v=' + tab.plotImageVersion);
+    container.appendChild(image);
+}
+
+function lvPollPlots(tab) {
+    if (!lvOpen || !tab || lvActive !== tab.qid || tab.plotLoading ||
+            lvTabs[tab.qid] !== tab || !tab.progress) { return; }
+    var qid = lvPlotParam(tab.qid);
+    var attempt = lvPlotParam(tab.progress.attempt);
+    if (qid === null || attempt === null || tab.qid.indexOf('proc:') === 0) {
+        return;
+    }
+    var request = {attempt: tab.progress.attempt, epoch: lvPlotEpoch};
+    tab.plotLoading = request;
+    apiFetch('/api/plots?qid=' + qid + '&attempt=' + attempt).then(function (data) {
+        if (tab.plotLoading !== request) { return; }
+        tab.plotLoading = null;
+        if (!lvOpen || lvActive !== tab.qid || lvTabs[tab.qid] !== tab ||
+                request.epoch !== lvPlotEpoch || !tab.progress ||
+                tab.progress.attempt !== request.attempt) { return; }
+        var oldPlots = tab.plots && JSON.stringify(tab.plots.plots);
+        var hadError = tab.plotError;
+        if (!data || data.error || data.qid !== tab.qid ||
+                data.attempt !== request.attempt || !Array.isArray(data.plots)) {
+            tab.plots = null;
+            tab.plotError = true;
+        } else {
+            tab.plots = data;
+            tab.plotError = false;
+        }
+        if (hadError || tab.plotError ||
+                oldPlots !== (tab.plots && JSON.stringify(tab.plots.plots))) {
+            lvProgressRender(tab);
+            lvPlotRender(tab);
+        } else if (tab.state === 'running' && tab.plotImage &&
+                Date.now() - tab.plotImageUpdated >= 10000) {
+            tab.plotImageVersion = Math.max(Date.now(), tab.plotImageVersion + 1);
+            tab.plotImageUpdated = Date.now();
+            tab.plotImage.src = apiUrl('/api/plot_png?qid=' + qid +
+                '&attempt=' + attempt + '&file=' +
+                lvPlotParam(tab.plotSelected) + '&v=' + tab.plotImageVersion);
+        }
+    }).catch(function () {
+        if (tab.plotLoading !== request) { return; }
+        tab.plotLoading = null;
+        if (!lvOpen || lvActive !== tab.qid || lvTabs[tab.qid] !== tab ||
+                request.epoch !== lvPlotEpoch || !tab.progress ||
+                tab.progress.attempt !== request.attempt) { return; }
+        tab.plots = null;
+        tab.plotError = true;
+        lvProgressRender(tab);
+        lvPlotRender(tab);
+    });
+}
+
+function lvPollProgress(tab) {
+    if (!lvOpen || !tab || tab.progressLoading ||
+            tab.qid.indexOf('proc:') === 0) { return; }
+    tab.progressLoading = true;
+    var url = '/api/progress?qid=' + encodeURIComponent(tab.qid);
+    if (tab.progress && tab.progress.attempt) {
+        url += '&attempt=' + encodeURIComponent(tab.progress.attempt);
+    }
+    apiFetch(url).then(function (data) {
+        if (lvTabs[tab.qid] !== tab) { return; }
+        tab.progressLoading = false;
+        var oldAttempt = tab.progress && tab.progress.attempt;
+        if (!data || data.qid !== tab.qid || data.error ||
+                !Array.isArray(data.events)) {
+            tab.progress = null;
+            tab.progressError = lvText.progressUnavailable;
+        } else {
+            tab.progress = data;
+            tab.progressError = null;
+        }
+        if (oldAttempt !== (tab.progress && tab.progress.attempt) ||
+            (tab.progress && tab.progress.reset)) {
+            tab.plots = null;
+            tab.plotLoading = null;
+            tab.plotSelected = null;
+            tab.plotError = false;
+            tab.source = null;
+            tab.sourceRequest = null;
+            if (lvOpen && lvActive === tab.qid) { lvPlotRender(tab); }
+            if (lvOpen && lvActive === tab.qid) { lvSourceRender(tab); }
+        }
+        if (lvOpen && lvActive === tab.qid) { lvProgressRender(tab); }
+    }).catch(function () {
+        if (lvTabs[tab.qid] !== tab) { return; }
+        tab.progressLoading = false;
+        tab.progressError = lvText.progressUnavailable;
+        if (lvOpen && lvActive === tab.qid) { lvProgressRender(tab); }
+    });
+}
+
 function lvPoll(tab) {
     if (tab.loading || tab.done) { return; }
     tab.loading = true;
@@ -4549,6 +6100,8 @@ function lvPoll(tab) {
 function lvPollAll() {
     if (!lvOpen) { return; }
     lvOrder.forEach(function (qid) { lvPoll(lvTabs[qid]); });
+    lvPollProgress(lvTabs[lvActive]);
+    lvPollPlots(lvTabs[lvActive]);
 }
 
 function lvUpdateTabs() {
@@ -4709,6 +6262,9 @@ function lvSearchChanged() {
 }
 
 function lvActivate(qid) {
+    if (lvTabs[lvActive]) { lvTabs[lvActive].plotLoading = null; }
+    if (lvTabs[qid]) { lvTabs[qid].plotLoading = null; }
+    lvPlotEpoch += 1;
     lvActive = qid;
     lvOrder.forEach(function (key) {
         lvTabs[key].body.classList.toggle('active', key === qid);
@@ -4722,6 +6278,11 @@ function lvActivate(qid) {
     lvRefreshMatches(false);
     lvUpdateTabs();
     lvUpdateHead();
+    lvProgressRender(tab);
+    lvSourceRender(tab);
+    lvPlotRender(tab);
+    lvPollProgress(tab);
+    lvPollPlots(tab);
 }
 
 function openLog(qid, info, focus) {
@@ -4811,6 +6372,8 @@ function lvHide() {
     document.getElementById('logviewer').classList.remove('open');
     document.body.style.overflow = '';
     lvOpen = false;
+    if (lvTabs[lvActive]) { lvTabs[lvActive].plotLoading = null; }
+    lvPlotEpoch += 1;
 }
 
 function lvTogglePause() {

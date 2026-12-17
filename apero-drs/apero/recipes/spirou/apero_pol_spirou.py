@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -95,6 +96,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
 
     # set polar exposures
     inputs = gen_pol.set_polar_exposures(params)
@@ -117,6 +120,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     WLOG(params, 'info', drs_header)
     # TODO: decide here (or inside) which products to load from
     # TODO:   - add e.fits + t.fits + v.fits instead of reduced products
+    # Link progress to the principal function used in each analysis phase.
+    if progress.active():
+        progress.mark(str(textentry('40-021-00012')),
+                      func='apero.science.polar.gen_pol.apero_load_data')
     pprops, passed = gen_pol.apero_load_data(params, recipe, inputs)
     # if inputs did not pass we stop here
     if not passed:
@@ -151,6 +158,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # log: Part 2: Run polar analysis
     WLOG(params, 'info', textentry('40-021-00013'))
     WLOG(params, 'info', drs_header)
+    if progress.active():
+        progress.mark(str(textentry('40-021-00013')),
+                      func='apero.science.polar.gen_pol.calculate_polarimetry')
     pprops = gen_pol.calculate_polarimetry(params, pprops)
     pprops = gen_pol.calculate_stokes_i(params, pprops)
 
@@ -163,6 +173,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     WLOG(params, 'info', textentry('40-021-00014'))
     WLOG(params, 'info', drs_header)
     # calculate the continuum
+    if progress.active():
+        progress.mark(str(textentry('40-021-00014')),
+                      func='apero.science.polar.gen_pol.calculate_continuum')
     pprops = gen_pol.calculate_continuum(params, recipe, pprops)
     # if we are removing polar continuum
     if remove_continuum:
@@ -198,6 +211,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # run analysis
     if do_lsd_analysis:
         # run LSD analysis
+        if progress.active():
+            progress.mark(str(textentry('40-021-00015')),
+                          func='apero.science.polar.lsd.lsd_analysis_wrapper')
         pprops = lsd.lsd_analysis_wrapper(params, pprops)
 
     # -------------------------------------------------------------------------
@@ -209,6 +225,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     WLOG(params, 'info', textentry('40-021-00016'))
     WLOG(params, 'info', drs_header)
     # add quality control (currently empty)
+    if progress.active():
+        progress.mark(str(textentry('40-021-00016')),
+                      func='apero.science.polar.gen_pol.quality_control')
     qc_params, passed = gen_pol.quality_control(params)
 
     # -------------------------------------------------------------------------
@@ -219,6 +238,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # log: Part 6: Making S1D tables
     WLOG(params, 'info', textentry('40-021-00017'))
     WLOG(params, 'info', drs_header)
+    if progress.active():
+        progress.mark(str(textentry('40-021-00017')),
+                      func='apero.science.polar.gen_pol.make_s1d')
     s1dprops = gen_pol.make_s1d(params, recipe, pprops)
 
     # -------------------------------------------------------------------------
@@ -231,6 +253,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     WLOG(params, 'info', drs_header)
 
     # write polar files
+    if progress.active():
+        progress.mark(str(textentry('40-021-00018')),
+                      func='apero.science.polar.gen_pol.write_files')
     wout = gen_pol.write_files(params, recipe, pprops, inputs, s1dprops,
                                qc_params)
     polfile, cfile, ctable = wout

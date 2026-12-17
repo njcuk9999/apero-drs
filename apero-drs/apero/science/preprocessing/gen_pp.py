@@ -11,7 +11,7 @@ Created on 2019-12-12 at 09:45
 """
 import os
 import warnings
-from typing import Any, List, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -29,6 +29,7 @@ from apero.instruments.default import instrument as instrument_mod
 from apero.io import drs_fits
 from apero.utils import drs_recipe
 from aperocore import drs_lang
+from aperocore import progress
 from aperocore import math as mp
 from aperocore.base import base
 from aperocore.constants import load_functions
@@ -73,6 +74,198 @@ GOOGLE_BASE_URL = ('https://docs.google.com/spreadsheets/d/{}/gviz/'
 masyr = uu.mas / uu.yr
 # Define columns which cannot be null
 NON_NULL_OBJ_COLS = ['OBJNAME', 'RA_DEG', 'DEC_DEG', 'PMRA', 'PMDE', 'EPOCH']
+
+
+# =============================================================================
+# Define preprocessing diagnostic functions
+# =============================================================================
+def preprocessing_plan(instrument: str, count: int = 1) -> List[dict]:
+    """Declare preprocessing stages before their execution.
+
+    :param instrument: instrument identifier
+    :param count: number of input files in this recipe call
+    :return: JSON-friendly recipe plan matching the runtime progress paths
+    """
+    detector_module = 'apero.science.preprocessing.detector.'
+    generic_module = 'apero.science.preprocessing.gen_pp.'
+    functions = dict()
+    functions['40-010-00123'] = generic_module + 'plot_ramp_diagnostics'
+    functions['40-010-00115'] = detector_module + 'test_for_corrupt_files'
+    functions['40-000-00904'] = generic_module + 'quality_control2'
+    keys = ['40-010-00123', '40-010-00115', '40-000-00922']
+    if instrument.upper() == 'SPIROU':
+        functions['40-000-00922'] = (detector_module
+                                      + 'correct_capacitive_coupling')
+        functions['40-010-00120'] = detector_module + 'median_one_over_f_noise'
+        functions['40-010-00121'] = detector_module + 'correct_cosmics'
+        keys.extend(['40-010-00120', '40-010-00121'])
+    else:
+        functions['40-000-00922'] = detector_module + 'nirps_correction'
+        functions['40-010-00122'] = detector_module + 'load_led_flat'
+        keys.append('40-010-00122')
+    keys.extend(['40-000-00904', '40-000-00905'])
+    hotpixels = progress.node(str(textentry('40-000-00901')),
+                              func=detector_module + 'get_hot_pixels')
+    children = [hotpixels]
+    for index in range(count):
+        stages = []
+        for key in keys:
+            substeps = []
+            if key == '40-010-00120':
+                reference_steps = [('40-010-00003', 'ref_top_bottom'),
+                                   ('40-010-00004', 'median_filter_dark_amp'),
+                                   ('40-010-00005', 'median_one_over_f_noise')]
+                for label_key, function_name in reference_steps:
+                    substeps.append(progress.node(
+                        str(textentry(label_key)),
+                        func=detector_module + function_name))
+            stage = progress.node(str(textentry(key)), *substeps,
+                                  func=functions.get(key))
+            stages.append(stage)
+        label = str(textentry('40-000-00902', args=[index + 1]))
+        children.append(progress.node(label, *stages))
+    return [progress.node('Recipe', *children)]
+
+
+def diagnostic_snapshot(image: np.ndarray) -> np.ndarray:
+    """Copy a bounded detector-coordinate sample for preprocessing plots.
+
+    :param image: two-dimensional detector image
+    :return: independent image sample with at most 512 pixels per axis
+    """
+    row_step = max(1, (image.shape[0] + 511) // 512)
+    col_step = max(1, (image.shape[1] + 511) // 512)
+    return np.array(image[::row_step, ::col_step])
+
+
+def capture_diagnostics(recipe: DrsRecipe, image: np.ndarray
+                        ) -> Optional[Tuple[np.ndarray, int]]:
+    """Capture a correction-stage sample when standard plots are active.
+
+    :param recipe: current recipe and its standard plotter
+    :param image: detector-coordinate image before an in-place correction
+    :return: independent sample and full-image invalid count, or disabled None
+    """
+    if recipe.plot.plotoption == 0:
+        return None
+    snapshot = diagnostic_snapshot(image)
+    invalid_count = int(np.count_nonzero(~np.isfinite(image)))
+    return snapshot, invalid_count
+
+
+def plot_ramp_diagnostics(recipe: DrsRecipe, image: np.ndarray,
+                          intercept: np.ndarray, errslope: np.ndarray,
+                          inttime: np.ndarray, filename: str) -> None:
+    """Send bounded ramp-input maps through the standard recipe plotter.
+
+    :param recipe: current recipe and its standard plotter
+    :param image: raw slope image in detector coordinates
+    :param intercept: ramp intercept map
+    :param errslope: input or instrument-derived slope uncertainty
+    :param inttime: pixel integration-time map in seconds
+    :param filename: input basename distinguishing per-file plots
+    :return: None
+    """
+    if recipe.plot.plotoption == 0:
+        return
+    images = [diagnostic_snapshot(array)
+              for array in (image, intercept, errslope, inttime)]
+    plot_kwargs: Dict[str, Any] = dict(images=images, shape=image.shape,
+                                       filename=filename)
+    plot_kwargs['labels'] = ['40-010-00100', '40-010-00101',
+                             '40-010-00102', '40-010-00103']
+    plot_kwargs['title'] = '40-010-00123'
+    recipe.plot('PP_RAMP', **plot_kwargs)
+    recipe.plot('SUM_PP_RAMP', **plot_kwargs)
+
+
+def plot_correction_diagnostics(params: ParamDict, recipe: DrsRecipe,
+                                name: str,
+                                before: Optional[Tuple[np.ndarray, int]],
+                                image: np.ndarray, filename: str) -> None:
+    """Compare a captured detector stage with its corrected result.
+
+    :param params: APERO parameters providing amplifier geometry
+    :param recipe: current recipe and its standard plotter
+    :param name: registered correction graph name
+    :param before: pre-correction sample and invalid count, or disabled None
+    :param image: corrected image in the same detector coordinates
+    :param filename: input basename distinguishing per-file plots
+    :return: None
+    """
+    if before is None or recipe.plot.plotoption == 0:
+        return
+    titles = dict(SUM_PP_DETECTOR='40-010-00119',
+                  SUM_PP_REFERENCE='40-010-00120',
+                  SUM_PP_COSMICS='40-010-00121')
+    invalid_after = int(np.count_nonzero(~np.isfinite(image)))
+    plot_kwargs: Dict[str, Any] = dict(before=before[0])
+    plot_kwargs['after'] = diagnostic_snapshot(image)
+    plot_kwargs['shape'] = image.shape
+    plot_kwargs['filename'] = filename
+    plot_kwargs['title'] = titles[name]
+    plot_kwargs['invalid'] = [before[1], invalid_after]
+    plot_kwargs['amplifiers'] = params['PP.TOTAL_AMP_NUM']
+    recipe.plot(name[4:], **plot_kwargs)
+    recipe.plot(name, **plot_kwargs)
+
+
+def plot_led_diagnostics(recipe: DrsRecipe,
+                         before: Optional[Tuple[np.ndarray, int]],
+                         led_flat: np.ndarray, image: np.ndarray,
+                         filename: str) -> None:
+    """Show NIRPS LED-flat division and invalid flat coverage.
+
+    :param recipe: current recipe and its standard plotter
+    :param before: image sample and invalid count before LED-flat division
+    :param led_flat: LED flat applied to this image
+    :param image: detector-coordinate image after division
+    :param filename: input basename distinguishing per-file plots
+    :return: None
+    """
+    if before is None or recipe.plot.plotoption == 0:
+        return
+    flat_sample = diagnostic_snapshot(led_flat)
+    invalid_flat = ~np.isfinite(led_flat) | (led_flat == 0)
+    row_step = max(1, (led_flat.shape[0] + 511) // 512)
+    col_step = max(1, (led_flat.shape[1] + 511) // 512)
+    col_starts = np.arange(0, led_flat.shape[1], col_step)
+    row_starts = np.arange(0, led_flat.shape[0], row_step)
+    invalid_columns = np.logical_or.reduceat(invalid_flat, col_starts, axis=1)
+    invalid_blocks = np.logical_or.reduceat(invalid_columns, row_starts,
+                                           axis=0)
+    images = [before[0], flat_sample, diagnostic_snapshot(image),
+              invalid_blocks.astype(float)]
+    plot_kwargs: Dict[str, Any] = dict(images=images, shape=image.shape,
+                                       filename=filename)
+    plot_kwargs['labels'] = ['40-010-00106', '40-010-00104',
+                             '40-010-00107', '40-010-00105']
+    plot_kwargs['title'] = '40-010-00122'
+    recipe.plot('PP_LED', **plot_kwargs)
+    recipe.plot('SUM_PP_LED', **plot_kwargs)
+
+
+def plot_qc_diagnostics(params: ParamDict, recipe: DrsRecipe,
+                        rms_list: Tuple[float, ...], qc_params: list,
+                        shift: Tuple[int, int], filename: str) -> None:
+    """Plot the existing corruption metrics, shift and QC decisions.
+
+    :param params: APERO parameters providing the corruption RMS threshold
+    :param recipe: current recipe and its standard plotter
+    :param rms_list: four normalized dark-ribbon RMS diagnostics
+    :param qc_params: QC names, values, failure rules and pass flags
+    :param shift: recorded x and y shift in detector pixels
+    :param filename: input basename distinguishing per-file plots
+    :return: None
+    """
+    if recipe.plot.plotoption == 0:
+        return
+    plot_kwargs: Dict[str, Any] = dict(rms=np.array(rms_list), qc=qc_params,
+                                       shift=shift)
+    plot_kwargs['threshold'] = params['PP.CORRUPT_RMS_THRES']
+    plot_kwargs['filename'] = filename
+    recipe.plot('PP_QC', **plot_kwargs)
+    recipe.plot('SUM_PP_QC', **plot_kwargs)
 
 
 # =============================================================================

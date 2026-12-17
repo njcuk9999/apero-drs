@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -101,6 +102,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # extract file type from inputs
     filetypes = params['INPUTS']['FILETYPE']
     # get allowed dark types
@@ -173,6 +176,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -192,7 +197,11 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # print progress
         # log: Constructing preprocessing reference mask (Filetype = {0})
         WLOG(params, '', textentry('40-010-00014', args=[infile.name]))
-        # make order mask
+        # Track the detector function that constructs the order mask.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00927')),
+                          func=('apero.science.preprocessing.detector.'
+                                'nirps_order_mask'))
         mask, props = preprocessing.nirps_order_mask(params, recipe,
                                                      image, header)
         # convert to integers
@@ -200,6 +209,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Save mask image
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00905')))
         outfile = recipe.outputs['PP_REF'].newcopy(params=params)
         # construct out filename
         outfile.construct_filename(infile=infile)
@@ -255,7 +266,11 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     start_date = params['REF.FIND_STARTDATE']
     end_date = params['REF.FIND_ENDDATE']
     find_time_col = params['REF.FIND_TIMECOL']
-    # create the led flat
+    # Track the detector function that creates the LED flat.
+    if progress.active():
+        progress.mark(str(textentry('40-000-00928')),
+                      func=('apero.science.preprocessing.detector.'
+                            'create_led_flat'))
     led_outfile = preprocessing.create_led_flat(params, recipe, raw_led_file,
                                                 raw_dark_file, start_date,
                                                 end_date, find_time_col)

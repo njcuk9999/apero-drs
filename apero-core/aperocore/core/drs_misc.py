@@ -336,6 +336,35 @@ def get_system_stats() -> Dict[str, Any]:
     return stats
 
 
+def python_runtime_version() -> str:
+    """Return the current Python version in APERO display format.
+
+    :return: Major, minor and micro Python version components.
+    """
+    major = sys.version_info.major
+    minor = sys.version_info.minor
+    micro = sys.version_info.micro
+    return f'{major}.{minor}.{micro}'
+
+
+def git_runtime_stats(root: Union[str, Path]) -> Tuple[str, str]:
+    """Return branch and commit metadata for one Git checkout.
+
+    :param root: Existing path within the Git checkout.
+    :return: Branch and full commit hash, or Unknown values if unavailable.
+    """
+    try:
+        from git import Repo
+        repo = Repo(root)
+        branch_name = str(repo.active_branch.name)
+        branch_hash = str(repo.head.object.hexsha)
+        del repo
+    except Exception:
+        branch_name = 'Unknown'
+        branch_hash = 'Unknown'
+    return branch_name, branch_hash
+
+
 def python_git_stats(params: Any) -> Any:
     """
     Get python and git stats if possible
@@ -355,11 +384,7 @@ def python_git_stats(params: Any) -> Any:
     # -------------------------------------------------------------------------
     # get python version
     # -------------------------------------------------------------------------
-    major = sys.version_info.major
-    minor = sys.version_info.minor
-    micro = sys.version_info.micro
-
-    pyversion = f'{major}.{minor}.{micro}'
+    pyversion = python_runtime_version()
     # add to params
     params['PYVERSION'] = pyversion
     params.set_source('PYVERSION', func_name)
@@ -456,18 +481,9 @@ def python_git_stats(params: Any) -> Any:
     # -------------------------------------------------------------------------
     # try to get git version
     # -------------------------------------------------------------------------
-    # noinspection PyBroadException
-    try:
-        # noinspection PyUnresolvedReferences
-        from git import Repo
-        drs_root = Path(params['PATH.ROOT'])
-        repo = Repo(drs_root.parent.parent.parent)
-        branch_name = str(repo.active_branch.name)
-        branch_hash = str(repo.head.object.hexsha)
-        del repo
-    except Exception as _:
-        branch_name = 'Unknown'
-        branch_hash = 'Unknown'
+    drs_root = Path(params['PATH.ROOT'])
+    branch_name, branch_hash = git_runtime_stats(
+        drs_root.parent.parent.parent)
     # set the git branch parameter
     params['GIT_BRANCH'] = branch_name
     params.set_source('GIT_BRANCH', func_name)

@@ -38,6 +38,9 @@ class _FakeQueueGui(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
+        if ctype == 'image/png':
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('X-Untrusted-Upstream', 'do-not-forward')
         self.end_headers()
         self.wfile.write(body)
 
@@ -62,6 +65,8 @@ class _FakeQueueGui(BaseHTTPRequestHandler):
         elif self.path.endswith('/api/processing_options'):
             data = dict(options=[dict(name='to_file'), dict(name='obs_dir')])
             self._send(json.dumps(data).encode(), 'application/json')
+        elif self.path.split('?', 1)[0].endswith('/api/plot_png'):
+            self._send(b'\x89PNG\r\n\x1a\n\x00\xff', 'image/png')
         elif self.path in ('/', '/index.html') or self.path.endswith('/'):
             page = b'<html><head></head><body>queue</body></html>'
             self._send(page, 'text/html; charset=utf-8')
@@ -290,6 +295,12 @@ def test_multi_profile_proxy_is_pinned(app: Any, fake_gui: int,
     assert client.post(base + 'api/profile', json=dict(
         config='/remote/other')).status_code == 404
     assert client.get(base + 'api/profiles').status_code == 404
+    for route in ['project_roots', 'project_list', 'project_text',
+                  'project_image']:
+        assert client.get(base + 'api/' + route).status_code == 403
+    for route in ['info', 'image', 'table']:
+        assert client.get(base + 'api/fits/' + route).status_code == 403
+    assert client.post(base + 'api/fits/plot', json={}).status_code == 403
     assert client.post(base + 'api/template', json=dict()).status_code == 403
     assert client.post(base + 'api/shutdown', json=dict()).status_code == 403
     generate = base + 'api/generate'
@@ -601,6 +612,48 @@ def test_proxy_forwards_and_blocks(app: Any, fake_gui: int,
     _as_user(monkeypatch, {aq.PERMISSION}, set())
     assert client.post(base + 'api/reset_data', json=dict()).status_code == 200
     assert b'#btn-shutdown' not in client.get(base).data
+
+
+def test_proxy_png_security_and_access(
+    app: Any, fake_gui: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Preserve PNG bytes and security while denying inaccessible profiles.
+
+    :param app: Isolated ARI app.
+    :param fake_gui: Fake queue server port.
+    :param monkeypatch: Isolated permissions.
+    :return: None.
+    """
+    _save_queue(fake_gui, drs_uconfig='/remote/spirou_main')
+    _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'spirou_main')})
+    client = app.test_client()
+    path = '/monitor_portal/apero_queue/q1/proxy/api/plot_png'
+    query = '?qid=123&attempt=1&file=plot.png'
+    response = client.get(path + query)
+    assert response.status_code == 200
+    assert response.data == b'\x89PNG\r\n\x1a\n\x00\xff'
+    assert response.mimetype == 'image/png'
+    assert response.headers['X-Content-Type-Options'] == 'nosniff'
+    assert response.headers['Cache-Control'] == 'no-store'
+    assert 'X-Untrusted-Upstream' not in response.headers
+    prefix = apero_queues.profile_prefix(apero_queues.load_queues()['q1'])
+    assert any(item[0] == prefix + '/api/plot_png' + query
+               for item in _FakeQueueGui.received)
+
+    source_path = '/monitor_portal/apero_queue/q1/proxy/api/source'
+    source_query = '?qid=123&attempt=1&file=%2Fapero%2Frecipe.py&line=12'
+    source_response = client.get(source_path + source_query)
+    assert source_response.status_code == 200
+    assert any(item[0] == prefix + '/api/source' + source_query
+               for item in _FakeQueueGui.received)
+
+    _FakeQueueGui.received.clear()
+    _as_user(monkeypatch, {'monitor.SPIROU'}, {('SPIROU', 'other')})
+    assert client.get(path + query).status_code == 404
+    assert _FakeQueueGui.received == []
+    monkeypatch.setattr(aq, '_user_perms', lambda app: (None, set()))
+    assert client.get(path + query).status_code == 401
+    assert _FakeQueueGui.received == []
 
 
 def test_ri_marks_health_and_proxy_requests(

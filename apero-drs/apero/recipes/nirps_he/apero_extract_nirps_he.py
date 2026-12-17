@@ -12,6 +12,7 @@ Created on 2019-07-05 at 16:46
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -103,6 +104,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # load instrument pseudo-constants
     pconst = load_functions.load_pconfig(select.INSTRUMENTS)
     # -------------------------------------------------------------------------
@@ -153,6 +156,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # =========================================================================
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # add level to recipe log and initialise plotting for this file
         log1 = recipe.log.add_level(params, 'num', it)
         recipe.plot.set_location(it)
@@ -185,6 +190,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # --------------------------------------------------------------------
         # log: Running main extraction (shape, calibration, profiles, model)
         WLOG(params, 'info', textentry('40-016-00036'))
+        # Record the function responsible for the main extraction phase.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00909')),
+                          func='apero.science.extract.gen_ext.main_extract')
         mprops = extract.main_extract(params, recipe, infile, pconst,
                                       database=calibdbm)
         # log: Main extraction complete
@@ -220,6 +229,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # Fiber loop: post-extraction calibrations and output products
         # =====================================================================
         for fiber in mprops['FIBERTYPES']:
+            if progress.active():
+                progress.mark(str(textentry('40-000-00903', args=[fiber])))
             log2 = log1.add_level(params, 'fiber', fiber)
             if quicklook:
                 log2.update_flags(QUICKLOOK=True)
@@ -348,6 +359,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             # ----------------------------------------------------------------
             # Quality control
             # ----------------------------------------------------------------
+            if progress.active():
+                progress.mark(str(textentry('40-000-00904')),
+                            func=('apero.science.extract.gen_ext.'
+                                'qc_extraction'))
             qc_params, passed = extract.qc_extraction(
                 params, eprops,
                 spectra=mprops['MODEL_PROPS']['SPECTRA'][fiber])
@@ -355,6 +370,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             # ----------------------------------------------------------------
             # Write extraction files
             # ----------------------------------------------------------------
+            if progress.active():
+                progress.mark(str(textentry('40-000-00905')))
             margs = [fiber]
             # log: Fiber {0}: writing extraction files
             WLOG(params, '', textentry('40-016-00040', args=margs))

@@ -12,6 +12,7 @@ Created on 2019-07-05 at 16:45
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -101,6 +102,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # check qc
     if 'files' in params['DATA_DICT']:
         infiles = params['DATA_DICT']['files']
@@ -140,6 +143,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -175,6 +180,11 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         WLOG(params, '', textentry('40-015-00010', args=margs))
         wave_maps = dict()
         for fiber in fiber_types:
+            # Link each fiber's progress to its reference wave lookup.
+            if progress.active():
+                progress.mark(str(textentry('40-000-00903', args=[fiber])),
+                            func=('apero.science.calib.wave.'
+                                'get_wavesolution'))
             # load the reference wave solution for this fiber
             wkwargs = dict(fiber=fiber, infile=infile, ref=True,
                            database=calibdbm)
@@ -186,6 +196,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Fit physical blaze model and compute flat per fiber
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00929')),
+                          func='apero.science.calib.flat_blaze.make_blaze')
         bargs = [params, recipe, flat_response_files, flat_files,
                  wave_maps, fiber_types]
         eprops_all = flat_blaze.make_blaze(*bargs)
@@ -195,6 +208,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # loop around fiber types
         for fiber in fiber_types:
+            if progress.active():
+                progress.mark(str(textentry('40-000-00903', args=[fiber])))
             # ------------------------------------------------------------------
             # add level to recipe log
             log2 = log1.add_level(params, 'fiber', fiber)
@@ -218,6 +233,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             # --------------------------------------------------------------
             # Quality control
             # --------------------------------------------------------------
+            if progress.active():
+                progress.mark(str(textentry('40-000-00904')),
+                            func=('apero.science.calib.flat_blaze.'
+                                'flat_blaze_qc'))
             qc_params, passed = flat_blaze.flat_blaze_qc(params, recipe,
                                                           eprops, fiber)
             # update recipe log
@@ -227,6 +246,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             # flat_files[fiber] carries full calibration provenance in
             # its header (shape, loco, wave) and is used as source_file
             # --------------------------------------------------------------
+            if progress.active():
+                progress.mark(str(textentry('40-000-00905')),
+                            func=('apero.science.calib.flat_blaze.'
+                                'flat_blaze_write'))
             margs = [fiber]
             # log: Fiber {0}: writing blaze and flat calibration files
             WLOG(params, '', textentry('40-015-00013', args=margs))
@@ -263,6 +286,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             # ------------------------------------------------------------------
             # Construct summary document
             # ------------------------------------------------------------------
+            if progress.active():
+                progress.mark(str(textentry('40-000-00906')),
+                            func=('apero.science.calib.flat_blaze.'
+                                'flat_blaze_summary'))
             flat_blaze.flat_blaze_summary(recipe, params, qc_params, eprops,
                                           fiber)
             # ------------------------------------------------------------------

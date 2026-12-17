@@ -3,6 +3,7 @@
 """Profile-free regressions for Markdown description lookup and retirement."""
 
 import ast
+import pickle
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -186,6 +187,79 @@ def test_legacy_sequence_summary_needs_no_rst_metadata(
     assert summary['NAME'] == 'example'
     assert 'DESCRIPTION_FILE' not in summary
     assert (tmp_path / 'rout_example.csv').exists()
+
+
+def test_sequence_onboarding_is_per_occurrence(
+    monkeypatch: pytest.MonkeyPatch, spirou_params: Any,
+) -> None:
+    """Preserve optional metadata independently through processing and pickle."""
+    pconst = SimpleNamespace(FILEMOD=lambda: None, RECIPEMOD=lambda: None)
+    monkeypatch.setattr(drs_recipe.load_functions, 'load_pconfig',
+                        lambda *args, **kwargs: pconst)
+    monkeypatch.setattr(drs_recipe.DrsRecipe, 'get_drs_params',
+                        lambda *args, **kwargs: None)
+    monkeypatch.setattr(drs_recipe.DrsRecipe, '_make_specials',
+                        lambda *args, **kwargs: None)
+    monkeypatch.setattr(drs_recipe.DrsRecipe, '_import_module',
+                        lambda *args, **kwargs: None)
+
+    recipe = drs_recipe.DrsRecipe('SPIROU', name='example',
+                                  params=spirou_params)
+    assert recipe.onboarding is None
+    recipe.onboarding = dict(phase='source')
+    sequence = drs_recipe.DrsRunSequence('example', 'SPIROU')
+    baseline = drs_recipe.DrsRunSequence('baseline', 'SPIROU')
+    first = dict(phase='calibration', prerequisites=['bias'])
+    second = dict(phase='science', prerequisites=['flat'])
+    sequence.add(recipe, name='FIRST', ref=True, onboarding=first)
+    sequence.add(recipe, name='SECOND', fiber='A', onboarding=second)
+    sequence.add(recipe, name='UNCLASSIFIED')
+    baseline.add(recipe, name='FIRST', ref=True)
+    baseline.add(recipe, name='SECOND', fiber='A')
+    baseline.add(recipe, name='UNCLASSIFIED')
+    first['prerequisites'].append('changed')
+    second['prerequisites'].append('changed')
+
+    sequence.process_adds(spirou_params, logmsg=False)
+    baseline.process_adds(spirou_params, logmsg=False)
+    occurrences = sequence.sequence
+    assert [item.name for item in occurrences] == ['example'] * 3
+    assert [item.shortname for item in occurrences] == [
+        'FIRST', 'SECOND', 'UNCLASSIFIED']
+    assert occurrences[0].onboarding == dict(
+        phase='calibration', prerequisites=['bias'])
+    assert occurrences[1].onboarding == dict(
+        phase='science', prerequisites=['flat'])
+    assert occurrences[2].onboarding is None
+    assert recipe.onboarding == dict(phase='source')
+    assert list(sequence.summary_table().as_array()) == list(
+        baseline.summary_table().as_array())
+    assert [item.reference for item in occurrences] == [
+        item.reference for item in baseline.sequence]
+    assert [item.allowedfibers for item in occurrences] == [
+        item.allowedfibers for item in baseline.sequence]
+
+    copied = drs_recipe.DrsRecipe('SPIROU', params=spirou_params)
+    copied.copy(occurrences[0])
+    copied.onboarding['prerequisites'].append('copy')
+    assert occurrences[0].onboarding['prerequisites'] == ['bias']
+    occurrences[0].onboarding['prerequisites'].append('processed')
+    assert sequence.adds[0]['onboarding']['prerequisites'] == ['bias']
+    assert occurrences[1].onboarding['prerequisites'] == ['flat']
+
+    # Isolate recipe pickle state from populated ParamDict unpickling.
+    pickle_params = {'OBS.INSTRUMENT': 'SPIROU'}
+    recipe.params = pickle_params
+    for occurrence in occurrences:
+        occurrence.params = pickle_params
+    restored = pickle.loads(pickle.dumps(sequence))
+    assert [item.onboarding for item in restored.sequence] == [
+        item.onboarding for item in occurrences]
+    assert restored.adds[0]['onboarding'] == sequence.adds[0]['onboarding']
+    restored.process_adds(spirou_params, logmsg=False)
+    assert restored.sequence[0].onboarding == dict(
+        phase='calibration', prerequisites=['bias'])
+    assert restored.sequence[2].onboarding is None
 
 
 def test_legacy_rst_description_sources_are_retired() -> None:

@@ -17,6 +17,7 @@ import sys
 from typing import Any, Dict, Optional, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -100,6 +101,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get program name
     if params['INPUTS']['PROGRAM'] not in ['None', None, '']:
         program = params['INPUTS']['PROGRAM']
@@ -139,7 +142,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # setup object and template names
     object_science = str(objname)
     object_comparison = str(objname)
-    # run lbl compute for self
+    # Track the external LBL compute entry point.
+    if progress.active():
+        progress.start(str(textentry('40-000-00918')),
+                       func='lbl.recipes.lbl_compute.main')
     try:
         # print progress
         margs = [object_science, object_comparison]
@@ -169,10 +175,18 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         emsg = 'LBL Compute Exception [{0}_{1}] {2}: {3}'
         eargs = [object_science, object_comparison, type(e), str(e)]
         errors.append(emsg.format(*eargs))
+        if progress.active():
+            progress.end('failed', errors[-1])
+    else:
+        if progress.active():
+            progress.end()
     # -------------------------------------------------------------------------
     # stop here if we do not have a science frame
     if data_type != 'SCIENCE':
         # Quality control
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')),
+                          func='apero.science.velocity.gen_lbl.lbl_compile_qc')
         qc_params, passed = gen_lbl.lbl_compile_qc(params)
         # update recipe log
         recipe.log.add_qc(qc_params, passed)
@@ -188,6 +202,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     object_science = str(objname)
     object_comparison = str(friend)
     # run lbl compute for friend
+    if progress.active():
+        progress.start(str(textentry('40-000-00919')),
+                       func='lbl.recipes.lbl_compute.main')
     try:
         # print progress
         margs = [object_science, object_comparison]
@@ -217,9 +234,17 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         emsg = 'LBL Compute Exception [{0}_{1}] {2}: {3}'
         eargs = [object_science, object_comparison, type(e), str(e)]
         errors.append(emsg.format(*eargs))
+        if progress.active():
+            progress.end('failed', errors[-1])
+    else:
+        if progress.active():
+            progress.end()
     # --------------------------------------------------------------
     # Quality control
     # --------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00904')),
+                      func='apero.science.velocity.gen_lbl.lbl_compile_qc')
     qc_params, passed = gen_lbl.lbl_compile_qc(params)
     # update recipe log
     recipe.log.add_qc(qc_params, passed)

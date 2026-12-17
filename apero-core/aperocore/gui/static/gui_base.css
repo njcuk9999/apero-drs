@@ -45,6 +45,17 @@ h3 { margin: 16px 0 6px 0; font-size: 15px; color: var(--strong); }
 .small { font-size: 12px; }
 .nowrap { white-space: nowrap; }
 .hidden { display: none !important; }
+.gui-nav-cards { display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
+.gui-nav-cards[hidden] { display: none; }
+.gui-nav-card { display: flex; flex-direction: column; gap: 6px;
+    text-align: left; min-width: 0; padding: 16px; background: var(--panel);
+    color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+    cursor: pointer; }
+.gui-nav-card:hover, .gui-nav-card:focus-visible { border-color: var(--accent); }
+.gui-nav-card .gui-nav-icon { font-size: 24px; }
+.gui-nav-card .gui-nav-description { color: var(--muted); font-size: 12px; }
+.gui-nav-card .mono { overflow-wrap: anywhere; }
 
 /* ---- navbar / top bar ---- */
 .navbar { background: var(--nav-bg); color: #fff; padding: 10px 20px;
@@ -396,7 +407,7 @@ tr.act-critical td { background: rgba(211, 60, 60, 0.05); }
 
 /* ---- lightbox ---- */
 #lightbox { display: none; position: fixed; inset: 0; z-index: 1500;
-            background: rgba(0, 0, 0, 0.88); flex-direction: column; }
+            background: #0d1117; flex-direction: column; }
 #lightbox.open { display: flex; }
 .lb-head { display: flex; align-items: center; gap: 10px; padding: 8px 14px;
            color: #e6edf3; font-size: 13px; }

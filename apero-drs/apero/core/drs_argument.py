@@ -622,7 +622,8 @@ class _CheckFiles(DrsAction):
         if update_index:
             self.indexdb.update_entries(block_kind=obs_dir.block_kind)
         # assert database is in indexdb
-        assert isinstance(self.indexdb.database, drs_db.AperoDatabase)
+        database_types = (drs_db.AperoDatabase, drs_db.NullAperoDatabase)
+        assert isinstance(self.indexdb.database, database_types)
         # set up condition
         condition = 'BLOCK_KIND="{0}"'.format(obs_dir.block_kind)
         # add obs_dir if present
@@ -3995,7 +3996,8 @@ def valid_obs_dir(params: ParamDict, indexdb: FileIndexDatabase,
     if update_index:
         indexdb.update_entries(block_kind=block_inst.block_kind)
     # assert database is in indexdb
-    assert isinstance(indexdb.database, drs_db.AperoDatabase)
+    database_types = (drs_db.AperoDatabase, drs_db.NullAperoDatabase)
+    assert isinstance(indexdb.database, database_types)
     # set up condition
     condition = 'BLOCK_KIND="{0}"'.format(block_inst.block_kind)
     # load directory names

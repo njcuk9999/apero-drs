@@ -10,6 +10,7 @@ Created on 2019-01-19 at 13:37
 @author: cook
 """
 from importlib import metadata
+import json
 import os
 import sys
 import time
@@ -32,6 +33,7 @@ from apero.io import drs_lock
 from apero.utils import drs_recipe
 from apero.utils import drs_utils
 from aperocore import drs_lang
+from aperocore import progress
 from aperocore.base import base
 from aperocore.base import drs_base
 from aperocore.constants import load_functions
@@ -457,6 +459,93 @@ def __setup__(name: str = 'None', instrument: str = 'None',
 
 def run(func: Any, recipe: DrsRecipe,
         params: ParamDict) -> Tuple[Dict[str, Any], bool]:
+    """Run a recipe, optionally recording its progress.
+
+    :param func: Recipe function accepting recipe and params.
+    :param recipe: Recipe being executed.
+    :param params: Recipe parameters.
+    :return: Recipe local variables and success status.
+    """
+    if progress.active():
+        parent_depth = len(progress.current_path())
+        progress.start_child(func.__module__)
+        status = 'failed'
+        error = None
+        try:
+            result, success = _run_recipe(func, recipe, params)
+            if success:
+                status = 'complete'
+            elif result.get('e') is not None:
+                error = str(result['e'])
+            return result, success
+        except BaseException as exception:
+            error = '{0}: {1}'.format(type(exception).__name__, exception)
+            raise
+        finally:
+            while len(progress.current_path()) > parent_depth:
+                progress.end(status=status, error=error)
+
+    path = os.environ.get('APERO_PROGRESS_FILE')
+    if not path:
+        return _run_recipe(func, recipe, params)
+    try:
+        os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+        with open(path, 'a', encoding='utf-8'):
+            pass
+    except (OSError, ValueError):
+        return _run_recipe(func, recipe, params)
+
+    def write_event(event: str, **fields: Any) -> None:
+        """Append an event without interrupting recipe execution.
+
+        :param event: Event name.
+        :param fields: Event fields.
+        :return: None.
+        """
+        record = dict(event=event, time=time.time(), **fields)
+        try:
+            with open(path, 'a', encoding='utf-8') as output:
+                output.write(json.dumps(record, default=str) + '\n')
+        except (OSError, ValueError, TypeError):
+            pass
+        if (event == 'step_start'
+                and os.environ.get('APERO_PROGRESS_LOG_MARKERS') == '1'):
+            path_items = fields.get('path') or []
+            try:
+                print('APERO PROGRESS | ' + ' / '.join(map(str, path_items)),
+                      flush=True)
+            except (OSError, ValueError):
+                pass
+
+    write_event('run_start', recipe=func.__module__, scope='recipe_body')
+    if '.apero_preprocess_' in func.__module__:
+        from apero.science.preprocessing import gen_pp
+
+        count = len(params['INPUTS']['FILES'][1])
+        plan = gen_pp.preprocessing_plan(params['OBS.INSTRUMENT'], count)
+        write_event('plan', plan=plan)
+    progress.set_writer(write_event)
+    progress.start('Recipe')
+    status = 'failed'
+    error = None
+    try:
+        result, success = _run_recipe(func, recipe, params)
+        if success:
+            status = 'complete'
+        return result, success
+    except BaseException as exception:
+        error = '{0}: {1}'.format(type(exception).__name__, exception)
+        raise
+    finally:
+        while progress.current_path():
+            progress.end(status=status, error=error)
+        write_event('run_end', status=status, error=error,
+                scope='recipe_body')
+        progress.set_writer(None)
+
+
+def _run_recipe(func: Any, recipe: DrsRecipe,
+                params: ParamDict) -> Tuple[Dict[str, Any], bool]:
     """
     Runs the function "func" that must have arguments "recipe" and "params"
     and nothing else.
@@ -1701,30 +1790,10 @@ def _display_drs_title(params: ParamDict, group: Union[str, None] = None,
 
     :returns: None
     """
-    # set function name
-    # _ = display_func('_display_drs_title', __NAME__)
-    # get colours
-    colors = COLOR
-    # create title
-    title = '* '
-    title += colors.RED1 + ' {0} ' + colors.okgreen + '@{1}'
-    title += ' (' + colors.BLUE1 + 'V{2}' + colors.okgreen + ')'
-    title = title.format(params['OBS.INSTRUMENT'], params['PID'],
-                         params['DRS.VERSION'])
-    title += '\n' + '* '
-    title += colors.BLUE1 + ' ' * len(params['OBS.INSTRUMENT'])
-    title += '  py' + params['PYVERSION']
-    if params['GIT_BRANCH'] != 'Unknown':
-        title += '  git:' + params['GIT_BRANCH']
-    # print the time now
-    title += f'\n  Time now {Time.now().iso}'
-    title += f'\n  DRS_UCONFIG: {os.environ.get("DRS_UCONFIG", "Not set")}'
-    title += colors.ENDC
-    # Log title
-    _display_title(params, title, group, printonly, logonly)
-    # print only
-    if not logonly:
-        _display_logo(params)
+    pconstant = load_functions.load_pconfig(select.INSTRUMENTS)
+    logo = pconstant.LOGO() if not logonly else None
+    drs_log.display_drs_title(params, group=group, printonly=printonly,
+                              logonly=logonly, logo=logo)
 
 
 def _display_title(params: ParamDict, title: str,
@@ -1741,23 +1810,7 @@ def _display_title(params: ParamDict, title: str,
 
     :returns: None
     """
-    # set function name
-    # _ = display_func('_display_title', __NAME__)
-    # print and log
-    WLOG(params, '', params['LOG.HEADER'], wrap=False, printonly=printonly,
-         logonly=logonly)
-    # add title
-    WLOG(params, '', '*\n{0}\n*'.format(title), wrap=False,
-         printonly=printonly, logonly=logonly)
-    # add group if defined
-    if group is not None:
-        margs = [group]
-        # log: * Group: {0}
-        WLOG(params, '', textentry('40-100-01014', args=margs), wrap=False,
-             printonly=printonly, logonly=logonly)
-    # end header
-    WLOG(params, '', params['LOG.HEADER'], wrap=False,
-         printonly=printonly, logonly=logonly)
+    drs_log.display_title(params, title, group, printonly, logonly)
 
 
 def _display_logo(params: ParamDict) -> None:
@@ -1768,18 +1821,8 @@ def _display_logo(params: ParamDict) -> None:
 
     :return: None
     """
-    # set function name
-    # _ = display_func('_display_logo', __NAME__)
-    # get colours
-    colors = COLOR
-    # get pconstant
     pconstant = load_functions.load_pconfig(select.INSTRUMENTS)
-    # noinspection PyPep8
-    logo = pconstant.LOGO()
-    for line in logo:
-        WLOG(params, '', colors.RED1 + line + colors.ENDC, wrap=False,
-             printonly=True)
-    WLOG(params, '', params['LOG.HEADER'], wrap=False, printonly=True)
+    drs_log.display_logo(params, pconstant.LOGO())
 
 
 def _display_ee(params: ParamDict) -> None:
@@ -2004,15 +2047,8 @@ def _display_run_time_arguments(
     :returns: None
 
     """
-    # set function name
-    # _ = display_func('_display_run_time_arguments', __NAME__)
-    # storage for logging strings
-    log_strings = ''
-    # get parameters
     params = recipe.params
-    # display the run string
-    WLOG(params, 'info', '\n' + recipe.runstring, wrap=False,
-         printonly=printonly, logonly=logonly, no_timestamp=True)
+    arguments = []
     # get special keys
     skeys = _get_recipe_keys(recipe.specialargs, remove_prefix='-',
                              add=['--help', '-h'])
@@ -2031,28 +2067,11 @@ def _display_run_time_arguments(
         # get value of argument
         value = params['INPUTS'][argname]
         # value is either a list or a single value
-        if type(value) not in [list, np.ndarray]:
-            # generate this arguments log string
-            log_string = '\n\t--{0}: {1}'.format(argname, str(value))
-            log_strings += log_string
-        # else we have a list
-        else:
-            # get value
-            indexvalues = _get_arg_strval(value)
-            # loop around index values
-            for index, indexvalue in enumerate(indexvalues):
-                # add to log strings
-                largs = [argname, index, indexvalue]
-                log_strings += '\n\t--{0}[{1}]: {2}'.format(*largs)
-    # -------------------------------------------------------------------------
-    # log to screen and log file
-    if len(log_strings) > 0:
-        # add a newline string to log_String
-        # text: Arguments used:
-        WLOG(params, 'info', textentry('40-001-00017') + log_strings,
-             printonly=printonly, logonly=logonly)
-        WLOG(params, '', textentry(params['LOG.HEADER']), printonly=printonly,
-             logonly=logonly)
+        if type(value) in [list, np.ndarray]:
+            value = _get_arg_strval(value)
+        arguments.append((argname, value))
+    drs_log.display_run_arguments(params, recipe.runstring, arguments,
+                                  printonly=printonly, logonly=logonly)
 
 
 def _display_python_modules() -> str:

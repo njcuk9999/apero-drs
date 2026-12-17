@@ -18,6 +18,7 @@ only from:
 """
 from typing import Any, Callable, Dict, List, Literal, Optional, Union
 from decimal import Decimal
+import re
 
 import time
 import random
@@ -183,6 +184,31 @@ def _retry_operation(func: Callable[[], Any], max_retries: int = 5,
                 raise
 
 
+def _create_sqlalchemy_engine(
+        url: Union[str, sqlalchemy.engine.URL], verbose: bool,
+        connect_args: Optional[Dict[str, Any]] = None
+        ) -> sqlalchemy.Engine:
+    """Create an APERO engine with driver-appropriate connection options.
+
+    :param url: SQLAlchemy database URL.
+    :param verbose: Whether SQLAlchemy emits SQL statements.
+    :param connect_args: Driver-specific connection arguments.
+    :return: Configured SQLAlchemy engine.
+    """
+    database_url = sqlalchemy.engine.make_url(url)
+    arguments: Dict[str, Any] = dict(echo=verbose, pool_pre_ping=True,
+                                     pool_recycle=POOL_RECYCLE)
+    driver_args = dict(connect_args or {})
+    if database_url.get_backend_name() == 'sqlite':
+        driver_args.setdefault('timeout', POOL_TIMEOUT)
+    else:
+        arguments.update(pool_size=POOL_SIZE, max_overflow=MAX_OVERFLOW,
+                         pool_timeout=POOL_TIMEOUT,
+                         pool_reset_on_return='rollback')
+    arguments['connect_args'] = driver_args
+    return sqlalchemy.create_engine(database_url, **arguments)
+
+
 # =============================================================================
 # Define classes
 # =============================================================================
@@ -272,6 +298,243 @@ class AperoFloat(sqlalchemy.types.TypeDecorator):
         return process
 
 
+_NULL_DATABASE_ROWS: Dict[str, List[dict]] = dict()
+_NULL_DATABASE_COLUMNS: Dict[str, List[str]] = dict()
+
+
+class NullAperoDatabase:
+    """Provide a no-op database for profiles configured with TYPE NULL."""
+
+    def __init__(self, tablename: Optional[str] = None) -> None:
+        """Create an inert database bound to the requested table name.
+
+        :param tablename: Logical APERO table name.
+        :return: None.
+        """
+        self.tablename = tablename or 'null'
+        _NULL_DATABASE_ROWS.setdefault(self.tablename, [])
+        _NULL_DATABASE_COLUMNS.setdefault(self.tablename, [])
+
+    def _rows(self) -> list[dict]:
+        """Return the process-local rows for this logical table.
+
+        :return: Mutable row list.
+        """
+        return _NULL_DATABASE_ROWS.setdefault(self.tablename, [])
+
+    def _matches(self, row: dict, condition: Optional[str]) -> bool:
+        """Evaluate the simple equality conditions emitted by APERO.
+
+        :param row: Candidate in-memory row.
+        :param condition: SQL-like equality condition or None.
+        :return: Whether the row matches the condition.
+        """
+        if not condition:
+            return True
+        for group in condition.split(' OR '):
+            matched = True
+            for column, value in re.findall(
+                    r'([A-Z_]+)\s*=\s*[\"\']([^\"\']*)[\"\']', group):
+                current = row.get(column)
+                if isinstance(current, str):
+                    equal = current.casefold() == value.casefold()
+                else:
+                    equal = str(current) == value
+                if not equal:
+                    matched = False
+                    break
+            if matched:
+                return True
+        return False
+
+    def get(self, columns: str, *args: Any, **kwargs: Any) -> Any:
+        """Return an empty result in the requested NULL query shape.
+
+        :param columns: Requested columns.
+        :param args: Unused query arguments.
+        :param kwargs: Result-shape query arguments.
+        :return: Empty list, array, or DataFrame as requested.
+        """
+        if columns == '*':
+            names = list(self._rows()[0]) if self._rows() else []
+        else:
+            names = self.colnames(columns)
+        condition = kwargs.get('condition')
+        rows = [row for row in self._rows() if self._matches(row, condition)]
+        max_rows = kwargs.get('max_rows')
+        if max_rows is not None:
+            rows = rows[:int(max_rows)]
+        if kwargs.get('return_pandas'):
+            return pd.DataFrame([{name: row.get(name) for name in names}
+                                 for row in rows], columns=names)
+        if kwargs.get('return_array'):
+            return np.array([[row.get(name) for name in names]
+                             for row in rows], dtype=object)
+        if kwargs.get('return_table'):
+            return AstropyTable.from_pandas(pd.DataFrame(
+                [{name: row.get(name) for name in names} for row in rows],
+                columns=names))
+        return [tuple(row.get(name) for name in names) for row in rows]
+
+    def colnames(self, columns: str, *args: Any, **kwargs: Any) -> list:
+        """Return parsed requested column names for NULL queries.
+
+        :param columns: Comma-separated requested column list.
+        :param args: Unused query arguments.
+        :param kwargs: Unused query arguments.
+        :return: Parsed column names.
+        """
+        if columns == '*':
+            return list(_NULL_DATABASE_COLUMNS[self.tablename])
+        return [name.strip() for name in columns.split(',') if name.strip()]
+
+    def add_table(self, tablename: str, columns: Any, *args: Any,
+                  **kwargs: Any) -> None:
+        """Define one process-local NULL table schema.
+
+        :param tablename: Logical APERO table name.
+        :param columns: Column definition mapping or sequence.
+        :param args: Unused table arguments.
+        :param kwargs: Unused table arguments.
+        :return: None.
+        """
+        if hasattr(columns, 'keys'):
+            names = list(columns.keys())
+        else:
+            names = [str(item) for item in columns]
+        _NULL_DATABASE_COLUMNS[tablename] = names
+        _NULL_DATABASE_ROWS[tablename] = []
+
+    def delete_table(self, tablename: str) -> None:
+        """Delete one process-local NULL table and recreate an empty one.
+
+        :param tablename: Logical APERO table name.
+        :return: None.
+        """
+        _NULL_DATABASE_ROWS[tablename] = []
+        _NULL_DATABASE_COLUMNS.setdefault(tablename, [])
+
+    def unique(self, column: str, *args: Any, **kwargs: Any) -> list:
+        """Return unique values from matching process-local rows.
+
+        :param column: Requested column.
+        :param args: Unused query arguments.
+        :param kwargs: Optional APERO SQL condition.
+        :return: Ordered unique values.
+        """
+        condition = kwargs.get('condition')
+        values = []
+        for row in self._rows():
+            if not self._matches(row, condition):
+                continue
+            value = row.get(column)
+            if value not in values:
+                values.append(value)
+        return values
+
+    def count(self, *args: Any, **kwargs: Any) -> int:
+        """Count matching process-local NULL rows.
+
+        :param args: Unused query arguments.
+        :param kwargs: Optional APERO SQL condition.
+        :return: Number of matching rows.
+        """
+        condition = kwargs.get('condition')
+        return sum(self._matches(row, condition) for row in self._rows())
+
+    def has_table(self, *args: Any, **kwargs: Any) -> bool:
+        """Report that NULL profiles do not expose physical tables.
+
+        :param args: Unused query arguments.
+        :param kwargs: Unused query arguments.
+        :return: False.
+        """
+        return False
+
+    def get_tables(self) -> list:
+        """Return configured in-memory NULL tables.
+
+        :return: Table names containing or assigned for NULL mode.
+        """
+        return list(_NULL_DATABASE_ROWS)
+
+    def add_row(self, values: Any = None, insert_dict: Optional[dict] = None,
+                **kwargs: Any) -> None:
+        """Add one row to the process-local NULL table.
+
+        :param values: Unused positional values.
+        :param insert_dict: APERO column/value mapping.
+        :param kwargs: Unused operation arguments.
+        :return: None.
+        """
+        if type(insert_dict) is dict:
+            self._rows().append(dict(insert_dict))
+
+    def add_rows(self, insert_dicts: list, **kwargs: Any) -> None:
+        """Add multiple rows to the process-local NULL table.
+
+        :param insert_dicts: APERO column/value mappings.
+        :param kwargs: Unused operation arguments.
+        :return: None.
+        """
+        self._rows().extend(dict(item) for item in insert_dicts)
+
+    def set_row(self, columns: Any = None, values: Any = None,
+                tablename: Optional[str] = None,
+                condition: Optional[str] = None,
+                update_dict: Optional[dict] = None,
+                **kwargs: Any) -> None:
+        """Update matching process-local NULL rows.
+
+        :param columns: Column name or names.
+        :param values: Replacement value or values.
+        :param tablename: Optional logical table override.
+        :param condition: SQL-like equality condition.
+        :param update_dict: Explicit replacement mapping.
+        :param kwargs: Unused operation arguments.
+        :return: None.
+        """
+        changes = dict(update_dict or {})
+        if not changes:
+            if isinstance(columns, str):
+                names = [columns]
+            else:
+                names = list(columns or [])
+            replacements = ([values] if not isinstance(values, list)
+                            else values)
+            changes = dict(zip(names, replacements))
+        for row in self._rows():
+            if self._matches(row, condition):
+                row.update(changes)
+
+    def delete_rows(self, condition: Optional[str] = None,
+                    **kwargs: Any) -> None:
+        """Delete matching process-local NULL rows.
+
+        :param condition: SQL-like equality condition.
+        :param kwargs: Unused operation arguments.
+        :return: None.
+        """
+        _NULL_DATABASE_ROWS[self.tablename] = [
+            row for row in self._rows()
+            if not self._matches(row, condition)]
+
+    def __getattr__(self, name: str) -> Callable[..., Any]:
+        """Treat all remaining writes and maintenance calls as no-ops.
+
+        :param name: Database method or attribute name.
+        :return: No-op callable.
+        """
+        def noop(*args: Any, **kwargs: Any) -> None:
+            """Ignore a NULL database operation.
+
+            :param args: Unused operation arguments.
+            :param kwargs: Unused operation arguments.
+            :return: None.
+            """
+        return noop
+
+
 class AperoDatabase:
     def __init__(self, url: Union[str, sqlalchemy.engine.URL],
                  tablename: Optional[str],
@@ -287,22 +550,11 @@ class AperoDatabase:
         # store verboseness
         self.verbose = verbose
         # deal with no connect args
-        if connect_args is None:
-            connect_args = dict()
+        self.connect_args = dict(connect_args or {})
         # define the engine to use with retry on OperationalError
         def _create_engine() -> sqlalchemy.Engine:
             """Build the SQLAlchemy engine configured for this database."""
-            return sqlalchemy.create_engine(
-                url,
-                echo=verbose,
-                pool_pre_ping=True,           # validate connections before use
-                pool_recycle=POOL_RECYCLE,    # recycle connections periodically
-                pool_size=POOL_SIZE,          # maintain N connections in pool
-                max_overflow=MAX_OVERFLOW,    # allow temp connections beyond pool
-                pool_timeout=POOL_TIMEOUT,    # timeout waiting for connection
-                pool_reset_on_return='rollback',  # cleanup on connection return
-                connect_args=connect_args
-            )
+            return _create_sqlalchemy_engine(url, verbose, self.connect_args)
         self.engine = _retry_operation(_create_engine, max_retries=5)
         # define the table name
         self.tablename = tablename
@@ -348,16 +600,8 @@ class AperoDatabase:
         # re-create engine after pickle with retry on OperationalError
         def _create_engine() -> sqlalchemy.Engine:
             """Rebuild the SQLAlchemy engine after unpickling."""
-            return sqlalchemy.create_engine(
-                self.url,
-                echo=self.verbose,
-                pool_pre_ping=True,
-                pool_recycle=POOL_RECYCLE,
-                pool_size=POOL_SIZE,
-                max_overflow=MAX_OVERFLOW,
-                pool_timeout=POOL_TIMEOUT,
-                pool_reset_on_return='rollback'
-            )
+            arguments = getattr(self, 'connect_args', {})
+            return _create_sqlalchemy_engine(self.url, self.verbose, arguments)
         self.engine = _retry_operation(_create_engine, max_retries=5)
         # reinitialize metadata cache and derived caches
         self._metadata_cache = {}
@@ -516,20 +760,32 @@ class AperoDatabase:
         # ----------------------------------------------------------------------
         # re-create the columns (just name and type)
         new_columns = []
+        is_sqlite = self.engine.url.get_backend_name() == 'sqlite'
         for col in columns:
-            # deal with uniqueness
+            # SQLite uses case-sensitive text equality by default. Match
+            # APERO's MySQL collation so existing uppercase conditions work.
+            column_type: Any = col.type
+            if is_sqlite and isinstance(column_type, sqlalchemy.String):
+                column_type = column_type.copy()
+                column_type.collation = 'NOCASE'
             unique_arg = col.unique
-            # add the new column
-            new_columns.append(sqlalchemy.Column(col.name, col.type,
+            new_columns.append(sqlalchemy.Column(col.name, column_type,
                                                  unique=unique_arg))
         # ----------------------------------------------------------------------
         # re-create the indexes (just name and columns)
         if indexes is not None:
             new_indexes = []
-            for _index in indexes:
-                # Create new Index object without the table attribute
-                index_columns = list(_index.expressions)
-                new_index = sqlalchemy.Index(_index.name, *index_columns)
+            for old_index in indexes:
+                index_columns = []
+                for expression in old_index.expressions:
+                    if isinstance(expression, str):
+                        index_columns.append(expression)
+                    else:
+                        index_columns.append(expression.name)
+                index_name = old_index.name
+                if self.engine.url.get_backend_name() == 'sqlite':
+                    index_name = '{0}_{1}'.format(tablename, index_name)
+                new_index = sqlalchemy.Index(index_name, *index_columns)
                 new_indexes.append(new_index)
         else:
             new_indexes = None
@@ -1813,8 +2069,22 @@ class DatabaseManager:
             return
         # update the database parameters
         self.database_settings(self.kind, dparams)
+        if str(self.dbtype).upper() == 'NULL':
+            self.database = NullAperoDatabase(self.dbtable)
+            if self.columns is not None:
+                names = list(self.columns.names)
+                if self.columns.uniques and UHASH_COL not in names:
+                    names.append(UHASH_COL)
+                _NULL_DATABASE_COLUMNS[self.dbtable] = names
+            return
         # load database
-        self.database = AperoDatabase(self.dburl, tablename=self.dbtable)
+        self.database = AperoDatabase(self.dburl, tablename=self.dbtable,
+                                      connect_args=self.connect_args)
+        if (sqlalchemy.engine.make_url(self.dburl).get_backend_name() ==
+                'sqlite' and self.columns is not None and
+                not self.database.has_table(self.dbtable)):
+            self.database.add_table(self.dbtable, self.columns.columns,
+                                    self.columns.indexes, self.columns.uniques)
 
     def __setstate__(self, state: dict) -> None:
         """Restore saved fields and reset the parameter-constant reference."""
@@ -1882,8 +2152,10 @@ class DatabaseManager:
         self.dbpass = ddict['PASSWD']
         self.dbname = ddict['DATABASE']
         # ---------------------------------------------------------------------
-        # deal with advance connection parameters
-        if 'USE_SSL' in ddict:
+        # deal with advanced connection parameters
+        self.connect_args = dict()
+        sqlite_types = ('sqlite', 'sqlite3', 'sqlite+pysqlite')
+        if str(self.dbtype).lower() not in sqlite_types and 'USE_SSL' in ddict:
             self.connect_args['ssl_disabled'] = not ddict['USE_SSL']
         # ---------------------------------------------------------------------
         if 'PORT' in ddict:
@@ -1908,7 +2180,14 @@ class DatabaseManager:
 
     def set_dburl(self) -> None:
         """Build the connection URL from the configured database fields."""
-        # set url
+        database_type = str(self.dbtype).lower()
+        if database_type == 'null':
+            self.dburl = None
+            return
+        if database_type in ('sqlite', 'sqlite3', 'sqlite+pysqlite'):
+            self.dburl = sqlalchemy.engine.URL.create(
+                drivername='sqlite', database=str(self.dbname))
+            return
         self.dburl = (f'{self.dbtype}://{self.dbuser}:{self.dbpass}'
                       f'@{self.dbhost}:{self.dbport}/{self.dbname}')
 
@@ -1945,10 +2224,11 @@ def get_table_kind(table_name: str, dparams: Dict[str, Any] = None) -> str:
     else:
         ddict = dict(dparams)
     # loop around kinds and find table that matches
-    for kind in ddict:
-        if 'TABLE' in ddict[kind]:
-            if ddict[kind]['TABLE'] == table_name:
-                return kind.lower()
+    for kind, settings in ddict.items():
+        if type(settings) is not dict or 'TABLE' not in settings:
+            continue
+        if settings['TABLE'] == table_name:
+            return kind.lower()
     return 'unknown'
 
 

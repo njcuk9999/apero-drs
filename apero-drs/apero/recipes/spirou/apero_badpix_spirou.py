@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -105,6 +106,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get files
     flatfiles = params['INPUTS']['FLATFILES'][1]
     darkfiles = params['INPUTS']['DARKFILES'][1]
@@ -150,6 +153,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -171,6 +176,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Locate bad pixels
         # ------------------------------------------------------------------
+        # Both detection methods contribute to this progress phase.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00907')))
         # Locate bad pixels from dark and flat
         bargs = [flat_image, flat_med, dark_image]
         badpixelmap_a, bstats_a = badpix.locate_bad_pixels(params, *bargs)
@@ -236,6 +244,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Quality control
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')),
+                          func='apero.science.calib.badpix.quality_control')
         qc_params, passed = badpix.quality_control(params)
         # update recipe log
         log1.add_qc(qc_params, passed)
@@ -243,6 +254,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ----------------------------------------------------------------------
         # Save bad pixel mask
         # ----------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00905')),
+                          func='apero.science.calib.badpix.write_files')
         wargs = [flatfile, darkfile, backmap, combine, rawflatfiles,
                  rawdarkfiles, bstats_a, bstats_b, btotal, bad_pixel_map3,
                  qc_params]
@@ -272,6 +286,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Construct summary document
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00906')),
+                          func='apero.science.calib.badpix.summary')
         badpix.summary(recipe, it, params, bstats_a, bstats_b, btotal)
         # ------------------------------------------------------------------
         # update recipe log file

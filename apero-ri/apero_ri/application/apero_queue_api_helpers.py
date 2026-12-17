@@ -46,7 +46,10 @@ PERMISSION = 'manage.admin.apero_queue_setup'
 # dashboard paths that may be proxied (page + json api only)
 PROXY_PATH = re.compile(
     r'^(|index\.html|api/[a-z_]+|static/apero_icon\.ico|'
-    r'static/core/gui_summary\.(?:css|js))$')
+    r'api/fits/(?:info|image|table|plot)|'
+    r'api/figure/(?:open|send|poll|close|mpl\.js|mpl\.css)|'
+    r'_images/[A-Za-z0-9_.-]+\.png|'
+    r'static/core/gui_(?:summary\.(?:css|js)|base\.css|core\.js|files\.js))$')
 SAFE_QUEUE_OPTION = re.compile(r'^[\w.,:+@ *?\[\]-]*$')
 RI_HOST_HEADER = 'X-Apero-Ri-Host'
 RI_HOST_PATTERN = re.compile(r'^[A-Za-z0-9._-]{1,253}$')
@@ -736,6 +739,11 @@ def proxy_view(app: Any, name: str, subpath: str = '') -> Any:
     if subpath.startswith('static/') and request.method != 'GET':
         return _fail('Not found', 404)
     is_admin = PERMISSION in perms
+    if subpath in ('api/project_roots', 'api/project_list',
+                   'api/project_text', 'api/project_image') and not is_admin:
+        return _fail('Forbidden', 403)
+    if subpath.startswith('api/fits/') and not is_admin:
+        return _fail('Forbidden', 403)
     blocked = [] if is_admin else (list(qdef['blocked_actions'])
                                    + list(apero_queues.ADMIN_ONLY_ACTIONS))
     try:
@@ -823,6 +831,8 @@ def proxy_view(app: Any, name: str, subpath: str = '') -> Any:
                             b'none !important; }</style></head>', 1)
     response = Response(body, status=status, content_type=ctype)
     response.headers['Cache-Control'] = 'no-store'
+    if response.mimetype == 'image/png':
+        response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
 
 

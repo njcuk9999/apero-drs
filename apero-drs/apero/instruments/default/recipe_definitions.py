@@ -591,6 +591,13 @@ queue_recipe.set_kwarg(name='--mpmode', dtype='options', default='None',
                        helpstr=textentry('QUEUE_RECIPE_MPMODE_HELP'))
 queue_recipe.set_kwarg(name='--ntasks', dtype=str, default='None',
                        helpstr=textentry('QUEUE_RECIPE_NTASKS_HELP'))
+queue_recipe.set_kwarg(name='--stream_progress', dtype='options',
+                       default='None', options=['True', 'False', 'None'],
+                       helpstr=textentry(
+                           'QUEUE_RECIPE_STREAM_PROGRESS_HELP'))
+queue_recipe.set_kwarg(name='--stream_plots', dtype='options',
+                       default='None', options=['True', 'False', 'None'],
+                       helpstr=textentry('QUEUE_RECIPE_STREAM_PLOTS_HELP'))
 queue_recipe.set_kwarg(name='--qstate', dtype='options', default='None',
                        options=['pending', 'running', 'complete', 'failed',
                                 'all', 'None'],

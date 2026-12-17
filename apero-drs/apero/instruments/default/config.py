@@ -37,16 +37,25 @@ CDict.title = CDict.yaml_title('APERO[{INSTRUMENT}] config file',
 cgroup = 'GLOBAL'
 CDict.add_group(cgroup, description='GLOBAL: global settings')
 
-# PLotting mode (0-3)
+# Plotting mode (0-4)
 CDict.add('PLOT_MODE', value=0, dtype=int,
           source=__NAME__, user=True,
           active=True, group=cgroup, options=[0, 1, 2, 3, 4],
           description='Plotting mode: '
                       '\n\t0: No plots'
-                      '\n\t1: only summary plots '
-                      '\n\t2: debug plots at end of code '
-                      '\n\t3: debug plots at time of creation (pauses code)'
-                      '\n\t4: prompts to select plots at start of code')
+                      '\n\t1: Summary plots only'
+                      '\n\t2: Debug plots at the end of the recipe'
+                      '\n\t3: Debug plots at creation'
+                      '\n\t4: Select debug plots at recipe startup',
+          long_description=('The plot mode controls which plots are created '
+                            'and when debug plots are displayed. Summary '
+                            'plots are saved to disk in modes 1, 2 and 3. '
+                            'Mode 4 prompts for a selection and then uses '
+                            'mode 3. On an interactive backend, mode 3 '
+                            'pauses for debug plots. Set '
+                            'APEROCORE_PLOT_STREAM_DIR to stream plots '
+                            'separately; the plot mode and switches still '
+                            'control which plots are created.'))
 
 # Whether to run in debug mode
 CDict.add('DEBUG', value=0, dtype=int, source=__NAME__, user=True,

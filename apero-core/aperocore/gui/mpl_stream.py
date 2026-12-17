@@ -60,6 +60,9 @@ INDEX_NAME = 'index.jsonl'
 # environment variable: the largest figure pickle kept (MB, 0 = none)
 MAX_MB_ENV = 'APEROCORE_PLOT_STREAM_MAX_MB'
 DEFAULT_MAX_MB = 50.0
+# optional limits for streamed PNGs (0 = unlimited)
+MAX_FILES_ENV = 'APEROCORE_PLOT_STREAM_MAX_FILES'
+MAX_TOTAL_MB_ENV = 'APEROCORE_PLOT_STREAM_MAX_TOTAL_MB'
 # the extension of pickled (interactive) figures
 FIGURE_EXT = '.mplfig'
 # resolution of the streamed pngs
@@ -123,6 +126,49 @@ def max_pickle_bytes() -> int:
     return max(0, int(value * 1024 * 1024))
 
 
+def stream_limits_reached(directory: str, after_write: bool = False) -> bool:
+    """Check optional PNG count and total-size limits for this stream.
+
+    :param directory: Stream output directory.
+    :param after_write: Compare limits after including the newest file.
+    :return: True when another figure would exceed a configured limit.
+    """
+    try:
+        max_files = max(0, int(os.environ.get(MAX_FILES_ENV, '0')))
+    except ValueError:
+        max_files = 0
+    try:
+        max_total_bytes = max(
+            0, int(float(os.environ.get(MAX_TOTAL_MB_ENV, '0')) * 1024 * 1024))
+    except ValueError:
+        max_total_bytes = 0
+    if max_files == 0 and max_total_bytes == 0:
+        return False
+    nfiles = 0
+    total_bytes = 0
+    try:
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                is_png = entry.name.endswith('.png')
+                is_figure = entry.name.endswith(FIGURE_EXT)
+                if not is_png and not is_figure:
+                    continue
+                if not entry.is_file(follow_symlinks=False):
+                    continue
+                if is_png:
+                    nfiles += 1
+                total_bytes += entry.stat(follow_symlinks=False).st_size
+    except OSError:
+        return True
+    if after_write:
+        file_limit = max_files and nfiles > max_files
+        size_limit = max_total_bytes and total_bytes > max_total_bytes
+    else:
+        file_limit = max_files and nfiles >= max_files
+        size_limit = max_total_bytes and total_bytes >= max_total_bytes
+    return bool(file_limit or size_limit)
+
+
 def pickle_figure(figure: Any, path: str) -> Optional[str]:
     """
     Pickle a figure (detached from pyplot so loading it never creates a
@@ -151,7 +197,9 @@ def pickle_figure(figure: Any, path: str) -> Optional[str]:
         return 'figure too large to keep interactive ({0:.0f} MB)'.format(
             len(data) / 1024 / 1024)
     try:
-        with open(path, 'wb') as pfile:
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                             0o600)
+        with os.fdopen(descriptor, 'wb') as pfile:
             pfile.write(data)
     except OSError as error:
         return str(error)
@@ -183,6 +231,8 @@ def stream_figure(figure: Any) -> Optional[Dict[str, Any]]:
     directory = stream_dir()
     if directory is None:
         return None
+    if stream_limits_reached(directory):
+        return None
     # optional description set by the program (figure.gui_info)
     info = getattr(figure, 'gui_info', None)
     info = info if isinstance(info, dict) else dict()
@@ -201,11 +251,23 @@ def stream_figure(figure: Any) -> Optional[Dict[str, Any]]:
         entry = dict(file=None, title=title, time=time.time(),
                      error=str(error), pid=os.getpid())
     else:
+        if stream_limits_reached(directory, after_write=True):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+            return None
         entry = dict(file=name, title=title, time=time.time(),
                      pid=os.getpid(), number=number)
         # the figure itself (interactive zoom / pan in the gui)
         fig_name = name[:-len('.png')] + FIGURE_EXT
         reason = pickle_figure(figure, os.path.join(directory, fig_name))
+        if reason is None and stream_limits_reached(directory, after_write=True):
+            try:
+                os.remove(os.path.join(directory, fig_name))
+            except OSError:
+                pass
+            reason = 'interactive figure exceeds stream storage limit'
         if reason is None:
             entry['figure'] = fig_name
         else:

@@ -12,6 +12,7 @@ Created on 2019-07-05 at 16:46
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -102,6 +103,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get files
     infiles = params['INPUTS']['FILES'][1]
     # check qc
@@ -147,6 +150,11 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it, drs_type in enumerate(drs_dark_files):
+        # Point the progress view at the thermal extraction work for this file.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])),
+                          func='apero.science.extract.other.'
+                               'extract_thermal_files')
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'drs-type', drs_type)
@@ -178,6 +186,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Quality control
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')))
         # no quality control --> set passed_qc to True
         log1.no_qc()
 
@@ -186,6 +196,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # loop around fiber types
         for fiber in fiber_types:
+            if progress.active():
+                progress.mark(str(textentry('40-000-00903', args=[fiber])))
             # get the thermal file
             thermal_file = thermal_files[fiber]
             # log that we are writing thermal files to file
@@ -218,6 +230,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         if params['INPUTS']['DATABASE']:
             # loop around fiber types
             for fiber in fiber_types:
+                if progress.active():
+                    progress.mark(str(textentry('40-000-00903', args=[fiber])))
                 # add output from thermal files
                 calibdbm.add_calib_file(thermal_files[fiber])
         # ------------------------------------------------------------------

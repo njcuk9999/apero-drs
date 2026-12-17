@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -105,6 +106,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get files
     infiles = params['INPUTS']['FILES'][1]
     # check qc
@@ -135,6 +138,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -218,6 +223,11 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Compute CCF on science channel
         # ------------------------------------------------------------------
+        # Link progress to the function computing each fiber's CCF.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00931')),
+                         func='apero.science.velocity.gen_vel.'
+                             'compute_ccf_science')
         # log progress: Computing CCF on fiber
         # log: Computing CCF on fiber {0}
         WLOG(params, 'info', textentry('40-020-00007', args=[fiber]))
@@ -229,6 +239,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # Compute CCF on reference fiber (FP only)
         # ------------------------------------------------------------------
         if has_fp:
+            if progress.active():
+                progress.mark(str(textentry('40-000-00932')),
+                            func='apero.science.velocity.gen_vel.'
+                                'compute_ccf_fp')
             # find the c fiber file
             infile_r = drs_file.locate_calibfiber_file(params, infile)
             # get the wave solution associated with this file
@@ -338,6 +352,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Quality control
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')))
         # set passed variable and fail message list
         fail_msg, qc_values, qc_names, qc_logic, qc_pass = [], [], [], [], []
         # no quality control currently

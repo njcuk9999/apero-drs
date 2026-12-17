@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -109,6 +110,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     # Get hot pixels for corruption check
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     hotpixels = prep.get_hot_pixels(params)
     # get skip parmaeter
     skip = params['PP.SKIP_DONE']
@@ -128,6 +131,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     objdbm.load_db()
     # loop around number of files
     for it in range(num_files):
+        if progress.active():
+            progress.start(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -235,11 +240,26 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
                 # log: File already exists and skipping done files activated. \n
                 #     Skipping file {0}
                 WLOG(params, 'info', textentry('40-010-00012', args=wargs))
+                if progress.active():
+                    progress.end(status='skipped')
                 continue
 
         # ----------------------------------------------------------------------
+        # Ramp diagnostics
+        # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-010-00123')))
+        if recipe.plot.plotoption != 0:
+            recipe.plot.set_location(it)
+        ramp_args = [recipe, image, intercept, errslope, inttime,
+                     infile.basename]
+        prep.plot_ramp_diagnostics(*ramp_args)
+
+        # ------------------------------------------------------------------
         # Check for pixel shift and/or corrupted files
         # ----------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-010-00115')))
         # print progress
         # log: Checking for pixel shift and/or corrupted files
         WLOG(params, '', textentry('40-010-00027'))
@@ -334,9 +354,16 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # correct image
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00922')))
         # print progress
         # log: Applying NIRPS detector corrections
         WLOG(params, '', textentry('40-010-00028'))
+        qcplot_params = fail_qcparams if fail else qc_params
+        qcplot_args = [params, recipe, rms_list, qcplot_params,
+                   (shiftdx, shiftdy), infile.basename]
+        prep.plot_qc_diagnostics(*qcplot_args)
+        detector_before = prep.capture_diagnostics(recipe, image)
         # nirps correction for preprocessing (specific to NIRPS)
         image = prep.nirps_correction(params, recipe, image, infile.header,
                                       create_mask=False)
@@ -354,6 +381,13 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             image = prep.correct_sci_capacitive_coupling(params, image)
 
         # ----------------------------------------------------------------------
+        # Detector correction diagnostics
+        # ------------------------------------------------------------------
+        detectorplot_args = [params, recipe, 'SUM_PP_DETECTOR',
+                     detector_before, image, infile.basename]
+        prep.plot_correction_diagnostics(*detectorplot_args)
+
+        # ------------------------------------------------------------------
         # Correct for cosmic rays before the possible pixel shift
         # ----------------------------------------------------------------------
         # TODO: Etienne WILL fix this some time
@@ -383,12 +417,17 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # divide by LED flat
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-010-00122')))
         # log: Performing LED flat
         WLOG(params, '', textentry('40-010-00029'))
         # load the LED flat from calibration database
         led_flat, led_file = prep.load_led_flat(params, recipe)
+        led_before = prep.capture_diagnostics(recipe, image)
         # divide image by LED flat
         image = image / led_flat
+        ledplot_args = [recipe, led_before, led_flat, image, infile.basename]
+        prep.plot_led_diagnostics(*ledplot_args)
 
         # ------------------------------------------------------------------
         # rotate image
@@ -399,6 +438,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Quality control
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')))
         # more general qc (after correction)
         qargs2 = [qc_params, image, outfile.name]
         qc_params, passed = prep.quality_control2(params, *qargs2)
@@ -411,6 +452,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Save rotated image
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00905')))
         # define header keys for output file
         # copy keys from input file
         outfile.copy_original_keys(infile)
@@ -478,6 +521,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # append to output storage in p
         # ------------------------------------------------------------------
         output_names.append(outfile.filename)
+        if progress.active():
+            progress.end()
         # ------------------------------------------------------------------
         # update recipe log file
         # ------------------------------------------------------------------

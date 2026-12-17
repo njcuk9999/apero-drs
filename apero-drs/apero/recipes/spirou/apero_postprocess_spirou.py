@@ -13,6 +13,7 @@ import os
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -101,6 +102,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # define main function name
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get files
     infile = params['INPUTS']['FILES'][1][0]
     # get whether we are skipping files that exist on disk
@@ -147,7 +150,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         if skip and os.path.exists(outfile):
             continue
         # -----------------------------------------------------------------
-        # log process: Processing {0}'
+        # Link each post-processing step to its file-linking implementation.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00921', args=[post_file.name])),
+                          func='apero.core.drs_file.DrsOutFile.process_links')
         iargs = [post_file.name]
         WLOG(params, 'info', params['LOG.HEADER'])
         # log: Processing {0}

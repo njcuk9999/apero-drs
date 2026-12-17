@@ -12,6 +12,7 @@ Created on 2019-03-23 at 13:01
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -98,6 +99,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get files
     infiles = params['INPUTS']['FILES'][1]
     # must check fp files pass quality control
@@ -130,6 +133,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -145,6 +150,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Correction of file
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00908')),
+                          func='apero.science.calib.gen_calib.calibrate_ppfile')
         props, image = gen_calib.calibrate_ppfile(params, recipe, infile)
         # ------------------------------------------------------------------
         # Load reference fp, shape dxmap and dymap
@@ -161,6 +169,11 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ----------------------------------------------------------------------
         # Get transform parameters (transform image onto fpref)
         # ----------------------------------------------------------------------
+        # Track the fit of this image onto the reference FP.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00917')),
+                          func='apero.science.calib.shape.'
+                               'get_linear_transform_params')
         # log progress
         # log: Calculating transformation of image onto reference FP
         WLOG(params, '', textentry('40-014-00033'))
@@ -188,6 +201,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ----------------------------------------------------------------------
         # Quality control
         # ----------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')),
+                          func='apero.science.calib.shape.shape_local_qc')
         qc_params, passed = shape.shape_local_qc(params, transform, xres, yres)
         # update recipe log
         log1.add_qc(qc_params, passed)
@@ -229,6 +245,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Construct summary document
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00906')),
+                          func='apero.science.calib.shape.'
+                               'write_shape_local_summary')
         shape.write_shape_local_summary(recipe, params, qc_params, it,
                                         transform)
         # ------------------------------------------------------------------

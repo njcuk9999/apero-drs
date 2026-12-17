@@ -5173,6 +5173,36 @@ CDict.add('UNCORR_EXT_FILES', value=False,
 cgroup = 'DEBUG.PLOT'
 CDict.add_group(cgroup, description='DEBUG.PLOT: DEBUG PLOT SETTINGS')
 
+# Enable preprocessing ramp-input debug plots.
+CDict.add('PP_RAMP', value=None, dtype=bool, source=__NAME__,
+          user=True, active=False, group=cgroup,
+          description='Enable ramp-input maps in apero_preprocess.')
+
+# Enable preprocessing detector-correction debug plots.
+CDict.add('PP_DETECTOR', value=None, dtype=bool, source=__NAME__,
+          user=True, active=False, group=cgroup,
+          description='Enable detector comparisons in apero_preprocess.')
+
+# Enable preprocessing reference and 1/f debug plots.
+CDict.add('PP_REFERENCE', value=None, dtype=bool, source=__NAME__,
+          user=True, active=False, group=cgroup,
+          description='Enable SPIROU reference and 1/f comparisons.')
+
+# Enable preprocessing cosmic-masking debug plots.
+CDict.add('PP_COSMICS', value=None, dtype=bool, source=__NAME__,
+          user=True, active=False, group=cgroup,
+          description='Enable SPIROU cosmic-masking comparisons.')
+
+# Enable preprocessing LED-flat debug plots.
+CDict.add('PP_LED', value=None, dtype=bool, source=__NAME__,
+          user=True, active=False, group=cgroup,
+          description='Enable NIRPS LED-flat division and coverage maps.')
+
+# Enable preprocessing corruption and shift QC debug plots.
+CDict.add('PP_QC', value=None, dtype=bool, source=__NAME__,
+          user=True, active=False, group=cgroup,
+          description='Enable corruption and shift QC in apero_preprocess.')
+
 # turn on dark image region debug plot
 CDict.add('DARK_IMAGE_REGIONS', value=False,
           dtype=bool, source=__NAME__,
@@ -6153,6 +6183,92 @@ CDict.add('MP_MODE', value='process', dtype=str,
           description='Define whether to use multiprocess '
                       '"pool" or "process" or use "linear" '
                       'mode when running visualization info plots')
+
+# =============================================================================
+# Instrument-onboarding core constants
+# =============================================================================
+CDict.set('BIN_IN_TIME', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('CHECKFP_PERCENTILE', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('CHECK_FP_CENT_SIZE', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('CHECK_FP_THRES', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('CMETRIC1_THRES', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('CMETRIC1_TYPES', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('DAYFRAC', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('DTIME_CHECK', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('FORCE_WAVESOL', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('GROUP_FILE_LIMIT', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('MAX_DTIME', source=__NAME__, group='CAL.GEN',
+          onboarding=dict(core=True))
+CDict.set('AREL_ADELTA', source=__NAME__, group='DATA',
+          onboarding=dict(core=True))
+CDict.set('AREL_GSHEET_ACOL', source=__NAME__, group='DATA',
+          onboarding=dict(core=True))
+CDict.set('AREL_GSHEET_ID', source=__NAME__, group='DATA',
+          onboarding=dict(core=True))
+CDict.set('AREL_GSHEET_LCOL', source=__NAME__, group='DATA',
+          onboarding=dict(core=True))
+CDict.set('AREL_GSHEET_URL', source=__NAME__, group='DATA',
+          onboarding=dict(core=True))
+CDict.set('AREL_LDELTA', source=__NAME__, group='DATA',
+          onboarding=dict(core=True))
+CDict.set('AREL_RDELTA', source=__NAME__, group='DATA',
+          onboarding=dict(core=True))
+CDict.set('DATA_ENGINEERING', source=__NAME__, group='DATA',
+          onboarding=dict(core=True))
+CDict.set('HCFILES', source=__NAME__, group='FILES.DATES',
+          onboarding=dict(core=True))
+CDict.set('APPLY_LOWER_BOUND', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('APPLY_UPPER_BOUND', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('COMBINE_INPUT', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('EFFGAIN', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('FIBER_TYPES', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('FLIP_INPUT', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('FLIP_METHOD', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('FWHM_PIXEL_LSF', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('PIXEL_SIZE', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('POLAR_RHOMB_POS', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('RAW_PP_ROT', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('RESIZE_IMAGE', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('X_FULL', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('X_HIGH', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('X_LOW', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('Y_FULL', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('Y_HIGH', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('Y_LOW', source=__NAME__, group='IMAGE',
+          onboarding=dict(core=True))
+CDict.set('FIND_ENDDATE', source=__NAME__, group='REF',
+          onboarding=dict(core=True))
+CDict.set('FIND_STARTDATE', source=__NAME__, group='REF',
+          onboarding=dict(core=True))
+CDict.set('FIND_TIMECOL', source=__NAME__, group='REF',
+          onboarding=dict(core=True))
 
 # =============================================================================
 #  End of configuration file

@@ -81,6 +81,7 @@ test('pending row runs the selected task once in linear mode', () => {
     const context = {
         singleRunPrompt: 'Run this queue entry?',
         confirm: () => true,
+        document: {getElementById: () => ({checked: false})},
         apiPost: (url, body) => calls.push({url, body}),
     };
     vm.createContext(context);
@@ -93,10 +94,92 @@ test('pending row runs the selected task once in linear mode', () => {
     assert.equal(calls[0].url, '/api/run');
     assert.deepEqual(JSON.parse(JSON.stringify(calls[0].body)), {
         qid: 'group/task.yaml', cores: 1, ntasks: 1, mpmode: 'linear',
+        stream_progress: false, stream_plots: false,
     });
     context.confirm = () => false;
     context.handleRowAction({value: 'run_single'}, 'group/other.yaml');
     assert.equal(calls.length, 1);
+});
+
+test('stream controls constrain plots and appear in each CLI preview', () => {
+    const controls = {};
+    for (const id of ['run-cores', 'run-ntasks', 'run-mpmode',
+        'run-stream-progress', 'run-stream-plots', 'batch-template',
+        'batch-per', 'batch-n', 'batch-submit', 'batch-dry',
+        'batch-stream-progress', 'batch-stream-plots', 'chain-template',
+        'chain-per', 'chain-submit', 'chain-dry', 'chain-stream-progress',
+        'chain-stream-plots']) {
+        controls[id] = {value: '', checked: false, disabled: false};
+    }
+    controls['run-cores'].value = '2';
+    controls['run-mpmode'].value = 'linear';
+    controls['batch-template'].value = 'night';
+    controls['batch-per'].value = '4';
+    controls['chain-template'].value = 'night';
+    const context = {
+        document: {getElementById: id => controls[id]},
+        defaultMpmode: 'process',
+        updateCliCommands() {},
+    };
+    vm.createContext(context);
+    vm.runInContext(template.slice(template.indexOf('function buildRunCli()'),
+        template.indexOf('function buildResetCli()')), context);
+
+    controls['run-stream-plots'].checked = true;
+    context.syncStreamOptions('run');
+    assert.equal(controls['run-stream-plots'].disabled, true);
+    assert.equal(controls['run-stream-plots'].checked, false);
+
+    for (const mode of ['run', 'batch', 'chain']) {
+        controls[mode + '-stream-progress'].checked = true;
+        controls[mode + '-stream-plots'].checked = true;
+        context.syncStreamOptions(mode);
+    }
+    assert.match(context.buildRunCli(), /--stream_progress True/);
+    assert.match(context.buildRunCli(), /--stream_plots True/);
+    assert.match(context.buildBatchCli(), /--stream_progress True/);
+    assert.match(context.buildBatchCli(), /--stream_plots True/);
+    assert.match(context.buildChainCli(), /--stream_progress True/);
+    assert.match(context.buildChainCli(), /--stream_plots True/);
+});
+
+test('Run, Batch and Chain submit per-action streaming choices', () => {
+    const controls = {};
+    for (const id of ['run-cores', 'run-ntasks', 'run-mpmode',
+        'run-stream-progress', 'run-stream-plots', 'batch-template',
+        'batch-per', 'batch-n', 'batch-submit', 'batch-dry',
+        'batch-stream-progress', 'batch-stream-plots', 'chain-template',
+        'chain-per', 'chain-submit', 'chain-dry', 'chain-stream-progress',
+        'chain-stream-plots']) {
+        controls[id] = {value: '', checked: false};
+    }
+    controls['run-stream-progress'].checked = true;
+    controls['run-stream-plots'].checked = true;
+    controls['batch-stream-progress'].checked = true;
+    controls['chain-stream-progress'].checked = false;
+    const calls = [];
+    const context = {
+        document: {getElementById: id => controls[id]},
+        apiPost: (url, body) => calls.push({url, body}),
+        refreshState() {},
+    };
+    vm.createContext(context);
+    vm.runInContext(template.slice(template.indexOf('function doRun()'),
+        template.indexOf('function doReset()')), context);
+
+    context.doRun();
+    context.doBatch();
+    context.doChain();
+    assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+        {url: '/api/run', body: {cores: '', mpmode: '', ntasks: '',
+            stream_progress: true, stream_plots: true}},
+        {url: '/api/batch', body: {template: '', per_batch: '',
+            n_batches: '', submit: false, dry_run: false,
+            stream_progress: true, stream_plots: false}},
+        {url: '/api/chain', body: {template: '', per_batch: '',
+            submit: false, dry_run: false, stream_progress: false,
+            stream_plots: false}},
+    ]);
 });
 
 test('all dashboard scripts parse', () => {
@@ -204,7 +287,7 @@ test('manual refresh updates the active Processes and Stats views', () => {
 
 test('reset disables affected tabs and keeps Processes accessible', () => {
     const ids = ['info', 'generate', 'run', 'actions', 'processes',
-        'status', 'stats'];
+        'status', 'plots', 'project', 'stats'];
     const elements = {'reset-block-notice': {hidden: true}};
     for (const id of ids) {
         elements['tab-btn-' + id] = {disabled: false, title: '',

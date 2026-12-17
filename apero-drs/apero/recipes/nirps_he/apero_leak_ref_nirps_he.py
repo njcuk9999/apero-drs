@@ -12,6 +12,7 @@ Created on 2020-03-02 at 17:26
 from typing import Any, Dict, Optional, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -97,6 +98,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # extract file type from inputs
     filetypes = params['INPUTS']['FILETYPE']
     # get allowed dark types
@@ -136,6 +139,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
         # print file iteration progress
@@ -155,6 +160,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # get list of basename for dark fp extracted files
         darkfp_extnames = []
         for fiber in darkfp_extfiles:
+            if progress.active():
+                progress.mark(str(textentry('40-000-00903', args=[fiber])))
             darkfp_extnames.append(darkfp_extfiles[fiber].basename)
         # ------------------------------------------------------------------
         # Process the extracted dark fp files for this extract
@@ -163,12 +170,17 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         wargs = [', '.join(darkfp_extnames)]
         # log: Correcting leakage in reference for files: \n {0}
         WLOG(params, '', textentry('40-016-00024', args=wargs))
-        # correct dark fp
+        # Track the correction before collecting results by fiber.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00930')),
+                          func='apero.science.calib.leak.correct_ref_dark_fp')
         cout = leak.correct_ref_dark_fp(params, darkfp_extfiles)
         dark_fp_extcorr, cprops = cout
         # ------------------------------------------------------------------
         # add to storage
         for fiber in dark_fp_extcorr:
+            if progress.active():
+                progress.mark(str(textentry('40-000-00903', args=[fiber])))
             if fiber in dark_fp_storage:
                 dark_fp_storage[fiber].append(dark_fp_extcorr[fiber])
             else:
@@ -179,15 +191,24 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # Produce super dark fp from median of all extractions
     # ------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00916')),
+                  func='apero.science.calib.leak.ref_dark_fp_cube')
     dout = leak.ref_dark_fp_cube(params, recipe, dark_fp_storage)
     medcubes, medtables = dout
     # ------------------------------------------------------------------
     # Quality control
     # ------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00904')),
+                  func='apero.science.calib.leak.qc_leak_ref')
     qc_params, passed = leak.qc_leak_ref(params, medcubes)
     # ------------------------------------------------------------------
     # Write super dark fp to file
     # ------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00905')),
+                  func='apero.science.calib.leak.write_leak_ref')
     medcubes = leak.write_leak_ref(params, recipe, rawfiles, medcubes,
                                    medtables, qc_params, cprops)
     # ------------------------------------------------------------------
@@ -196,6 +217,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     if passed and params['INPUTS']['DATABASE']:
         # loop around fibers
         for fiber in medcubes:
+            if progress.active():
+                progress.mark(str(textentry('40-000-00903', args=[fiber])))
             # get outfile
             outfile = medcubes[fiber]
             # copy the order profile to the calibDB

@@ -15,6 +15,7 @@ import sys
 from typing import Any, Dict, Optional, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -98,6 +99,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get program name
     if params['INPUTS']['PROGRAM'] not in ['None', None, '']:
         program = params['INPUTS']['PROGRAM']
@@ -137,7 +140,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # setup object and template names
     object_science = str(objname)
     object_comparison = str(objname)
-    # run lbl template for self
+    # Track the external LBL template entry point.
+    if progress.active():
+        progress.mark(str(textentry('40-000-00924')),
+                      func='lbl.recipes.lbl_template.main')
     try:
         # print progress
         margs = [object_science, object_comparison]
@@ -164,7 +170,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # setup object and template names
     object_science = str(objname)
     object_comparison = str(objname)
-    # run lbl compute for self
+    # Track the external LBL mask entry point.
+    if progress.active():
+        progress.mark(str(textentry('40-000-00925')),
+                      func='lbl.recipes.lbl_mask.main')
     try:
         # print progress
         margs = [object_science, object_comparison]
@@ -196,6 +205,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # --------------------------------------------------------------
     # Quality control
     # --------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00904')),
+                      func='apero.science.velocity.gen_lbl.lbl_mask_qc')
     qc_params, passed = gen_lbl.lbl_mask_qc(params)
     # update recipe log
     recipe.log.add_qc(qc_params, passed)

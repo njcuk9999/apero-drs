@@ -16,6 +16,7 @@ from astropy import constants as cc
 from astropy import units as uu
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -114,6 +115,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get files
     hcfiles = params['INPUTS']['HCFILES'][1]
     # check qc
@@ -179,6 +182,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -202,6 +207,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # -----------------------------------------------------------------
         # extract the hc file and fp file
         # -----------------------------------------------------------------
+        # Record the extraction function for this progress phase.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00909')),
+                          func='apero.science.extract.other.extract_wave_files')
         # set up parameters
         force_ext = params['INPUTS'].get(
             'FORCEEXT', params['CAL.WAVE.GEN.ALWAYS_EXTRACT'])
@@ -238,6 +247,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # =====================================================================
         # Construct HC + FP line reference files for ref_fiber
         # =====================================================================
+        if progress.active():
+            progress.mark(str(textentry('40-000-00910')))
         # set the wprops to initial wave solution
         wprops = iwprops.copy()
         # set cavity solution to None initially
@@ -359,6 +370,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         rvs_all = dict()
         # loop around fibers
         for fiber in fiber_types:
+            if progress.active():
+                progress.mark(str(textentry('40-000-00903', args=[fiber])),
+                              func=('apero.science.velocity.gen_vel.'
+                                    'compute_ccf_fp'))
             # choose which wprops to use
             wprops = wprops_all[fiber].copy()
             # get fp e2ds file
@@ -383,6 +398,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # =================================================================
         # Quality control
         # =================================================================
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')),
+                          func='apero.science.calib.wave.wave_quality_control')
         qc_params = wave.wave_quality_control(params, wprops_all,
                                               rvs_all)
         # passed if all qc passed
@@ -396,8 +414,12 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # =================================================================
         # Write all files to disk
         # =================================================================
+        if progress.active():
+            progress.mark(str(textentry('40-000-00905')))
         # loop around all fibers
         for fiber in fiber_types:
+            if progress.active():
+                progress.mark(str(textentry('40-000-00903', args=[fiber])))
             # get the wprops for this fiber
             wprops = wprops_all[fiber]
             # get e2ds files for this fiber
@@ -493,6 +515,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # -----------------------------------------------------------------
         # Construct summary document
         # -----------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00906')),
+                          func='apero.science.calib.wave.wave_summary')
         # if we have a wave solution wave summary from fpprops
         wave.wave_summary(recipe, params, wprops, ref_fiber, qc_params)
 

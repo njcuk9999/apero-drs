@@ -3093,6 +3093,10 @@ def _linear_process(params: ParamDict, runlist: List[Run],
         # ------------------------------------------------------------------
         # append to return dict
         return_dict[priority] = pp
+        # Make successful or failed recipe rows visible to the next dependent
+        # recipe in a serial processing sequence.
+        if not test_run:
+            drs_database.db_push(params, groupname=group)
     # return the output array
     return return_dict
 

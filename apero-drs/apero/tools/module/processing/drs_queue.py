@@ -35,6 +35,8 @@ Created on 2026-08-31
 @author: cook
 """
 import collections
+import contextlib
+import hashlib
 import os
 import shlex
 import signal
@@ -44,6 +46,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from aperocore.base import base
@@ -181,9 +184,7 @@ class QueueLock:
         with QueueLock(params):
             # claim tasks here
 
-    The lock file contains the PID of the process holding the lock - if
-    the lock file exists but the process is dead the lock is considered
-    stale and is taken over.
+    The persistent lock file is protected by an advisory filesystem lock.
     """
     def __init__(self, params: ParamDict, timeout: float = 60.0,
                  wait: float = 1.0) -> None:
@@ -204,6 +205,7 @@ class QueueLock:
                                      QUEUE_LOCK_FILE)
         # whether we currently hold the lock
         self.locked = False
+        self._context = None
 
     def acquire(self) -> None:
         """
@@ -211,77 +213,21 @@ class QueueLock:
 
         :raises QueueLockError: if the lock cannot be acquired
         """
-        # record the start time (for the timeout)
-        start_time = time.time()
-        # loop until we acquire the lock or time out
-        while True:
-            # try to create the lock file exclusively
-            try:
-                # O_EXCL guarantees this fails if the file exists
-                flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
-                fd = os.open(self.lockfile, flags)
-                # write our pid to the lock file
-                os.write(fd, str(os.getpid()).encode())
-                os.close(fd)
-                # we now hold the lock
-                self.locked = True
-                return
-            except FileExistsError:
-                # lock file exists - check for a stale lock
-                if self._stale():
-                    # remove the stale lock and try again
-                    self._remove_lockfile()
-                    continue
-            # deal with timing out
-            if time.time() - start_time > self.timeout:
-                emsg = ('Queue: Could not acquire queue lock "{0}" - is '
-                        'another apero_queue running? If not remove the '
-                        'lock file manually.')
-                raise QueueLockError(emsg.format(self.lockfile))
-            # wait before trying again
-            time.sleep(self.wait)
+        self._context = drs_queue_stats.queue_lock(
+            os.path.dirname(self.lockfile), self.timeout, self.wait)
+        try:
+            self._context.__enter__()
+        except TimeoutError as error:
+            raise QueueLockError(str(error)) from error
+        self.locked = True
 
     def release(self) -> None:
         """
         Release the queue lock (if we hold it)
         """
-        if self.locked:
-            self._remove_lockfile()
+        if self.locked and self._context is not None:
+            self._context.__exit__(None, None, None)
             self.locked = False
-
-    def _stale(self) -> bool:
-        """
-        Check whether the current lock file is stale (owning process dead)
-
-        :return: bool, True if the lock file is stale
-        """
-        # read the pid from the lock file
-        try:
-            with open(self.lockfile, 'r') as lfile:
-                pid = int(lfile.read().strip())
-        except (OSError, ValueError):
-            # unreadable lock file - treat as stale
-            return True
-        # check whether the process is still alive (signal 0 = no signal)
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            # process is dead - lock is stale
-            return True
-        except PermissionError:
-            # process exists but is owned by someone else - not stale
-            return False
-        # process is alive - lock is not stale
-        return False
-
-    def _remove_lockfile(self) -> None:
-        """
-        Remove the lock file (ignoring errors if already removed)
-        """
-        try:
-            os.remove(self.lockfile)
-        except OSError:
-            pass
 
     def __enter__(self) -> 'QueueLock':
         """Acquire the lock and return this context manager."""
@@ -553,6 +499,10 @@ def get_task_log_path(queue_path: str, group: str, run_file: str) -> str:
 
     :return: str, the absolute path to the task log file
     """
+    for name in (group, run_file):
+        invalid = name in ('', '.', '..') or os.path.basename(name) != name
+        if invalid or '\x00' in name:
+            raise ValueError(name)
     log_name = os.path.splitext(run_file)[0] + '.log'
     return os.path.join(queue_path, QUEUE_TASK_LOGS_DIR, group, log_name)
 
@@ -569,7 +519,10 @@ def get_stats_dir(queue_path: str) -> str:
 
 
 def _monitored_command(command: str, queue_path: str, qid: str,
-                       shortname: str, recipe: str, mode: str) -> str:
+                       shortname: str, recipe: str, mode: str,
+                       claim: Optional[str] = None,
+                       stream_progress: Optional[bool] = None,
+                       stream_plots: Optional[bool] = None) -> str:
     """
     Wrap a batch/chain task command with the task monitor (timing, RAM
     and CPU statistics - see drs_queue_stats)
@@ -580,14 +533,25 @@ def _monitored_command(command: str, queue_path: str, qid: str,
     :param shortname: str, the recipe short name
     :param recipe: str, the recipe name
     :param mode: str, 'batch' or 'chain'
+    :param claim: Claim identity captured by the worker.
+    :param stream_progress: Override progress recording, or env default.
+    :param stream_plots: Override plot streaming, or env default.
 
     :return: str, the wrapped shell command
     """
     # run by path: the monitor only needs the standard library
     margs = [sys.executable, os.path.abspath(drs_queue_stats.__file__),
              '--stats', get_stats_dir(queue_path), '--qid', qid,
-             '--shortname', shortname, '--recipe', recipe, '--mode', mode,
-             '--', 'bash', '-c', command]
+             '--shortname', shortname, '--recipe', recipe, '--mode', mode]
+    if claim:
+        margs.extend(['--claim', claim])
+    if stream_progress is not None:
+        value = '1' if stream_progress else '0'
+        margs.extend(['--stream-progress', value])
+    if stream_plots is not None:
+        value = '1' if stream_plots else '0'
+        margs.extend(['--stream-plots', value])
+    margs.extend(['--', 'bash', '-c', command])
     return shlex.join(margs)
 
 
@@ -617,15 +581,17 @@ def _shell_logged_command(command: str, log_path: str) -> List[str]:
 
     :return: list of strings, the bash lines
     """
-    lines = ['mkdir -p "{0}"'.format(os.path.dirname(log_path))]
-    lines.append('{{ {0} ; }} 2>&1 | tee "{1}"'.format(command, log_path))
+    log_dir = shlex.quote(os.path.dirname(log_path))
+    quoted_log = shlex.quote(log_path)
+    lines = ['mkdir -p {0}'.format(log_dir)]
+    lines.append('{{ {0} ; }} 2>&1 | tee {1}'.format(command, quoted_log))
     # PIPESTATUS keeps the command exit code (not the tee exit code)
     lines.append('task_status=${PIPESTATUS[0]}')
     # same failure rule as local runs (see _run_task)
-    fail_check = ('if [ $task_status -eq 0 ] && grep -qF {0} "{1}"; then '
+    fail_check = ('if [ $task_status -eq 0 ] && grep -qF {0} {1}; then '
                   'task_status=1; fi')
     lines.append(fail_check.format(shlex.quote(QUEUE_FAIL_SIGNATURE),
-                                   log_path))
+                                   quoted_log))
     return lines
 
 
@@ -902,6 +868,29 @@ def _get_input_bool(params: ParamDict, key: str,
         return default
     # parse all true/false style text values
     return drs_text.true_text(value)
+
+
+def _resolve_stream_options(params: ParamDict,
+                            stream_progress: Optional[bool],
+                            stream_plots: Optional[bool]
+                            ) -> Tuple[bool, bool]:
+    """Resolve explicit stream choices, recipe inputs and env defaults.
+
+    :param params: Queue parameters containing optional STREAM_* inputs.
+    :param stream_progress: Explicit progress setting, if supplied.
+    :param stream_plots: Explicit plot setting, if supplied.
+    :return: Progress and plot settings; plots require progress recording.
+    """
+    if stream_progress is None:
+        stream_progress = _get_input_bool(params, 'STREAM_PROGRESS')
+    if stream_plots is None:
+        stream_plots = _get_input_bool(params, 'STREAM_PLOTS')
+    if stream_progress is None:
+        stream_progress = os.environ.get('APERO_QUEUE_PROGRESS') == '1'
+    if stream_plots is None:
+        stream_plots = os.environ.get('APERO_QUEUE_PLOTS') == '1'
+    stream_progress = bool(stream_progress or stream_plots)
+    return stream_progress, bool(stream_plots)
 
 
 def sanitize_template_name(name: Optional[str]) -> str:
@@ -1289,9 +1278,7 @@ def move_run_file(queue_path: str, group: str, run_file: str,
     Move a run yaml file from one queue state directory to another (and
     update the "state" entry inside the yaml file)
 
-    Note: this function is deliberately params-free and uses simple text
-    operations so it stays fast (it is mirrored by the fast "system"
-    mode in apero_queue.py)
+    Callers coordinating queue state must hold the queue lock.
 
     :param queue_path: str, the absolute path to the queue directory
     :param group: str, the group directory name
@@ -1312,21 +1299,40 @@ def move_run_file(queue_path: str, group: str, run_file: str,
     # make the destination group directory if it doesn't exist
     if not os.path.exists(dst_dir):
         os.makedirs(dst_dir, exist_ok=True)
-    # read the yaml file as plain text (fast, no yaml library needed)
-    with open(src_path, 'r') as rfile:
-        lines = rfile.readlines()
-    # update the state line in the yaml text
-    for it, line in enumerate(lines):
-        if line.startswith('state:'):
-            lines[it] = 'state: {0}\n'.format(to_state)
-            break
-    # a pid only identifies the process while the task is running
-    if to_state != QUEUE_RUNNING_DIR:
-        lines = [line for line in lines
-                 if not line.startswith(('pid:', 'pid_host:'))]
-    # write the updated yaml to the destination (atomically - other
-    #   apero_queue processes may read it at any moment)
-    _write_lines_atomic(dst_path, lines)
+    try:
+        record = base.load_yaml(src_path)
+    except Exception:
+        record = None
+    new_claim = from_state == QUEUE_PENDING_DIR
+    new_claim = new_claim and to_state == QUEUE_RUNNING_DIR
+    if isinstance(record, dict):
+        record['state'] = to_state
+        if new_claim:
+            record['progress_claim'] = uuid.uuid4().hex
+            record.pop('progress_reservation', None)
+            record.pop('progress_started', None)
+            qid = group + '/' + run_file
+            drs_queue_stats.prepare_claim(queue_path, qid,
+                                          record['progress_claim'])
+        if to_state != QUEUE_RUNNING_DIR:
+            for key in ('pid', 'pid_host', 'progress_reservation',
+                        'progress_started'):
+                record.pop(key, None)
+        temporary = os.path.join(dst_dir, '.' + uuid.uuid4().hex + '.tmp')
+        base.write_yaml(record, temporary, width=float('inf'))
+        os.replace(temporary, dst_path)
+    else:
+        with open(src_path, 'r') as rfile:
+            _write_lines_atomic(dst_path, rfile.readlines())
+    if new_claim:
+        qid = group + '/' + run_file
+        task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+        pointer = os.path.join(queue_path, 'output', 'progress', task_hash,
+                               'current.json')
+        try:
+            os.unlink(pointer)
+        except OSError:
+            pass
     # remove the source file
     os.remove(src_path)
     # remove the source group directory if it is now empty
@@ -1349,7 +1355,7 @@ def _write_lines_atomic(path: str, lines: List[str]) -> None:
     :return: None
     """
     # leading dot keeps the temporary file out of list_queue_entries
-    tmp_name = '.{0}.tmp{1}'.format(os.path.basename(path), os.getpid())
+    tmp_name = '.{0}.tmp{1}'.format(os.path.basename(path), uuid.uuid4().hex)
     tmp_path = os.path.join(os.path.dirname(path), tmp_name)
     with open(tmp_path, 'w') as wfile:
         wfile.writelines(lines)
@@ -1472,7 +1478,9 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
                     progress: Optional[Callable[[str], None]] = None,
                     cancel: Optional[threading.Event] = None,
                     on_claim: Optional[Callable[[List[str]], None]] = None,
-                    qid: Optional[str] = None
+                    qid: Optional[str] = None,
+                    stream_progress: Optional[bool] = None,
+                    stream_plots: Optional[bool] = None
                     ) -> Dict[str, Any]:
     """
     Run one queue claim/execute cycle
@@ -1488,6 +1496,8 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
     :param on_claim: callable or None, receives the queue ids claimed in
                      this cycle (e.g. the process registry)
     :param qid: Pending queue ID to run instead of selecting the next task.
+    :param stream_progress: Override progress recording for these tasks.
+    :param stream_plots: Override plot streaming for these tasks.
 
     :return: dictionary, summary for this cycle
     """
@@ -1563,9 +1573,20 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
         # take the next N pending tasks (up to the end of the group)
         claimed_runs = pending_runs[:cores]
         # move the claimed tasks from pending to running
+        claims = dict()
+        run_records = dict()
         for run_file in claimed_runs:
             move_run_file(queue_path, group, run_file,
                           QUEUE_PENDING_DIR, QUEUE_RUNNING_DIR)
+            run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group,
+                                    run_file)
+            run_dict = _load_run_yaml(run_path)
+            if run_dict is not None:
+                claims[run_file] = run_dict.get('progress_claim')
+                run_records[run_file] = run_dict
+            else:
+                move_run_file(queue_path, group, run_file,
+                              QUEUE_RUNNING_DIR, QUEUE_FAILED_DIR)
     # Register claims after releasing the queue lock to avoid callback work
     # extending the critical section.
     if on_claim is not None:
@@ -1585,11 +1606,9 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
         run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group,
                                 run_file)
         # read the yaml file
-        run_dict = _load_run_yaml(run_path)
+        run_dict = run_records.get(run_file)
         # an unreadable entry cannot be run - fail it rather than the run
         if run_dict is None:
-            move_run_file(queue_path, group, run_file,
-                          QUEUE_RUNNING_DIR, QUEUE_FAILED_DIR)
             wargs = [group, run_file]
             # warning: Queue: {0}/{1} has an empty or invalid yaml file - moved
             #     to failed (it must be re-queued with apero_processing)
@@ -1611,6 +1630,10 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
         task['STOP_AT_EXCEPTION'] = str(_stops_on_failure(run_dict))
         task['recipe'] = str(run_dict.get('recipe', ''))
         task['stats_dir'] = get_stats_dir(queue_path)
+        task['queue_path'] = queue_path
+        task['progress_claim'] = claims.get(run_file)
+        task['stream_progress'] = stream_progress
+        task['stream_plots'] = stream_plots
         tasks.append(task)
     # -------------------------------------------------------------------------
     # execute the tasks (linear or multiprocess based on mpmode)
@@ -1627,8 +1650,19 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
         else:
             to_state = QUEUE_FAILED_DIR
         # a stop action already moved this task out of running
-        moved = move_run_file(queue_path, group, run_file,
-                              QUEUE_RUNNING_DIR, to_state)
+        with QueueLock(params):
+            run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group,
+                                    run_file)
+            run_dict = _load_run_yaml(run_path)
+            claim = claims.get(run_file)
+            owned = False
+            if claim is not None and run_dict is not None:
+                owned = run_dict.get('progress_claim') == claim
+            if owned:
+                moved = move_run_file(queue_path, group, run_file,
+                                      QUEUE_RUNNING_DIR, to_state)
+            else:
+                moved = False
         if not moved:
             n_stopped += 1
             stopped.add(run_file)
@@ -1668,7 +1702,9 @@ def queue_run(params: ParamDict, cores: Optional[int] = None,
               progress: Optional[Callable[[str], None]] = None,
               cancel: Optional[threading.Event] = None,
               owner: str = 'cli',
-              qid: Optional[str] = None) -> Dict[str, Any]:
+              qid: Optional[str] = None,
+              stream_progress: Optional[bool] = None,
+              stream_plots: Optional[bool] = None) -> Dict[str, Any]:
     """
     Run queue task(s), optionally across multiple claim/execute cycles,
     recording the run in the process registry (see _queue_run_cycles)
@@ -1684,6 +1720,8 @@ def queue_run(params: ParamDict, cores: Optional[int] = None,
                    cycles are started (e.g. the gui "stop all running")
     :param owner: str, 'gui' when started by the dashboard, else 'cli'
     :param qid: Pending queue ID to run instead of selecting the next task.
+    :param stream_progress: Override progress recording, or use env default.
+    :param stream_plots: Override plot streaming, or use env default.
 
     :return: dictionary, combined summary of the queue run
     """
@@ -1698,6 +1736,8 @@ def queue_run(params: ParamDict, cores: Optional[int] = None,
         cores = get_queue_cores(params)
     if mpmode is None:
         mpmode = get_queue_mpmode(params)
+    stream_progress, stream_plots = _resolve_stream_options(
+        params, stream_progress, stream_plots)
     label = 'apero_queue.py run --cores {0} --mpmode {1}'.format(cores,
                                                                 mpmode)
     if ntasks is not None:
@@ -1717,7 +1757,9 @@ def queue_run(params: ParamDict, cores: Optional[int] = None,
     returncode = 1
     try:
         qargs = [params, cores, mpmode, ntasks, progress, cancel, _on_claim]
-        summary = _queue_run_cycles(*qargs, qid=qid)
+        summary = _queue_run_cycles(
+            *qargs, qid=qid, stream_progress=stream_progress,
+            stream_plots=stream_plots)
         returncode = 0
     finally:
         stopped = summary.get('n_stopped', 0) > 0
@@ -1731,7 +1773,9 @@ def _queue_run_cycles(params: ParamDict, cores: int, mpmode: str,
                       progress: Optional[Callable[[str], None]] = None,
                       cancel: Optional[threading.Event] = None,
                       on_claim: Optional[Callable[[List[str]], None]] = None,
-                      qid: Optional[str] = None
+                      qid: Optional[str] = None,
+                      stream_progress: Optional[bool] = None,
+                      stream_plots: Optional[bool] = None
                       ) -> Dict[str, Any]:
     """
     Run queue task(s), optionally across multiple claim/execute cycles
@@ -1786,9 +1830,10 @@ def _queue_run_cycles(params: ParamDict, cores: int, mpmode: str,
         _progress(progress, msg.format(n_cycle, cycle_cores,
                                        summary['n_run'], limit_str))
         # run one claim/execute cycle
-        cycle = _queue_run_once(params, get_queue_path(params), cycle_cores,
-                                mpmode, progress=progress, cancel=cancel,
-                                on_claim=on_claim, qid=qid)
+        cycle = _queue_run_once(
+            params, get_queue_path(params), cycle_cores, mpmode,
+            progress=progress, cancel=cancel, on_claim=on_claim, qid=qid,
+            stream_progress=stream_progress, stream_plots=stream_plots)
         # keep the first touched group for reporting
         if summary['group'] is None and cycle['group'] is not None:
             summary['group'] = cycle['group']
@@ -1937,6 +1982,8 @@ def cleanup_task_artifacts(params: ParamDict, qids: List[str],
                            protected_qids: List[str]) -> None:
     """Delete inaccessible task logs and exact task statistics.
 
+    The caller must hold the queue lock.
+
     :param params: Queue profile parameters.
     :param qids: Removed task identifiers.
     :param protected_qids: Task IDs still referenced by process records.
@@ -2035,6 +2082,19 @@ def reset_queue(params: ParamDict, states: List[str],
             except OSError:
                 pass
         cleanup_task_artifacts(params, removed, held)
+        uncertain = any(not record.get('qids')
+                or len(record['qids']) >= drs_queue_procs.MAX_QIDS
+                for record in active)
+        records = drs_queue_procs.load_all(get_proc_dir(params))
+        truncated = any(len(record.get('qids') or [])
+                        >= drs_queue_procs.MAX_QIDS for record in records)
+        if not uncertain and not truncated:
+            referenced = {qid for record in records
+                          for qid in record.get('qids') or []}
+            referenced.update('{group}/{run}'.format(**entry)
+                              for entry in list_queue_entries(params))
+            targets = list(set(removed) - referenced)
+            drs_queue_stats.remove_progress(queue_path, targets)
     return len(removed)
 
 
@@ -2206,7 +2266,9 @@ def batch_queue(params: ParamDict, per_batch: int,
                 n_batches: Optional[int] = None,
                 submit: bool = False,
                 template_name: Optional[str] = None,
-                dry_run: bool = False) -> Dict[str, Any]:
+                dry_run: bool = False,
+                stream_progress: Optional[bool] = None,
+                stream_plots: Optional[bool] = None) -> Dict[str, Any]:
     """
     Batch the queue (non-interactive core): create (and optionally
     submit) sbatch scripts for the next unfinished group in the queue
@@ -2230,6 +2292,8 @@ def batch_queue(params: ParamDict, per_batch: int,
                           (default template used if None/blank)
     :param dry_run: bool, if True scripts only print commands and queue
                     state is not modified
+    :param stream_progress: Override progress recording, or env default.
+    :param stream_plots: Override plot streaming, or env default.
 
     :return: dictionary, summary of what was done (keys: 'group',
              'scripts', 'n_claimed', 'n_submitted', 'message')
@@ -2239,6 +2303,8 @@ def batch_queue(params: ParamDict, per_batch: int,
                    message='')
     # make sure the queue (and output) directories exist
     setup_queue_directories(params)
+    stream_progress, stream_plots = _resolve_stream_options(
+        params, stream_progress, stream_plots)
     queue_path = get_queue_path(params)
     out_dirs = setup_output_directories(params)
     # -------------------------------------------------------------------------
@@ -2294,6 +2360,11 @@ def batch_queue(params: ParamDict, per_batch: int,
             for run_file in claimed_runs:
                 move_run_file(queue_path, group, run_file,
                               QUEUE_PENDING_DIR, QUEUE_RUNNING_DIR)
+        state = QUEUE_PENDING_DIR if dry_run else QUEUE_RUNNING_DIR
+        run_records = dict()
+        for run_file in claimed_runs:
+            run_path = os.path.join(queue_path, state, group, run_file)
+            run_records[run_file] = base.load_yaml(run_path)
     # store the number of claimed tasks
     summary['n_claimed'] = len(claimed_runs)
     # -------------------------------------------------------------------------
@@ -2307,7 +2378,10 @@ def batch_queue(params: ParamDict, per_batch: int,
         # generate the batch script for these tasks
         script_path = _write_batch_script(params, template, group,
                                           batch_runs, b_it, out_dirs,
-                                          dry_run=dry_run)
+                                          dry_run=dry_run,
+                                          run_records=run_records,
+                                          stream_progress=stream_progress,
+                                          stream_plots=stream_plots)
         summary['scripts'].append(script_path)
         # log the script creation
         wargs = [script_path, len(batch_runs)]
@@ -2590,18 +2664,35 @@ def _chunk_list(values: List[str], size: int) -> List[List[str]]:
     return chunks
 
 
-def _failure_script_lines(queue_path: str, qids: List[str]) -> List[str]:
+def _system_command(queue_path: str, qid: str, result: str,
+                    claim: str) -> List[str]:
+    """Build the claim-aware system command used by generated scripts.
+
+    :param queue_path: Queue root.
+    :param qid: Queue task identifier.
+    :param result: Requested transition.
+    :param claim: Captured worker claim.
+    :return: Command arguments.
+    """
+    root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    script = os.path.join(root, 'recipes', 'bin', 'apero_queue.py')
+    return [sys.executable, os.path.abspath(script), 'system',
+            '--qpath=' + queue_path, '--qid=' + qid,
+            '--qresult=' + result, '--qclaim=' + claim]
+
+
+def _failure_script_lines(queue_path: str,
+                          claims: Dict[str, str]) -> List[str]:
     """Stop a failed script and release its not-yet-started tasks.
 
     :param queue_path: Absolute queue directory.
-    :param qids: Queue IDs of unstarted tasks belonging to this script.
+    :param claims: Queue IDs and claims of unstarted tasks.
     :return: Bash lines implementing the failure guard.
     """
     # On a protected failure, release later tasks so they can be retried.
     lines = ['if [ $task_status -ne 0 ]; then']
-    for qid in qids:
-        command = ['apero_queue.py', 'system', '--qpath=' + queue_path,
-                   '--qid=' + qid, '--qresult=pending']
+    for qid, claim in claims.items():
+        command = _system_command(queue_path, qid, 'pending', claim)
         lines.append('    ' + shlex.join(command))
     lines.extend(['    exit 1', 'fi'])
     return lines
@@ -2625,17 +2716,18 @@ def _write_chain_chunk_script(task_path: str, tasks: List[Dict[str, str]],
     # Dry runs print commands only; real chunks execute and finalize each task.
     if dry_run:
         for task in tasks:
-            lines.append('echo "Running: {0}"'.format(task['shortname']))
-            ecmd = str(task['command']).replace('"', '\\"')
-            lines.append('echo "Would have run: {0}"'.format(ecmd))
+            message = 'Running: {0}'.format(task['shortname'])
+            lines.append('echo ' + shlex.quote(message))
+            message = 'Would have run: {0}'.format(task['command'])
+            lines.append('echo ' + shlex.quote(message))
         lines.append('exit 0')
     else:
         for task in tasks:
-            lines.append('echo "Running: {0}"'.format(task['shortname']))
+            message = 'Running: {0}'.format(task['shortname'])
+            lines.append('echo ' + shlex.quote(message))
             group, run_file = str(task['qid']).split('/', 1)
-            claim = ['apero_queue.py', 'system',
-                     '--qpath=' + str(task['qpath']),
-                     '--qid=' + str(task['qid']), '--qresult=running']
+            claim = _system_command(str(task['qpath']), str(task['qid']),
+                                    'running', task['progress_claim'])
             lines.append('if ! {0}; then exit 1; fi'.format(
                 shlex.join(claim)))
             log_path = get_task_log_path(str(task['qpath']), group,
@@ -2643,16 +2735,25 @@ def _write_chain_chunk_script(task_path: str, tasks: List[Dict[str, str]],
             command = _monitored_command(str(task['command']),
                                          str(task['qpath']), task['qid'],
                                          task['shortname'],
-                                         task.get('recipe', ''), 'chain')
+                                         task.get('recipe', ''), 'chain',
+                                         task['progress_claim'],
+                                         stream_progress=(
+                                             task['stream_progress'] == '1'
+                                             if 'stream_progress' in task
+                                             else None),
+                                         stream_plots=(
+                                             task['stream_plots'] == '1'
+                                             if 'stream_plots' in task
+                                             else None))
             lines.extend(_shell_logged_command(command, log_path))
             lines.append('if [ $task_status -eq 0 ]; then')
-            lines.append('    apero_queue.py system --qpath="{0}" '
-                         '--qid="{1}" --qresult=success'.format(
-                             task['qpath'], task['qid']))
+            result = _system_command(str(task['qpath']), str(task['qid']),
+                                     'success', task['progress_claim'])
+            lines.append('    ' + shlex.join(result))
             lines.append('else')
-            lines.append('    apero_queue.py system --qpath="{0}" '
-                         '--qid="{1}" --qresult=failed'.format(
-                             task['qpath'], task['qid']))
+            result = _system_command(str(task['qpath']), str(task['qid']),
+                                     'failed', task['progress_claim'])
+            lines.append('    ' + shlex.join(result))
             lines.append('    fail_count=$((fail_count + 1))')
             lines.append('fi')
             if _stops_on_failure(task):
@@ -2846,7 +2947,9 @@ def chain_queue(params: ParamDict, template_name: Optional[str] = None,
                 submit: bool = False,
                 per_batch: Optional[int] = None,
                 dry_run: bool = False,
-                owner: str = 'cli') -> Dict[str, Any]:
+                owner: str = 'cli',
+                stream_progress: Optional[bool] = None,
+                stream_plots: Optional[bool] = None) -> Dict[str, Any]:
     """
     Build a Slurm chain of array jobs across queue groups
 
@@ -2860,6 +2963,8 @@ def chain_queue(params: ParamDict, template_name: Optional[str] = None,
     :param per_batch: int or None, queue runs per array task
     :param dry_run: bool, whether worker tasks only print commands
     :param owner: Process owner, 'gui' for a dashboard-submitted chain.
+    :param stream_progress: Override progress recording, or env default.
+    :param stream_plots: Override plot streaming, or env default.
 
     :return: dict, summary of generated scripts and optional submission
     """
@@ -2872,6 +2977,8 @@ def chain_queue(params: ParamDict, template_name: Optional[str] = None,
     summary['submitted'] = False
     summary['message'] = ''
     summary['dry_run'] = bool(dry_run)
+    stream_progress, stream_plots = _resolve_stream_options(
+        params, stream_progress, stream_plots)
     # make sure queue directories exist
     setup_queue_directories(params)
     # load and validate template name
@@ -2913,12 +3020,23 @@ def chain_queue(params: ParamDict, template_name: Optional[str] = None,
             summary['message'] = msg.format(running_total)
             return summary
         grouped_runs = dict()
+        run_records = dict()
         for group in sorted(grouped):
             pending_runs = grouped[group][QUEUE_PENDING_DIR]
             if len(pending_runs) == 0:
                 continue
             grouped_runs[group] = list(pending_runs)
             summary['n_tasks'] += len(pending_runs)
+            for run_file in pending_runs:
+                path = os.path.join(queue_path, QUEUE_PENDING_DIR, group,
+                                    run_file)
+                record = base.load_yaml(path)
+                if not dry_run:
+                    record['progress_reservation'] = uuid.uuid4().hex
+                    temporary = path + '.' + uuid.uuid4().hex + '.tmp'
+                    base.write_yaml(record, temporary, width=float('inf'))
+                    os.replace(temporary, path)
+                run_records[(group, run_file)] = record
         if len(grouped_runs) == 0:
             summary['message'] = 'Nothing to chain (no pending tasks)'
             return summary
@@ -2973,7 +3091,6 @@ def chain_queue(params: ParamDict, template_name: Optional[str] = None,
         os.makedirs(group_task_dir, exist_ok=True)
         task_index_path = os.path.join(group_task_dir, 'task_index.txt')
         task_paths = []
-        source_state = QUEUE_PENDING_DIR
         # default chunk size targets one array wave per template core cap
         if per_batch is None:
             g_per_batch = (len(group_runs) + max_parallel - 1) // max_parallel
@@ -2984,9 +3101,7 @@ def chain_queue(params: ParamDict, template_name: Optional[str] = None,
         for c_it, run_chunk in enumerate(run_chunks):
             chunk_tasks = []
             for run_file in run_chunk:
-                run_path = os.path.join(queue_path, source_state, group,
-                                        run_file)
-                run_dict = base.load_yaml(run_path)
+                run_dict = run_records[(group, run_file)]
                 task_cmd = dict(runstring=str(run_dict['runstring']))
                 command = _with_drs_group(_build_task_command(task_cmd),
                                           run_dict.get('drs_group'))
@@ -2994,6 +3109,12 @@ def chain_queue(params: ParamDict, template_name: Optional[str] = None,
                 item = dict(shortname=str(run_dict['shortname']),
                             recipe=str(run_dict.get('recipe', '')),
                             command=command, qid=qid, qpath=queue_path)
+                if not dry_run:
+                    item['progress_claim'] = run_dict['progress_reservation']
+                if stream_progress is not None:
+                    item['stream_progress'] = str(int(stream_progress))
+                if stream_plots is not None:
+                    item['stream_plots'] = str(int(stream_plots))
                 item['STOP_AT_EXCEPTION'] = str(_stops_on_failure(run_dict))
                 chunk_tasks.append(item)
             task_name = 'chunk_{0:06d}.sh'.format(c_it + 1)
@@ -3112,56 +3233,24 @@ def queue_chain(params: ParamDict) -> None:
 
 def queue_system(params: ParamDict) -> None:
     """
-    System mode (slow fallback): move a run yaml file from running to
-    complete/failed
-
-    This is the params-based fallback for the fast system mode in
-    apero_queue.py (which avoids loading params entirely by using the
-    --qpath argument baked into the batch scripts)
+    Reject tokenless use of the legacy params-based system mode.
 
     :param params: ParamDict, the parameter dictionary of constants
                    (must have INPUTS.QID and INPUTS.QRESULT set)
 
     :return: None
     """
-    # get the queue path
-    queue_path = get_queue_path(params)
-    # get the qid (group/run_file) and result from user inputs
+    # get the qid (group/run_file) from user inputs
     qid = str(params['INPUTS']['QID'])
-    qresult = str(params['INPUTS']['QRESULT']).lower()
     # deal with a null qid
     if drs_text.null_text(qid, ['', 'None']):
         # error: Queue: system mode requires --qid
         WLOG(params, 'error', textentry('09-513-00001'))
         return
-    # split the qid into group and run file
-    group, run_file = qid.split('/', 1)
-    # chain workers claim a task only when its array chunk starts
-    if qresult == 'running':
-        from_state = QUEUE_PENDING_DIR
-        to_state = QUEUE_RUNNING_DIR
-    elif qresult in ['success', 'complete', 'true', '1']:
-        from_state = QUEUE_RUNNING_DIR
-        to_state = QUEUE_COMPLETE_DIR
-    elif qresult == 'pending':
-        from_state = QUEUE_RUNNING_DIR
-        to_state = QUEUE_PENDING_DIR
-    else:
-        from_state = QUEUE_RUNNING_DIR
-        to_state = QUEUE_FAILED_DIR
-    # move the run file from its current state to the destination state
-    moved = move_run_file(queue_path, group, run_file,
-                          from_state, to_state)
-    # log the result
-    if moved:
-        wargs = [qid, to_state]
-        # log: Queue: {0} --> {1}
-        WLOG(params, '', textentry('40-513-00027', args=wargs))
-    else:
-        wargs = [qid]
-        # warning: Queue: could not move {0} (not in running)
-        WLOG(params, 'warning', textentry('10-513-00006', args=wargs),
-             sublevel=2)
+    # This legacy entry point cannot carry a worker's claim identity.
+    wargs = [qid]
+    WLOG(params, 'warning', textentry('10-513-00006', args=wargs),
+         sublevel=2)
 
 
 def queue_action_core(params: ParamDict, qaction: str,
@@ -3366,9 +3455,7 @@ def _stop_running_entry(params: ParamDict, queue_path: str, group: str,
     """
     Move one running task to to_state and then kill its process
 
-    The entry is moved first so the process running the task sees it is
-    no longer in running (and leaves it alone) when the task dies. If the
-    process cannot be killed the entry is moved back to running.
+    The process is stopped and the entry moved while holding the queue lock.
 
     :param params: ParamDict, the parameter dictionary of constants
     :param queue_path: str, absolute path to the queue directory
@@ -3379,37 +3466,27 @@ def _stop_running_entry(params: ParamDict, queue_path: str, group: str,
     :return: tuple, stopped count (0/1) and moved count (0/1)
     """
     run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group, run_file)
-    # try to read a stored pid from the running yaml file
-    pid = None
-    pid_host = None
-    try:
-        run_dict = base.load_yaml(run_path, default=dict())
-        pid = run_dict.get('pid')
-        pid_host = run_dict.get('pid_host')
-    except Exception:
-        pid = None
-    # a pid recorded on another machine cannot be signalled from here
-    if pid_host not in [None, socket.gethostname()]:
-        return 0, 0
-    # Move first so the worker sees the stop; restore running if kill fails.
     with QueueLock(params):
+        try:
+            run_dict = base.load_yaml(run_path, default=dict())
+            pid = run_dict.get('pid')
+            pid_host = run_dict.get('pid_host')
+        except Exception:
+            return 0, 0
+        if pid_host not in [None, socket.gethostname()]:
+            return 0, 0
+        stopped = 0
+        if pid is not None and not drs_text.null_text(pid, ['', 'None']):
+            try:
+                killed = _kill_pid(int(pid))
+            except (TypeError, ValueError):
+                killed = False
+            if not killed:
+                return 0, 0
+            stopped = 1
         moved = move_run_file(queue_path, group, run_file,
                               QUEUE_RUNNING_DIR, to_state)
-    if not moved:
-        return 0, 0
-    if drs_text.null_text(pid, ['', 'None']):
-        return 0, 1
-    try:
-        killed = _kill_pid(int(pid))
-    except (TypeError, ValueError):
-        killed = False
-    if killed:
-        return 1, 1
-    # the task is still running so it must stay tracked as running
-    with QueueLock(params):
-        move_run_file(queue_path, group, run_file, to_state,
-                      QUEUE_RUNNING_DIR)
-    return 0, 0
+    return stopped, int(moved)
 
 
 def _set_task_pid(task: Dict[str, str], pid: Optional[int]) -> None:
@@ -3421,6 +3498,28 @@ def _set_task_pid(task: Dict[str, str], pid: Optional[int]) -> None:
 
     :return: None
     """
+    claim = task.get('progress_claim')
+    queue_path = task.get('queue_path')
+    if claim and queue_path:
+        lock_params = ParamDict()
+        lock_params['QUEUE.PATH'] = queue_path
+        lock_params['PATH.OTHER'] = ''
+        try:
+            with QueueLock(lock_params):
+                _update_task_pid(task, pid)
+        except (OSError, QueueLockError):
+            return
+    else:
+        _update_task_pid(task, pid)
+
+
+def _update_task_pid(task: Dict[str, str], pid: Optional[int]) -> None:
+    """Update a task PID only while its recorded claim still matches.
+
+    :param task: Queue task dictionary.
+    :param pid: PID to store, or None to remove it.
+    :return: None.
+    """
     run_path = task.get('run_path')
     if run_path is None:
         return
@@ -3428,6 +3527,9 @@ def _set_task_pid(task: Dict[str, str], pid: Optional[int]) -> None:
         return
     try:
         run_dict = base.load_yaml(run_path, default=dict())
+        claim = task.get('progress_claim')
+        if claim and run_dict.get('progress_claim') != claim:
+            return
         if pid is None:
             if 'pid' in run_dict:
                 del run_dict['pid']
@@ -3759,7 +3861,7 @@ def _task_label(run_file: str, shortname: Optional[str] = None) -> str:
     return '#{0}'.format(number)
 
 
-def _run_task(task: Dict[str, str]) -> Tuple[str, bool, str]:
+def _run_task(task: Dict[str, Any]) -> Tuple[str, bool, str]:
     """
     Run a single queue task (executes the runstring in a shell)
 
@@ -3779,22 +3881,38 @@ def _run_task(task: Dict[str, str]) -> Tuple[str, bool, str]:
     log_path = task['log_path']
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
     # unbuffered python output so the log is written line by line
-    env = dict(os.environ)
-    env['PYTHONUNBUFFERED'] = '1'
-    # same processing group as an apero_processing run (logs, pending db)
-    env.pop(apero_base.DRS_GROUP_ENV, None)
-    if not drs_text.null_text(task.get('drs_group'), ['', 'None']):
-        env[apero_base.DRS_GROUP_ENV] = str(task['drs_group'])
-    with open(log_path, 'w') as logfile:
-        # own session so a stop can kill the whole task process group
-        process = subprocess.Popen(command, shell=True, stdout=logfile,
-                                   stderr=subprocess.STDOUT, env=env,
-                                   start_new_session=True)
-        _set_task_pid(task, process.pid)
-        qid = '{0}/{1}'.format(task['group'], task['run_file'])
+    qid = '{0}/{1}'.format(task['group'], task['run_file'])
+    with contextlib.ExitStack() as stack:
+        claim = task.get('progress_claim')
+        if claim and task.get('queue_path'):
+            lock = drs_queue_stats.queue_lock(task['queue_path'])
+        else:
+            lock = contextlib.nullcontext()
+        with lock:
+            if claim:
+                current = _load_run_yaml(task['run_path'])
+                if current is None or current.get('progress_claim') != claim:
+                    return task['run_file'], False, ''
+            env = drs_queue_stats.progress_environment(
+                task.get('stats_dir'), qid, claim,
+                stream_progress=task.get('stream_progress'),
+                stream_plots=task.get('stream_plots'))
+            env['PYTHONUNBUFFERED'] = '1'
+            env.pop(apero_base.DRS_GROUP_ENV, None)
+            if not drs_text.null_text(task.get('drs_group'), ['', 'None']):
+                env[apero_base.DRS_GROUP_ENV] = str(task['drs_group'])
+            logfile = stack.enter_context(open(log_path, 'w'))
+            process = subprocess.Popen(command, shell=True, stdout=logfile,
+                                       stderr=subprocess.STDOUT, env=env,
+                                       start_new_session=True)
+            drs_queue_stats.publish_progress(env, qid)
+            if claim:
+                _update_task_pid(task, process.pid)
+            else:
+                _set_task_pid(task, process.pid)
         monitor = drs_queue_stats.TaskMonitor(
             task.get('stats_dir'), qid, task.get('shortname', ''),
-            recipe=task.get('recipe', ''), mode='run')
+            recipe=task.get('recipe', ''), mode='run', claim=claim)
         monitor.begin(process.pid)
         try:
             process.wait()
@@ -3820,7 +3938,7 @@ def _run_task(task: Dict[str, str]) -> Tuple[str, bool, str]:
     return task['run_file'], success, tail
 
 
-def _execute_tasks(params: ParamDict, tasks: List[Dict[str, str]],
+def _execute_tasks(params: ParamDict, tasks: List[Dict[str, Any]],
                    cores: int, mpmode: str,
                    progress: Optional[Callable[[str], None]] = None,
                    cancel: Optional[threading.Event] = None
@@ -3984,7 +4102,10 @@ def _build_task_command(task: Dict[str, str]) -> str:
 def _write_batch_script(params: ParamDict, template: Dict[str, Any],
                         group: str, batch_runs: List[str], batch_it: int,
                         out_dirs: Dict[str, str],
-                        dry_run: bool = False) -> str:
+                        dry_run: bool = False,
+                        run_records: Optional[Dict[str, Any]] = None,
+                        stream_progress: Optional[bool] = None,
+                        stream_plots: Optional[bool] = None) -> str:
     """
     Write a single sbatch script for a set of queue tasks
 
@@ -4002,6 +4123,9 @@ def _write_batch_script(params: ParamDict, template: Dict[str, Any],
     :param out_dirs: dictionary, the output directory paths (from
                      setup_output_directories)
     :param dry_run: bool, if True print commands and do not execute
+    :param run_records: Task records captured while holding the queue lock.
+    :param stream_progress: Override progress recording, or env default.
+    :param stream_plots: Override plot streaming, or env default.
 
     :return: str, the absolute path to the written batch script
     """
@@ -4011,7 +4135,8 @@ def _write_batch_script(params: ParamDict, template: Dict[str, Any],
     job_name = '{0}_{1}_B{2:04d}'.format(template['job_name'], group,
                                          batch_it)
     # construct the script file name and path
-    script_name = '{0}-BATCH-{1:04d}.sbatch'.format(group, batch_it)
+    script_name = '{0}-BATCH-{1:04d}-{2}.sbatch'.format(
+        group, batch_it, uuid.uuid4().hex)
     script_path = os.path.join(out_dirs['scripts'], script_name)
     # -------------------------------------------------------------------------
     # build the sbatch header lines
@@ -4049,21 +4174,30 @@ def _write_batch_script(params: ParamDict, template: Dict[str, Any],
     lines.append('export PYTHONUNBUFFERED=1')
     # Dry-run reads pending entries; claimed batch tasks live in running.
     state_dir = QUEUE_PENDING_DIR if dry_run else QUEUE_RUNNING_DIR
+    if run_records is None:
+        run_records = dict()
+        for run_file in batch_runs:
+            run_path = os.path.join(queue_path, state_dir, group, run_file)
+            run_records[run_file] = base.load_yaml(run_path)
     for r_it, run_file in enumerate(batch_runs):
         # read the queue yaml to get the runstring and shortname
-        run_path = os.path.join(queue_path, state_dir, group, run_file)
-        run_dict = base.load_yaml(run_path)
+        run_dict = run_records[run_file]
         # construct the queue id for this task (group/run_file)
         qid = '{0}/{1}'.format(group, run_file)
         # add the echo line (shows progress in the batch log)
         eargs = [run_dict['shortname'], r_it + 1, len(batch_runs)]
-        lines.append('echo "Running: {0} [{1}/{2}]"'.format(*eargs))
+        message = 'Running: {0} [{1}/{2}]'.format(*eargs)
+        lines.append('echo ' + shlex.quote(message))
         # in dry-run mode we only show what command would be executed
         if dry_run:
             command = _build_task_command(run_dict)
-            command = command.replace('"', '\\"')
-            lines.append('echo "Would have run: {0}"'.format(command))
+            message = 'Would have run: {0}'.format(command)
+            lines.append('echo ' + shlex.quote(message))
         else:
+            claim = str(run_dict['progress_claim'])
+            start = _system_command(queue_path, qid, 'start', claim)
+            lines.append('if ! {0}; then exit 1; fi'.format(
+                shlex.join(start)))
             # add the runstring itself (output also teed to the task log)
             log_path = get_task_log_path(queue_path, group, run_file)
             task_command = _build_task_command(run_dict)
@@ -4072,21 +4206,25 @@ def _write_batch_script(params: ParamDict, template: Dict[str, Any],
             command = _monitored_command(command, queue_path, qid,
                                          str(run_dict['shortname']),
                                          str(run_dict.get('recipe', '')),
-                                         'batch')
+                                         'batch', claim,
+                                         stream_progress=stream_progress,
+                                         stream_plots=stream_plots)
             lines.extend(_shell_logged_command(command, log_path))
             # add the apero_queue system call (moves the task to
             #   complete/failed based on the exit code of the runstring)
             lines.append('if [ $task_status -eq 0 ]; then')
-            lines.append('    apero_queue.py system --qpath={0} --qid={1} '
-                         '--qresult=success'.format(queue_path, qid))
+            result = _system_command(queue_path, qid, 'success', claim)
+            lines.append('    ' + shlex.join(result))
             lines.append('else')
-            lines.append('    apero_queue.py system --qpath={0} --qid={1} '
-                         '--qresult=failed'.format(queue_path, qid))
+            result = _system_command(queue_path, qid, 'failed', claim)
+            lines.append('    ' + shlex.join(result))
             lines.append('fi')
             if _stops_on_failure(run_dict):
                 # Return the rest of a protected batch to pending on failure.
-                remaining = [group + '/' + name
-                             for name in batch_runs[r_it + 1:]]
+                remaining = dict()
+                for name in batch_runs[r_it + 1:]:
+                    record = run_records[name]
+                    remaining[group + '/' + name] = record['progress_claim']
                 lines.extend(_failure_script_lines(queue_path, remaining))
         lines.append('')
     # -------------------------------------------------------------------------

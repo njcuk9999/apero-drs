@@ -28,11 +28,13 @@ PLOT_MODES:
     - 1
     - 2
     - 3
+    - 4
 PLOT_DESCS:
     - 'No plots'
-    - 'Show plots'
-    - 'Save plots'
-    - 'Show and save plots'
+    - 'Summary plots only'
+    - 'Debug plots at the end of the recipe'
+    - 'Debug plots at creation'
+    - 'Select debug plots at recipe startup'
 # -----------------------------------------------------------------------------
 # Hard coded constants that should not be changed ever
 # -----------------------------------------------------------------------------

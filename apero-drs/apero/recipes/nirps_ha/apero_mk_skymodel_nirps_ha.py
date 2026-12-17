@@ -12,6 +12,7 @@ Created on 2019-09-05 at 14:58
 from typing import Any, Dict, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -94,6 +95,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # need to convert object to drs object name
     pconst = load_functions.load_pconfig(select.INSTRUMENTS)
     # get the filetype (this is overwritten from user inputs if defined)
@@ -149,6 +152,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Construct sky cubes
     # ----------------------------------------------------------------------
+    # Link progress to the function performing each sky-model stage.
+    if progress.active():
+        progress.mark(str(textentry('40-000-00913')),
+                      func='apero.science.telluric.sky_corr.skymodel_cube')
     # get sky model cubes
     sky_props_sci = telluric.skymodel_cube(recipe, params, sky_table_sci,
                                            nbins, sci_fiber,
@@ -160,6 +167,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Identify line regions
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00915')),
+                      func='apero.science.telluric.sky_corr.'
+                          'identify_sky_line_regions')
     regions = telluric.identify_sky_line_regions(params, sky_props_sci)
 
     # ----------------------------------------------------------------------
@@ -172,6 +183,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Make the sky model
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00914')),
+                      func='apero.science.telluric.sky_corr.calc_skymodel')
     sky_props = telluric.calc_skymodel(params, sky_props_sci, sky_props_cal,
                                        regions)
 
@@ -189,6 +203,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # print/log quality control (all assigned previously)
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00904')),
+                      func='apero.science.telluric.sky_corr.mk_skymodel_qc')
     qc_params, passed = telluric.mk_skymodel_qc(params, sky_props)
     # update recipe log
     recipe.log.add_qc(qc_params, passed)
@@ -196,6 +213,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Write files to disk
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00905')),
+                      func='apero.science.telluric.sky_corr.write_skymodel')
     skymodel = telluric.write_skymodel(recipe, params, infile_sci, sky_props)
 
     # ----------------------------------------------------------------------
@@ -208,6 +228,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Construct summary document
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00906')))
     telluric.mk_skymodel_summary(recipe, params, sky_props, qc_params)
 
     # ------------------------------------------------------------------

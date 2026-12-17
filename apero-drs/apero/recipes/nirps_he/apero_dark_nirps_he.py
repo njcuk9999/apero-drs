@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -99,6 +100,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get files
     infiles = params['INPUTS']['FILES'][1]
     # check qc
@@ -129,6 +132,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -186,6 +191,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Dark Measurement
         # ------------------------------------------------------------------
+        # Track the shared measurement across the full and regional images.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00923')),
+                          func='apero.science.calib.dark.measure_dark')
         # Log that we are doing dark measurement
         WLOG(params, '', textentry('40-011-00001'))
         # measure dark for whole frame
@@ -200,6 +209,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Identification of bad pixels
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00907')),
+                          func='apero.science.calib.dark.measure_dark_badpix')
         out = dark.measure_dark_badpix(params, image, nanmask)
         baddark, dadeadall = out
         # ------------------------------------------------------------------
@@ -212,6 +224,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Quality control
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')),
+                          func='apero.science.calib.dark.dark_qc')
         qc_params, passed = dark.dark_qc(params, med_full, dadeadall, baddark)
         # update recipe log
         log1.add_qc(qc_params, passed)
@@ -219,6 +234,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Save dark to file
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00905')),
+                          func='apero.science.calib.dark.dark_write_files')
         wargs = [dprtype, infile, combine, rawfiles, dadead_full, med_full,
                  dadead_blue, med_blue, dadead_red, med_red, qc_params, image0]
         outfile = dark.dark_write_files(params, recipe, *wargs)
@@ -245,6 +263,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Construct summary document
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00906')),
+                          func='apero.science.calib.dark.dark_summary')
         dark.dark_summary(recipe, it, params, dadead_full, med_full,
                           dadead_blue, med_blue, dadead_red, med_red, qc_params)
         # ------------------------------------------------------------------

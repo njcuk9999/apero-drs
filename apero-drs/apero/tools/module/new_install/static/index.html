@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="XX_T93_XX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="XX_CSRF_XX">
+  <title>XX_T44_XX</title>
+  <link rel="stylesheet" href="/static/core/gui_base.css">
+  <link rel="stylesheet" href="/static/app/onboarding.css">
+  <link rel="icon" href="/static/app/apero_icon.ico">
+  <script defer src="/static/app/onboarding.js"></script>
+</head>
+<body>
+  <div class="navbar">
+    <div id="topbar">
+      <div class="nav-left">
+        <div class="brand">APERO <span class="ver">/ XX_T44_XX</span></div>
+        <div class="meta">Instrument onboarding / guided workspace</div>
+        <div id="tabbar">
+          <button type="button" class="active" data-top-tab="info">Info</button>
+          <button type="button" data-top-tab="docs">XX_T116_XX</button>
+          <button type="button" data-top-tab="workspace">Workspace</button>
+          <button type="button" data-top-tab="raw">Raw data</button>
+          <button type="button" data-top-tab="scaffold">Scaffold</button>
+          <button type="button" data-top-tab="configuration">Configuration</button>
+          <button type="button" data-top-tab="calibration">Calibration</button>
+          <button type="button" data-top-tab="wavelength">Wavelength</button>
+          <button type="button" data-top-tab="review">Review</button>
+          <button type="button" data-top-tab="publish">Publish</button>
+        </div>
+      </div>
+      <div id="global-actions">
+        <button id="theme-toggle" type="button">Theme</button>
+        <button id="refresh-onboarding" type="button">&#8635; Refresh</button>
+        <button id="logs-onboarding" type="button">Logs (0)</button>
+        <button id="info-onboarding" type="button">Info</button>
+        <button id="shutdown-onboarding" class="danger" type="button">Shutdown GUI</button>
+      </div>
+      <img class="app-icon" src="/static/app/apero_icon.ico"
+           alt="APERO" title="APERO">
+    </div>
+  </div>
+  <main class="layout">
+    <aside class="stages" aria-labelledby="stages-title">
+      <h2 id="stages-title">XX_T52_XX</h2>
+      <p class="availability">XX_T95_XX</p>
+      <ol id="stages">
+        <li data-stage="workspace"><span>XX_T67_XX</span><small></small></li>
+      </ol>
+      <template id="future-stages">
+        <li data-stage="raw"><span>XX_T68_XX</span><small></small></li>
+        <li data-stage="scaffold"><span>XX_T69_XX</span><small></small></li>
+        <li data-stage="configuration"><span>XX_T70_XX</span><small></small></li>
+        <li data-stage="detector_static"><span>XX_T71_XX</span><small></small></li>
+        <li data-stage="preprocess"><span>XX_T72_XX</span><small></small></li>
+        <li data-stage="ref_pre_wave"><span>XX_T73_XX</span><small></small></li>
+        <li data-stage="night_pre_wave"><span>XX_T74_XX</span><small></small></li>
+        <li data-stage="extract_lamps"><span>XX_T75_XX</span><small></small></li>
+        <li data-stage="static_wave"><span>XX_T76_XX</span><small></small></li>
+        <li data-stage="ref_post_wave"><span>XX_T77_XX</span><small></small></li>
+        <li data-stage="night_post_wave"><span>XX_T78_XX</span><small></small></li>
+        <li data-stage="review"><span>XX_T79_XX</span><small></small></li>
+        <li data-stage="publish"><span>XX_T80_XX</span><small></small></li>
+      </template>
+    </aside>
+    <div class="content">
+      <div id="workspace-panel">
+      <section aria-labelledby="workspace-title">
+        <div class="section-heading">
+          <h1 id="workspace-title">XX_T67_XX</h1>
+          <span id="workspace-state" role="status">XX_T57_XX</span>
+        </div>
+        <form id="workspace-form" autocomplete="off">
+          <div class="fields">
+            <label class="wide path-field" data-help-key="XX_T45_XX"
+              data-help="XX_T111_XX">
+              <span>XX_T45_XX <button type="button" class="help-link"
+                data-doc-link="workspace">XX_T116_XX</button></span>
+              <span class="path-control"><input type="text" name="workspace"
+                required><button type="button" class="browse-directory"
+                data-browse-target="workspace" title="XX_T108_XX"
+                aria-label="XX_T108_XX">&#128193;</button></span>
+            </label>
+            <label data-help-key="XX_T46_XX" data-help="XX_T113_XX"><span>XX_T46_XX <button type="button"
+              class="help-link" data-doc-link="instrument">XX_T116_XX</button></span>
+              <input type="text" name="instrument" required></label>
+            <label data-help-key="XX_T47_XX" data-help="XX_T114_XX"><span>XX_T47_XX <button type="button"
+              class="help-link" data-doc-link="instrument">XX_T116_XX</button></span><select name="base">
+              <option>SPIROU</option><option>NIRPS_HA</option>
+              <option>NIRPS_HE</option>
+            </select></label>
+            <label class="wide path-field" data-help-key="XX_T48_XX"
+              data-help="XX_T112_XX">
+              <span>XX_T48_XX <button type="button" class="help-link"
+                data-doc-link="raw">XX_T116_XX</button></span>
+              <span class="path-control"><input type="text" name="raw"
+                required><button type="button" class="browse-directory"
+                data-browse-target="raw" title="XX_T108_XX"
+                aria-label="XX_T108_XX">&#128193;</button></span>
+            </label>
+            <div class="wide protected-field" data-help-key="XX_T49_XX"
+              data-help="XX_T115_XX">
+              <span class="field-title">XX_T49_XX <button type="button"
+                class="help-link" data-doc-link="protected">XX_T116_XX</button></span>
+              <div id="protected-roots"></div>
+              <button type="button" id="add-protected-root">+ XX_T109_XX</button>
+              <textarea name="protect" rows="3" hidden></textarea>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary" value="create">XX_T50_XX</button>
+            <button type="submit" value="open">XX_T51_XX</button>
+          </div>
+        </form>
+        <p id="message" role="alert"></p>
+      </section>
+      </div>
+      <div id="stage-panel" hidden>
+      <section class="scan" aria-labelledby="scan-title" hidden>
+        <div class="section-heading"><h2 id="scan-title">XX_T54_XX</h2></div>
+        <div class="raw-explainer">
+          <h3>XX_T138_XX</h3>
+          <p>XX_T139_XX</p>
+          <div class="instrument-examples">
+            <article data-instrument-example="SPIROU"><strong>SPIRou</strong>
+              <p>XX_T140_XX</p></article>
+            <article data-instrument-example="NIRPS"><strong>NIRPS</strong>
+              <p>XX_T141_XX</p></article>
+          </div>
+          <p>XX_T125_XX</p>
+        </div>
+        <p id="raw-message" role="alert"></p>
+        <div class="scan-step">
+          <h3>1. XX_T55_XX</h3>
+          <p>XX_T126_XX</p>
+          <button type="button" id="index-headers">XX_T127_XX</button>
+        </div>
+        <div class="scan-step" id="header-selection" hidden>
+          <h3>2. XX_T128_XX</h3>
+          <p class="section-purpose">XX_T176_XX</p>
+          <div id="header-index" class="selected-headers"></div>
+          <div class="actions">
+            <button type="button" id="add-header-key">+ XX_T175_XX</button>
+          </div>
+          <form id="scan-form"><input type="hidden" id="cards" value="">
+            <button type="submit" disabled>XX_T129_XX</button></form>
+          <p id="selected-header-count" class="muted"></p>
+        </div>
+        <div class="scan-step" id="raw-classification" hidden>
+          <h3>3. XX_T130_XX</h3>
+          <p id="classification-help">XX_T142_XX</p>
+          <p class="classification-required">XX_T152_XX</p>
+          <p id="classification-error" class="classification-error" role="alert"></p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>XX_T135_XX</th><th>XX_T136_XX</th>
+              <th>XX_T137_XX</th></tr></thead>
+            <tbody id="observations"></tbody>
+          </table></div>
+          <p id="empty">XX_T88_XX</p>
+          <div id="notices" hidden><h3>XX_T89_XX</h3><dl></dl></div>
+          <div class="actions"><button type="button" id="approve-raw"
+            class="primary">XX_T130_XX</button></div>
+        </div>
+      </section>
+      <section id="scaffold-panel" hidden aria-labelledby="scaffold-title">
+        <h2 id="scaffold-title">XX_T68_XX</h2>
+        <p class="section-purpose">XX_T217_XX</p>
+        <div class="actions"><button type="button" id="prepare-scaffold"
+          class="primary">XX_T218_XX</button></div>
+        <div id="scaffold-preview" class="scaffold-preview" hidden></div>
+        <div class="actions"><button type="button" id="confirm-scaffold"
+          class="primary" hidden>XX_T133_XX</button></div>
+        <p id="scaffold-message" role="status"></p>
+        <div class="actions"><button type="button" id="next-scaffold"
+          class="primary" hidden>XX_T131_XX</button></div>
+      </section>
+      <section id="configuration-panel" hidden
+        aria-labelledby="configuration-title">
+        <h2 id="configuration-title">XX_T69_XX</h2>
+        <p class="section-purpose">XX_T197_XX</p>
+        <div class="actions">
+          <button type="button" id="prepare-configuration">XX_T198_XX</button>
+        </div>
+        <div id="configuration-review" hidden>
+          <h3>XX_T199_XX</h3>
+          <p>XX_T200_XX</p>
+          <nav id="configuration-navigation" class="configuration-navigation"></nav>
+          <div class="configuration-filters">
+            <label><input type="checkbox" id="show-reviewed-definitions">XX_T235_XX</label>
+            <label><input type="checkbox" id="show-removed-definitions">XX_T236_XX</label>
+          </div>
+          <div id="configuration-groups" class="configuration-groups"></div>
+          <div class="actions"><button type="button"
+            id="approve-configuration" class="primary" disabled>XX_T133_XX</button>
+          </div>
+        </div>
+        <div class="actions"><button type="button" id="next-configuration"
+          class="primary" hidden>XX_T131_XX</button></div>
+        <p id="configuration-message" role="alert"></p>
+      </section>
+      <section id="stage-actions" hidden aria-labelledby="stage-actions-title">
+        <h2 id="stage-actions-title"></h2>
+        <p id="stage-purpose" class="section-purpose"></p>
+        <div id="detector-settings" class="detector-settings" hidden></div>
+        <div class="actions">
+          <button type="button" id="prepare-stage">XX_T132_XX</button>
+          <button type="button" id="run-stage">XX_T107_XX</button>
+          <button type="button" id="next-stage" class="primary" hidden>XX_T131_XX</button>
+        </div>
+        <details id="advanced-stage">
+          <summary>XX_T165_XX</summary>
+          <p>XX_T166_XX</p>
+          <label>XX_T106_XX<textarea id="stage-evidence" rows="5">{}</textarea></label>
+          <div class="actions">
+            <button type="button" id="revalidate-stage">XX_T103_XX</button>
+            <button type="button" id="complete-stage">XX_T133_XX</button>
+            <button type="button" id="skip-stage">XX_T105_XX</button>
+          </div>
+        </details>
+        <pre id="stage-plan" hidden></pre>
+        <div id="stage-console" hidden>
+          <div class="console-heading"><strong>Activity</strong></div>
+          <pre id="stage-log" aria-live="polite"></pre>
+          <div id="stage-plots" class="plot-grid"></div>
+        </div>
+        <p id="stage-message" role="alert"></p>
+      </section>
+      </div>
+      <section id="stage-activity" class="stage-activity" hidden
+        aria-labelledby="stage-activity-title">
+        <div class="section-heading">
+          <h2 id="stage-activity-title">XX_T232_XX</h2>
+          <button type="button" id="edit-stage" hidden>XX_T233_XX</button>
+        </div>
+        <div id="stage-activity-summary"></div>
+      </section>
+      <section id="docs-panel" hidden aria-labelledby="docs-title">
+        <h1 id="docs-title">XX_T117_XX</h1>
+        <article id="doc-workspace"><h2>XX_T45_XX</h2><p>XX_T118_XX</p></article>
+        <article id="doc-raw"><h2>XX_T48_XX</h2><p>XX_T119_XX</p></article>
+        <article id="doc-instrument"><h2>XX_T46_XX / XX_T47_XX</h2>
+          <p>XX_T120_XX</p></article>
+        <article id="doc-protected"><h2>XX_T49_XX</h2><p>XX_T121_XX</p></article>
+        <article id="config-item-doc" hidden>
+          <h2 id="config-item-doc-title"></h2>
+          <div id="config-item-doc-body"></div>
+        </article>
+      </section>
+    </div>
+  </main>
+  <div id="translations" hidden data-unavailable="XX_T53_XX"
+       data-visible="XX_T61_XX" data-pending="XX_T62_XX"
+       data-completed="XX_T63_XX" data-skipped="XX_T64_XX"
+       data-stale="XX_T65_XX" data-open="XX_T60_XX"
+       data-revision="XX_T81_XX" data-changed="XX_T82_XX"
+       data-cards="XX_T83_XX" data-busy="XX_T84_XX"
+       data-links="XX_T90_XX" data-errors="XX_T91_XX"
+       data-limits="XX_T92_XX" data-failure="XX_T59_XX"
+       data-browse="XX_T108_XX" data-remove="XX_T110_XX"
+       data-choose-directory="XX_T122_XX" data-cancel="XX_T123_XX"
+       data-home="XX_T124_XX" data-classify="XX_T134_XX"
+       data-selected="XX_T148_XX" data-files="XX_T149_XX"
+       data-identity-files="XX_T150_XX" data-choose-type="XX_T151_XX"
+       data-setup-purpose="XX_T143_XX" data-calibration-purpose="XX_T144_XX"
+       data-processing-purpose="XX_T145_XX" data-wave-purpose="XX_T146_XX"
+      data-review-purpose="XX_T147_XX" data-missing-identities="XX_T153_XX"
+      data-incomplete-review="XX_T154_XX"
+      data-type-dark-dark="XX_T155_XX" data-type-dark-flat="XX_T156_XX"
+      data-type-flat-dark="XX_T157_XX" data-type-flat-flat="XX_T158_XX"
+      data-type-fp-fp="XX_T159_XX" data-type-hc-hc="XX_T160_XX"
+      data-type-fp-hc="XX_T161_XX" data-type-hc-fp="XX_T162_XX"
+      data-type-object="XX_T163_XX" data-type-other="XX_T164_XX"
+      data-discovery-summary="XX_T167_XX"
+      data-review-failed="XX_T168_XX" data-missing-header="XX_T169_XX"
+      data-add-header="XX_T175_XX" data-header-search="XX_T177_XX"
+      data-done="XX_T178_XX" data-no-comment="XX_T179_XX"
+      data-no-example="XX_T180_XX" data-added="XX_T181_XX"
+      data-add="XX_T182_XX" data-previous="XX_T183_XX"
+      data-next="XX_T184_XX" data-header-count="XX_T185_XX"
+      data-page-count="XX_T186_XX" data-remove-header="XX_T187_XX"
+      data-reset-confirm="XX_T190_XX" data-existing-title="XX_T192_XX"
+      data-existing-message="XX_T193_XX" data-open-existing="XX_T194_XX"
+      data-reset-action="XX_T195_XX" data-reset-warning="XX_T196_XX"
+      data-cancel-label="XX_T123_XX" data-config-constants="XX_T201_XX"
+      data-config-keywords="XX_T202_XX" data-config-files="XX_T203_XX"
+      data-config-sequences="XX_T204_XX" data-config-recipes="XX_T205_XX"
+      data-config-stale="XX_T206_XX" data-identity-key="XX_T210_XX"
+      data-view-key="XX_T211_XX" data-ignore-file="XX_T212_XX"
+      data-new-file-type="XX_T213_XX" data-new-dprtype="XX_T214_XX"
+      data-duplicate-dprtype="XX_T215_XX" data-required-identity="XX_T216_XX"
+      data-scaffold-success="XX_T221_XX" data-error-title="XX_T222_XX"
+      data-raw-changed="XX_T223_XX" data-raw-missing-types="XX_T224_XX"
+      data-raw-new-type="XX_T225_XX" data-raw-missing-class="XX_T226_XX"
+      data-edit-stage-confirm="XX_T234_XX" data-activity="XX_T232_XX"></div>
+</body>
+</html>

@@ -14,6 +14,7 @@ from typing import Any, Dict, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -96,6 +97,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # extract file type from inputs
     filetypes = params['INPUTS']['FILETYPE']
     # get allowed dark types
@@ -152,6 +155,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # match files by date and median to produce reference dark
     # ----------------------------------------------------------------------
+    # Track construction of the combined reference dark.
+    if progress.active():
+        progress.mark(str(textentry('40-000-00916')),
+                      func='apero.science.calib.dark.construct_ref_dark')
     cargs = [params, dark_table]
     ref_dark, reffile = dark.construct_ref_dark(*cargs)
     # Have to update obs_dir while locked for all param dicts (do not copy)
@@ -162,6 +169,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # Quality control
     # ------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00904')),
+                  func='apero.science.calib.dark.reference_qc')
     qc_params, passed = dark.reference_qc(params)
     # update recipe log
     recipe.log.add_qc(qc_params, passed)
@@ -169,6 +179,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Save reference dark to file
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00905')),
+                  func='apero.science.calib.dark.write_reference_files')
     outfile = dark.write_reference_files(params, recipe, reffile, ref_dark,
                                          dark_table, qc_params)
 
@@ -187,6 +200,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # Construct summary document
     # ------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00906')),
+                  func='apero.science.calib.dark.reference_summary')
     dark.reference_summary(recipe, params, qc_params, dark_table)
 
     # ------------------------------------------------------------------

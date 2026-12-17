@@ -15,6 +15,7 @@ import sys
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 import apero as apero_pkg
 from aperocore import drs_lang
@@ -96,6 +97,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # step 1: make all directories (lbl is bad at multiprocessing and
     #         creating directories
     gen_lbl.run_mkdirs(params)
@@ -128,7 +131,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # print progress
         # log: Running LBL reset
         WLOG(params, 'info', textentry('40-022-00002'))
-        # run compute
+        # Track the optional explicit reset as its own step.
+        if progress.active():
+            progress.mark(str(textentry('40-022-00002')),
+                          func='lbl.recipes.lbl_reset.main')
         lblrtn = lbl_reset.main(**kwargs)
         # log messages from lbl
         gen_lbl.add_log(params, lblrtn)
@@ -141,10 +147,16 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     #          symlink wave to calib
     #          symlink tcorr to science
     #          symlink FP
+    if progress.active():
+        progress.mark(str(textentry('40-000-00920')),
+                      func='apero.science.velocity.gen_lbl.run_apero_get')
     gen_lbl.run_apero_get(params)
     # --------------------------------------------------------------
     # Quality control
     # --------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00904')),
+                      func='apero.science.velocity.gen_lbl.lbl_ref_qc')
     qc_params, passed = gen_lbl.lbl_ref_qc(params)
     # update recipe log
     recipe.log.add_qc(qc_params, passed)

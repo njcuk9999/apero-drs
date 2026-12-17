@@ -225,6 +225,9 @@ apero_preprocess.recipe_type = 'recipe'
 apero_preprocess.recipe_kind = 'pre'
 apero_preprocess.set_outputs(PP_FILE=files.pp_file)
 apero_preprocess.set_flags(OBJ=False, QCPASSED=False)
+apero_preprocess.set_debug_plots('PP_RAMP', 'PP_DETECTOR', 'PP_LED', 'PP_QC')
+apero_preprocess.set_summary_plots('SUM_PP_RAMP', 'SUM_PP_DETECTOR',
+                                   'SUM_PP_LED', 'SUM_PP_QC')
 apero_preprocess.set_arg(pos=0, **obs_dir)
 apero_preprocess.set_arg(name='files', dtype='files', pos='1+',
                          files=[files.raw_file],
@@ -232,6 +235,7 @@ apero_preprocess.set_arg(name='files', dtype='files', pos='1+',
 apero_preprocess.set_kwarg(name='--skip', dtype='bool',
                            helpstr=textentry('PPSKIP_HELP'),
                            default_ref='PP.SKIP_DONE')
+apero_preprocess.set_kwarg(**plot)
 apero_preprocess.group_func = grouping.group_individually
 apero_preprocess.group_column = 'TOOLS.REPROCESS.OBSDIR_COL'
 # documentation
@@ -1731,28 +1735,39 @@ pp_seq_opt.add(apero_preprocess, name='PP_EVERY',
 # -----------------------------------------------------------------------------
 # reference sequence (for trigger)
 # -----------------------------------------------------------------------------
+# Onboarding runs pre-wave steps before the guided static wavelength step,
+# then post-wave steps; these labels do not verify prerequisites.
+# The same classifications apply to the calibration sequence below.
 ref_seq = drs_recipe.DrsRunSequence('ref_seq', __INSTRUMENT__)
 
 # define schematic file and description file
 ref_seq.schematic = 'ref_seq.jpg'
 # add recipes
-ref_seq.add(apero_dark_ref, ref=True)
+ref_seq.add(apero_dark_ref, ref=True,
+            onboarding=dict(phase='pre_wave', optional=False))
 ref_seq.add(apero_badpix, name='BADREF', ref=True,
-            recipe_kind='calib-reference')
+            recipe_kind='calib-reference',
+            onboarding=dict(phase='pre_wave', optional=False))
 ref_seq.add(apero_loc, name='LOCREF',
             files=[files.pp_dark_flat, files.calib_dark_flat,
                    files.pp_flat_dark, files.calib_flat_dark],
-            ref=True, recipe_kind='calib-reference')
-ref_seq.add(apero_shape_ref, ref=True)
+            ref=True, recipe_kind='calib-reference',
+            onboarding=dict(phase='pre_wave', optional=False))
+ref_seq.add(apero_shape_ref, ref=True,
+            onboarding=dict(phase='pre_wave', optional=False))
 ref_seq.add(apero_shape, name='SHAPELREF', ref=True,
-            recipe_kind='calib-reference')
+            recipe_kind='calib-reference',
+            onboarding=dict(phase='pre_wave', optional=False))
 ref_seq.add(apero_flat, name='FLATREF', ref=True,
-            recipe_kind='calib-reference')
-ref_seq.add(apero_leak_ref, ref=True)
+            recipe_kind='calib-reference',
+            onboarding=dict(phase='pre_wave', optional=False))
+ref_seq.add(apero_leak_ref, ref=True,
+            onboarding=dict(phase='pre_wave', optional=True))
 ref_seq.add(apero_wave_ref, ref=True,
             rkwargs=dict(hcfiles=[files.pp_hc1_hc1,
                                   files.pp_hc2_hc2],
-                         fpfiles=[files.pp_fp_fp]))
+                         fpfiles=[files.pp_fp_fp]),
+            onboarding=dict(phase='post_wave', optional=False))
 
 # -----------------------------------------------------------------------------
 # calibration run (for trigger)
@@ -1762,15 +1777,18 @@ calib_seq = drs_recipe.DrsRunSequence('calib_seq', __INSTRUMENT__)
 # define schematic file and description file
 calib_seq.schematic = 'calib_seq.jpg'
 # night runs
-calib_seq.add(apero_badpix)
+calib_seq.add(apero_badpix, onboarding=dict(phase='pre_wave', optional=False))
 calib_seq.add(apero_loc, files=[files.pp_dark_flat, files.calib_dark_flat,
-                                files.pp_flat_dark, files.calib_flat_dark])
-calib_seq.add(apero_shape)
+                                files.pp_flat_dark, files.calib_flat_dark],
+              onboarding=dict(phase='pre_wave', optional=False))
+calib_seq.add(apero_shape, onboarding=dict(phase='pre_wave', optional=False))
 calib_seq.add(apero_flat,
               files=[files.pp_flat_flat, files.pp_dark_flat,
                      files.pp_flat_dark, files.calib_flat_dark,
-                     files.calib_dark_flat])
-calib_seq.add(apero_wave_night)
+                     files.calib_dark_flat],
+              onboarding=dict(phase='pre_wave', optional=False))
+calib_seq.add(apero_wave_night,
+              onboarding=dict(phase='post_wave', optional=False))
 
 # -----------------------------------------------------------------------------
 # telluric sequence (for trigger)

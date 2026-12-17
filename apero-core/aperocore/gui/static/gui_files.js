@@ -19,6 +19,30 @@ window.GUI = GUI;
 GUI.FILE_ICONS = {dir: '&#128193;', image: '&#128444;', fits: '&#128301;',
                   text: '&#128196;', other: '&#128462;'};
 
+GUI.bindNavigationCards = function (container, onOpen) {
+    if (!container) { return; }
+    container.querySelectorAll('[data-view]').forEach(function (card) {
+        var open = function () { onOpen(card.getAttribute('data-view')); };
+        card.onclick = open;
+        card.onkeydown = function (event) {
+            if (card.tagName !== 'BUTTON' &&
+                    (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                open();
+            }
+        };
+    });
+};
+
+GUI.setStepTreeOpen = function (nodes, state, keyFor, open) {
+    (nodes || []).forEach(function (node) {
+        if (node.children && node.children.length) {
+            state[keyFor(node)] = open;
+            GUI.setStepTreeOpen(node.children, state, keyFor, open);
+        }
+    });
+};
+
 /* ---- file picker -------------------------------------------------------- */
 GUI.pickFile = function (opts) {
     // opts = {title, start, ext: ['.yaml'], any: bool (any directory),
@@ -164,7 +188,8 @@ GUI.viewText = function (path, opts) {
         }).catch(GUI.fail);
 };
 
-GUI.viewFits = function (path) {
+GUI.viewFits = function (path, opts) {
+    opts = opts || {};
     GUI.get('api/fits/info', {path: path}).then(function (info) {
         if (info.error) { GUI.toast(info.error, 'bad'); return; }
         var hdus = info.hdus.map(function (hdu) {
@@ -185,8 +210,9 @@ GUI.viewFits = function (path) {
             'placeholder="Filter header keys / values"></div>' +
             '<div id="fv-content"></div></div></div>';
         GUI.dialog({id: 'fits-viewer', title: path, wide: true, body: body,
-                    tools: '<a class="small" href="' + GUI.rawUrl(path,
-                           '&download=1') + '">Download</a>',
+                    tools: opts.download === false ? '' :
+                        '<a class="small" href="' + GUI.rawUrl(path,
+                        '&download=1') + '">Download</a>',
                     // stop the interactive plot with the viewer
                     onclose: function () { GUI.mpl.close('fits'); }});
         var state = {hdu: 0, view: 'header', plane: 0, scale: 'zscale',
@@ -258,13 +284,13 @@ GUI.viewFits = function (path) {
                     '<span class="muted small" id="fv-img-note">loading...' +
                     '</span></div><img class="fv-image" id="fv-img" alt="">';
                 var img = document.getElementById('fv-img');
+                var imageNote = document.getElementById('fv-img-note');
                 img.onload = function () {
-                    document.getElementById('fv-img-note').textContent = '';
+                    imageNote.textContent = '';
                 };
                 img.onerror = function () {
                     GUI.get(src).catch(function (err) {
-                        document.getElementById('fv-img-note').textContent =
-                            err.message;
+                        imageNote.textContent = err.message;
                     });
                 };
                 img.src = src;
@@ -494,15 +520,16 @@ GUI.fvPlot = function (content, path, hdu, state) {
 };
 
 /* ---- lightbox ----------------------------------------------------------- */
-GUI.lb = {items: [], index: 0};
+GUI.lb = {items: [], index: 0, onclose: null};
 
-GUI.lightbox = function (items, index) {
+GUI.lightbox = function (items, index, opts) {
     // items = [{path, name, info, title, description, details, figure}] -
     //   title / description / details (list of [label, text]) fill the
     //   side panel; figure = a pickled matplotlib figure (.mplfig) makes
     //   the image interactive (matplotlib's toolbar, see GUI.mpl)
     GUI.lb.items = items;
     GUI.lb.index = index || 0;
+    GUI.lb.onclose = opts && opts.onclose || null;
     document.getElementById('lightbox').classList.add('open');
     GUI.lbShow();
 };
@@ -514,13 +541,13 @@ GUI.lbShow = function () {
     var img = document.getElementById('lb-img');
     img.classList.remove('zoom');
     document.getElementById('lb-body').classList.remove('zoomed');
-    img.src = GUI.rawUrl(item.path);
-    document.getElementById('lb-title').textContent = item.path;
+    img.src = item.url || GUI.rawUrl(item.path);
+    document.getElementById('lb-title').textContent = item.name || item.path;
     document.getElementById('lb-foot').textContent = (lb.index + 1) + ' / ' +
         lb.items.length + (item.info ? '   |   ' + item.info : '') +
         '   (arrow keys: previous / next, click: zoom, Esc: close)';
-    document.getElementById('lb-download').href = GUI.rawUrl(item.path,
-                                                             '&download=1');
+    document.getElementById('lb-download').href = item.url ||
+        GUI.rawUrl(item.path, '&download=1');
     // the description panel (only when the item is described)
     var desc = document.getElementById('lb-desc');
     var details = item.details || [];
@@ -552,6 +579,9 @@ GUI.lbStep = function (dir) {
 GUI.lbClose = function () {
     document.getElementById('lightbox').classList.remove('open');
     GUI.mpl.close('lightbox');
+    var onclose = GUI.lb.onclose;
+    GUI.lb.onclose = null;
+    if (onclose) { onclose(); }
 };
 
 GUI.lbZoom = function () {
@@ -581,7 +611,7 @@ document.addEventListener('keydown', function (ev) {
 //   forward, shared axes, coordinates, key shortcuts). mpl.js expects a
 //   websocket: GUI.mpl.socket posts its messages (api/figure/send) and
 //   long-polls matplotlib's replies (api/figure/poll)
-GUI.mpl = {session: null, fig: null, token: 0, loading: null,
+GUI.mpl = {session: null, fig: null, token: 0, loading: null, onresize: null,
            owner: null, holder: null};
 
 GUI.mpl.load = function () {
@@ -695,6 +725,12 @@ GUI.mpl.show = function (opts) {
         ws.onfirst = function () {
             if (opts.fit && fig.canvas_div) { opts.fit(fig); }
         };
+        if (opts.fit) {
+            mplx.onresize = function () {
+                if (token === mplx.token && fig.canvas_div) { opts.fit(fig); }
+            };
+            window.addEventListener('resize', mplx.onresize);
+        }
         ws.poll();
         setTimeout(function () {
             if (fig.canvas_div) { fig.canvas_div.focus(); }
@@ -718,10 +754,11 @@ GUI.mpl.fitTo = function (fig, width, height) {
 GUI.mpl.open = function (item) {
     // show a lightbox item with matplotlib's toolbar (item.figure)
     GUI.mpl.close();
-    if (!item || !item.figure) { return; }
+    if (!item || (!item.figure && !item.open)) { return; }
     var box = document.getElementById('lightbox');
     GUI.mpl.show({
         open: function () {
+            if (item.open) { return item.open(); }
             return GUI.post('api/figure/open', {path: item.figure}, 60000);
         },
         holder: document.getElementById('lb-mpl'), owner: 'lightbox',
@@ -745,6 +782,10 @@ GUI.mpl.close = function (owner) {
     //   by this owner, e.g. 'fits' - another viewer's figure stays open)
     var mplx = GUI.mpl;
     if (owner && mplx.owner !== owner) { return; }
+    if (mplx.onresize) {
+        window.removeEventListener('resize', mplx.onresize);
+        mplx.onresize = null;
+    }
     mplx.token += 1;
     if (mplx.session) {
         GUI.post('api/figure/close', {id: mplx.session})

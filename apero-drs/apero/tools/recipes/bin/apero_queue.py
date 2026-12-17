@@ -32,11 +32,15 @@ Created on 2026-08-31
 @author: cook
 """
 import argparse
+import hashlib
 import os
 import sys
 from typing import Any, Dict, Optional
 
 import apero as apero_pkg
+import yaml
+
+from apero.tools.module.processing import drs_queue_stats
 
 # Note: heavy APERO imports are deferred to runtime so that the "system"
 #   mode (run after every runstring in batch scripts) stays super quick
@@ -77,30 +81,53 @@ def _quick_parse_args() -> Dict[str, Optional[str]]:
     parser.add_argument('--qpath', type=str, default=None)
     parser.add_argument('--qid', type=str, default=None)
     parser.add_argument('--qresult', type=str, default=None)
+    parser.add_argument('--qclaim', type=str, default=None)
     args, _ = parser.parse_known_args()
     return dict(vars(args))
 
 
-def _system_move(qpath: str, qid: str, qresult: str) -> bool:
+def _system_move(qpath: str, qid: str, qresult: str,
+                 claim: Optional[str] = None) -> bool:
     """
-    Fast system mode: move a run yaml file from running to
-    complete/failed using only the standard library (mirror of
-    drs_queue.move_run_file)
+    Fast system mode: transition a run using its captured claim.
 
     :param qpath: str, the absolute path to the queue directory
     :param qid: str, the queue id of the task ("{group}/{run_file}")
     :param qresult: str, 'running' to claim pending work, otherwise the
                     destination result state for work already running
+    :param claim: Claim identity supplied by the owning worker.
 
     :return: bool, True if the move was successful
     """
+    with drs_queue_stats.queue_lock(qpath):
+        return _system_move_locked(qpath, qid, qresult, claim)
+
+
+def _system_move_locked(qpath: str, qid: str, qresult: str,
+                        claim: Optional[str]) -> bool:
+    """Move one task while holding the queue lock.
+
+    :param qpath: Queue root.
+    :param qid: Queue task identifier.
+    :param qresult: Requested transition.
+    :param claim: Claim identity supplied by the worker.
+    :return: Whether the transition succeeded.
+    """
     # split the qid into group and run file
-    if '/' not in qid:
+    parts = qid.split('/')
+    if len(parts) != 2 or any(part in ('', '.', '..') for part in parts):
         return False
-    group, run_file = qid.split('/', 1)
+    group, run_file = parts
+    if not claim or len(claim) != 32:
+        return False
+    if any(char not in '0123456789abcdef' for char in claim):
+        return False
     # claim queue entries immediately before their task starts
     if qresult.lower() == 'running':
         from_state = QUEUE_PENDING_DIR
+        to_state = QUEUE_RUNNING_DIR
+    elif qresult.lower() == 'start':
+        from_state = QUEUE_RUNNING_DIR
         to_state = QUEUE_RUNNING_DIR
     elif qresult.lower() in ['success', 'complete', 'true', '1']:
         from_state = QUEUE_RUNNING_DIR
@@ -121,23 +148,52 @@ def _system_move(qpath: str, qid: str, qresult: str) -> bool:
         return False
     # make the destination group directory if it doesn't exist
     os.makedirs(dst_dir, exist_ok=True)
-    # read the yaml file as plain text (fast, no yaml library needed)
+    # Read the structured run record before checking ownership.
     with open(src_path, 'r') as rfile:
         lines = rfile.readlines()
-    # update the state line in the yaml text
-    for it, line in enumerate(lines):
-        if line.startswith('state:'):
-            lines[it] = 'state: {0}\n'.format(to_state)
-            break
-    # a pid only identifies the process while the task is running
-    lines = [line for line in lines
-             if not line.startswith(('pid:', 'pid_host:'))]
+    record = yaml.safe_load(''.join(lines))
+    if not isinstance(record, dict):
+        return False
+    if from_state == QUEUE_PENDING_DIR:
+        if record.get('progress_reservation') != claim:
+            return False
+        record.pop('progress_reservation', None)
+        record['progress_claim'] = claim
+        record['progress_started'] = True
+        drs_queue_stats.prepare_claim(qpath, qid, claim)
+    else:
+        if record.get('progress_claim') != claim:
+            return False
+        if qresult.lower() == 'start':
+            if record.get('progress_started'):
+                return False
+            record['progress_started'] = True
+        else:
+            record.pop('progress_started', None)
+    record['state'] = to_state
+    record.pop('pid', None)
+    record.pop('pid_host', None)
+    if to_state == QUEUE_PENDING_DIR:
+        record.pop('progress_reservation', None)
+    if from_state == QUEUE_PENDING_DIR:
+        task_hash = hashlib.sha256(qid.encode()).hexdigest()
+        pointer = os.path.join(qpath, 'output', 'progress', task_hash,
+                               'current.json')
+        try:
+            os.unlink(pointer)
+        except OSError:
+            pass
+    if from_state == to_state:
+        with open(src_path + '.tmp' + str(os.getpid()), 'w') as stream:
+            yaml.safe_dump(record, stream, sort_keys=False)
+        os.replace(src_path + '.tmp' + str(os.getpid()), src_path)
+        return True
     # write the updated yaml to the destination (atomically, mirrors
     #   drs_queue._write_lines_atomic)
     tmp_name = '.{0}.tmp{1}'.format(run_file, os.getpid())
     tmp_path = os.path.join(dst_dir, tmp_name)
     with open(tmp_path, 'w') as wfile:
-        wfile.writelines(lines)
+        yaml.safe_dump(record, wfile, sort_keys=False)
     os.replace(tmp_path, dst_path)
     # remove the source file
     os.remove(src_path)
@@ -163,12 +219,13 @@ def _system_main(quick_args: Dict[str, Optional[str]]) -> Dict[str, Any]:
     qpath = quick_args['qpath']
     qid = quick_args['qid']
     qresult = quick_args['qresult']
+    claim = quick_args.get('qclaim')
     # deal with missing arguments
     if qid is None or qresult is None:
         print('QUEUE ERROR: system mode requires --qid and --qresult')
         sys.exit(1)
     # move the run file
-    moved = _system_move(qpath, qid, qresult)
+    moved = _system_move(qpath, qid, qresult, claim)
     # report the result (kept minimal for speed)
     if moved:
         print('QUEUE: {0} --> {1}'.format(qid, qresult))

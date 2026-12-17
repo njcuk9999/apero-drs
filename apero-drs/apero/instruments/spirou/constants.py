@@ -2622,6 +2622,18 @@ CDict.set('UNCORR_EXT_FILES', value=False, source=__NAME__, group=cgroup)
 # DEBUG PLOT SETTINGS
 # =============================================================================
 cgroup = 'DEBUG.PLOT'
+# Enable preprocessing ramp-input debug plots.
+CDict.set('PP_RAMP', value=True, source=__NAME__, group=cgroup)
+# Enable preprocessing detector-correction debug plots.
+CDict.set('PP_DETECTOR', value=True, source=__NAME__, group=cgroup)
+# Enable preprocessing reference and 1/f debug plots.
+CDict.set('PP_REFERENCE', value=True, source=__NAME__, group=cgroup)
+# Enable preprocessing cosmic-masking debug plots.
+CDict.set('PP_COSMICS', value=True, source=__NAME__, group=cgroup)
+# Enable preprocessing LED-flat debug plots.
+CDict.set('PP_LED', value=True, source=__NAME__, group=cgroup)
+# Enable preprocessing corruption and shift QC debug plots.
+CDict.set('PP_QC', value=True, source=__NAME__, group=cgroup)
 # turn on dark image region debug plot
 CDict.set('DARK_IMAGE_REGIONS', value=True, source=__NAME__, group=cgroup)
 

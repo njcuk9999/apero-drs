@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -108,6 +109,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     # Get hot pixels for corruption check
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     hotpixels = prep.get_hot_pixels(params)
     # get skip parmaeter
     skip = params['PP.SKIP_DONE']
@@ -127,6 +130,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     objdbm.load_db()
     # loop around number of files
     for it in range(num_files):
+        if progress.active():
+            progress.start(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -223,11 +228,26 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
                 # log: File already exists and skipping done files activated. \n
                 #     Skipping file {0}
                 WLOG(params, 'info', textentry('40-010-00012', args=wargs))
+                if progress.active():
+                    progress.end(status='skipped')
                 continue
 
         # ----------------------------------------------------------------------
+        # Ramp diagnostics
+        # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-010-00123')))
+        if recipe.plot.plotoption != 0:
+            recipe.plot.set_location(it)
+        ramp_args = [recipe, image, intercept, errslope, inttime,
+                     infile.basename]
+        prep.plot_ramp_diagnostics(*ramp_args)
+
+        # ------------------------------------------------------------------
         # Check for pixel shift and/or corrupted files
         # ----------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-010-00115')))
         # print progress
         # log: Checking for pixel shift and/or corrupted files
         WLOG(params, '', textentry('40-010-00027'))
@@ -322,28 +342,54 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             # set flag for passing qc
             log1.update_flags(QCPASSED=True)
 
+        qcplot_params = fail_qcparams if fail else qc_params
+        qcplot_args = [params, recipe, rms_list, qcplot_params,
+                       (shiftdx, shiftdy), infile.basename]
+        prep.plot_qc_diagnostics(*qcplot_args)
+
         # ------------------------------------------------------------------
         # correct image
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00922')))
         # print progress
         # log: Applying detector corrections
         WLOG(params, '', textentry('40-010-00032'))
         # get the exposure time from the header
         exptime = infile.header[params['KW_EXPTIME'][0]]
+        detector_before = prep.capture_diagnostics(recipe, image)
         # correct the capacitive coupling pattern
         image = prep.correct_capacitive_coupling(params, image, exptime)
+        reference_before = prep.capture_diagnostics(recipe, image)
+        if progress.active():
+            progress.mark(str(textentry('40-010-00120')))
         # correct for the top and bottom reference pixels
         # log: Correcting for top and bottom pixels
         WLOG(params, '', textentry('40-010-00003'))
+        if progress.active():
+            progress.start_child(str(textentry('40-010-00003')))
         image = prep.correct_top_bottom(params, image)
+        if progress.active():
+            progress.end()
         # correct by a median filter from the dark amplifiers
         # log: Correcting by the median filter from dark amplifiers
         WLOG(params, '', textentry('40-010-00004'))
+        if progress.active():
+            progress.start_child(str(textentry('40-010-00004')))
         image = prep.median_filter_dark_amps(params, image)
+        if progress.active():
+            progress.end()
         # correct for the 1/f noise
         # log: Correcting for the 1/f noise
         WLOG(params, '', textentry('40-010-00005'))
+        if progress.active():
+            progress.start_child(str(textentry('40-010-00005')))
         image = prep.median_one_over_f_noise(params, image)
+        if progress.active():
+            progress.end()
+        refplot_args = [params, recipe, 'SUM_PP_REFERENCE', reference_before,
+                image, infile.basename]
+        prep.plot_correction_diagnostics(*refplot_args)
 
         # ----------------------------------------------------------------------
         # Correct for cosmic rays before the possible pixel shift
@@ -359,8 +405,14 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # correct cosmic rays
         # log: Correcting for cosmics
         WLOG(params, '', textentry('40-010-00018'))
+        cosmic_before = prep.capture_diagnostics(recipe, image)
+        if progress.active():
+            progress.mark(str(textentry('40-010-00121')))
         image, cprops = prep.correct_cosmics(params, image, intercept,
                                              errslope1, inttime)
+        cosmicplot_args = [params, recipe, 'SUM_PP_COSMICS', cosmic_before,
+                   image, infile.basename]
+        prep.plot_correction_diagnostics(*cosmicplot_args)
         # get dprtypes we don't do sci capacitive coupling for
         nosci_capc = params['PP.NOSCI_CAPC_DPRTYPES']
         sci_capc_corr = True
@@ -373,6 +425,13 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
             # log: Applying sci capactivitive coupling correction
             WLOG(params, '', textentry('40-010-00030'))
             image = prep.correct_sci_capacitive_coupling(params, image)
+
+        # ------------------------------------------------------------------
+        # Detector correction diagnostics
+        # ------------------------------------------------------------------
+        detectorplot_args = [params, recipe, 'SUM_PP_DETECTOR',
+                     detector_before, image, infile.basename]
+        prep.plot_correction_diagnostics(*detectorplot_args)
 
         # ------------------------------------------------------------------
         # calculate mid observation time
@@ -389,6 +448,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Quality control
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')))
         # more general qc (after correction)
         qargs2 = [qc_params, image, outfile.name]
         qc_params, passed = prep.quality_control2(params, *qargs2)
@@ -403,6 +464,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Save rotated image
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00905')))
         # define header keys for output file
         # copy keys from input file
         outfile.copy_original_keys(infile)
@@ -460,6 +523,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # append to output storage in p
         # ------------------------------------------------------------------
         output_names.append(outfile.filename)
+        if progress.active():
+            progress.end()
         # ------------------------------------------------------------------
         # update recipe log file
         # ------------------------------------------------------------------

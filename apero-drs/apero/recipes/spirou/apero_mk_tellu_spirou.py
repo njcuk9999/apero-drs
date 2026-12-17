@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -110,6 +111,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get files
     infiles = params['INPUTS']['FILES'][1]
     # check qc
@@ -142,6 +145,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Loop around input files
     # ----------------------------------------------------------------------
     for it in range(num_files):
+        if progress.active():
+            progress.mark(str(textentry('40-000-00902', args=[it + 1])))
         # ------------------------------------------------------------------
         # add level to recipe log
         log1 = recipe.log.add_level(params, 'num', it)
@@ -290,12 +295,21 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Calculate telluric absorption
         # ------------------------------------------------------------------
+        # Link progress to the function performing this section's work.
+        if progress.active():
+            progress.mark(str(textentry('40-000-00926')),
+                         func='apero.science.telluric.mk_tellu.'
+                               'calculate_tellu_res_absorption')
         cargs = [recipe, image1, template_props, header, refprops,
                  wprops, bprops, tpreprops]
         tellu_props = telluric.calculate_tellu_res_absorption(params, *cargs)
         # ------------------------------------------------------------------
         # Quality control
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00904')),
+                         func='apero.science.telluric.mk_tellu.'
+                             'mk_tellu_quality_control')
         pargs = [tellu_props, infile, tpreprops]
         qc_params, passed = telluric.mk_tellu_quality_control(params, *pargs)
         # update recipe log
@@ -304,6 +318,10 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Save transmission map to file
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00905')),
+                         func='apero.science.telluric.mk_tellu.'
+                             'mk_tellu_write_trans_file')
         targs = [infile, rawfiles, fiber, combine, refprops,
                  nprops, tellu_props, tpreprops, qc_params]
         transfile = telluric.mk_tellu_write_trans_file(params, recipe, *targs)
@@ -316,6 +334,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Construct summary document
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-000-00906')))
         telluric.mk_tellu_summary(recipe, it, params, qc_params, tellu_props,
                                   fiber)
         # ------------------------------------------------------------------

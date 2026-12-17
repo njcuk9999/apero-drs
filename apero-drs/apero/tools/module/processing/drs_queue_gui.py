@@ -25,16 +25,21 @@ Created on 2026-08-31
 
 @author: cook
 """
+import ast
+import contextlib
 import datetime
 import getpass
+import hashlib
 import html as html_mod
 import importlib.util
 import json
 import os
+import pickle
 import re
 import shlex
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import threading
@@ -44,16 +49,21 @@ from http.server import ThreadingHTTPServer
 from typing import Any, Callable, Dict, List, Optional, Tuple, Type
 from urllib.parse import parse_qs, urlparse
 
+import yaml
+
 from aperocore.base import base
 from aperocore.constants import param_functions
 from aperocore.core import drs_log
 from aperocore.core import drs_text
 from aperocore import drs_lang
+from aperocore.gui import files as gui_files
+from aperocore.gui import progress_tree as gui_progress_tree
 from aperocore.gui import webapp as gui_webapp
 from apero.base import base as apero_base
 from apero.tools.module.processing import drs_queue
 from apero.tools.module.processing import drs_queue_diagnostics
 from apero.tools.module.processing import drs_queue_procs
+from apero.tools.module.processing import drs_queue_progress_plan
 from apero.tools.module.processing import drs_queue_server
 from apero.tools.module.processing import drs_queue_stats
 
@@ -117,6 +127,23 @@ GUI_MAX_MESSAGES = 200
 # define the maximum number of task log bytes sent in one response (the
 #    first request for a large log only gets the tail)
 GUI_LOG_MAX_BYTES = 5 * 1024 * 1024
+GUI_PROGRESS_MAX_BYTES = 256 * 1024
+GUI_PROGRESS_POINTER_BYTES = 4096
+GUI_PROGRESS_ATTEMPT = re.compile(r'^[0-9a-f]{32}\.jsonl$')
+GUI_PLOT_ATTEMPT = re.compile(r'[0-9a-f]{32}')
+GUI_PLOT_FILENAME = re.compile(r'[A-Za-z0-9_+-][A-Za-z0-9_.+-]{0,127}\.png')
+GUI_PLOT_INDEX_NAME = 'index.jsonl'
+GUI_PLOT_INDEX_BYTES = 1024 * 1024
+GUI_PLOT_MAX_COUNT = 500
+GUI_PLOT_INVENTORY_MAX = 10000
+GUI_PLOT_MAX_BYTES = 10 * 1024 * 1024
+GUI_PLOT_FIGURE_MAX_BYTES = 20 * 1024 * 1024
+GUI_PLOT_RUN_BYTES = 1024 * 1024
+GUI_SOURCE_MAX_BYTES = 2 * 1024 * 1024
+APERO_SOURCE_ROOT = os.path.realpath(os.path.dirname(
+    os.path.dirname(apero_base.__file__)))
+CORE_SOURCE_ROOT = os.path.realpath(os.path.dirname(
+    os.path.dirname(base.__file__)))
 # define the fields of the batch template shown in the settings panel
 GUI_TEMPLATE_FIELDS = ['time', 'nodes', 'cpus_per_task', 'mem',
                        'account', 'job_name', 'mail_user', 'mail_type']
@@ -463,6 +490,770 @@ def _read_log(out: Dict[str, Any], log_path: str, offset: int,
     """
     rargs = [out, log_path, offset, growing, GUI_LOG_MAX_BYTES]
     return gui_webapp.read_log(*rargs)
+
+
+def _read_progress_file(directory: int, name: str, limit: int,
+                        tail: bool = False) -> Tuple[bytes, bool]:
+    """Read a bounded regular file without following a symlink.
+
+    :param directory: Open parent directory descriptor.
+    :param name: Plain filename relative to the parent.
+    :param limit: Maximum number of bytes to read.
+    :param tail: Read the tail instead of the beginning.
+    :return: File bytes and whether the file exceeded the limit.
+    """
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    descriptor = os.open(name, flags, dir_fd=directory)
+    with os.fdopen(descriptor, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError('not a regular file')
+        truncated = info.st_size > limit
+        if tail and truncated:
+            stream.seek(info.st_size - limit)
+        return stream.read(limit), truncated
+
+
+def get_project_roots(params: ParamDict) -> Dict[str, str]:
+    """Return existing configured profile data roots for read-only browsing.
+
+    :param params: current profile parameters
+    :return: mapping of root labels to absolute directories
+    """
+    roots = dict()
+    for label in ['RAW', 'PP', 'RED', 'CALIB', 'TELLU', 'OUT', 'LOG',
+                  'PLOT', 'LBL', 'OTHER', 'RUN', 'ASSETS']:
+        value = params.get('PATH.' + label)
+        if isinstance(value, str) and os.path.isdir(value):
+            roots[label] = os.path.realpath(value)
+    return roots
+
+
+def get_project_file(params: ParamDict, root: str, path: str,
+                     text: bool = False) -> Dict[str, Any]:
+    """List a profile directory or read a bounded text file within one root.
+
+    :param params: current profile parameters
+    :param root: configured root label
+    :param path: requested path, empty for the selected root
+    :param text: read a recognized text file instead of listing a directory
+    :return: bounded file-helper result or an error
+    """
+    roots = get_project_roots(params)
+    if root not in roots:
+        return dict(error='invalid root')
+    try:
+        selected = gui_files.check_path(path or roots[root], [roots[root]])
+        if text:
+            if gui_files.file_kind(selected) != 'text':
+                return dict(error='not a text file')
+            return gui_files.read_text(selected, [roots[root]])
+        if not os.path.isdir(selected):
+            return dict(error='not a directory')
+        return gui_files.list_directory(selected, [roots[root]])
+    except (gui_files.FileAccessError, OSError, ValueError):
+        return dict(error='file unavailable')
+
+
+def get_project_image(params: ParamDict, root: str, path: str
+                      ) -> Tuple[Optional[bytes], Optional[str]]:
+    """Read a bounded raster image within a configured profile root.
+
+    :param params: Queue profile parameters.
+    :param root: Configured root name.
+    :param path: Requested image path.
+    :return: Image bytes and MIME type, or two None values if unavailable.
+    """
+    roots = get_project_roots(params)
+    if root not in roots:
+        return None, None
+    mime_types = dict(png='image/png', jpg='image/jpeg', jpeg='image/jpeg',
+                      gif='image/gif', webp='image/webp')
+    try:
+        selected = gui_files.check_path(path, [roots[root]])
+        extension = os.path.splitext(selected)[1].lower().lstrip('.')
+        content_type = mime_types.get(extension)
+        if content_type is None:
+            return None, None
+        descriptor = os.open(selected, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(descriptor, 'rb') as image:
+            info = os.fstat(image.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 20 * 1024**2:
+                return None, None
+            data = image.read(20 * 1024**2 + 1)
+        if len(data) > 20 * 1024**2:
+            return None, None
+        return data, content_type
+    except (gui_files.FileAccessError, OSError, ValueError):
+        return None, None
+
+
+def get_task_progress(params: ParamDict, qid: str,
+                      attempt: Optional[str] = None) -> Dict[str, Any]:
+    """Return a bounded snapshot of a recorded attempt's complete events.
+
+    Claim-specific pointers are checked against the queue record. Legacy
+    pointers without a claim and attempts awaiting retry are marked stale.
+    The optional previous attempt identifies changes or removal.
+
+    :param params: Queue profile parameters.
+    :param qid: Queue task identifier.
+    :param attempt: Previously observed attempt ID, or None.
+    :return: QID, recipe, attempt ID, events, plan, state and error details.
+    """
+    out: Dict[str, Any] = dict(qid=qid, attempt=None, events=[], state=None,
+                               stale=False, reset=bool(attempt),
+                               truncated=False, error=None, plan=[], recipe='')
+    parts = _split_qid(qid)
+    if parts is None:
+        out['error'] = 'invalid queue id'
+        return out
+    queue_path = drs_queue.get_queue_path(params)
+    for qstate in drs_queue.QUEUE_SUB_DIRS:
+        run_path = os.path.join(queue_path, qstate, *parts)
+        if os.path.exists(run_path):
+            out['state'] = qstate
+            break
+    claim = None
+    recipe_name = ''
+    recipe_path = None
+    declarations = ()
+    if out['state'] is not None:
+        try:
+            run_dict = base.load_yaml(run_path, default=dict())
+            recipe_name = str(run_dict.get('recipe', ''))
+            out['recipe'] = recipe_name
+            recipe_path, declarations = (
+                drs_queue_progress_plan.recipe_declarations(
+                    recipe_name, APERO_SOURCE_ROOT))
+            if recipe_name.startswith('apero_preprocess_'):
+                from apero.science.preprocessing import gen_pp
+
+                instrument = params['OBS.INSTRUMENT']
+                out['plan'] = gen_pp.preprocessing_plan(instrument)
+            elif recipe_name.startswith('apero_loc_'):
+                from apero.science.calib import localisation
+
+                out['plan'] = localisation.localisation_plan()
+            else:
+                out['plan'] = drs_queue_progress_plan.pending_plan(
+                    declarations, textentry)
+            candidate = run_dict.get('progress_claim')
+            if isinstance(candidate, str):
+                if re.fullmatch(r'[0-9a-f]{32}', candidate):
+                    claim = candidate
+        except Exception:
+            pass
+    pointer_name = 'current.json'
+    if claim:
+        pointer_name = 'claim-' + claim + '.json'
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        with contextlib.ExitStack() as stack:
+            root = os.open(queue_path, os.O_RDONLY | os.O_DIRECTORY)
+            stack.callback(os.close, root)
+            directory = root
+            for name in [drs_queue.QUEUE_OUTPUT_DIR, 'progress', task_hash]:
+                directory = os.open(name, dir_flags, dir_fd=directory)
+                stack.callback(os.close, directory)
+            pointer, too_large = _read_progress_file(
+                directory, pointer_name, GUI_PROGRESS_POINTER_BYTES)
+            if too_large:
+                return out
+            record = json.loads(pointer.decode('utf-8'))
+            if not isinstance(record, dict) or record.get('qid') != qid:
+                return out
+            filename = record.get('file')
+            if not isinstance(filename, str):
+                return out
+            if not GUI_PROGRESS_ATTEMPT.fullmatch(filename):
+                return out
+            current = filename[:-6]
+            out['attempt'] = current
+            out['reset'] = bool(attempt and attempt != current)
+            try:
+                content, truncated = _read_progress_file(
+                    directory, filename, GUI_PROGRESS_MAX_BYTES, tail=True)
+            except FileNotFoundError:
+                content, truncated = b'', False
+            try:
+                check, too_large = _read_progress_file(
+                    directory, pointer_name, GUI_PROGRESS_POINTER_BYTES)
+            except OSError:
+                out.update(attempt=None, reset=True)
+                return out
+            if too_large or check != pointer:
+                out.update(attempt=None, reset=True)
+                return out
+            if claim:
+                try:
+                    current_run = base.load_yaml(run_path, default=dict())
+                    if current_run.get('progress_claim') != claim:
+                        out.update(attempt=None, reset=True)
+                        return out
+                except Exception:
+                    out.update(attempt=None, reset=True)
+                    return out
+            out['stale'] = (not claim or
+                            out['state'] == drs_queue.QUEUE_PENDING_DIR)
+            out['truncated'] = truncated
+            if truncated:
+                content = content.partition(b'\n')[2]
+            lines = content.split(b'\n')[:-1]
+            for line in lines:
+                try:
+                    event = json.loads(line.decode('utf-8'))
+                except (ValueError, UnicodeError, RecursionError):
+                    continue
+                if isinstance(event, dict):
+                    out['events'].append(event)
+    except (OSError, ValueError, UnicodeError, RecursionError):
+        out.update(attempt=None, events=[], reset=bool(attempt))
+    # Recorded events carry a convenient function name, but only the literal
+    # declaration at that line of the selected recipe authorizes its use.
+    for event in out['events']:
+        if event.get('event') == 'step_start' and 'func' in event:
+            function = drs_queue_progress_plan.event_function(
+                event, recipe_path, declarations)
+            if function is None:
+                event.pop('func', None)
+        if (recipe_name and event.get('event') == 'plan' and
+                not recipe_name.startswith(('apero_preprocess_',
+                                            'apero_loc_'))):
+            event.pop('plan', None)
+    if recipe_name.startswith('apero_loc_'):
+        for event in out['events']:
+            if event.get('event') != 'plan':
+                continue
+            fibers = event.get('fiber_groups')
+            valid = isinstance(fibers, list) and len(fibers) <= 256
+            if valid:
+                valid = all(isinstance(fiber, str) and 0 < len(fiber) <= 128
+                            for fiber in fibers)
+            if valid:
+                valid = fibers == sorted(set(fibers))
+            if valid:
+                from apero.science.calib import localisation
+
+                out['plan'] = localisation.localisation_plan(fibers)
+                event['plan'] = out['plan']
+            else:
+                event.pop('plan', None)
+    return out
+
+
+def get_task_function(params: ParamDict, qid: str, attempt: Optional[str],
+                      function: str) -> Dict[str, Any]:
+    """Read an explicitly declared task function without importing it.
+
+    :param params: current queue profile parameters
+    :param qid: queue task identifier
+    :param attempt: current attempt identifier, or None before execution
+    :param function: dotted function path declared in the task plan
+    :return: bounded source, docstring and error information
+    """
+    result: Dict[str, Any] = dict(file=None, line=None, lines=[],
+                                  function=function, doc=None, error=None)
+    snapshot = get_task_progress(params, qid, attempt)
+    if snapshot.get('error') or snapshot.get('reset'):
+        result['error'] = 'attempt changed'
+        return result
+    if attempt and snapshot.get('attempt') != attempt:
+        result['error'] = 'attempt changed'
+        return result
+    pending = list(snapshot.get('plan') or [])
+    declared = set()
+    while pending:
+        item = pending.pop()
+        if not isinstance(item, dict):
+            continue
+        if isinstance(item.get('func'), str):
+            declared.add(item['func'])
+        if isinstance(item.get('children'), list):
+            pending.extend(item['children'])
+    # Dynamic labels may not exist in the pending plan.  Their function is
+    # still authorized when explicitly declared in this task's recipe.
+    recipe_name = str(snapshot.get('recipe', ''))
+    _, declarations = drs_queue_progress_plan.recipe_declarations(
+        recipe_name, APERO_SOURCE_ROOT)
+    declared.update(item['func'] for item in declarations if item['func'])
+    if function not in declared:
+        result['error'] = 'function is not in this task plan'
+        return result
+    parts = function.split('.')
+    roots = dict(apero=APERO_SOURCE_ROOT, aperocore=CORE_SOURCE_ROOT)
+    if parts[0] == 'lbl':
+        # LBL is optional: inspect its installed package location without
+        # importing recipe modules or expanding access to other packages.
+        try:
+            spec = importlib.util.find_spec('lbl')
+            locations = []
+            if spec is not None:
+                locations = list(spec.submodule_search_locations or [])
+        except (ImportError, ValueError, AttributeError):
+            locations = []
+        if len(locations) == 1:
+            roots['lbl'] = os.path.realpath(locations[0])
+    root = roots.get(parts[0])
+    if root is None or any(not part.isidentifier() for part in parts):
+        result['error'] = 'invalid function'
+        return result
+    for boundary in range(len(parts) - 1, 0, -1):
+        module = os.path.join(root, *parts[1:boundary])
+        candidates = [module + '.py', os.path.join(module, '__init__.py')]
+        for candidate in candidates:
+            resolved = os.path.realpath(candidate)
+            if os.path.commonpath([root, resolved]) != root:
+                continue
+            if not os.path.isfile(resolved):
+                continue
+            try:
+                if os.path.getsize(resolved) > GUI_SOURCE_MAX_BYTES:
+                    raise ValueError('source too large')
+                with open(resolved, 'r', encoding='utf-8') as stream:
+                    source = stream.read(GUI_SOURCE_MAX_BYTES + 1)
+                if len(source.encode('utf-8')) > GUI_SOURCE_MAX_BYTES:
+                    raise ValueError('source too large')
+                tree = ast.parse(source)
+            except (OSError, UnicodeError, SyntaxError, ValueError):
+                result['error'] = 'source file is unavailable'
+                return result
+            current = tree
+            for name in parts[boundary:]:
+                definitions = [child for child in getattr(current, 'body', [])
+                               if isinstance(child, (ast.FunctionDef,
+                                                     ast.AsyncFunctionDef,
+                                                     ast.ClassDef))
+                               and child.name == name]
+                if not definitions:
+                    result['error'] = 'function not found'
+                    return result
+                current = definitions[-1]
+            if not isinstance(current, (ast.FunctionDef,
+                                        ast.AsyncFunctionDef, ast.ClassDef)):
+                result['error'] = 'function not found'
+                return result
+            lines = source.splitlines()
+            start = current.lineno
+            end = min(getattr(current, 'end_lineno', start) or start,
+                      start + 399, len(lines))
+            result.update(file=os.path.basename(resolved), line=start,
+                          lines=[[number, lines[number - 1]]
+                                 for number in range(start, end + 1)],
+                          doc=ast.get_docstring(current))
+            return result
+    result['error'] = 'function not found'
+    return result
+
+
+def get_task_source(params: ParamDict, qid: str, attempt: str,
+                    source_file: str, line: int) -> Dict[str, Any]:
+    """Return source and the enclosing function doc for a recorded mark.
+
+    The file and line must occur in the selected attempt's progress events.
+    Only Python files under the APERO and aperocore package roots are read.
+
+    :param params: Queue profile parameters.
+    :param qid: Queue task identifier.
+    :param attempt: Requested attempt UUID in hexadecimal.
+    :param source_file: Source path recorded by aperocore.progress.
+    :param line: Recorded source line.
+    :return: Source lines, function docstring, and error state.
+    """
+    out: Dict[str, Any] = dict(qid=qid, attempt=attempt, file=None,
+                               line=line, lines=[], function=None, doc=None,
+                               error=None)
+    progress_data = get_task_progress(params, qid, attempt)
+    if progress_data.get('attempt') != attempt or progress_data.get('reset'):
+        out['error'] = 'attempt changed'
+        return out
+    found = any(event.get('src_file') == source_file and
+                event.get('src_line') == line
+                for event in progress_data.get('events', []))
+    if not found:
+        out['error'] = 'source location is not in this attempt'
+        return out
+    resolved = os.path.realpath(source_file)
+    allowed = False
+    for root in [APERO_SOURCE_ROOT, CORE_SOURCE_ROOT]:
+        try:
+            allowed = os.path.commonpath([root, resolved]) == root
+        except ValueError:
+            allowed = False
+        if allowed:
+            break
+    if not allowed or not resolved.endswith('.py'):
+        out['error'] = 'source file is outside APERO packages'
+        return out
+    try:
+        info = os.stat(resolved, follow_symlinks=False)
+        invalid_file = not stat.S_ISREG(info.st_mode)
+        too_large = info.st_size > GUI_SOURCE_MAX_BYTES
+        if invalid_file or too_large:
+            out['error'] = 'source file is unavailable'
+            return out
+        with open(resolved, 'r', encoding='utf-8') as stream:
+            source = stream.read(GUI_SOURCE_MAX_BYTES + 1)
+    except (OSError, UnicodeError):
+        out['error'] = 'source file is unavailable'
+        return out
+    if len(source.encode('utf-8')) > GUI_SOURCE_MAX_BYTES:
+        out['error'] = 'source file is too large'
+        return out
+    source_lines = source.splitlines()
+    if line < 1 or line > len(source_lines):
+        out['error'] = 'source line is unavailable'
+        return out
+    last_line = min(len(source_lines), line + 10)
+    excerpt = [[number, source_lines[number - 1]]
+               for number in range(line, last_line + 1)]
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        tree = None
+    function = None
+    doc = None
+    if tree is not None:
+        definitions: List[Tuple[int, ast.AST]] = []
+        for candidate in ast.walk(tree):
+            if not isinstance(candidate, (ast.FunctionDef,
+                                          ast.AsyncFunctionDef,
+                                          ast.ClassDef)):
+                continue
+            definition_end = getattr(candidate, 'end_lineno', None)
+            if not isinstance(definition_end, int):
+                continue
+            if candidate.lineno <= line <= definition_end:
+                span = definition_end - candidate.lineno
+                definitions.append((span, candidate))
+        if definitions:
+            definition = min(definitions, key=lambda item: item[0])[1]
+            if isinstance(definition, (ast.FunctionDef,
+                                        ast.AsyncFunctionDef,
+                                        ast.ClassDef)):
+                function = definition.name
+                doc = ast.get_docstring(definition)
+            out.update(file=os.path.basename(resolved), lines=excerpt,
+                    function=function, doc=doc)
+    return out
+
+
+# =============================================================================
+# Define plot functions (reusable by flask / apero_ri)
+# =============================================================================
+def _plot_root(stack: contextlib.ExitStack, path: str) -> int:
+    """Open every queue root component without following symlinks.
+
+    :param stack: Stack closing all opened descriptors.
+    :param path: Configured queue root.
+    :return: Queue root descriptor.
+    """
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    directory = os.open('/', flags)
+    stack.callback(os.close, directory)
+    for component in os.path.abspath(path).split('/'):
+        if component:
+            directory = os.open(component, flags, dir_fd=directory)
+            stack.callback(os.close, directory)
+    return directory
+
+
+def _read_plot_file(directory: int, name: str, limit: int) -> bytes:
+    """Read a bounded regular file without following a symlink.
+
+    :param directory: Open parent directory descriptor.
+    :param name: Filename relative to the parent.
+    :param limit: Maximum permitted number of bytes.
+    :return: Complete file bytes.
+    """
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    descriptor = os.open(name, flags, dir_fd=directory)
+    with os.fdopen(descriptor, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_size > limit
+            or info.st_nlink != 1):
+            raise ValueError('invalid file')
+        content = stream.read(limit + 1)
+        if len(content) > limit:
+            raise ValueError('file too large')
+        return content
+
+
+def _read_plot_index(directory: int) -> Tuple[bytes, bool]:
+    """Read the bounded tail of a regular index without following links.
+
+    :param directory: Open plot directory descriptor.
+    :return: Complete-line tail bytes and whether older bytes were omitted.
+    """
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    descriptor = os.open(GUI_PLOT_INDEX_NAME, flags, dir_fd=directory)
+    with os.fdopen(descriptor, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError('invalid file')
+        truncated = info.st_size > GUI_PLOT_INDEX_BYTES
+        if truncated:
+            stream.seek(info.st_size - GUI_PLOT_INDEX_BYTES - 1)
+            preceding = stream.read(1)
+        else:
+            preceding = b'\n'
+        content = stream.read(GUI_PLOT_INDEX_BYTES)
+        if preceding != b'\n':
+            content = content.partition(b'\n')[2]
+        return content, truncated
+
+
+def _plot_pointer_name(root: int, parts: List[str]) -> str:
+    """Select the same pointer as the progress reader, without symlinks.
+
+    :param root: Open queue root descriptor.
+    :param parts: Validated group and run file names.
+    :return: Current pointer basename.
+    """
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    for qstate in drs_queue.QUEUE_SUB_DIRS:
+        try:
+            with contextlib.ExitStack() as stack:
+                directory = root
+                for name in [qstate, parts[0]]:
+                    directory = os.open(name, flags, dir_fd=directory)
+                    stack.callback(os.close, directory)
+                content = _read_plot_file(directory, parts[1],
+                                          GUI_PLOT_RUN_BYTES)
+        except FileNotFoundError:
+            continue
+        try:
+            record = yaml.safe_load(content)
+        except (yaml.YAMLError, UnicodeError, RecursionError):
+            record = None
+        if isinstance(record, dict):
+            claim = record.get('progress_claim')
+            if isinstance(claim, str) and GUI_PLOT_ATTEMPT.fullmatch(claim):
+                return 'claim-' + claim + '.json'
+        break
+    return 'current.json'
+
+
+def _plot_index(content: bytes) -> Tuple[List[Dict[str, Any]], bool]:
+    """Parse complete index lines into bounded, supported plot metadata.
+
+    :param content: Bounded index bytes.
+    :return: Newest valid plot records and whether older records were omitted.
+    """
+    plots = []
+    for line in content.split(b'\n')[:-1]:
+        try:
+            entry = json.loads(line.decode('utf-8'))
+        except (ValueError, UnicodeError, RecursionError):
+            continue
+        if not isinstance(entry, dict):
+            continue
+        filename = entry.get('file')
+        if not isinstance(filename, str):
+            continue
+        if not GUI_PLOT_FILENAME.fullmatch(filename):
+            continue
+        plot: Dict[str, Any] = dict(file=filename)
+        for field in ['title', 'name', 'description']:
+            value = entry.get(field)
+            plot[field] = value[:1024] if isinstance(value, str) else ''
+        if entry.get('figure') == filename[:-4] + '.mplfig':
+            plot['interactive'] = True
+        step = entry.get('step')
+        path = step.get('path') if isinstance(step, dict) else None
+        if isinstance(path, list):
+            path = [item[:256] for item in path[:32]
+                    if isinstance(item, str)]
+        else:
+            path = []
+        plot['step'] = dict(path=path)
+        plots.append(plot)
+    return plots[-GUI_PLOT_MAX_COUNT:], len(plots) > GUI_PLOT_MAX_COUNT
+
+
+def get_plot_inventory(params: ParamDict) -> Dict[str, Any]:
+    """Count current-attempt plots by queue group and task.
+
+    :param params: current queue profile parameters
+    :return: queue groups with bounded task and plot counts
+    """
+    rows = get_status_data(params)['entries']
+    groups: Dict[str, Any] = dict()
+    try:
+        with contextlib.ExitStack() as stack:
+            directory = _plot_root(stack, drs_queue.get_queue_path(params))
+            flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+            for name in [drs_queue.QUEUE_OUTPUT_DIR, 'progress']:
+                directory = os.open(name, flags, dir_fd=directory)
+                stack.callback(os.close, directory)
+            stored = set(os.listdir(directory))
+    except OSError:
+        stored = set()
+    for row in rows[:GUI_PLOT_INVENTORY_MAX]:
+        qid = row['qid']
+        group = row['group']
+        if group not in groups:
+            groups[group] = dict(name=group, count=0, tasks=[])
+        count = 0
+        attempt = None
+        task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+        if task_hash in stored:
+            progress_data = get_task_progress(params, qid)
+            attempt = progress_data.get('attempt')
+            if attempt:
+                data = get_task_plots(params, qid, attempt)
+                if not data['error']:
+                    count = len(data['plots'])
+        task = dict(qid=qid, run=row['run'], state=row['state'],
+                    recipe=row.get('recipe', ''), count=count,
+                    attempt=attempt)
+        groups[group]['tasks'].append(task)
+        groups[group]['count'] += count
+    return dict(groups=list(groups.values()),
+                truncated=len(rows) > GUI_PLOT_INVENTORY_MAX)
+
+
+def open_task_figure(params: ParamDict, qid: str, attempt: str,
+                     filename: str) -> Dict[str, Any]:
+    """Open an indexed figure from a private, owner-controlled attempt.
+
+    :param params: queue profile parameters
+    :param qid: queue task identifier
+    :param attempt: current attempt identifier
+    :param filename: indexed PNG filename corresponding to the figure
+    :return: Matplotlib session metadata or an error
+    """
+    plots = get_task_plots(params, qid, attempt)
+    selected = [plot for plot in plots['plots']
+                if plot['file'] == filename and plot.get('interactive')]
+    if plots['error'] or len(selected) != 1:
+        return dict(error='interactive figure unavailable')
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        with contextlib.ExitStack() as stack:
+            directory = _plot_root(stack, drs_queue.get_queue_path(params))
+            for name in [drs_queue.QUEUE_OUTPUT_DIR, 'progress', task_hash,
+                         attempt]:
+                directory = os.open(name, flags, dir_fd=directory)
+                stack.callback(os.close, directory)
+            info = os.fstat(directory)
+            if info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                raise ValueError('unprotected attempt')
+            figure_name = filename[:-4] + '.mplfig'
+            file_flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            descriptor = os.open(figure_name, file_flags, dir_fd=directory)
+            with os.fdopen(descriptor, 'rb') as stream:
+                info = os.fstat(stream.fileno())
+                invalid = (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                           or info.st_uid != os.geteuid()
+                           or info.st_mode & 0o022
+                           or info.st_size > GUI_PLOT_FIGURE_MAX_BYTES)
+                if invalid:
+                    raise ValueError('unprotected figure')
+                content = stream.read(GUI_PLOT_FIGURE_MAX_BYTES + 1)
+                if len(content) > GUI_PLOT_FIGURE_MAX_BYTES:
+                    raise ValueError('figure too large')
+        current = get_task_plots(params, qid, attempt)
+        if current['error'] or not any(
+                plot['file'] == filename and plot.get('interactive')
+                for plot in current['plots']):
+            raise ValueError('attempt changed')
+        from aperocore.gui import mpl_view
+        figure = pickle.loads(content)
+        return mpl_view.open_figure_object(figure)
+    except Exception:
+        return dict(error='interactive figure unavailable')
+
+
+def get_task_plots(params: ParamDict, qid: str, attempt: str,
+                   filename: Optional[str] = None) -> Dict[str, Any]:
+    """Read an unverified current attempt's index or indexed PNG.
+
+    Only the newest complete records within the byte and count limits are
+    available; ``truncated`` reports when older index data was omitted.
+
+    :param params: Queue profile parameters.
+    :param qid: Queue task identifier.
+    :param attempt: Requested attempt UUID in hexadecimal.
+    :param filename: Indexed PNG basename, or None for metadata.
+    :return: Snapshot metadata, truncation flag and optional PNG bytes.
+    """
+    out: Dict[str, Any] = dict(qid=qid, attempt=attempt, plots=[], reset=False,
+                               truncated=False, error=None)
+    parts = _split_qid(qid)
+    if parts is None:
+        out['error'] = 'invalid queue id'
+        return out
+    if not isinstance(attempt, str) or not GUI_PLOT_ATTEMPT.fullmatch(attempt):
+        out['error'] = 'invalid attempt'
+        return out
+    if filename is not None:
+        if not GUI_PLOT_FILENAME.fullmatch(filename):
+            out['error'] = 'invalid plot file'
+            return out
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
+    try:
+        with contextlib.ExitStack() as stack:
+            root = _plot_root(stack, drs_queue.get_queue_path(params))
+            selected = _plot_pointer_name(root, parts)
+            pointer_name = selected
+            directory = root
+            for name in [drs_queue.QUEUE_OUTPUT_DIR, 'progress', task_hash]:
+                directory = os.open(name, flags, dir_fd=directory)
+                stack.callback(os.close, directory)
+            pointer = _read_plot_file(directory, pointer_name,
+                                      GUI_PROGRESS_POINTER_BYTES)
+            record = json.loads(pointer.decode('utf-8'))
+            if not isinstance(record, dict) or record.get('qid') != qid:
+                raise ValueError('invalid pointer')
+            if record.get('file') != attempt + '.jsonl':
+                out.update(reset=True, error='obsolete attempt')
+                return out
+            plot_dir = os.open(attempt, flags, dir_fd=directory)
+            stack.callback(os.close, plot_dir)
+            try:
+                content, truncated = _read_plot_index(plot_dir)
+            except FileNotFoundError:
+                content, truncated = b'', False
+            plots, count_truncated = _plot_index(content)
+            image = None
+            if filename is not None:
+                if filename not in [plot['file'] for plot in plots]:
+                    raise ValueError('plot not indexed')
+                image = _read_plot_file(plot_dir, filename, GUI_PLOT_MAX_BYTES)
+                if not image.startswith(b'\x89PNG\r\n\x1a\n'):
+                    raise ValueError('invalid PNG')
+            check_root = _plot_root(stack, drs_queue.get_queue_path(params))
+            root_info = os.fstat(root)
+            check_info = os.fstat(check_root)
+            if (root_info.st_dev, root_info.st_ino) != (
+                check_info.st_dev, check_info.st_ino):
+                raise ValueError('queue root changed')
+            if _plot_pointer_name(check_root, parts) != selected:
+                raise ValueError('pointer changed')
+            check_dir = check_root
+            for name in [drs_queue.QUEUE_OUTPUT_DIR, 'progress', task_hash]:
+                check_dir = os.open(name, flags, dir_fd=check_dir)
+                stack.callback(os.close, check_dir)
+            dir_info = os.fstat(directory)
+            check_info = os.fstat(check_dir)
+            if (dir_info.st_dev, dir_info.st_ino) != (
+                check_info.st_dev, check_info.st_ino):
+                raise ValueError('pointer directory changed')
+            check = _read_plot_file(check_dir, pointer_name,
+                                    GUI_PROGRESS_POINTER_BYTES)
+            if check != pointer:
+                raise ValueError('pointer changed')
+            out['plots'] = plots
+            out['truncated'] = truncated or count_truncated
+            if image is not None:
+                out['image'] = image
+    except (OSError, ValueError, UnicodeError, RecursionError):
+        out.update(plots=[], reset=True, error='plots unavailable')
+    return out
 
 
 # =============================================================================
@@ -957,6 +1748,7 @@ def render_dashboard(params: ParamDict,
     # fill the html template (tokens instead of format - css/js braces)
     #   re-read so a page reload picks up template edits
     html = _load_gui_html_template()
+    html = html.replace('XX_SHARED_LIGHTBOX_XX', gui_webapp.lightbox_html())
     # the icon in the top right corner (shared aperocore gui markup)
     icon = dict(head='', body='')
     if os.path.isfile(GUI_ICON_PATH):
@@ -1006,6 +1798,100 @@ def render_dashboard(params: ParamDict,
                         html_mod.escape(textentry('40-513-00053')))
     html = html.replace('XX_CHAIN_PER_EXAMPLE_XX',
                         html_mod.escape(textentry('40-513-00054')))
+    viewer_keys = dict(loadingProgress='00069', heading='00070',
+                       progressLog='00071', progressNone='00072',
+                       attempt='00073', stale='00074', truncated='00075',
+                       noSteps='00076', started='00077', ended='00078',
+                       progress='00079', source='00080', error='00081',
+                       otherPlots='00082', plotsLog='00083',
+                       plotsUnavailable='00084', retryPlots='00085',
+                       plotsNoAttempt='00086', loadingPlots='00087',
+                       noPlots='00088', selectPlot='00089',
+                       plotsAttempt='00090', retryImage='00091',
+                       imageUnavailable='00092', progressUnavailable='00093',
+                       running='00094', complete='00095', failed='00096',
+                       pending='00097', unknown='00098',
+                       viewSource='00099', sourceDocumentation='00100',
+                       sourceUnavailable='00101', loadingSource='00102',
+                       streamProgress='00103', streamPlots='00104',
+                       streamPlotsHelp='00105', reportSelect='00106',
+                       reportRefresh='00107', reportLog='00108',
+                       reportCode='00109', reportDoc='00110',
+                       reportPlots='00111', reportNoSteps='00112',
+                       duration='00113', queueState='00114',
+                       reportStep='00115', reportStarted='00116',
+                       reportDuration='00117', reportStatus='00118',
+                       reportProgress='00119', reportActions='00120',
+                       reportClose='00121',
+                       reportTabDescription='00122')
+    viewer_text = dict()
+    for name, suffix in viewer_keys.items():
+        viewer_text[name] = str(textentry('40-513-' + suffix))
+    html = html.replace('XX_VIEWER_HEADING_XX',
+                        html_mod.escape(viewer_text['heading']))
+    viewer_json = json.dumps(viewer_text)
+    viewer_json = viewer_json.replace('<', '\\u003c')
+    viewer_json = viewer_json.replace('>', '\\u003e')
+    viewer_json = viewer_json.replace('&', '\\u0026')
+    html = html.replace('XX_VIEWER_TEXT_XX', viewer_json)
+    root_keys = dict(RAW='00137', PP='00138', RED='00139', CALIB='00140',
+                     TELLU='00141', OUT='00142', LOG='00143', PLOT='00144',
+                     LBL='00145', OTHER='00146', RUN='00147', ASSETS='00148')
+    root_text = {key: str(textentry('40-513-' + suffix))
+                 for key, suffix in root_keys.items()}
+    root_json = json.dumps(root_text).replace('<', '\\u003c')
+    root_json = root_json.replace('>', '\\u003e').replace('&', '\\u0026')
+    html = html.replace('XX_PROJECT_ROOTS_TEXT_XX', root_json)
+    html = html.replace('XX_STREAM_PROGRESS_LABEL_XX',
+                        html_mod.escape(viewer_text['streamProgress']))
+    html = html.replace('XX_STREAM_PLOTS_LABEL_XX',
+                        html_mod.escape(viewer_text['streamPlots']))
+    for token, key in [('XX_PLOT_GROUP_XX', '00123'),
+                       ('XX_PLOT_TASK_XX', '00124'),
+                       ('XX_PLOT_SELECT_XX', '00125'),
+                       ('XX_PLOT_GALLERY_XX', '00126'),
+                       ('XX_PLOT_CLOSE_XX', '00127'),
+                       ('XX_PROJECT_TAB_XX', '00128'),
+                       ('XX_PROJECT_ROOT_XX', '00129'),
+                       ('XX_PROJECT_UP_XX', '00130'),
+                       ('XX_PROJECT_NAME_XX', '00131'),
+                       ('XX_PROJECT_SIZE_XX', '00132'),
+                       ('XX_PROJECT_MODIFIED_XX', '00133'),
+                       ('XX_PROJECT_SCOPE_XX', '00134'),
+                       ('XX_PLOT_BACK_XX', '00135'),
+                       ('XX_PLOT_FILTER_XX', '00136'),
+                       ('XX_STEPS_EXPAND_XX', '00149'),
+                       ('XX_STEPS_COLLAPSE_XX', '00150')]:
+        value = textentry('40-513-' + key)
+        html = html.replace(token, html_mod.escape(value, quote=True))
+    html = html.replace('XX_REPORT_REFRESH_XX',
+                        html_mod.escape(viewer_text['reportRefresh']))
+    html = html.replace('XX_REPORT_LOG_XX',
+                        html_mod.escape(viewer_text['reportLog']))
+    html = html.replace('XX_STATUS_TAB_DESC_XX',
+                        html_mod.escape(
+                            viewer_text['reportTabDescription']))
+    html = html.replace('XX_STREAM_PLOTS_HELP_XX',
+                        html_mod.escape(viewer_text['streamPlotsHelp'],
+                                         quote=True))
+    for token, key in [
+            ('XX_REPORT_STEP_XX', 'reportStep'),
+            ('XX_REPORT_STARTED_XX', 'reportStarted'),
+            ('XX_REPORT_DURATION_XX', 'reportDuration'),
+            ('XX_REPORT_STATUS_XX', 'reportStatus'),
+            ('XX_REPORT_PROGRESS_XX', 'reportProgress'),
+            ('XX_REPORT_ACTIONS_XX', 'reportActions'),
+            ('XX_REPORT_CLOSE_XX', 'reportClose')]:
+        html = html.replace(token, html_mod.escape(viewer_text[key]))
+    progress_default = os.environ.get('APERO_QUEUE_PROGRESS') == '1'
+    plots_default = (progress_default
+                     and os.environ.get('APERO_QUEUE_PLOTS') == '1')
+    for mode in ['RUN', 'BATCH', 'CHAIN']:
+        progress_token = 'XX_{0}_STREAM_PROGRESS_CHECKED_XX'.format(mode)
+        plots_token = 'XX_{0}_STREAM_PLOTS_CHECKED_XX'.format(mode)
+        html = html.replace(progress_token,
+                            'checked' if progress_default else '')
+        html = html.replace(plots_token, 'checked' if plots_default else '')
     # return the rendered html
     return html
 
@@ -1013,11 +1899,30 @@ def render_dashboard(params: ParamDict,
 # =============================================================================
 # Define action functions (reusable by flask / apero_ri)
 # =============================================================================
+def _stream_option(value: Any) -> Optional[bool]:
+    """Parse a checkbox value without treating the string 'False' as true.
+
+    :param value: JSON boolean or a recognized text boolean.
+    :return: Parsed boolean, or None when unset/invalid.
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        value = value.strip().lower()
+        if value in ('true', '1', 'yes', 'on'):
+            return True
+        if value in ('false', '0', 'no', 'off'):
+            return False
+    return None
+
+
 def action_run(params: ParamDict, state: GuiState,
                cores: Optional[Any] = None,
                mpmode: Optional[str] = None,
                ntasks: Optional[Any] = None,
-               qid: Optional[str] = None) -> Dict[str, Any]:
+               qid: Optional[str] = None,
+               stream_progress: Optional[bool] = None,
+               stream_plots: Optional[bool] = None) -> Dict[str, Any]:
     """
     Start a queue run action in the background (run the next task(s) in
     the queue - see drs_queue.queue_run)
@@ -1029,11 +1934,15 @@ def action_run(params: ParamDict, state: GuiState,
     :param ntasks: int/str or None, total number of tasks to run in this
                    action (or "all")
     :param qid: Pending queue ID to run with one core and linear execution.
+    :param stream_progress: Per-run progress setting; None uses defaults.
+    :param stream_plots: Per-run plot setting; None uses defaults.
 
     :return: dictionary with keys 'started' (bool) and 'message' (str)
     """
     if drs_queue.local_runs_blocked(params):
         return dict(started=False, message=textentry('10-513-00012'))
+    stream_progress = _stream_option(stream_progress)
+    stream_plots = _stream_option(stream_plots)
     # sanitize the cores value
     try:
         cores = max(1, int(cores))
@@ -1063,7 +1972,9 @@ def action_run(params: ParamDict, state: GuiState,
                                       ntasks=ntasks,
                                       progress=state.add_message,
                                       cancel=state.cancel, owner='gui',
-                                      qid=qid)
+                                      qid=qid,
+                                      stream_progress=stream_progress,
+                                      stream_plots=stream_plots)
         state.add_message('Run: {0}'.format(summary['message']))
     # start the action in the background (if not busy)
     started = state.start_action('Run', _do_run, tuple())
@@ -1078,7 +1989,9 @@ def action_batch(params: ParamDict, state: GuiState,
                  n_batches: Optional[Any] = None,
                  submit: bool = False,
                  dry_run: bool = False,
-                 template_name: Optional[str] = None) -> Dict[str, Any]:
+                 template_name: Optional[str] = None,
+                 stream_progress: Optional[bool] = None,
+                 stream_plots: Optional[bool] = None) -> Dict[str, Any]:
     """
     Start a queue batch action in the background (create and optionally
     submit sbatch scripts - see drs_queue.batch_queue)
@@ -1093,6 +2006,8 @@ def action_batch(params: ParamDict, state: GuiState,
     :param dry_run: bool, if True print commands instead of executing
     :param template_name: str or None, the named batch template to use
                           (default template used if None/blank)
+    :param stream_progress: Per-task progress setting; None uses defaults.
+    :param stream_plots: Per-task plot setting; None uses defaults.
 
     :return: dictionary with keys 'started' (bool) and 'message' (str)
     """
@@ -1117,6 +2032,8 @@ def action_batch(params: ParamDict, state: GuiState,
     submit = bool(submit)
     # sanitize the dry-run value
     dry_run = bool(dry_run)
+    stream_progress = _stream_option(stream_progress)
+    stream_plots = _stream_option(stream_plots)
 
     # define the batch action (executed in the worker thread)
     def _do_batch() -> None:
@@ -1127,7 +2044,9 @@ def action_batch(params: ParamDict, state: GuiState,
                                     n_batches, submit, dry_run))
         summary = drs_queue.batch_queue(params, per_batch, n_batches,
                                         submit, template_name,
-                                        dry_run=dry_run)
+                                        dry_run=dry_run,
+                                        stream_progress=stream_progress,
+                                        stream_plots=stream_plots)
         state.add_message('Batch: {0}'.format(summary['message']))
         scripts = summary.get('scripts', [])
         if len(scripts) > 0:
@@ -1145,7 +2064,9 @@ def action_chain(params: ParamDict, state: GuiState,
                  per_batch: Optional[Any] = None,
                  submit: bool = False,
                  dry_run: bool = False,
-                 template_name: Optional[str] = None) -> Dict[str, Any]:
+                 template_name: Optional[str] = None,
+                 stream_progress: Optional[bool] = None,
+                 stream_plots: Optional[bool] = None) -> Dict[str, Any]:
     """
     Start a queue chain action in the background
 
@@ -1155,6 +2076,8 @@ def action_chain(params: ParamDict, state: GuiState,
     :param submit: bool, if True submit generated chain script
     :param dry_run: bool, if True print commands instead of executing
     :param template_name: str or None, named batch template to use
+    :param stream_progress: Per-task progress setting; None uses defaults.
+    :param stream_plots: Per-task plot setting; None uses defaults.
 
     :return: dictionary with keys 'started' (bool) and 'message' (str)
     """
@@ -1165,6 +2088,8 @@ def action_chain(params: ParamDict, state: GuiState,
         per_batch = None
     submit = bool(submit)
     dry_run = bool(dry_run)
+    stream_progress = _stream_option(stream_progress)
+    stream_plots = _stream_option(stream_plots)
 
     def _do_chain() -> None:
         """Generate and optionally submit chained queue jobs."""
@@ -1175,7 +2100,9 @@ def action_chain(params: ParamDict, state: GuiState,
         try:
             summary = drs_queue.chain_queue(
                 params, template_name, submit=submit,
-                per_batch=per_batch, dry_run=dry_run, owner='gui')
+                per_batch=per_batch, dry_run=dry_run, owner='gui',
+                stream_progress=stream_progress,
+                stream_plots=stream_plots)
         except Exception:
             proc_dir = drs_queue.get_proc_dir(params)
             for record in drs_queue_procs.load_all(proc_dir):
@@ -1887,6 +2814,29 @@ def get_runtime_info() -> Dict[str, Any]:
     return info
 
 
+def _plot_proxy_handler(
+    handler: Type[BaseHTTPRequestHandler]
+    ) -> Type[BaseHTTPRequestHandler]:
+    """Add plot security headers to responses from the queue supervisor.
+
+    :param handler: Existing queue supervisor request handler.
+    :return: Handler preserving its behavior with plot security headers.
+    """
+    class PlotProxyHandler(handler):
+        """Preserve the security header on proxied plot responses."""
+
+        def end_headers(self) -> None:
+            """Add nosniff before completing plot response headers.
+
+            :return: None.
+            """
+            if urlparse(self.path).path in ['/api/plots', '/api/plot_png']:
+                self.send_header('X-Content-Type-Options', 'nosniff')
+            super().end_headers()
+
+    return PlotProxyHandler
+
+
 def _make_handler(
     params: ParamDict, state: GuiState, rows: int
     ) -> Type[BaseHTTPRequestHandler]:
@@ -1903,6 +2853,18 @@ def _make_handler(
     :return: Generated request handler class for the queue GUI server.
     """
     runtime_info = get_runtime_info()
+
+    class QueueSharedView(gui_webapp.GuiApp):
+        """Adapt shared read-only viewers to this queue's profile roots."""
+
+        def file_roots(self) -> List[str]:
+            """Return existing configured APERO data directories.
+
+            :return: allowed absolute directories
+            """
+            return list(get_project_roots(params).values())
+
+    shared_view = QueueSharedView()
 
     class QueueGuiHandler(BaseHTTPRequestHandler):
         """Request handler for the queue gui server"""
@@ -1922,6 +2884,9 @@ def _make_handler(
                 self.send_response(code)
                 self.send_header('Content-Type',
                                  '{0}; charset=utf-8'.format(ctype))
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                if urlparse(self.path).path in ['/api/plots', '/api/plot_png']:
+                    self.send_header('Cache-Control', 'no-store')
                 self.send_header('Content-Length', str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -1981,9 +2946,29 @@ def _make_handler(
             try:
                 self.send_response(200)
                 self.send_header('Content-Type', ctype)
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                if ctype.startswith('image/'):
+                    self.send_header('Cache-Control', 'no-store')
                 self.send_header('Content-Length', str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+        def _send_shared(self, response: gui_webapp.Response) -> None:
+            """Send a shared viewer response with its original status.
+
+            :param response: shared GUI response
+            :return: None
+            """
+            try:
+                self.send_response(response.code)
+                self.send_header('Content-Type', response.ctype)
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Length', str(len(response.body)))
+                self.end_headers()
+                self.wfile.write(response.body)
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
@@ -1991,6 +2976,25 @@ def _make_handler(
             """Route GET requests"""
             parsed = urlparse(self.path)
             route = parsed.path
+            shared_get = {'/api/fits/info': shared_view.api_fits_info,
+                          '/api/fits/image': shared_view.api_fits_image,
+                          '/api/fits/table': shared_view.api_fits_table,
+                          '/api/figure/poll': shared_view.api_figure_poll,
+                          '/api/figure/mpl.js': shared_view.api_figure_asset,
+                          '/api/figure/mpl.css': shared_view.api_figure_asset}
+            if route in shared_get:
+                request = gui_webapp.Request('GET', self.path, None,
+                                             self.client_address[0])
+                self._send_shared(shared_get[route](request))
+                return
+            if route.startswith('/_images/'):
+                from aperocore.gui import mpl_view
+                image = mpl_view.toolbar_image(route[len('/_images/'):])
+                if image is None:
+                    self._send('not found', ctype='text/plain', code=404)
+                else:
+                    self._send_bytes(image, 'image/png')
+                return
             # the icon (top right corner and browser tab)
             if route == GUI_ICON_ROUTE and os.path.isfile(GUI_ICON_PATH):
                 with open(GUI_ICON_PATH, 'rb') as ifile:
@@ -2036,6 +3040,72 @@ def _make_handler(
                     offset = -1
                 data = get_task_log(params, qid, offset)
                 self._send(json.dumps(data))
+            elif route == '/api/progress':
+                query = parse_qs(parsed.query)
+                qid = query.get('qid', [''])[0]
+                attempt = query.get('attempt', [None])[0]
+                data = get_task_progress(params, qid, attempt)
+                data['tree'] = gui_progress_tree.from_events(
+                    data['plan'], data['events'])
+                self._send(json.dumps(data))
+            elif route == '/api/plot_inventory':
+                self._send(json.dumps(get_plot_inventory(params)))
+            elif route == '/api/project_roots':
+                self._send(json.dumps(dict(roots=get_project_roots(params))))
+            elif route == '/api/project_image':
+                query = parse_qs(parsed.query)
+                root = query.get('root', [''])[0]
+                path = query.get('path', [''])[0]
+                image, content_type = get_project_image(params, root, path)
+                if image is None or content_type is None:
+                    self._send(json.dumps(dict(error='file unavailable')),
+                               code=404)
+                else:
+                    self._send_bytes(image, content_type)
+            elif route in ['/api/project_list', '/api/project_text']:
+                query = parse_qs(parsed.query)
+                root = query.get('root', [''])[0]
+                path = query.get('path', [''])[0]
+                data = get_project_file(params, root, path,
+                                        text=route == '/api/project_text')
+                self._send(json.dumps(data),
+                           code=403 if data.get('error') else 200)
+            elif route == '/api/source':
+                query = parse_qs(parsed.query)
+                qid = query.get('qid', [''])[0]
+                attempt = query.get('attempt', [''])[0]
+                source_file = query.get('file', [''])[0]
+                try:
+                    line = int(query.get('line', ['0'])[0])
+                except (TypeError, ValueError):
+                    line = 0
+                data = get_task_source(params, qid, attempt,
+                                        source_file, line)
+                self._send(json.dumps(data),
+                           code=404 if data['error'] else 200)
+            elif route == '/api/step_function':
+                query = parse_qs(parsed.query)
+                qid = query.get('qid', [''])[0]
+                attempt = query.get('attempt', [None])[0]
+                function = query.get('function', [''])[0]
+                data = get_task_function(params, qid, attempt, function)
+                self._send(json.dumps(data),
+                           code=404 if data['error'] else 200)
+            elif route in ['/api/plots', '/api/plot_png']:
+                query = parse_qs(parsed.query)
+                qid = query.get('qid', [''])[0]
+                attempt = query.get('attempt', [''])[0]
+                filename = None
+                if route == '/api/plot_png':
+                    filename = query.get('file', [''])[0]
+                data = get_task_plots(params, qid, attempt, filename)
+                if filename is not None:
+                    if data['error'] is not None:
+                        self._send(json.dumps(data), code=404)
+                    else:
+                        self._send_bytes(data['image'], 'image/png')
+                else:
+                    self._send(json.dumps(data))
             # the registered processes (generate/reset/run/batch/chain)
             # task timing + binned performance statistics
             elif route == '/api/stats':
@@ -2135,13 +3205,31 @@ def _make_handler(
             parsed = urlparse(self.path)
             route = parsed.path
             form = self._read_json()
+            if route == '/api/figure/open':
+                result = open_task_figure(params, str(form.get('qid', '')),
+                                          str(form.get('attempt', '')),
+                                          str(form.get('file', '')))
+                self._send(json.dumps(result),
+                           code=403 if result.get('error') else 200)
+                return
+            shared_post = {'/api/fits/plot': shared_view.api_fits_plot,
+                           '/api/figure/send': shared_view.api_figure_send,
+                           '/api/figure/close': shared_view.api_figure_close}
+            if route in shared_post:
+                request = gui_webapp.Request('POST', self.path, form,
+                                             self.client_address[0])
+                self._send_shared(shared_post[route](request))
+                return
             # run the next task(s)
             if route == '/api/run':
                 response = action_run(params, state,
                                       cores=form.get('cores'),
                                       mpmode=form.get('mpmode'),
                                       ntasks=form.get('ntasks'),
-                                      qid=form.get('qid'))
+                                      qid=form.get('qid'),
+                                      stream_progress=form.get(
+                                          'stream_progress'),
+                                      stream_plots=form.get('stream_plots'))
                 self._send(json.dumps(response))
             # create (and optionally submit) batch scripts
             elif route == '/api/batch':
@@ -2150,7 +3238,9 @@ def _make_handler(
                     n_batches=form.get('n_batches'),
                     submit=form.get('submit', False),
                     dry_run=form.get('dry_run', False),
-                    template_name=form.get('template'))
+                    template_name=form.get('template'),
+                    stream_progress=form.get('stream_progress'),
+                    stream_plots=form.get('stream_plots'))
                 self._send(json.dumps(response))
             # create (and optionally submit) dependency-chained arrays
             elif route == '/api/chain':
@@ -2158,7 +3248,9 @@ def _make_handler(
                     params, state, per_batch=form.get('per_batch'),
                     submit=form.get('submit', False),
                     dry_run=form.get('dry_run', False),
-                    template_name=form.get('template'))
+                    template_name=form.get('template'),
+                    stream_progress=form.get('stream_progress'),
+                    stream_plots=form.get('stream_plots'))
                 self._send(json.dumps(response))
             # reset the queue
             elif route == '/api/reset':
@@ -2319,6 +3411,10 @@ def queue_gui(params: ParamDict) -> None:
                         address, command, config)
                 else:
                     server = drs_queue_server.QueueServer(address, command)
+                proxy_handler = getattr(server, 'RequestHandlerClass', None)
+                if proxy_handler is not None:
+                    server.RequestHandlerClass = _plot_proxy_handler(
+                        proxy_handler)
             else:
                 server = ThreadingHTTPServer(address, handler)
             port = port + p_it

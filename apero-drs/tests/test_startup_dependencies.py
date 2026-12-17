@@ -4,11 +4,55 @@
 
 from importlib import metadata
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from apero.dev import get_base_params
 from apero.utils import drs_startup
+
+
+def test_startup_display_delegates_to_core(
+    spirou_params: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Route normal recipe splash and logo rendering through aperocore.
+
+    :param spirou_params: Profile-free SPIRou parameter mapping.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    logo = ['shared-logo']
+
+    class Configuration:
+        """Provide one instrument logo for the delegation test."""
+
+        @staticmethod
+        def LOGO() -> list[str]:
+            """Return the synthetic shared logo.
+
+            :return: Logo lines.
+            """
+            return logo
+
+    calls = []
+
+    def display_drs_title(params: Any, **kwargs: Any) -> None:
+        """Record the delegated APERO title call.
+
+        :param params: APERO runtime parameter mapping.
+        :param kwargs: Shared display options.
+        :return: None.
+        """
+        calls.append((params, kwargs))
+
+    monkeypatch.setattr(drs_startup.load_functions, 'load_pconfig',
+                        lambda instruments: Configuration())
+    monkeypatch.setattr(drs_startup.drs_log, 'display_drs_title',
+                        display_drs_title)
+    drs_startup._display_drs_title(spirou_params, group='TEST',
+                                  printonly=True)
+    assert calls == [(spirou_params, dict(group='TEST', printonly=True,
+                                          logonly=False, logo=logo))]
 
 
 def test_dependency_report_uses_installed_metadata(

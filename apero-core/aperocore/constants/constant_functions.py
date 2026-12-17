@@ -9,6 +9,7 @@ Created on 2019-01-17 at 14:09
 
 @author: cook
 """
+import copy
 import os
 import sys
 import textwrap
@@ -118,7 +119,8 @@ class Const:
                  modes: str = '', length: int = None, cmd_arg: str = None,
                  cmd_kwargs: Dict[str, Any] = None,
                  tex_arg: bool = False,
-                 long_description: Union[str, None] = None) -> None:
+                 long_description: Union[str, None] = None,
+                 onboarding: Optional[Dict[str, Any]] = None) -> None:
         """
         Construct the constant instance
 
@@ -158,6 +160,8 @@ class Const:
                            argparse
         :param long_description: str or None, extended documentation used when
                                  the short description is insufficient
+        :param onboarding: dict or None, plain instrument onboarding metadata;
+                   None means the constant is not yet classified
 
         :returns: None (constructor)
         """
@@ -205,6 +209,9 @@ class Const:
         # set the descriptions for this constant
         self.description = description
         self.long_description = long_description
+        # Metadata is descriptive only and does not change validation or YAML.
+        # Copy nested containers so definitions never share caller-owned state.
+        self.onboarding = copy.deepcopy(onboarding)
         # set the author of this constant (i.e. who to contact)
         self.author = author
         # set the parent of this constant (if a constant is related to or
@@ -312,7 +319,7 @@ class Const:
                        copied (required for use)
 
         :type source: str
-        :return: Const, a shallow copy of the constant
+        :return: Const, a shallow copy with independent onboarding metadata
         :rtype: Const
         :raises AperoCodedException: if source is None
         """
@@ -335,7 +342,8 @@ class Const:
                      not_none=self.not_none, modes=self.modes,
                      length=self.length, cmd_arg=self.cmd_arg,
                      cmd_kwargs=self.cmd_kwargs, tex_arg=self.tex_arg,
-                     long_description=getattr(self, 'long_description', None))
+                     long_description=getattr(self, 'long_description', None),
+                     onboarding=self.onboarding)
 
     def write_line(self, value: Any = None, fmt: str = 'ini') -> List[str]:
         """
@@ -500,7 +508,8 @@ class ConstantsDict:
                  modes: str = '', length: int = None,
                  cmd_arg: str = None, cmd_kwargs: Dict[str, Any] = None,
                  tex_arg: bool = False,
-                 long_description: Union[str, None] = None) -> None:
+                 long_description: Union[str, None] = None,
+                 onboarding: Optional[Dict[str, Any]] = None) -> None:
         """
         Add a constant instance to the dict
 
@@ -539,6 +548,8 @@ class ConstantsDict:
         :param cmd_kwargs: dict, the command line argument kwargs passed to
                             argparse
         :param long_description: str or None, extended constant documentation
+        :param onboarding: dict or None, plain instrument onboarding metadata;
+                   None means the constant is not yet classified
 
         :returns: None (constructor)
         """
@@ -547,7 +558,7 @@ class ConstantsDict:
                           source, unit, default, datatype, dataformat, group,
                           user, active, description, author, parent, output,
                           not_none, modes, length, cmd_arg, cmd_kwargs, tex_arg,
-                          long_description)
+                          long_description, onboarding)
         # deal with no group
         if group is None:
             self.storage[name] = constants
@@ -602,7 +613,8 @@ class ConstantsDict:
             modes: str = None, length: int = None,
             cmd_arg: str = None, cmd_kwargs: Dict[str, Any] = None,
             tex_arg: bool = None,
-            long_description: Union[str, None] = None) -> None:
+            long_description: Union[str, None] = None,
+            onboarding: Optional[Dict[str, Any]] = None) -> None:
         """
         Add a constant instance to the dict
 
@@ -641,6 +653,8 @@ class ConstantsDict:
         :param cmd_kwargs: dict, the command line argument kwargs passed to
                             argparse
         :param long_description: str or None, extended constant documentation
+        :param onboarding: dict or None, replacement onboarding metadata;
+                   None preserves the existing classification
         """
         # deal with not having group on name
         if group is not None:
@@ -702,6 +716,10 @@ class ConstantsDict:
             self.storage[name].description = description
         if long_description is not None:
             self.storage[name].long_description = long_description
+        # An omitted classification must survive instrument-level overrides.
+        # An explicit dict replaces it, including an intentionally empty dict.
+        if onboarding is not None:
+            self.storage[name].onboarding = copy.deepcopy(onboarding)
         # update author (if given)
         if author is not None:
             # if author is in base.AUTHORS use this instead
@@ -745,6 +763,10 @@ class ConstantsDict:
         for name in self.storage:
             # copy constant
             new_storage[name] = self.storage[name].copy(source=self.source)
+            # Custom subclasses may implement copy as a shallow object copy.
+            # Isolate metadata even when their copy method does not know it.
+            onboarding = self.storage[name].onboarding
+            new_storage[name].onboarding = copy.deepcopy(onboarding)
         # create new ConstantsList
         new_constants = ConstantsDict(source)
         # add storage to new storage
@@ -1167,7 +1189,8 @@ class Keyword(Const):
                  description: Union[str, None] = None,
                  post_exclude: bool = False,
                  user: bool = False, active: bool = False,
-                 long_description: Union[str, None] = None) -> None:
+                 long_description: Union[str, None] = None,
+                 onboarding: Optional[Dict[str, Any]] = None) -> None:
         """
         Construct the keyword instance
 
@@ -1196,6 +1219,8 @@ class Keyword(Const):
                             constants
         :param post_exclude: bool, if True flags that keyword can be removed
                              in post processing files
+        :param onboarding: dict or None, plain keyword origin and conditional
+                   raw requirement metadata; None is unclassified
 
         :returns: None (constructor)
         """
@@ -1215,7 +1240,8 @@ class Keyword(Const):
                        minimum, source, unit, default, datatype, dataformat,
                        group, user=user, active=active,
                        description=description, author=author, parent=parent,
-                       output=False, long_description=long_description)
+                       output=False, long_description=long_description,
+                       onboarding=onboarding)
         # set the header key associated with this keyword (8 characters only)
         self.key = key
         # set the header comment associated with this keyword
@@ -1440,7 +1466,7 @@ class Keyword(Const):
                        copied (required for use)
 
         :type source: str
-        :return: Keyword, a shallow copy of the keyword
+        :return: Keyword, a shallow copy with independent onboarding metadata
         :rtype: Keyword
         :raises AperoCodedException: if source is None
         """
@@ -1462,7 +1488,8 @@ class Keyword(Const):
                        description=self.description,
                        post_exclude=self.post_exclude, active=self.active,
                        user=self.user,
-                       long_description=getattr(self, 'long_description', None))
+                       long_description=getattr(self, 'long_description', None),
+                       onboarding=self.onboarding)
 
 
 class KeywordDict:
@@ -1497,7 +1524,8 @@ class KeywordDict:
             description: Union[str, None] = None,
             post_exclude: bool = False,
             user: bool = False, active: bool = False,
-            long_description: Union[str, None] = None) -> None:
+            long_description: Union[str, None] = None,
+            onboarding: Optional[Dict[str, Any]] = None) -> None:
         """
         Construct the keyword instance
 
@@ -1526,6 +1554,8 @@ class KeywordDict:
                             constants
         :param post_exclude: bool, if True flags that keyword can be removed
                              in post processing files
+        :param onboarding: dict or None, plain keyword origin and conditional
+                   raw requirement metadata; None is unclassified
 
         :returns: None (constructor)
         """
@@ -1546,7 +1576,7 @@ class KeywordDict:
                             maximum, minimum, source, unit, default, datatype,
                             dataformat, group, author, parent, combine_method,
                             description, post_exclude, user, active,
-                            long_description)
+                            long_description, onboarding)
         # add to storage
         self.storage[name] = constants
 
@@ -1571,7 +1601,8 @@ class KeywordDict:
             description: Union[str, None] = None,
             post_exclude: Union[bool, None] = None,
             user: bool = None, active: bool = None,
-            long_description: Union[str, None] = None) -> None:
+            long_description: Union[str, None] = None,
+            onboarding: Optional[Dict[str, Any]] = None) -> None:
         """
         Set attributes of the Keyword instance
 
@@ -1598,6 +1629,8 @@ class KeywordDict:
         :param description: str or None, if set this is the description of the
                             constants
         :param post_exclude: bool, whether to exclude from post processing
+        :param onboarding: dict or None, replacement onboarding metadata;
+                   None preserves the existing classification
 
         :returns: None
         """
@@ -1674,6 +1707,10 @@ class KeywordDict:
             self.storage[name].description = description
         if long_description is not None:
             self.storage[name].long_description = long_description
+        # Instrument overrides may change a FITS key without reclassifying it.
+        # Explicit metadata is independent of the caller's nested containers.
+        if onboarding is not None:
+            self.storage[name].onboarding = copy.deepcopy(onboarding)
         # update post_exclude
         if post_exclude is not None:
             self.storage[name].post_exclude = post_exclude
@@ -1691,6 +1728,9 @@ class KeywordDict:
         for name in self.storage:
             # copy constant
             new_storage[name] = self.storage[name].copy(source=self.source)
+            # Preserve isolation for custom keyword copy implementations too.
+            onboarding = getattr(self.storage[name], 'onboarding', None)
+            new_storage[name].onboarding = copy.deepcopy(onboarding)
         # create new ConstantsList
         new_keywords = KeywordDict(source)
         # add storage to new storage

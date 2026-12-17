@@ -17,7 +17,7 @@ import logging
 import os
 import textwrap
 import re
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from aperocore.base import base
 from aperocore import drs_lang
@@ -1423,6 +1423,142 @@ def _clean_message(message: str) -> str:
     message = ANSI_ESCAPE.sub('', message)
     # return message
     return message
+
+
+def display_title(params: Any, title: str, group: Optional[str] = None,
+                  printonly: bool = False, logonly: bool = False,
+                  option: Optional[str] = None) -> None:
+    """Display one APERO title between the configured header bars.
+
+    :param params: Parameter mapping, or None for profile-free defaults.
+    :param title: Fully composed title body.
+    :param group: Optional recipe group displayed below the title.
+    :param printonly: Whether to write only to the console.
+    :param logonly: Whether to write only to the log file.
+    :param option: Optional APERO program identifier.
+    :return: None.
+    """
+    display_params = wlog.minimal_params(params)
+    header = display_params['LOG.HEADER']
+    log_kwargs = dict(wrap=False, printonly=printonly, logonly=logonly,
+                      option=option)
+    wlog(params, '', header, **log_kwargs)
+    wlog(params, '', '*\n{0}\n*'.format(title), **log_kwargs)
+    if group is not None:
+        message = textentry('40-100-01014', args=[group])
+        wlog(params, '', message, **log_kwargs)
+    wlog(params, '', header, **log_kwargs)
+
+
+def display_logo(params: Any, logo: Sequence[str],
+                 option: Optional[str] = None) -> None:
+    """Display one APERO-compatible logo through the shared logger.
+
+    :param params: Parameter mapping, or None for profile-free defaults.
+    :param logo: Ordered logo lines.
+    :param option: Optional APERO program identifier.
+    :return: None.
+    """
+    from aperocore.core import drs_misc
+
+    colors = drs_misc.Colors()
+    log_kwargs = dict(wrap=False, printonly=True, logonly=False,
+                      option=option)
+    for line in logo:
+        wlog(params, '', colors.RED1 + line + colors.ENDC, **log_kwargs)
+    display_params = wlog.minimal_params(params)
+    wlog(params, '', display_params['LOG.HEADER'], **log_kwargs)
+
+
+def display_drs_title(params: Any = None, metadata: Optional[Dict] = None,
+                      group: Optional[str] = None,
+                      printonly: bool = False, logonly: bool = False,
+                      option: Optional[str] = None,
+                      logo: Optional[List[str]] = None) -> None:
+    """Display the shared APERO execution title and optional logo.
+
+    :param params: Parameter mapping, or None for profile-free defaults.
+    :param metadata: Explicit runtime values overriding parameter fields.
+    :param group: Optional recipe group displayed below the title.
+    :param printonly: Whether to write only to the console.
+    :param logonly: Whether to write only to the log file.
+    :param option: Optional APERO program identifier.
+    :param logo: Optional logo lines displayed after the title.
+    :return: None.
+    """
+    from aperocore.core import drs_misc
+
+    display_params = wlog.minimal_params(params)
+    values = dict(metadata or {})
+    for name in ('OBS.INSTRUMENT', 'PID', 'DRS.VERSION', 'PYVERSION',
+                 'GIT_BRANCH', 'LOG.HEADER'):
+        if name not in values and name in display_params:
+            values[name] = display_params[name]
+    instrument = str(values.get('OBS.INSTRUMENT', 'APERO'))
+    colors = drs_misc.Colors()
+    title = '* '
+    title += colors.RED1 + ' {0} ' + colors.okgreen + '@{1}'
+    title += ' (' + colors.BLUE1 + 'V{2}' + colors.okgreen + ')'
+    title = title.format(instrument, values.get('PID', ''),
+                         values.get('DRS.VERSION', base.__version__))
+    title += '\n* '
+    title += colors.BLUE1 + ' ' * len(instrument)
+    title += '  py' + str(values.get('PYVERSION', 'Unknown'))
+    branch = str(values.get('GIT_BRANCH', 'Unknown'))
+    if branch != 'Unknown':
+        title += '  git:' + branch
+    timestamp = str(values.get('TIME_NOW', Time.now().iso))
+    config = str(values.get('DRS_UCONFIG',
+                            os.environ.get('DRS_UCONFIG', 'Not set')))
+    title += '\n  Time now {0}'.format(timestamp)
+    title += '\n  DRS_UCONFIG: {0}'.format(config)
+    title += colors.ENDC
+    if 'LOG.HEADER' in values:
+        if params is None:
+            display_params = dict(display_params)
+            display_params['LOG.HEADER'] = values['LOG.HEADER']
+        else:
+            display_params = params
+    original_params = params
+    if original_params is None:
+        params = display_params
+    display_title(params, title, group, printonly, logonly, option)
+    if not logonly and logo:
+        display_logo(params, logo, option)
+
+
+def display_run_arguments(params: Any, command: str,
+                          arguments: Sequence[Tuple[str, Any]],
+                          printonly: bool = False,
+                          logonly: bool = False,
+                          option: Optional[str] = None) -> None:
+    """Display one command and its explicitly used APERO arguments.
+
+    :param params: Parameter mapping, or None for profile-free defaults.
+    :param command: Rendered command line, already sanitized by the caller.
+    :param arguments: Ordered argument names and values.
+    :param printonly: Whether to write only to the console.
+    :param logonly: Whether to write only to the log file.
+    :param option: Optional APERO program identifier.
+    :return: None.
+    """
+    log_kwargs = dict(printonly=printonly, logonly=logonly, option=option)
+    wlog(params, 'info', '\n' + command, wrap=False, no_timestamp=True,
+         **log_kwargs)
+    messages = ''
+    for name, value in arguments:
+        if isinstance(value, (list, tuple)):
+            for index, entry in enumerate(value):
+                messages += '\n\t--{0}[{1}]: {2}'.format(
+                    name, index, entry)
+        else:
+            messages += '\n\t--{0}: {1}'.format(name, value)
+    if not messages:
+        return
+    message = textentry('40-001-00017') + messages
+    wlog(params, 'info', message, **log_kwargs)
+    display_params = wlog.minimal_params(params)
+    wlog(params, '', display_params['LOG.HEADER'], **log_kwargs)
 
 
 # =============================================================================

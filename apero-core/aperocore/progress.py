@@ -40,8 +40,9 @@ documentation of every step.
 
 Events written (each with the step path = list of names from the root):
 
+    plan         plan and optional context for a revised step plan
     step_start   path, total, items, src_file, src_line (where the code
-                 marked the step)
+                 marked the step), optional func (the function doing work)
     step_items   path, items          (items announced after the start)
     step_end     path, status (complete / failed), error
     step_advance path, done, total, detail
@@ -336,8 +337,20 @@ def _write(event: str, **fields: Any) -> None:
         return
 
 
+def publish_plan(plan: List[Dict[str, Any]], **context: Any) -> None:
+    """Publish an updated plan after runtime details become available.
+
+    :param plan: JSON-friendly planned steps.
+    :param context: Additional structured values identifying the plan inputs.
+    :return: None; does nothing when no progress writer is installed.
+    """
+    if _WRITER is None:
+        return
+    _write('plan', plan=plan, **context)
+
+
 def _push(name: str, mark: bool, total: Optional[int],
-          items: Optional[List[Any]]) -> None:
+          items: Optional[List[Any]], func: Optional[str] = None) -> None:
     """
     Open a step (write step_start)
 
@@ -345,14 +358,19 @@ def _push(name: str, mark: bool, total: Optional[int],
     :param mark: bool, True for a mark (ended by the next mark)
     :param total: int or None, the number of things it will process
     :param items: list or None, the loop items (child step names)
+    :param func: dotted path of the function doing this work, or None
 
     :return: None
     """
     _STACK.append(dict(name=str(name), mark=mark, last_advance=0.0))
     src_file, src_line = _caller()
-    _write('step_start', path=current_path(), total=total,
-           items=None if items is None else [str(i) for i in items],
-           src_file=src_file, src_line=src_line)
+    fields = dict(path=current_path(), total=total,
+                  items=None if items is None else [str(i) for i in items],
+                  src_file=src_file, src_line=src_line)
+    # Keep old event records unchanged when no work function was declared.
+    if func is not None:
+        fields['func'] = func
+    _write('step_start', **fields)
 
 
 def _caller() -> Tuple[Optional[str], Optional[int]]:
@@ -404,13 +422,15 @@ def _close_marks(status: str) -> None:
 
 
 def start(name: str, total: Optional[int] = None,
-          items: Optional[List[Any]] = None) -> None:
+          items: Optional[List[Any]] = None,
+          func: Optional[str] = None) -> None:
     """
     Open a step without a context manager (close it with end())
 
     :param name: str, the step name
     :param total: int or None, the number of things it will process
     :param items: list or None, loop items (one child step each)
+    :param func: dotted path of the function doing this work, or None
 
     :return: None
     """
@@ -418,7 +438,20 @@ def start(name: str, total: Optional[int] = None,
         return
     with _LOCK:
         _close_marks('complete')
-        _push(name, False, total, items)
+        _push(name, False, total, items, func)
+
+
+def start_child(name: str, func: Optional[str] = None) -> None:
+    """Open a child step without closing an enclosing sequential mark.
+
+    :param name: Name of the child step.
+    :param func: Dotted work-function path, or None.
+    :return: None. Close the child with end().
+    """
+    if _WRITER is None:
+        return
+    with _LOCK:
+        _push(name, False, None, None, func)
 
 
 def end(status: str = 'complete', error: Optional[str] = None) -> None:
@@ -439,13 +472,15 @@ def end(status: str = 'complete', error: Optional[str] = None) -> None:
 
 @contextlib.contextmanager
 def step(name: str, total: Optional[int] = None,
-         items: Optional[List[Any]] = None) -> Iterator[None]:
+         items: Optional[List[Any]] = None,
+         func: Optional[str] = None) -> Iterator[None]:
     """
     Record a block as a step (failed if it raises)
 
     :param name: str, the step name
     :param total: int or None, the number of things it will process
     :param items: list or None, loop items (one child step each)
+    :param func: dotted path of the function doing this work, or None
 
     :return: None (context manager)
     """
@@ -454,7 +489,7 @@ def step(name: str, total: Optional[int] = None,
         return
     with _LOCK:
         _close_marks('complete')
-        _push(name, False, total, items)
+        _push(name, False, total, items, func)
         depth = len(_STACK)
     try:
         yield
@@ -472,7 +507,8 @@ def step(name: str, total: Optional[int] = None,
 
 
 def mark(name: str, total: Optional[int] = None,
-         items: Optional[List[Any]] = None) -> None:
+         items: Optional[List[Any]] = None,
+         func: Optional[str] = None) -> None:
     """
     Start a sequential section: ends the previous mark of the same step
     and opens a new one (the enclosing step closes the last mark)
@@ -480,6 +516,7 @@ def mark(name: str, total: Optional[int] = None,
     :param name: str, the section name
     :param total: int or None, the number of things it will process
     :param items: list or None, loop items (one child step each)
+    :param func: dotted path of the function doing this work, or None
 
     :return: None
     """
@@ -487,7 +524,7 @@ def mark(name: str, total: Optional[int] = None,
         return
     with _LOCK:
         _close_marks('complete')
-        _push(name, True, total, items)
+        _push(name, True, total, items, func)
 
 
 def items(names: List[Any]) -> None:

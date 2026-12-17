@@ -12,6 +12,7 @@ Created on 2019-05-14 at 09:40
 from typing import Any, Dict, List, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -100,6 +101,8 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-013-00901')))
     # check qc
     if 'files' in params['DATA_DICT']:
         infiles = params['DATA_DICT']['files']
@@ -120,6 +123,8 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     #   a single call so one combined loc calibration file can be produced
     #   (covering all fibers) instead of running this recipe once per fiber
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-013-00902')))
     fiber_groups = dict()
     for infile in infiles:
         dprtype = infile.get_hkey('KW_DPRTYPE', dtype=str)
@@ -143,7 +148,15 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     # Loop around fiber groups (e.g. AB from FLAT_DARK, C from DARK_FLAT)
     # ----------------------------------------------------------------------
     fibers = sorted(fiber_groups.keys())
+    # Fiber groups are only known after reading the inputs.  Publish their
+    # planned phases now so the progress viewer can show the remaining work.
+    if progress.active():
+        parent_path = progress.current_path()[:-1]
+        plan = localisation.localisation_plan(fibers, parent_path)
+        progress.publish_plan(plan, fiber_groups=fibers)
     for group_num, fiber in enumerate(fibers):
+        if progress.active():
+            progress.mark(str(textentry('40-013-00903', args=[fiber])))
         group_infiles = fiber_groups[fiber]
         # ------------------------------------------------------------------
         # add level to recipe log
@@ -182,11 +195,15 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Correction of file
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-013-00904', args=[fiber])))
         props, image = gen_calib.calibrate_ppfile(params, recipe, infile,
                                                   database=calibdbm)
         # ------------------------------------------------------------------
         # Construct image order_profile
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-013-00905', args=[fiber])))
         order_profile = localisation.calculate_order_profile(params, image)
         # ------------------------------------------------------------------
         # Localization of orders on central column
@@ -225,6 +242,8 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
         # ------------------------------------------------------------------
         # Quality control
         # ------------------------------------------------------------------
+        if progress.active():
+            progress.mark(str(textentry('40-013-00906', args=[fiber])))
         qc_params, passed = localisation.loc_quality_control(params, lprops)
         # update recipe log
         log1.add_qc(qc_params, passed)
@@ -261,6 +280,8 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     # build the order position map + label ranges (which trace owns each
     #    pixel) from the localisation coefficients of every fiber group
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-013-00907')))
     all_cent_coeffs = {fkey: all_lprops[fkey]['CENT_COEFFS']
                        for fkey in all_lprops}
     all_wid_coeffs = {fkey: all_lprops[fkey]['WID_COEFFS']
@@ -276,6 +297,8 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     # write the combined localisation file (order profile + position/width
     #    coefficients + superposition debug image for every fiber group)
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-013-00908')))
     largs = [params, recipe, all_infiles, all_images, all_rawfiles,
             all_combine, all_props, all_orderps, all_lprops, all_qc_params,
             order_pos_map, order_nearest_map, order_range, order_top,
@@ -304,6 +327,8 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Construct summary document
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-013-00909')))
     recipe.plot.summary_document(0)
 
     # ----------------------------------------------------------------------

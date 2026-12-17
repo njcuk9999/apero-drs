@@ -15,6 +15,7 @@ Created on 2019-09-03 at 14:58
 from typing import Any, Dict, Tuple, Union
 
 from aperocore.base import base
+from aperocore import progress
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 import apero as apero_pkg
@@ -96,6 +97,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Main Code
     # ----------------------------------------------------------------------
     mainname = __NAME__ + '._main()'
+    if progress.active():
+        progress.mark(str(textentry('40-000-00901')))
     # get psuedo constants
     pconst = load_functions.load_pconfig(select.INSTRUMENTS)
     # get fiber from parameters
@@ -132,12 +135,19 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # Calculate the model
     # ------------------------------------------------------------------
+    # Link this progress phase to the model calculation.
+    if progress.active():
+        progress.mark(str(textentry('40-000-00914')),
+                      func='apero.science.telluric.mk_tellu.make_trans_model')
     # create trans model parameter dictionary (with e2ds shaped out vectors)
     tprops = telluric.make_trans_model(params, transcube, transtable)
 
     # ----------------------------------------------------------------------
     # print/log quality control (all assigned previously)
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00904')),
+                      func='apero.science.telluric.mk_tellu.mk_model_qc')
     qc_params, passed = telluric.mk_model_qc(params)
     # update recipe log
     recipe.log.add_qc(qc_params, passed)
@@ -150,6 +160,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # plot model (summary)
     recipe.plot('SUM_MKTELLU_MODEL', tprops=tprops)
     # save model
+    if progress.active():
+        progress.mark(str(textentry('40-000-00905')),
+                      func='apero.science.telluric.mk_tellu.mk_write_model')
     model_file = telluric.mk_write_model(params, recipe, infile, tprops,
                                          transtable, fiber, qc_params)
     # add to telluric database
@@ -160,6 +173,9 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # ----------------------------------------------------------------------
     # Construct summary document
     # ----------------------------------------------------------------------
+    if progress.active():
+        progress.mark(str(textentry('40-000-00906')),
+                      func='apero.science.telluric.mk_tellu.mk_model_summary')
     telluric.mk_model_summary(recipe, params, qc_params, tprops)
 
     # ----------------------------------------------------------------------

@@ -68,7 +68,8 @@ CORE_JS = ['gui_core.js', 'gui_console.js', 'gui_logviewer.js',
            'gui_params.js', 'gui_summary.js']
 # the standalone assets pages with their own css/js may load on their own
 #   (e.g. apero_queue): the state summary buttons
-STANDALONE_ASSETS = ['gui_summary.css', 'gui_summary.js']
+STANDALONE_ASSETS = ['gui_base.css', 'gui_core.js', 'gui_files.js',
+                     'gui_summary.css', 'gui_summary.js']
 # default host (localhost only for safety) and port of the gui server
 DEFAULT_HOST = '127.0.0.1'
 DEFAULT_PORT = 8095
@@ -503,6 +504,16 @@ def app_icon_html(url: str, title: str) -> Dict[str, str]:
 # =============================================================================
 # Define the application class
 # =============================================================================
+def lightbox_html() -> str:
+    """Return the shared lightbox markup for a standalone or GuiApp page.
+
+    :return: shared lightbox HTML
+    """
+    path = os.path.join(CORE_STATIC_DIR, 'gui_lightbox.html')
+    with open(path, 'r', encoding='utf-8') as stream:
+        return stream.read()
+
+
 class GuiApp:
     """
     A browser gui application (route tables + built-in api)
@@ -771,6 +782,7 @@ class GuiApp:
         body_path = os.path.join(CORE_STATIC_DIR, 'gui_body.html')
         with open(body_path, 'r', encoding='utf-8') as bfile:
             body = bfile.read()
+        body = body.replace('XX_CORE_LIGHTBOX_XX', lightbox_html())
         # the application icon (if there is one)
         if self.icon_name and self.app_static_dir and os.path.isfile(
                 os.path.join(self.app_static_dir, self.icon_name)):

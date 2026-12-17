@@ -180,6 +180,10 @@ def test_chain_chunk_stops_after_reference_failure(
     monkeypatch.setenv('PATH', str(tmp_path) + os.pathsep + os.environ['PATH'])
     monkeypatch.setattr(queue, '_monitored_command',
                         lambda command, *values: command)
+    monkeypatch.setattr(
+        queue, '_system_command',
+        lambda path, qid, result, claim: [
+            str(stub), '--qresult=' + result, '--qclaim=' + claim])
     group = 'APERO-QUEUE-GROUP-00000000001-0001-DARK'
     tasks = []
     marker = tmp_path / 'must-not-run'
@@ -187,7 +191,7 @@ def test_chain_chunk_stops_after_reference_failure(
         run = queue.QUEUE_RUN_FORMAT.format(index)
         tasks.append(dict(qpath=str(tmp_path), qid=group + '/' + run,
                           shortname='DARK', command=command,
-                          is_reference=True))
+                          is_reference=True, progress_claim='a' * 32))
     script = tmp_path / 'chunk.sh'
     queue._write_chain_chunk_script(str(script), tasks, False)
     result = subprocess.run(['bash', str(script)], capture_output=True)

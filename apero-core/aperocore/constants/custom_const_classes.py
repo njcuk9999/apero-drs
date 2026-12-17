@@ -97,6 +97,8 @@ class CustomConst(Const):
         # mutable values must not be shared between copies
         if isinstance(self.value, (list, dict)):
             constant.value = copy_module.deepcopy(self.value)
+        # Checkpoint metadata may contain nested lists and dictionaries.
+        constant.onboarding = copy_module.deepcopy(self.onboarding)
         return constant
 
 

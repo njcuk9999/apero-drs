@@ -19,6 +19,16 @@ __all__ = []
 # =============================================================================
 correct_capacitive_coupling = detector.correct_capacitive_coupling
 
+capture_diagnostics = gen_pp.capture_diagnostics
+
+plot_ramp_diagnostics = gen_pp.plot_ramp_diagnostics
+
+plot_correction_diagnostics = gen_pp.plot_correction_diagnostics
+
+plot_led_diagnostics = gen_pp.plot_led_diagnostics
+
+plot_qc_diagnostics = gen_pp.plot_qc_diagnostics
+
 correct_sci_capacitive_coupling = detector.correct_sci_capacitive_coupling
 
 correct_cosmics = detector.correct_cosmics

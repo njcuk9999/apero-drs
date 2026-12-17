@@ -4,6 +4,7 @@
 from aperocore.drs_lang import drs_lang
 from aperocore.drs_lang import drs_lang_text
 from aperocore.drs_lang import drs_lang_list
+from aperocore.drs_lang.tables import default_text
 
 
 # =============================================================================
@@ -44,6 +45,51 @@ def test_language_lookup_layers_override_in_order() -> None:
     assert values['ENG']['TEST_LAYERED_TEXT'] == 'Second'
     assert values['FR']['TEST_LAYERED_TEXT'] == 'Second'
     assert values['ES']['TEST_LAYERED_TEXT'] == 'Segundo'
+
+
+def test_instrument_detector_correction_overrides(monkeypatch) -> None:
+    """Load actual instrument layers after the shared detector message."""
+    configured = drs_lang.base.__YAML__['LANGUAGE_MODULES']
+    generic = dict(ENG='Applying detector corrections',
+                   FR='Application des corrections du détecteur',
+                   ES='Aplicando correcciones del detector')
+    nirps = dict(ENG='Applying NIRPS detector corrections',
+                 FR='Application des corrections du détecteur NIRPS',
+                 ES='Aplicando correcciones del detector NIRPS')
+    for instrument in ('SPIROU', 'NIRPS_HA', 'NIRPS_HE'):
+        modules = configured['DEFAULT'] + configured[instrument]
+        config = {'DRS_LANG_MODULES': modules, 'GLOBAL.LANGUAGE': 'ENG'}
+        monkeypatch.setattr(drs_lang.base, 'load_install_yaml',
+                            lambda required=False: config)
+        sources = drs_lang.get_instrument_args()['lang_insts']
+        values = drs_lang.LanguageLookup.compile_languages(sources)
+        expected = nirps if instrument.startswith('NIRPS') else generic
+        for language, text in expected.items():
+            assert values[language]['40-010-00028'] == text
+            progress = default_text.langlist.language_dict['40-000-00922']
+            assert values[language]['40-000-00922'] == progress.value[language]
+
+
+def test_shared_values_do_not_name_instruments() -> None:
+    """Keep instrument names out of all shared translated values."""
+    for key, item in default_text.langlist.language_dict.items():
+        for language, value in item.value.items():
+            for instrument in ('nirps', 'spirou'):
+                assert instrument not in value.lower(), (key, language)
+
+
+def test_progress_entries_are_instrument_neutral() -> None:
+    """Keep every new shared progress translation instrument-neutral."""
+    keys = ['40-000-{0:05d}'.format(number)
+            for number in range(901, 931)]
+    keys += ['40-013-{0:05d}'.format(number)
+             for number in range(901, 910)]
+    for key in keys:
+        item = default_text.langlist.language_dict[key]
+        assert set(item.value) >= {'ENG', 'FR', 'ES'}
+        for value in item.value.values():
+            assert 'nirps' not in value.lower()
+            assert 'spirou' not in value.lower()
 
 
 def test_register_language_lists_adds_package_catalog() -> None:
