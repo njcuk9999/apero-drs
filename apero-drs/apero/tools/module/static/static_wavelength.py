@@ -120,9 +120,8 @@ def main(params: ParamDict, recipe: Any,
     :return: None. Creates or loads the requested calibration products.
     """
     # -------------------------------------------------------------------------
-    # sort out detector path (this is where we are saving things to)
-    cal_path = str(os.path.join(params['PATH.ASSETS'],
-                                params['TOOLS.STATIC.CAL_PATH']))
+    # sort out calibration path (this is where we are saving things to)
+    cal_path = drs_static.get_output_path(params, sparams, 'CAL_PATH')
     os.makedirs(cal_path, exist_ok=True)
     # storage for created files
     ofiles: Dict[str, Any] = dict()
@@ -154,8 +153,9 @@ def main(params: ParamDict, recipe: Any,
     # -------------------------------------------------------------------------
     # Update repo
     # -------------------------------------------------------------------------
-    drs_static.update_repo(params, recipe, save_path=cal_path,
-                           outdir='calib')
+    if not drs_static.has_custom_output_path(sparams):
+        drs_static.update_repo(params, recipe, save_path=cal_path,
+                               outdir='calib')
 
 
 def generate_hc_catagloue(params: ParamDict, recipe: Any,

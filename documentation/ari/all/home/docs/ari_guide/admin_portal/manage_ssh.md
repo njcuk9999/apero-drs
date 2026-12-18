@@ -145,6 +145,15 @@ Browser credential entry and interactive sessions require HTTPS, except
 when accessing ARI through localhost. Password and MFA responses are used
 for the current interactive session, not stored as synced settings.
 
+When HTTPS or a localhost tunnel is unavailable, choose **Manual setup
+commands**. The overlay follows the jump chain from the first intermediary
+to the destination. For each machine it labels commands that run on the ARI
+server as the ARI operating-system account, and commands that run on the
+remote machine as that remote account. Copy one command at a time, complete
+the jump machine, then continue to the destination. The public-key commands
+contain no private-key content. Manual host verification still requires
+comparing the fingerprint with a trusted source.
+
 ### When authorization must happen elsewhere
 
 Some sites prohibit password login or manage SSH public keys centrally.

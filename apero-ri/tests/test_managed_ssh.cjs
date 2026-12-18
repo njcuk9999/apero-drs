@@ -59,3 +59,14 @@ test('JSON backend errors expose the logged reference', async () => {
     await assert.rejects(api('test', {name: 'venus'}),
                          /SSH operation failed \[error-123\]/);
 });
+
+test('HTTPS errors retain the code for the manual setup action', async () => {
+    const api = client({ok: false, status: 400,
+        text: async () => JSON.stringify({ok: false,
+            error: 'ssh_https_required',
+            message: 'Use manual setup commands.'})});
+    await assert.rejects(api('trust', {name: 'venus'}), error => {
+        assert.equal(error.code, 'ssh_https_required');
+        return true;
+    });
+});

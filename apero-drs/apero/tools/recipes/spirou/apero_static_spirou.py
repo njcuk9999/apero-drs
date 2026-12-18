@@ -74,8 +74,9 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     :param params: APERO parameter dictionary.
     :return: Local context containing the selected static mode and results.
     """
-    # get static parmaeters from yaml file
+    # get static parameters from yaml file
     sparams = drs_static.load(params)
+    custom_output_path = drs_static.has_custom_output_path(sparams)
     # get mode from yaml file
     mode = sparams['mode']
     # override mode with inputs (if set)
@@ -90,7 +91,9 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     # first we must make sure our assets are up-to-date
     # -------------------------------------------------------------------------
     # now check whether we need to download the assets
-    update_assets = drs_assets.check_local_assets(params)
+    update_assets = False
+    if not custom_output_path:
+        update_assets = drs_assets.check_local_assets(params)
     # if they need updating, update them now
     if update_assets:
         # log: Updating APERO assets
@@ -126,7 +129,8 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
     # --------------------------------------------------------------------------
     # Update remote files based on changes here (if user agrees)
     # --------------------------------------------------------------------------
-    if os.environ.get('APERO_ONBOARDING') != '1':
+    is_onboarding = os.environ.get('APERO_ONBOARDING') == '1'
+    if not is_onboarding and not custom_output_path:
         drs_static.update_assets(params)
 
     # ----------------------------------------------------------------------

@@ -500,6 +500,21 @@ def setup_details(name: str) -> dict:
     output['local_test'] = shlex.join(command(name) + ['true'])
     output['remote_account'] = output['user'] + '@' + output['hostname']
     output['remote_commands'] = ''
+    output['manual_commands'] = dict()
+    ssh = command(name, batch=False)
+    trust_command = ssh[:-1] + ['-o', 'StrictHostKeyChecking=ask',
+                                ssh[-1], 'true']
+    output['manual_commands']['trust'] = shlex.join(trust_command)
+    public_file = key_path(name).with_suffix('.key.pub')
+    authorize_command = [
+        'ssh-copy-id', '-i', str(public_file), '-F', str(render()),
+        '-o', 'StrictHostKeyChecking=yes', alias(name),
+    ]
+    output['manual_commands']['authorize'] = shlex.join(authorize_command)
+    output['manual_commands']['test'] = output['local_test']
+    if output['multiplex']:
+        master_command = ssh[:-1] + ['-fN', ssh[-1]]
+        output['manual_commands']['master'] = shlex.join(master_command)
     if public:
         quoted = shlex.quote(public)
         output['remote_commands'] = (

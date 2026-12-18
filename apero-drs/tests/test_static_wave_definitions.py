@@ -3,6 +3,7 @@
 """Validate instrument static wavelength asset registration."""
 
 from pathlib import Path
+from typing import Any, Dict
 
 import pytest
 
@@ -11,6 +12,8 @@ from apero.base import base as apero_base
 from apero.core import drs_file
 from apero.dev import get_base_params
 from apero.science.calib import wave
+from apero.tools.module.static import drs_static
+from apero.tools.module.static import static_detector
 
 # =============================================================================
 # Define variables
@@ -47,6 +50,43 @@ def test_static_wave_lookup(instrument: str, fiber: str,
     expected_dir = Path(params['PATH.ASSETS'])
     expected_dir /= params['TOOLS.STATIC.CAL_PATH']
     assert filename.parent == expected_dir
+
+
+def test_static_output_path_override(tmp_path: Path) -> None:
+    """Resolve default and YAML-overridden static output directories.
+
+    :param tmp_path: Temporary base directory supplied by pytest.
+    :return: None.
+    """
+    params = get_base_params('SPIROU')
+    static_key = 'TOOLS.STATIC.DET_PATH'
+    output_dir = Path(params['PATH.ASSETS']) / params[static_key]
+    sparams: Dict[str, Any] = dict(outpath=None)
+    resolved = drs_static.get_output_path(params, sparams, 'DET_PATH')
+    assert Path(resolved) == output_dir
+    assert not drs_static.has_custom_output_path(sparams)
+
+    custom_root = tmp_path / 'static-products'
+    sparams['outpath'] = str(custom_root)
+    resolved = drs_static.get_output_path(params, sparams, 'DET_PATH')
+    assert Path(resolved) == custom_root / params[static_key]
+    assert drs_static.has_custom_output_path(sparams)
+
+
+def test_shortest_long_dark_exptime_override() -> None:
+    """Resolve default and YAML-overridden long-DARK exposure times.
+
+    :return: None.
+    """
+    params = get_base_params('SPIROU')
+    sparams: Dict[str, Any] = dict(detector=dict())
+    default_value = params['TOOLS.STATIC.SHORTEST_LONG_DARK_EXPTIME']
+    resolved = static_detector.get_shortest_long_dark_exptime(params, sparams)
+    assert resolved == default_value
+
+    sparams['detector']['shortest_long_dark_exptime'] = 400
+    resolved = static_detector.get_shortest_long_dark_exptime(params, sparams)
+    assert resolved == 400.0
 
 
 # =============================================================================

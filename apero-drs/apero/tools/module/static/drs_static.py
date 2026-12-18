@@ -61,6 +61,31 @@ AperoCodedException = drs_log.AperoCodedException
 # =============================================================================
 # Define functions
 # =============================================================================
+def get_output_path(params: ParamDict, sparams: Dict[str, Any],
+                    static_path_key: str) -> str:
+    """Resolve a static product directory from the YAML output override.
+
+    :param params: APERO parameter dictionary.
+    :param sparams: Static setup parameters loaded from YAML.
+    :param static_path_key: Static path constant key, without its group.
+    :return: Absolute or relative static product directory.
+    """
+    outpath = sparams.get('outpath')
+    if outpath is None:
+        outpath = params['PATH.ASSETS']
+    parameter_key = 'TOOLS.STATIC.{0}'.format(static_path_key)
+    return str(os.path.join(outpath, params[parameter_key]))
+
+
+def has_custom_output_path(sparams: Dict[str, Any]) -> bool:
+    """Return whether static products use an explicit YAML output path.
+
+    :param sparams: Static setup parameters loaded from YAML.
+    :return: ``True`` when ``outpath`` is not YAML null.
+    """
+    return sparams.get('outpath') is not None
+
+
 def load(params: ParamDict) -> Dict[str, Any]:
     """
     Load the static parameters YAML file.

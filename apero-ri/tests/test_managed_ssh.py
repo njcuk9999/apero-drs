@@ -68,6 +68,13 @@ def test_real_key_import_and_invalid_replacement(
     details = managed_ssh.setup_details('titan')
     assert private not in str(details)
     assert public in details['remote_commands']
+    manual = details['manual_commands']
+    assert 'StrictHostKeyChecking=ask' in manual['trust']
+    assert 'ssh-copy-id' in manual['authorize']
+    assert str(managed_ssh.key_path('titan').with_suffix('.key.pub')) in (
+        manual['authorize']
+    )
+    assert manual['test'] == details['local_test']
 
 
 def test_migration_reuses_valid_keys_and_jump_chain(
@@ -393,6 +400,9 @@ def test_managed_pages_render(
     assert b'<dialog id="msMigrationDialog"' in response.data
     assert b'<dialog id="msSetup"' in response.data
     assert b'<dialog id="msTerminalPanel"' in response.data
+    assert b'<dialog id="msManualDialog"' in response.data
+    assert b'id="msManualSteps"' in response.data
+    assert b'id="msManualCommands"' in response.data
     assert b'<select id="msLegacy"' in response.data
     assert b'id="msConsumers"' not in response.data
     assert b'id="msAddManual"' in response.data

@@ -65,7 +65,9 @@
         }
         if (!response.ok || !result.ok) {
             const reference = result.reference ? ' [' + result.reference + ']' : '';
-            throw new Error((result.message || ui[result.error] || result.error || response.statusText) + reference);
+            const error = new Error((result.message || ui[result.error] || result.error || response.statusText) + reference);
+            error.code = result.error;
+            throw error;
         }
         return result;
     }
@@ -85,7 +87,13 @@
     function report(error) {
         const dialog = Array.from(document.querySelectorAll('dialog[open]')).pop();
         const target = dialog && dialog.querySelector('[data-ms-message]');
-        (target || element('msMessage')).textContent = error.message || String(error);
+        const output = target || element('msMessage');
+        output.textContent = error.message || String(error);
+        if (error.code === 'ssh_https_required' && selected) {
+            output.append(' ', button(text('MANUAL'), 'fa-terminal', () => {
+                openManualCommands(selected);
+            }));
+        }
     }
     function openDialog(id) {
         hideHelp();
@@ -136,6 +144,88 @@
         element('msLogText').textContent = diagnosticText(machine);
         element('msLogDialog').showModal();
     }
+    async function copyText(value) {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(value); return;
+        }
+        const field = document.createElement('textarea');
+        field.value = value; field.setAttribute('readonly', '');
+        field.style.position = 'fixed'; field.style.opacity = '0';
+        document.body.append(field); field.select();
+        const copied = document.execCommand('copy'); field.remove();
+        if (!copied) throw new Error(text('MANUAL_COPY_FAILED'));
+    }
+    function manualCommand(container, title, location, command) {
+        const block = document.createElement('section');
+        block.className = 'ms-manual-command';
+        const heading = document.createElement('h4');
+        heading.textContent = title;
+        const where = document.createElement('p');
+        where.className = 'ms-manual-location'; where.textContent = location;
+        const console = document.createElement('div');
+        console.className = 'ms-console';
+        const output = document.createElement('pre'); output.textContent = command;
+        console.append(output);
+        const copy = button(text('MANUAL_COPY'), 'fa-copy', () => {
+            return copyText(command);
+        });
+        block.append(heading, where, console, copy); container.append(block);
+    }
+    function manualChain(name) {
+        const byName = new Map(rows.map(machine => [machine.name, machine]));
+        const chain = []; const seen = new Set();
+        let current = byName.get(name);
+        while (current && !seen.has(current.name)) {
+            chain.unshift(current); seen.add(current.name);
+            current = byName.get(current.jump);
+        }
+        return chain;
+    }
+    function openManualCommands(name) {
+        const chain = manualChain(name);
+        if (!chain.length) return;
+        element('msManualTitle').textContent = text('MANUAL');
+        element('msManualIntro').textContent = text('MANUAL_INTRO');
+        const route = [text('SERVER'), chain.map(machine => machine.name).join(' -> '),
+                       chain[chain.length - 1].remote_account].join(' -> ');
+        element('msManualRoute').textContent = text('MANUAL_ROUTE') + ': ' + route;
+        const steps = element('msManualSteps'); steps.replaceChildren();
+        chain.forEach((machine, index) => {
+            const article = document.createElement('article');
+            article.className = 'ms-manual-machine';
+            const heading = document.createElement('h3');
+            heading.textContent = text('MANUAL_MACHINE') + ' ' + (index + 1)
+                + '/' + chain.length + ': ' + machine.name;
+            const destination = document.createElement('p');
+            destination.className = 'ms-manual-destination';
+            destination.textContent = machine.remote_account + ':' + machine.port;
+            article.append(heading, destination);
+            const ari = text('MANUAL_RUN_ARI') + ' ' + machine.local_user
+                + '@' + machine.server;
+            const remote = text('MANUAL_RUN_REMOTE') + ' '
+                + machine.remote_account;
+            if (!machine.key_valid) {
+                const missing = document.createElement('p');
+                missing.className = 'ms-setup-note';
+                missing.textContent = text('KEY_FIRST'); article.append(missing);
+            } else {
+                manualCommand(article, text('MANUAL_TRUST'), ari,
+                              machine.manual_commands.trust);
+                manualCommand(article, text('MANUAL_AUTHORIZE'), ari,
+                              machine.manual_commands.authorize);
+                manualCommand(article, text('MANUAL_REMOTE_AUTHORIZE'), remote,
+                              machine.remote_commands);
+                if (machine.manual_commands.master) {
+                    manualCommand(article, text('MANUAL_MASTER'), ari,
+                                  machine.manual_commands.master);
+                }
+            }
+            manualCommand(article, text('MANUAL_TEST'), ari,
+                          machine.manual_commands.test);
+            steps.append(article);
+        });
+        openDialog('msManualDialog');
+    }
     async function refresh() {
         const table = element('msMachines');
         const refreshButton = element('msRefresh');
@@ -147,6 +237,10 @@
         }).finally(() => { refreshButton.disabled = false; });
         rows = result.machines; ui = result.ui;
         element('msServer').textContent = text('SERVER') + ': ' + result.server;
+        const manualGlyph = document.createElement('i');
+        manualGlyph.className = 'fa-solid fa-terminal';
+        element('msManualCommands').replaceChildren(
+            manualGlyph, document.createTextNode(' ' + text('MANUAL')));
         const body = element('msMachines'); body.replaceChildren();
         for (const machine of rows) {
             const row = document.createElement('tr'); row.className = 'ot-row';
@@ -317,6 +411,7 @@
     }
     bind('msRefresh', 'click', refresh);
     bind('msStepBack', 'click', () => setSetupStep(setupStep - 1));
+    bind('msManualCommands', 'click', () => openManualCommands(selected));
     bind('msStepNext', 'click', () => {
         if (setupStep === 3) element('msSetup').close();
         else setSetupStep(setupStep + 1);
@@ -424,8 +519,8 @@
         await api('send', {token, input});
     });
     bind('msClose', 'click', close);
-    bind('msCopyRemote', 'click', () => navigator.clipboard.writeText(element('msRemote').textContent));
-    bind('msCopyLog', 'click', () => navigator.clipboard.writeText(element('msLogText').textContent));
+    bind('msCopyRemote', 'click', () => copyText(element('msRemote').textContent));
+    bind('msCopyLog', 'click', () => copyText(element('msLogText').textContent));
     element('msSetup').addEventListener('close', () => {
         element('msKeyFile').value = '';
     });

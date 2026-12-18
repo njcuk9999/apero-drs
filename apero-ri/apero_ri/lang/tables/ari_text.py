@@ -51,9 +51,12 @@ SSH_MACHINE_UI_TEXT = dict(
                           'Impossible de résoudre la configuration SSH.',
                           'No se pudo resolver la configuración SSH.'),
     ssh_https_required=(
-        'Use HTTPS to enter credentials or open SSH sessions.',
-        'Utilisez HTTPS pour les identifiants et sessions SSH.',
-        'Use HTTPS para credenciales y sesiones SSH.'),
+        'HTTPS is required for credentials or interactive SSH. Choose Manual '
+        'setup commands to run the same steps in server terminals.',
+        'HTTPS est requis pour les identifiants ou SSH interactif. Choisissez '
+        'Commandes de configuration manuelle pour exécuter les mêmes étapes.',
+        'Se requiere HTTPS para credenciales o SSH interactivo. Elija Comandos '
+        'de configuración manual para ejecutar los mismos pasos.'),
     ssh_session_forbidden=('This SSH session belongs to another administrator.',
                             'Cette session SSH appartient à un autre compte.',
                             'Esta sesión SSH pertenece a otro administrador.'),
@@ -82,6 +85,49 @@ SSH_MACHINE_UI_TEXT = dict(
     PASSED=('Passed', 'Réussi', 'Correcto'),
     FAILED=('Failed', 'Échec', 'Falló'),
     SERVER=('ARI server', 'Serveur ARI', 'Servidor ARI'),
+    MANUAL=('Manual setup commands', 'Commandes de configuration manuelle',
+            'Comandos de configuración manual'),
+    MANUAL_INTRO=(
+        'Complete one machine at a time, starting with the first jump '
+        'machine. Every command below names where it must run. Do not copy '
+        'private keys.',
+        'Terminez une machine à la fois, en commençant par le premier saut. '
+        'Chaque commande indique où l’exécuter. Ne copiez aucune clé privée.',
+        'Complete una máquina a la vez, empezando por el primer salto. Cada '
+        'comando indica dónde ejecutarse. No copie claves privadas.'),
+    MANUAL_ROUTE=('Connection route', 'Chemin de connexion',
+                  'Ruta de conexión'),
+    MANUAL_MACHINE=('Machine', 'Machine', 'Máquina'),
+    MANUAL_RUN_ARI=('Run in a terminal on the ARI server as',
+                    'Exécuter sur le serveur ARI en tant que',
+                    'Ejecutar en el servidor ARI como'),
+    MANUAL_RUN_REMOTE=('Run in a terminal on the remote machine as',
+                       'Exécuter sur la machine distante en tant que',
+                       'Ejecutar en la máquina remota como'),
+    MANUAL_TRUST=('1. Verify and trust this host identity',
+                  '1. Vérifier et approuver cette identité',
+                  '1. Verificar y confiar en esta identidad'),
+    MANUAL_AUTHORIZE=('2A. Install the public key from ARI',
+                      '2A. Installer la clé publique depuis ARI',
+                      '2A. Instalar la clave pública desde ARI'),
+    MANUAL_REMOTE_AUTHORIZE=(
+        '2B. Alternative: authorize through an existing remote login',
+        '2B. Alternative : autoriser depuis une connexion distante existante',
+        '2B. Alternativa: autorizar mediante un acceso remoto existente'),
+    MANUAL_MASTER=('Optional: start reusable password or MFA login',
+                   'Option : ouvrir une connexion réutilisable, mot de passe '
+                   'ou MFA',
+                   'Opcional: iniciar un acceso reutilizable con contraseña '
+                   'o MFA'),
+    MANUAL_TEST=('3. Test unattended access',
+                 '3. Tester l’accès sans interaction',
+                 '3. Probar el acceso desatendido'),
+    MANUAL_COPY=('Copy command', 'Copier la commande', 'Copiar comando'),
+    MANUAL_COPY_FAILED=(
+        'Copy failed. Select the command text and copy it manually.',
+        'La copie a échoué. Sélectionnez la commande et copiez-la '
+        'manuellement.',
+        'No se pudo copiar. Seleccione el texto y cópielo manualmente.'),
     EDIT=('Edit', 'Modifier', 'Editar'),
     SETUP=('Set up', 'Configurer', 'Configurar'),
     TEST=('Test', 'Tester', 'Probar'),

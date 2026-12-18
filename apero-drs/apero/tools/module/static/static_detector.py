@@ -11,7 +11,7 @@ Created on 2025-06-02 at 11:37
 """
 import os
 import warnings
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from astropy.table import Table
@@ -51,6 +51,21 @@ AperoCodedException = drs_log.AperoCodedException
 # =============================================================================
 # Define functions
 # =============================================================================
+def get_shortest_long_dark_exptime(params: ParamDict,
+                                   sparams: Dict[str, Any]) -> float:
+    """Resolve the minimum accepted long-DARK exposure time.
+
+    :param params: APERO parameter dictionary.
+    :param sparams: Static setup parameters loaded from YAML.
+    :return: Minimum accepted longest DARK exposure time in seconds.
+    """
+    detector_params = sparams.get('detector', dict())
+    shortest_long = detector_params.get('shortest_long_dark_exptime')
+    if shortest_long is None:
+        shortest_long = params['TOOLS.STATIC.SHORTEST_LONG_DARK_EXPTIME']
+    return float(shortest_long)
+
+
 def main(params: ParamDict, recipe: Any,
          sparams: Dict[str, Any]) -> None:
     """Generate and save the static detector calibration products.
@@ -69,6 +84,7 @@ def main(params: ParamDict, recipe: Any,
     frac_flat_bad = sparams['detector']['frac_flat_bad']
     dark_threshold = sparams['detector']['dark_threshold']
     led_thres = sparams['detector']['led_threshold']
+    shortest_long = get_shortest_long_dark_exptime(params, sparams)
     # -------------------------------------------------------------------------
     # check that in path exists
     if not os.path.exists(in_path):
@@ -77,8 +93,7 @@ def main(params: ParamDict, recipe: Any,
         raise AperoCodedException(params, '09-518-00005', targs=eargs)
     # -------------------------------------------------------------------------
     # sort out detector path (this is where we are saving things to)
-    det_path = str(os.path.join(params['PATH.ASSETS'], 
-                                params['TOOLS.STATIC.DET_PATH']))
+    det_path = drs_static.get_output_path(params, sparams, 'DET_PATH')
     if not os.path.exists(det_path):
         os.makedirs(det_path)
     # -------------------------------------------------------------------------
@@ -99,7 +114,7 @@ def main(params: ParamDict, recipe: Any,
     # Step 4: Create amplifier bias model
     # -------------------------------------------------------------------------
     recon_amp, dark0 = create_dark_curr(params, recipe, in_path, det_path,
-                                        dark_files)
+                                        dark_files, shortest_long)
     # -------------------------------------------------------------------------
     # Step 5: Create hot pixel reference file
     # -------------------------------------------------------------------------
@@ -116,13 +131,31 @@ def main(params: ParamDict, recipe: Any,
     # -------------------------------------------------------------------------
     # Update repo
     # -------------------------------------------------------------------------
-    drs_static.update_repo(params, recipe, save_path=det_path,
-                           outdir='engineering')
+    if not drs_static.has_custom_output_path(sparams):
+        drs_static.update_repo(params, recipe, save_path=det_path,
+                               outdir='engineering')
 
 
 # =============================================================================
 # Define create functions
 # =============================================================================
+def get_mjd(params: ParamDict, dhdr: Dict[str, Any],
+            mjdtimes: np.ndarray, it: int, dark_file: str) -> float:
+    # get the mjd time
+    mjdend_key = params['KW_MJDEND'][0]
+    # TODO: hack to allow other instruments to work - don't keep this in
+    mjdkeys = [mjdend_key, 'MJDSTART', 'MJD']
+    # loop around mjdkeys
+    for key in mjdkeys:
+        if key in dhdr:
+            return float(dhdr[key])
+
+    emsg = 'Neither {0} found in header of {1}. Cannot determine MJD.'
+    eargs = [', '.join(mjdkeys), dark_file]
+    # error: Neither MJDSTART nor MJDEND found in header of {1}
+    raise AperoCodedException(params, None, message=emsg, targs=eargs)
+
+
 def create_median_dark(params: ParamDict, recipe: Any, in_path: str,
                        det_path: str,
                        in_dark_files: List[str]) -> np.ndarray:
@@ -167,7 +200,7 @@ def create_median_dark(params: ParamDict, recipe: Any, in_path: str,
         WLOG(params, '', textentry('40-518-00018', args=margs))
         hdr = drs_fits.read_header(params, str(dark_file))
         exptimes[it] = float(hdr[params['KW_EXPTIME'][0]])
-        mjdtimes[it] = float(hdr[params['KW_MJDEND'][0]])
+        mjdtimes[it] = get_mjd(params, hdr, mjdtimes, it, dark_file)
     # If the median dark frame does not exist, create it from the longest
     # exposure darks
     # log: Computing median dark frame from the longest exposure times
@@ -442,8 +475,9 @@ def create_high_pass_flat(params: ParamDict, recipe: Any,
 
 
 def create_dark_curr(params: ParamDict, recipe: Any, in_path: str,
-                     det_path: str,
-                     in_dark_files: List[str]) -> Tuple[np.ndarray, np.ndarray]:
+                     det_path: str, in_dark_files: List[str],
+                     shortest_long: Optional[float] = None
+                     ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Create amplifier dark current model
 
@@ -451,9 +485,10 @@ def create_dark_curr(params: ParamDict, recipe: Any, in_path: str,
     :param recipe: Recipe object
     :param in_path: str, path to input file directory
     :param det_path: str, directory to save files to
-    :param dark_files: List of dark image files
+    :param in_dark_files: List of dark image files
+    :param shortest_long: Minimum accepted longest DARK exposure time in s
 
-    :return np.ndarray - median dark image
+    :return: Reconstructed amplifier image and median DARK image.
     """
     # print progres
     # log: Creating amplifier dark current image
@@ -495,7 +530,10 @@ def create_dark_curr(params: ParamDict, recipe: Any, in_path: str,
                                        gethdr=True)
         # get the exposure time and mjd time
         exptimes[it] = float(dhdr[params['KW_EXPTIME'][0]])
-        mjdtimes[it] = float(dhdr[params['KW_MJDEND'][0]])
+
+        # get the mjd time
+        mjdtimes[it] = get_mjd(params, dhdr, mjdtimes, it, dark_file)
+
         # Size of each amplifier region
         amp_size = size[0] // n_amp
         # ---------------------------------------------------------------------
@@ -524,8 +562,9 @@ def create_dark_curr(params: ParamDict, recipe: Any, in_path: str,
     uexptimes = np.unique(exptimes)
     min_exp = np.min(uexptimes)
     max_exp = np.max(uexptimes)
-    # get the shortest allowed longest exposure time
-    shortest_long = params['TOOLS.STATIC.SHORTEST_LONG_DARK_EXPTIME']
+    if shortest_long is None:
+        shortest_long = params['TOOLS.STATIC.SHORTEST_LONG_DARK_EXPTIME']
+    shortest_long = float(shortest_long)
     # deal with the longest exposure being too short
     if max_exp < shortest_long:
         emsg = ('Max DARK exposure time found = {0} s. '

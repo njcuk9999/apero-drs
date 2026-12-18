@@ -9,7 +9,7 @@
 </span>
 {%- endmacro %}
 {% block doc_content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261210g">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_managed_ssh.css') }}?v=20261217a">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_ssh_consumers.css') }}?v=20261210b">
 <h1><i class="fa-solid fa-server"></i> {{ _('Manage SSH') }}</h1>
 <p id="msServer"></p>
@@ -186,8 +186,20 @@
   </div>
   <div class="ms-setup-footer">
     <button id="msStepBack" class="ari-btn" type="button"><i class="fa-solid fa-arrow-left"></i> {{ _('Back') }}</button>
-    <button id="msStepNext" class="ari-btn ari-btn--primary" type="button">{{ _('Continue') }}</button>
+    <div class="ms-setup-footer-actions">
+      <button id="msManualCommands" class="ari-btn" type="button"><i class="fa-solid fa-terminal"></i></button>
+      <button id="msStepNext" class="ari-btn ari-btn--primary" type="button">{{ _('Continue') }}</button>
+    </div>
   </div>
+</dialog>
+<dialog id="msManualDialog" class="ms-workflow-dialog ms-manual-dialog" aria-labelledby="msManualTitle">
+  <div class="ms-dialog-heading">
+    <h2 id="msManualTitle"></h2>
+    <button class="ari-btn" type="button" data-ms-close="msManualDialog" aria-label="{{ _('Close') }}"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <p id="msManualIntro" class="ms-step-description"></p>
+  <p id="msManualRoute" class="ms-manual-route"></p>
+  <div id="msManualSteps"></div>
 </dialog>
 <dialog id="msTerminalPanel" class="ms-workflow-dialog" aria-labelledby="msTerminalTitle">
   <h2 id="msTerminalTitle">{{ _('Interactive SSH') }}</h2>
@@ -227,5 +239,5 @@ window.managedSshLinks = {
   </div>
 </dialog>
 <div id="msTooltip" class="ms-tooltip" role="tooltip" hidden></div>
-<script src="{{ url_for('static', filename='js/admin_managed_ssh.js') }}?v=20261210g"></script>
+<script src="{{ url_for('static', filename='js/admin_managed_ssh.js') }}?v=20261217a"></script>
 {% endblock %}
