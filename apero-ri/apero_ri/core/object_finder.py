@@ -76,6 +76,15 @@ IR_BANDS = ('J', 'H', 'K')
 BAND_LABELS = dict(G='Gaia G', J='2MASS J', H='2MASS H', K='2MASS K')
 # Default warning threshold (arcsec) for the target/Gaia offset.
 TARGET_MATCH_WARN = 1.0
+# Gaia sources without motion that are looked up in DR3 (G limit, count)
+DR3_FILL_GMAX = 20.0
+DR3_FILL_MAX = 500
+# largest G difference (mag) accepted between DR4 and DR3 entries
+DR3_FILL_DG = 0.5
+# radius (arcsec) for matching the target at the Gaia epoch
+TARGET_EPOCH_MATCH = 2.0
+# faintest peak (in noise sigma) used to draw the target
+TARGET_MIN_SNR = 10.0
 # Map of known catalogue sources to their reference epoch
 # (decimal year).  Used when the object table does not carry
 # an explicit EPOCH column.
@@ -219,6 +228,10 @@ def generate_finder_charts(
     # report how well the predicted target matches Gaia (accuracy check)
     closest = int(np.argmin(gaia_sources['separation']))
     _report_target_match(gaia_sources, closest, release, finder_cfg, _log)
+    # make sure the target is drawn where the marker is
+    closest, notes = _ensure_target(gaia_sources, closest, objdict,
+                                    obs_coords, obj_props, finder_cfg,
+                                    _log)
     # seed primary-target magnitudes from the object table when absent
     for band, key in (('G', 'G_MAG'), ('J', 'J_MAG'), ('H', 'H_MAG'),
                       ('K', 'KS_MAG')):
@@ -228,7 +241,7 @@ def generate_finder_charts(
     done_bands: List[str] = []
     render_ctx = dict(fcfg=fcfg, obs_coords=obs_coords, obs_time=obs_time,
                       release=release, objname=objdict['OBJNAME'],
-                      closest=closest, log=_log)
+                      closest=closest, notes=notes, log=_log)
     # optical bands first: they only need Gaia
     for band in [b for b in bands if b not in IR_BANDS]:
         _render_band(band, gaia_sources, render_ctx, images, titles,
@@ -279,10 +292,17 @@ def _render_band(band: str, gaia_sources: Dict[str, Any],
     label = BAND_LABELS.get(band, band)
     tstart = time.monotonic()
     ctx['log'](msg('ARI_FINDER_LOG_RENDER', TAG, label))
+    sigma_limit = fcfg['sigma_limit'].get(band, 18)
+    notes = list(ctx.get('notes', []))
+    # never leave the target invisible: draw it at the display limit
+    sources, faint_note = _clamp_target_mag(gaia_sources, ctx['closest'],
+                                            band, label, sigma_limit,
+                                            ctx['log'])
+    if faint_note:
+        notes.append(faint_note)
     image, wcs = seed_image(
-        gaia_sources, fcfg['pixel_scale'][band], ctx['obs_coords'],
-        fcfg['fwhm'][band], fcfg['fov'][band],
-        fcfg['sigma_limit'].get(band, 18), band,
+        sources, fcfg['pixel_scale'][band], ctx['obs_coords'],
+        fcfg['fwhm'][band], fcfg['fov'][band], sigma_limit, band,
         fcfg['transform_rotate'][band], fcfg['flip_x'].get(band, False),
         fcfg['flip_y'].get(band, False), fcfg['scale_factor'][band])
     # provenance line: catalogue, epochs, and magnitude source
@@ -290,13 +310,14 @@ def _render_band(band: str, gaia_sources: Dict[str, Any],
     provenance = msg('ARI_FINDER_LABEL_SIM', ctx['release'].upper(),
                      '{0:.1f}'.format(gaia_epoch),
                      ctx['obs_time'].iso[:10], mag_source)
+    provenance = '\n'.join([provenance] + notes)
     # title uses the magnitudes known at render time
     suptitle = _suptitle(ctx['objname'], ctx['obs_time'],
                          ctx['obs_coords'], gaia_sources, ctx['closest'])
     png_b64 = render_map(fcfg, image, wcs, ctx['obs_coords'], label,
                          fcfg['fov'][band], fcfg['pixel_scale'][band],
                          fcfg['scale_factor'][band], suptitle, provenance)
-    caption = '{0} | {1}'.format(label, provenance)
+    caption = '{0} | {1}'.format(label, provenance.replace('\n', ' | '))
     images.append(png_b64)
     titles.append(caption)
     done_bands.append(band)
@@ -392,6 +413,98 @@ def _report_target_match(gaia_sources: Dict[str, Any], closest: int,
     if offset > limit:
         log(msg('ARI_FINDER_LOG_TARGET_OFFSET', TAG,
                 '{0:.2f}'.format(offset), '{0:g}'.format(limit)))
+
+
+def _ensure_target(gaia_sources: Dict[str, Any], closest: int,
+                   objdict: Dict[str, Any], obs_coords: SkyCoord,
+                   obj_props: Dict[str, Any], finder_cfg: Dict[str, Any],
+                   log: Callable[[str], None]) -> Tuple[int, List[str]]:
+    """Make sure the target is drawn at its predicted position.
+
+    When no Gaia source lies near the predicted position today, the
+    target is looked for at the Gaia epoch (its catalogue astrometry
+    propagated back).  A match there means Gaia lacks (or disagrees on)
+    the motion, so the source is moved to the predicted position.  With
+    no match the target is added from the object table, so the chart
+    never shows an empty marker without saying why.
+
+    :param gaia_sources: Propagated Gaia sources (updated in place).
+    :param closest: Index of the Gaia source nearest the prediction.
+    :param objdict: Target astrometry from :func:`build_objdict`.
+    :param obs_coords: Predicted target position now.
+    :param obj_props: Object table row (magnitudes).
+    :param finder_cfg: Raw finder configuration.
+    :param log: Progress logger.
+    :return: ``(index, notes)`` with the target's index and the panel
+        notes to show.
+    """
+    msg = finder_services.msg
+    release = gaia_sources['release']
+    offset = float(gaia_sources['separation'][closest]) * 3600.0
+    limit = float(finder_cfg.get('TARGET_MATCH_WARN', TARGET_MATCH_WARN))
+    if offset <= limit:
+        return closest, []
+    # target position at the Gaia epoch from the object-table astrometry
+    gaia_time = Time(gaia_sources['epoch'], format='decimalyear')
+    epoch_coords, _ = propagate_coords(objdict, gaia_time)
+    cat = SkyCoord(ra=gaia_sources['ra_gaia'] * uu.deg,
+                   dec=gaia_sources['dec_gaia'] * uu.deg, frame='icrs')
+    epoch_sep = np.array(epoch_coords.separation(cat).arcsec)
+    epoch_sep[~np.isfinite(epoch_sep)] = np.inf
+    best = int(np.argmin(epoch_sep))
+    plx = objdict['PLX'] if objdict['PLX'] > 0 else np.nan
+    astrometry = dict(ra=obs_coords.ra.deg, dec=obs_coords.dec.deg,
+                      ra_gaia=epoch_coords.ra.deg,
+                      dec_gaia=epoch_coords.dec.deg, pmra=objdict['PMRA'],
+                      pmdec=objdict['PMDE'], parallax=plx, separation=0.0)
+    if epoch_sep[best] <= TARGET_EPOCH_MATCH:
+        for key, value in astrometry.items():
+            gaia_sources[key][best] = value
+        log(msg('ARI_FINDER_LOG_TARGET_EPOCH', TAG, release.upper(),
+                gaia_sources['gaia_id'][best],
+                '{0:.2f}'.format(epoch_sep[best])))
+        return best, [msg('ARI_FINDER_LABEL_TARGET_EPOCH')]
+    # not in Gaia: add the target from the object table
+    row = dict(astrometry, gaia_id='object-table', tmass_matched=False,
+               Rp=np.nan, Bp=np.nan, G=np.nan, J=np.nan, H=np.nan,
+               K=np.nan)
+    for key, value in row.items():
+        gaia_sources[key] = np.append(gaia_sources[key], value)
+    index = len(gaia_sources['ra']) - 1
+    for band, key in (('G', 'G_MAG'), ('J', 'J_MAG'), ('H', 'H_MAG'),
+                      ('K', 'KS_MAG')):
+        _seed_target_mag(gaia_sources, index, band, obj_props.get(key))
+    log(msg('ARI_FINDER_LOG_TARGET_INJECTED', TAG, release.upper(),
+            '{0:.2f}'.format(offset)))
+    return index, [msg('ARI_FINDER_LABEL_TARGET_INJECTED', release.upper())]
+
+
+def _clamp_target_mag(gaia_sources: Dict[str, Any], closest: int,
+                      band: str, label: str, sigma_limit: float,
+                      log: Callable[[str], None]
+                      ) -> Tuple[Dict[str, Any], str]:
+    """Brighten a too-faint (or magnitude-less) target to stay visible.
+
+    :param gaia_sources: Sources with magnitudes (not modified).
+    :param closest: Index of the target.
+    :param band: Band key.
+    :param label: Band label for messages.
+    :param sigma_limit: Magnitude giving a 1-sigma peak in this band.
+    :param log: Progress logger.
+    :return: ``(sources, note)``; *sources* is a shallow copy with the
+        target brightened when needed, *note* is empty otherwise.
+    """
+    msg = finder_services.msg
+    draw_limit = sigma_limit - 2.5 * np.log10(TARGET_MIN_SNR)
+    mag = float(gaia_sources[band][closest])
+    if np.isfinite(mag) and mag <= draw_limit:
+        return gaia_sources, ''
+    sources = dict(gaia_sources)
+    sources[band] = np.array(gaia_sources[band], dtype=float)
+    sources[band][closest] = draw_limit
+    log(msg('ARI_FINDER_LOG_TARGET_FAINT', TAG, label, _fmt_mag(mag),
+            '{0:.2f}'.format(draw_limit)))
+    return sources, msg('ARI_FINDER_LABEL_TARGET_FAINT', _fmt_mag(mag))
 
 
 def _fmt_ra(coords: SkyCoord) -> str:
@@ -758,7 +871,88 @@ def _query_gaia_table(coords: SkyCoord, obstime: Time, radius: Any,
         return cached
     table, _ = finder_services.gaia_cone(coords.ra.deg, coords.dec.deg,
                                          radius_deg, release, log, tag)
+    if release != GAIA_FALLBACK_RELEASE:
+        table = _fill_motions_from_dr3(table, release, log, tag)
     _cat_put(key, table)
+    return table
+
+
+def _fill_motions_from_dr3(table: Table, release: str,
+                           log: Callable[[str], None], tag: str) -> Table:
+    """Recover proper motions for sources a release solved by position.
+
+    Gaia DR4 publishes two-parameter (position-only) solutions for some
+    sources, including fast movers such as nearby M dwarfs.  Left with no
+    motion they would be drawn where they were at the Gaia epoch, which
+    can be many arcsec from where they are now.  Their DR3 five-parameter
+    astrometry is propagated to the release epoch and used instead.
+
+    :param table: Raw Gaia cone table for *release*.
+    :param release: Gaia release key of *table*.
+    :param log: Progress logger.
+    :param tag: Log prefix tag.
+    :return: Table (a copy when sources were filled).
+    """
+    msg = finder_services.msg
+    if len(table) == 0:
+        return table
+    pmra = _filled_float(table['pmra'], fill=np.nan)
+    gmag = _filled_float(table['phot_g_mean_mag'], fill=np.nan)
+    missing = np.where(~np.isfinite(pmra) & (gmag < DR3_FILL_GMAX))[0]
+    if len(missing) == 0:
+        return table
+    missing = missing[np.argsort(gmag[missing])][:DR3_FILL_MAX]
+    ids = np.array(table['source_id'])[missing]
+    try:
+        dr3 = finder_services.gaia_by_source_id(ids, GAIA_FALLBACK_RELEASE,
+                                                log, tag)
+    except finder_services.ServiceError as exc:
+        log(msg('ARI_FINDER_LOG_DR3_FILL_FAIL', tag, str(exc), len(missing),
+                release.upper()))
+        return table
+    # DR3 rows with a full solution, keyed by source id
+    if len(dr3) > 0:
+        dr3 = dr3[np.isfinite(_filled_float(dr3['pmra'], fill=np.nan))]
+    lookup = {int(sid): it for it, sid in enumerate(dr3['source_id'])}
+    rows, dr3_rows = [], []
+    for row in missing:
+        it = lookup.get(int(table['source_id'][row]))
+        if it is None:
+            continue
+        # same star only if the photometry agrees
+        if abs(float(dr3['phot_g_mean_mag'][it]) - gmag[row]) > DR3_FILL_DG:
+            continue
+        rows.append(row)
+        dr3_rows.append(it)
+    if rows:
+        sub = dr3[dr3_rows]
+        plx = _filled_float(sub['parallax'], fill=np.nan)
+        plx_safe = np.where(~np.isfinite(plx) | (plx <= 0), 1e-6, plx)
+        dr3_time = Time(
+            drs_astrometrics.gaia_release_epoch(GAIA_FALLBACK_RELEASE),
+            format='decimalyear')
+        rel_time = Time(drs_astrometrics.gaia_release_epoch(release),
+                        format='decimalyear')
+        dr3_coords = SkyCoord(
+            ra=_filled_float(sub['ra']) * uu.deg,
+            dec=_filled_float(sub['dec']) * uu.deg,
+            distance=Distance(parallax=plx_safe * uu.mas),
+            pm_ra_cosdec=_filled_float(sub['pmra']) * uu.mas / uu.yr,
+            pm_dec=_filled_float(sub['pmdec']) * uu.mas / uu.yr,
+            obstime=dr3_time, frame='icrs')
+        with warnings.catch_warnings(record=True) as _:
+            moved = dr3_coords.apply_space_motion(
+                dt=(rel_time.jd - dr3_time.jd) * uu.day)
+        table = table.copy()
+        values = dict(ra=np.array(moved.ra.deg), dec=np.array(moved.dec.deg),
+                      pmra=_filled_float(sub['pmra']),
+                      pmdec=_filled_float(sub['pmdec']), parallax=plx)
+        for col, vals in values.items():
+            full = _filled_float(table[col], fill=np.nan)
+            full[rows] = vals
+            table[col] = full
+    log(msg('ARI_FINDER_LOG_DR3_FILL', tag, release.upper(), len(rows),
+            len(missing)))
     return table
 
 
@@ -1191,7 +1385,8 @@ def render_map(fcfg: Dict[str, Any], image: np.ndarray, wcs: WCS,
     fig.suptitle(suptitle, fontsize=10, color='white')
     fig.text(0.5, 0.01, provenance, ha='center', va='bottom',
              fontsize=8, color='white')
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    nlines = provenance.count('\n') + 1
+    fig.tight_layout(rect=(0, 0.01 + 0.02 * nlines, 1, 1))
     return figure_to_b64(fig, dpi=110)
 
 # ============================================================

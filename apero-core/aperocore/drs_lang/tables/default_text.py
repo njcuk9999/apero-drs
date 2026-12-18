@@ -3177,6 +3177,158 @@ item.comment = (
 )
 langlist.add(item)
 
+item = langlist.create('ARI_FINDER_LOG_DR3_FILL', kind='text')
+item.value['ENG'] = (
+    '[{0}] Gaia {1}: {2}/{3} sources without proper motion were filled '
+    'from Gaia DR3'
+)
+item.value['FR'] = (
+    '[{0}] Gaia {1} : {2}/{3} sources sans mouvement propre complétées '
+    'avec Gaia DR3'
+)
+item.value['ES'] = (
+    '[{0}] Gaia {1}: {2}/{3} fuentes sin movimiento propio completadas '
+    'con Gaia DR3'
+)
+item.arguments = (
+    '{0}=log tag, {1}=Gaia release, {2}=filled, {3}=missing'
+)
+item.comment = (
+    'ARI finder charts (apero_ri.core): two-parameter sources'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_DR3_FILL_FAIL', kind='text')
+item.value['ENG'] = (
+    '[{0}] Gaia DR3 motions unavailable ({1}); {2} sources are drawn at '
+    'their Gaia {3} positions'
+)
+item.value['FR'] = (
+    '[{0}] Mouvements Gaia DR3 indisponibles ({1}) ; {2} sources tracées '
+    'à leur position Gaia {3}'
+)
+item.value['ES'] = (
+    '[{0}] Movimientos Gaia DR3 no disponibles ({1}); {2} fuentes '
+    'dibujadas en su posición Gaia {3}'
+)
+item.arguments = (
+    '{0}=log tag, {1}=error, {2}=count, {3}=Gaia release'
+)
+item.comment = (
+    'ARI finder charts (apero_ri.core): two-parameter sources'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_TARGET_EPOCH', kind='text')
+item.value['ENG'] = (
+    '[{0}] Target identified as Gaia {1} source {2} at the Gaia epoch '
+    '({3} arcsec); placed with the object-table astrometry'
+)
+item.value['FR'] = (
+    "[{0}] Cible identifiée à la source Gaia {1} {2} à l'époque Gaia ({3} "
+    "arcsec) ; placée avec l'astrométrie de la table d'objets"
+)
+item.value['ES'] = (
+    '[{0}] Objetivo identificado como la fuente Gaia {1} {2} en la época '
+    'Gaia ({3} arcsec); situado con la astrometría de la tabla de objetos'
+)
+item.arguments = (
+    '{0}=log tag, {1}=Gaia release, {2}=source id, {3}=offset'
+)
+item.comment = (
+    'ARI finder charts (apero_ri.core): target identification'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_TARGET_INJECTED', kind='text')
+item.value['ENG'] = (
+    '[{0}] Target not found in Gaia {1} (nearest {2} arcsec); drawn from '
+    'the object table'
+)
+item.value['FR'] = (
+    '[{0}] Cible absente de Gaia {1} (plus proche à {2} arcsec) ; tracée '
+    "à partir de la table d'objets"
+)
+item.value['ES'] = (
+    '[{0}] Objetivo no encontrado en Gaia {1} (más cercano a {2} arcsec); '
+    'dibujado a partir de la tabla de objetos'
+)
+item.arguments = (
+    '{0}=log tag, {1}=Gaia release, {2}=nearest offset'
+)
+item.comment = (
+    'ARI finder charts (apero_ri.core): target identification'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LOG_TARGET_FAINT', kind='text')
+item.value['ENG'] = (
+    '[{0}] {1}: target magnitude ({2}) is unknown or below the display '
+    'limit; drawn at {3} so it stays visible'
+)
+item.value['FR'] = (
+    "[{0}] {1} : magnitude de la cible ({2}) inconnue ou sous la limite "
+    "d'affichage ; tracée à {3} pour rester visible"
+)
+item.value['ES'] = (
+    '[{0}] {1}: magnitud del objetivo ({2}) desconocida o bajo el límite '
+    'de visualización; dibujado a {3} para que siga visible'
+)
+item.arguments = (
+    '{0}=log tag, {1}=band label, {2}=magnitude, {3}=drawn mag'
+)
+item.comment = (
+    'ARI finder charts (apero_ri.core): target visibility'
+)
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LABEL_TARGET_EPOCH', kind='text')
+item.value['ENG'] = (
+    'Target matched to Gaia at its catalogue epoch; position from the '
+    'object table'
+)
+item.value['FR'] = (
+    'Cible associée à Gaia à son époque de catalogue ; position issue de '
+    "la table d'objets"
+)
+item.value['ES'] = (
+    'Objetivo asociado a Gaia en su época de catálogo; posición de la '
+    'tabla de objetos'
+)
+item.arguments = 'None'
+item.comment = 'ARI finder charts (apero_ri.core): panel note'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LABEL_TARGET_INJECTED', kind='text')
+item.value['ENG'] = (
+    'Target not in Gaia {0}: drawn from the object table'
+)
+item.value['FR'] = (
+    "Cible absente de Gaia {0} : tracée à partir de la table d'objets"
+)
+item.value['ES'] = (
+    'Objetivo ausente de Gaia {0}: dibujado a partir de la tabla de '
+    'objetos'
+)
+item.arguments = '{0}=Gaia release'
+item.comment = 'ARI finder charts (apero_ri.core): panel note'
+langlist.add(item)
+
+item = langlist.create('ARI_FINDER_LABEL_TARGET_FAINT', kind='text')
+item.value['ENG'] = (
+    'Target drawn at the display limit (catalogue mag {0})'
+)
+item.value['FR'] = (
+    "Cible tracée à la limite d'affichage (mag catalogue {0})"
+)
+item.value['ES'] = (
+    'Objetivo dibujado en el límite de visualización (mag de catálogo '
+    '{0})'
+)
+item.arguments = '{0}=catalogue magnitude'
+item.comment = 'ARI finder charts (apero_ri.core): panel note'
+langlist.add(item)
+
 item = langlist.create('ARI_FINDER_LOG_XMATCH', kind='text')
 item.value['ENG'] = (
     '[{0}] 2MASS cross-match: {1}/{2} Gaia sources matched'

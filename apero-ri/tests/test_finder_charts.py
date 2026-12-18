@@ -86,13 +86,47 @@ def _tmass_table(*args: Any, **kwargs: Any) -> tuple:
     return table, 'fake-2mass'
 
 
-@pytest.fixture(autouse=True)
-def _clear_catalog_cache() -> None:
-    """Empty the in-memory catalogue cache between tests.
+def _no_dr3(*args: Any, **kwargs: Any) -> Table:
+    """Return an empty Gaia DR3 source-id result.
 
+    :param args: Ignored positional arguments of ``gaia_by_source_id``.
+    :param kwargs: Ignored keyword arguments of ``gaia_by_source_id``.
+    :return: Empty table.
+    """
+    return Table(names=['source_id', 'ra', 'dec', 'pmra', 'pmdec',
+                        'parallax', 'phot_g_mean_mag'])
+
+
+def _fast_mover_props(**extra: Any) -> Dict[str, Any]:
+    """Return a target moving 1 arcsec/yr east, catalogued at 2016.0.
+
+    :param extra: Extra object-table columns.
+    :return: Object-table row.
+    """
+    props = dict(_PROPS, **{'PMRA [mas/yr]': 1000.0,
+                            'EPOCH [JD]': Time(2016.0,
+                                               format='decimalyear').jd})
+    props.update(extra)
+    return props
+
+
+def _fast_mover_epoch_ra() -> float:
+    """Return the fast mover's RA at the Gaia DR4 epoch (2017.5).
+
+    :return: RA in degrees.
+    """
+    return 150.0 + 1.5 / 3600.0 / np.cos(np.deg2rad(20.0))
+
+
+@pytest.fixture(autouse=True)
+def _clear_catalog_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Empty the catalogue cache and stub the DR3 motion lookup.
+
+    :param monkeypatch: Fixture replacing the DR3 source-id service.
     :return: None.
     """
     object_finder._CAT_STORE.clear()
+    monkeypatch.setattr(finder_services, 'gaia_by_source_id', _no_dr3)
 
 
 def test_language_keys_exist() -> None:
@@ -259,6 +293,115 @@ def test_generate_finder_charts_gaia_release_fallback(
         _PROPS, dict(finder=_FINDER_CFG))
     assert result['success']
     assert 'Gaia DR3' in result['titles'][0]
+
+
+def test_dr4_sources_without_motion_use_dr3(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """A position-only DR4 target takes its DR3 motion and matches.
+
+    :param monkeypatch: Fixture replacing the network services.
+    :return: None.
+    """
+    def _gaia(*args: Any, **kwargs: Any) -> tuple:
+        """DR4 target at its 2017.5 position with no motion."""
+        table, host = _gaia_table()
+        table['ra'][0] = _fast_mover_epoch_ra()
+        table['pmra'][0] = np.nan
+        table['pmdec'][0] = np.nan
+        return table, host
+
+    def _dr3(source_ids: Any, release: str, *args: Any,
+             **kwargs: Any) -> Table:
+        """DR3 five-parameter solution of the target at 2016.0."""
+        assert release == 'dr3'
+        assert 1 in [int(sid) for sid in source_ids]
+        return Table(dict(source_id=[1], ra=[150.0], dec=[20.0],
+                          pmra=[1000.0], pmdec=[0.0], parallax=[10.0],
+                          phot_g_mean_mag=[9.1]))
+
+    monkeypatch.setattr(finder_services, 'gaia_cone', _gaia)
+    monkeypatch.setattr(finder_services, 'gaia_by_source_id', _dr3)
+    monkeypatch.setattr(finder_services, 'tmass_cone', _tmass_table)
+    lines: List[str] = []
+    result = object_finder.generate_finder_charts(
+        _fast_mover_props(), dict(finder=_FINDER_CFG),
+        log_func=lines.append)
+    log_text = ''.join(lines)
+    assert result['success'], result['error']
+    assert 'filled from Gaia DR3' in log_text
+    assert 'source 1 is 0.00 arcsec' in log_text
+    assert 'object table' not in log_text
+
+
+def test_target_matched_at_gaia_epoch(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no motion anywhere, the target is found at the Gaia epoch.
+
+    :param monkeypatch: Fixture replacing the network services.
+    :return: None.
+    """
+    def _gaia(*args: Any, **kwargs: Any) -> tuple:
+        """DR4 target at its 2017.5 position with no motion."""
+        table, host = _gaia_table()
+        table['ra'][0] = _fast_mover_epoch_ra()
+        table['pmra'][0] = np.nan
+        table['pmdec'][0] = np.nan
+        return table, host
+
+    monkeypatch.setattr(finder_services, 'gaia_cone', _gaia)
+    monkeypatch.setattr(finder_services, 'tmass_cone', _tmass_table)
+    lines: List[str] = []
+    result = object_finder.generate_finder_charts(
+        _fast_mover_props(), dict(finder=_FINDER_CFG),
+        log_func=lines.append)
+    assert result['success'], result['error']
+    assert 'Target identified as Gaia DR4 source 1' in ''.join(lines)
+    assert 'catalogue epoch' in result['titles'][0]
+
+
+def test_target_missing_from_gaia_is_drawn(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """A target absent from Gaia is drawn from the object table.
+
+    Without a G magnitude it is drawn at the display limit, and both
+    facts are stated in the log and on the panel.
+
+    :param monkeypatch: Fixture replacing the network services.
+    :return: None.
+    """
+    monkeypatch.setattr(finder_services, 'gaia_cone', _gaia_table)
+    monkeypatch.setattr(finder_services, 'tmass_cone', _tmass_table)
+    props = dict(_PROPS, **{'RA [Deg]': 150.003, 'J_MAG': 11.0})
+    lines: List[str] = []
+    result = object_finder.generate_finder_charts(
+        props, dict(finder=_FINDER_CFG), log_func=lines.append)
+    log_text = ''.join(lines)
+    assert result['success'], result['error']
+    assert 'Target not found in Gaia DR4' in log_text
+    assert 'Gaia G: target magnitude (n/a)' in log_text
+    assert 'not in Gaia DR4' in result['titles'][0]
+    assert 'display limit' in result['titles'][0]
+    # the J magnitude is known and bright enough: no clamp note
+    assert 'display limit' not in result['titles'][1]
+    assert 'Jmag: 11.00' in result['title']
+
+
+def test_clamp_target_mag_keeps_input() -> None:
+    """Clamping brightens only a copy of the target magnitude.
+
+    :return: None.
+    """
+    sources = dict(G=np.array([np.nan, 25.0, 12.0]))
+    lines: List[str] = []
+    for index in (0, 1):
+        out, note = object_finder._clamp_target_mag(
+            sources, index, 'G', 'Gaia G', 18.0, lines.append)
+        assert out['G'][index] == pytest.approx(15.5)
+        assert note
+    out, note = object_finder._clamp_target_mag(
+        sources, 2, 'G', 'Gaia G', 18.0, lines.append)
+    assert out is sources and not note
+    assert np.isnan(sources['G'][0]) and sources['G'][1] == 25.0
 
 
 def test_generate_survey_images_groups_and_dates(

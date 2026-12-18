@@ -311,6 +311,41 @@ def gaia_cone(ra: float, dec: float, radius_deg: float, release: str,
     return table, host_of(url)
 
 
+def gaia_by_source_id(source_ids: Sequence[Any], release: str,
+                      log: Callable[[str], None], tag: str,
+                      timeout: float = 30.0) -> Table:
+    """Return Gaia astrometry for specific source ids in one release.
+
+    Used to recover proper motions and parallaxes for sources that a
+    newer release only solved with two parameters (position only).
+
+    :param source_ids: Gaia source identifiers (integers or strings).
+    :param release: Normalized Gaia release key (e.g. ``dr3``).
+    :param log: Callable receiving progress lines.
+    :param tag: Log prefix tag.
+    :param timeout: Per-endpoint read timeout in seconds.
+    :return: Table with source_id, ra, dec, pmra, pmdec, parallax and
+        phot_g_mean_mag (sources absent from *release* are omitted).
+    :raises ServiceError: If no endpoint answers.
+    """
+    # integers only: the ids are interpolated into the ADQL
+    id_list = ','.join(str(int(sid)) for sid in source_ids)
+    table_name = drs_astrometrics.GAIA_RELEASE_TABLES[release]
+    adql = ('SELECT source_id,ra,dec,pmra,pmdec,parallax,phot_g_mean_mag '
+            'FROM {0} WHERE source_id IN ({1})'.format(table_name, id_list))
+
+    def _one(url: str, tmo: float) -> Table:
+        """Query one Gaia TAP endpoint."""
+        params = dict(REQUEST='doQuery', LANG='ADQL', FORMAT='csv',
+                      QUERY=adql)
+        return _read_csv(_get(url, params, tmo, post=True).content)
+
+    service = 'Gaia {0} (source ids)'.format(release.upper())
+    table, _ = hedged_fetch(service, drs_astrometrics.GAIA_TAPS, _one, log,
+                            tag, timeout=timeout)
+    return table
+
+
 # -----------------------------------------------------------------------------
 # 2MASS
 # -----------------------------------------------------------------------------
