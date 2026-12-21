@@ -471,11 +471,6 @@ def make_blaze(params: ParamDict, recipe: DrsRecipe,
         eprops['SAT_LEVEL'] = params['CAL.EXT.QC_FLUX_MAX'] * nframes
         # cosmic correction: not applied in the new model extraction
         eprops['COSMIC'] = False
-        eprops['COSMIC_SIGCUT'] = params['CAL.EXT.COSMIC_SIGCUT']
-        eprops['COSMIC_THRESHOLD'] = params['CAL.EXT.COSMIC_THRES']
-        # sinc-fit legacy params: kept in header for backwards compatibility
-        eprops['BLAZE_SCUT'] = params['CAL.FLAT.BLAZE_SCUT']
-        eprops['BLAZE_BPERCENTILE'] = params['CAL.FLAT.BLAZE_BPTILE']
         # physical model fit parameters
         eprops['BLAZE_TEFF'] = fit_params['teff']
         eprops['BLAZE_C0'] = fit_params['c0']
@@ -720,13 +715,8 @@ def flat_blaze_write(params: ParamDict, recipe: DrsRecipe,
     # add extraction ranges used
     blazefile.add_hkey('KW_EXT_RANGE1', value=eprops['CAL.EXT.RANGE1'])
     blazefile.add_hkey('KW_EXT_RANGE2', value=eprops['CAL.EXT.RANGE2'])
-    # add cosmic correction parameters (not applied for model extraction)
+    # add cosmic correction flag (not applied for model extraction)
     blazefile.add_hkey('KW_COSMIC', value=eprops['COSMIC'])
-    blazefile.add_hkey('KW_COSMIC_CUT', value=eprops['COSMIC_SIGCUT'])
-    blazefile.add_hkey('KW_COSMIC_THRES', value=eprops['COSMIC_THRESHOLD'])
-    # add sinc-fit legacy parameters (filled from params, not used)
-    blazefile.add_hkey('KW_BLAZE_SCUT', value=eprops['BLAZE_SCUT'])
-    blazefile.add_hkey('KW_BLAZE_BPRCNTL', value=eprops['BLAZE_BPERCENTILE'])
     # add physical blaze model parameters from the fit
     blazefile.add_hkey('KW_BLAZE_TEFF', value=eprops['BLAZE_TEFF'])
     blazefile.add_hkey('KW_BLAZE_C0', value=eprops['BLAZE_C0'])
@@ -819,15 +809,6 @@ def flat_blaze_summary(recipe: DrsRecipe, params: ParamDict,
                          fiber=fiber)
     recipe.plot.add_stat('KW_EXT_RANGE2', value=epp['CAL.EXT.RANGE2'], fiber=fiber)
     recipe.plot.add_stat('KW_COSMIC', value=epp['COSMIC'], fiber=fiber)
-    recipe.plot.add_stat('KW_COSMIC_CUT', value=epp['COSMIC_SIGCUT'],
-                         fiber=fiber)
-    recipe.plot.add_stat('KW_COSMIC_THRES', fiber=fiber,
-                         value=epp['COSMIC_THRESHOLD'])
-    # add sinc-fit legacy parameters (filled from params)
-    recipe.plot.add_stat('KW_BLAZE_SCUT', value=eprops['BLAZE_SCUT'],
-                         fiber=fiber)
-    recipe.plot.add_stat('KW_BLAZE_BPRCNTL', value=eprops['BLAZE_BPERCENTILE'],
-                         fiber=fiber)
     # add physical blaze model parameters from the fit
     recipe.plot.add_stat('KW_BLAZE_TEFF', value=eprops['BLAZE_TEFF'],
                          fiber=fiber)

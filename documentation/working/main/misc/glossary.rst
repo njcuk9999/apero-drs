@@ -3825,11 +3825,6 @@ Keywords (Autogen)
     * Description: the Barycenter Julian date calculated with the estimate
     * Type: float
 
-  KW_BLAZE_BPRCNTL
-
-    * Description: The blaze sinc bad percentile value used
-    * Type: float
-
   KW_BLAZE_CUT
 
     * Description: the blaze cut used
@@ -3844,11 +3839,6 @@ Keywords (Autogen)
 
     * Description: The number of iterations used in the blaze sinc fit
     * Type: int
-
-  KW_BLAZE_SCUT
-
-    * Description: The blaze sinc cut threshold used
-    * Type: float
 
   KW_BLAZE_SIGFIG
 
@@ -4104,16 +4094,6 @@ Keywords (Autogen)
 
     * Description: whether cosmics where rejected
     * Type: int
-
-  KW_COSMIC_CUT
-
-    * Description: the cosmic cut criteria
-    * Type: float
-
-  KW_COSMIC_THRES
-
-    * Description: the cosmic threshold used
-    * Type: float
 
   KW_CREF
 
@@ -4637,26 +4617,6 @@ Keywords (Autogen)
   KW_LOC_NBO
 
     * Description: Number of orders located
-    * Type: int
-
-  KW_LOC_RMS_CTR
-
-    * Description: Maximum rms allowed for location fit
-    * Type: float
-
-  KW_LOC_RMS_WID
-
-    * Description: Maximum rms allowed for width fit (formally KW_LOC_rms_fwhm)
-    * Type: float
-
-  KW_LOC_SMAXPTS_CTR
-
-    * Description: Maximum number of removed points allowed for location fit
-    * Type: int
-
-  KW_LOC_SMAXPTS_WID
-
-    * Description: Maximum number of removed points allowed for width fit
     * Type: int
 
   KW_LOC_WID_COEFF
@@ -5391,41 +5351,6 @@ Keywords (Autogen)
     * Description: the echelle number of the first order used
     * Type: int
 
-  KW_WAVE_FITDEG
-
-    * Description: the fit degree for wave solution used
-    * Type: int
-
-  KW_WAVE_HCG_EWMAX
-
-    * Description: the min e-width of the line for gaussian peak fitting used
-    * Type: float
-
-  KW_WAVE_HCG_EWMIN
-
-    * Description: the min e-width of the line for gaussian peak fitting used
-    * Type: float
-
-  KW_WAVE_HCG_FB_RMSMAX
-
-    * Description: the max rms for gaussian peak fitting used
-    * Type: float
-
-  KW_WAVE_HCG_FB_RMSMIN
-
-    * Description: the min rms for gaussian peak fitting used
-    * Type: float
-
-  KW_WAVE_HCG_GFITMODE
-
-    * Description: the fit degree for the gaussian peak fitting used
-    * Type: int
-
-  KW_WAVE_HCG_SIGPEAK
-
-    * Description: the sigma above local rms for fitting hc lines used
-    * Type: float
-
   KW_WAVE_HCG_WSIZE
 
     * Description: the width of the box for fitting hc lines used
@@ -5436,139 +5361,9 @@ Keywords (Autogen)
     * Description: the filename for the HC line list generated
     * Type: str
 
-  KW_WAVE_LITT_EXT_FITDEG_1
-
-    * Description: the littrow extrapolation fit degree value used for HC
-    * Type: int
-
-  KW_WAVE_LITT_EXT_ORD_START_1
-
-    * Description: the littrow extrapolation start order value used for HC
-    * Type: int
-
-  KW_WAVE_LITT_FITDEG_1
-
-    * Description: the littrow fit degree value used for HC
-    * Type: int
-
-  KW_WAVE_LITT_XCUTSTEP_1
-
-    * Description: the littrow x cut step value used for HC
-    * Type: int
-
-  KW_WAVE_LIT_END_1
-
-    * Description: the littrow end order used for HC
-    * Type: float
-
-  KW_WAVE_LIT_ORDER_END_1
-
-    * Description: the littrow order end value used for HC
-    * Type: int
-
-  KW_WAVE_LIT_ORDER_INIT_1
-
-    * Description: the littrow order initial value used for HC
-    * Type: int
-
-  KW_WAVE_LIT_ORDER_START_1
-
-    * Description: the littrow order start value used for HC
-    * Type: int
-
-  KW_WAVE_LIT_RORDERS
-
-    * Description: the orders removed from the littrow test
-    * Type: float
-
-  KW_WAVE_LIT_START_1
-
-    * Description: the littrow start order used for HC
-    * Type: int
-
-  KW_WAVE_MODE_FP
-
-    * Description: the mode used to calculate the fp wave solution
-    * Type: str
-
-  KW_WAVE_MODE_HC
-
-    * Description: the mode used to calculate the hc wave solution
-    * Type: str
-
   KW_WAVE_NBO
 
     * Description: Number of orders in wave image
-    * Type: int
-
-  KW_WAVE_RES_MAPSIZE
-
-    * Description: the wave resolution map dimensions
-    * Type: int
-
-  KW_WAVE_RES_MAXDEVTHRES
-
-    * Description: the max deviation in rms allowed in wave resolution map
-    * Type: float
-
-  KW_WAVE_RES_WSIZE
-
-    * Description: the width of the box for wave resolution map
-    * Type: float
-
-  KW_WAVE_TRP_CATGDIST
-
-    * Description: the max distance between catalog line and initial guess line in triplet fit
-    * Type: float
-
-  KW_WAVE_TRP_DVCUTALL
-
-    * Description: the distance away in dv to reject all triplet in triplet fit
-    * Type: float
-
-  KW_WAVE_TRP_DVCUTORD
-
-    * Description: the distance away in dv to reject order triplet in triplet fit
-    * Type: float
-
-  KW_WAVE_TRP_FITDEG
-
-    * Description: the fit degree for triplet fit
-    * Type: int
-
-  KW_WAVE_TRP_MIN_NLINES
-
-    * Description: the minimum number of lines required per order in triplet fit
-    * Type: int
-
-  KW_WAVE_TRP_NBRIGHT
-
-    * Description: the number of bright lines to used in triplet fit
-    * Type: int
-
-  KW_WAVE_TRP_NITER
-
-    * Description: the number of iterations done in triplet fit
-    * Type: float
-
-  KW_WAVE_TRP_ORDER_FITCONT
-
-    * Description: the degree(s) of fit to ensure continuity in triplet fit
-    * Type: float
-
-  KW_WAVE_TRP_SCLIPNUM
-
-    * Description: the iteration number for sigma clip in triplet fit
-    * Type: float
-
-  KW_WAVE_TRP_SCLIPTHRES
-
-    * Description: the sigma clip threshold in triplet fit
-    * Type: float
-
-  KW_WAVE_TRP_TOT_NLINES
-
-    * Description: the total number of lines required in triplet fit
     * Type: int
 
   KW_WEATHER_TOWER_TEMP
@@ -5576,44 +5371,9 @@ Keywords (Autogen)
     * Description: define the weather tower temperature HEADER key
     * Type: float
 
-  KW_WFP_BLZ_THRES
-
-    * Description: the blaze threshold used for FP wave sol improvement
-    * Type: float
-
-  KW_WFP_BOXSIZE
-
-    * Description: The boxsize used for FP file CCF
-    * Type: int
-
-  KW_WFP_CAVFIT_DEG
-
-    * Description: the polynomial degree fit order used for fitting the fp cavity
-    * Type: int
-
-  KW_WFP_CM_INDX
-
-    * Description: the index to start crossmatching fps at
-    * Type: float
-
   KW_WFP_CONTRAST
 
     * Description: Contrast of the wave FP file CCF
-    * Type: float
-
-  KW_WFP_CUTWIDTH
-
-    * Description: the normalised cut width for large peaks used
-    * Type: float
-
-  KW_WFP_DETNOISE
-
-    * Description: The det noise used for the FP file CCF
-    * Type: float
-
-  KW_WFP_DOPD0
-
-    * Description: the initial value of the FP effective cavity width used
     * Type: float
 
   KW_WFP_DRIFT
@@ -5621,39 +5381,14 @@ Keywords (Autogen)
     * Description: drift of the FP file used for the wavelength solution
     * Type: float
 
-  KW_WFP_DVMAX
-
-    * Description: the max dv to keep hc lines used
-    * Type: float
-
-  KW_WFP_ERRX_MIN
-
-    * Description: the minimum instrumental error used
-    * Type: float
-
   KW_WFP_FILE
 
     * Description: Wavelength solution for fiber C that is source of the WFP keys
     * Type: str
 
-  KW_WFP_FPCAV_MODE
-
-    * Description: the mode used to fit the FP cavity
-    * Type: int
-
   KW_WFP_FWHM
 
     * Description: FWHM of the wave FP file CCF
-    * Type: float
-
-  KW_WFP_LARGE_JUMP
-
-    * Description: the largest jump in fp that was allowed
-    * Type: float
-
-  KW_WFP_LIMIT
-
-    * Description: the normalised limited used to detect FP peaks
     * Type: float
 
   KW_WFP_LINES
@@ -5661,74 +5396,14 @@ Keywords (Autogen)
     * Description: Number of lines for the wave FP file CCF
     * Type: float
 
-  KW_WFP_LLFITDEG
-
-    * Description: the used polynomial fit degree (to fit wave solution)
-    * Type: int
-
-  KW_WFP_LLFIT_MODE
-
-    * Description: the mode used to fit the wavelength
-    * Type: int
-
-  KW_WFP_LL_OFFSET
-
-    * Description: the maximum fraction wavelength offset btwn xmatch fp peaks used
-    * Type: float
-
   KW_WFP_MASK
 
     * Description: Mask for the wave FP file CCF
     * Type: float
 
-  KW_WFP_MASKMIN
-
-    * Description: The weight of the CCF mask (if 1 force all weights equal) used for FP CCF
-    * Type: float
-
-  KW_WFP_MASKUNITS
-
-    * Description: The units of the input CCF mask (converted to nm in code)
-    * Type: str
-
-  KW_WFP_MASKWID
-
-    * Description: The width of the CCF mask template line (if 0 use natural) used for FP CCF
-    * Type: float
-
   KW_WFP_MAXFLUX
 
     * Description: The max flux used for the FP file CCF
-    * Type: float
-
-  KW_WFP_MAXLL_FIT_RMS
-
-    * Description: the max rms for the wave sol sig clip
-    * Type: float
-
-  KW_WFP_NMAX
-
-    * Description: the highest order used for the FP file CCF
-    * Type: int
-
-  KW_WFP_NPERCENT
-
-    * Description: the percentile to normalise the FP flux per order used
-    * Type: float
-
-  KW_WFP_ORD_FINAL
-
-    * Description: the last order used for FP wave sol improvement
-    * Type: int
-
-  KW_WFP_ORD_START
-
-    * Description: the first order used for FP wave sol improvement
-    * Type: int
-
-  KW_WFP_SIGDET
-
-    * Description: The sigdet used for FP file CCF
     * Type: float
 
   KW_WFP_STEP
@@ -5741,21 +5416,6 @@ Keywords (Autogen)
     * Description: Target RV for the wave FP file CCF
     * Type: float
 
-  KW_WFP_T_ORD_START
-
-    * Description: the echelle number used for the first order
-    * Type: int
-
-  KW_WFP_UPDATECAV
-
-    * Description: whether the cavity file was updated
-    * Type: int
-
-  KW_WFP_WEI_THRES
-
-    * Description: the weight below which fp lines are rejected
-    * Type: float
-
   KW_WFP_WIDTH
 
     * Description: Width for the wave FP file CCF
@@ -5766,57 +5426,7 @@ Keywords (Autogen)
     * Description: the FP widths used for each order (1D list)
     * Type: float
 
-  KW_WFP_XDIFF_MAX
-
-    * Description: the maximum fp peak pixel sep used for FP wave sol improvement
-    * Type: float
-
-  KW_WFP_XDIFF_MIN
-
-    * Description: the minimum fp peak pixel sep used for FP wave sol improvement
-    * Type: float
-
-  KW_WNT_DCAVITY
-
-    * Description: starting point for the cavity corrections used in wave night
-    * Type: int
-
   KW_WNT_DCAVSRCE
 
     * Description: source fiber for the cavity correction
     * Type: str
-
-  KW_WNT_HCSIGCLIP
-
-    * Description: define the sigma clip value to remove bad hc lines used
-    * Type: float
-
-  KW_WNT_MADLIMIT
-
-    * Description: median absolute deviation cut off used
-    * Type: float
-
-  KW_WNT_NITER1
-
-    * Description: number of iterations for convergence used in wave night (hc)
-    * Type: int
-
-  KW_WNT_NITER2
-
-    * Description: number of iterations for convergence used in wave night (fp)
-    * Type: int
-
-  KW_WNT_NSIG_FIT
-
-    * Description: sigma clipping for the fit used in wave night
-    * Type: int
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      

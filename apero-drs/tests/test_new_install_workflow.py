@@ -9,7 +9,6 @@ import pytest
 from astropy.io import fits
 
 from apero.tools.module.new_install import controller
-from apero.tools.module.new_install import coarse
 from apero.tools.module.new_install import discovery
 from apero.tools.module.new_install import execution
 from apero.tools.module.new_install import scaffold
@@ -63,26 +62,6 @@ def test_stage_plan_is_plain_and_deterministic(guided: tuple) -> None:
     assert plan['base_instrument'] == 'SPIROU'
     assert 'per-fiber wavelength solution' in plan['evidence']
     assert workspace.load_manifest(path, roots) == before
-
-
-def test_coarse_output_cannot_escape_workspace(guided: tuple,
-                                               tmp_path: Path) -> None:
-    """Reject external output paths, including symlinked workspace paths.
-
-    :param guided: Isolated workspace fixture.
-    :param tmp_path: Temporary test directory.
-    :return: None.
-    """
-    path, raw, roots = guided
-    outside = tmp_path / 'outside'
-    outside.mkdir()
-    link = path / 'outside-link'
-    link.symlink_to(outside, target_is_directory=True)
-    for output in (str(outside / 'products'), '../outside/products',
-                   'outside-link/products'):
-        with pytest.raises(ValueError, match='inside workspace'):
-            coarse.run(path, roots, str(raw), out=output)
-    assert not (outside / 'products').exists()
 
 
 def test_raw_snapshot_revalidation(guided: tuple) -> None:
@@ -296,6 +275,10 @@ def test_execution_plans_follow_sequence_metadata(guided: tuple) -> None:
     assert detector['recipes'][0]['recipe'] == 'apero_static_spirou'
     assert detector['stream_progress'] and detector['stream_plots']
 
+    wave = execution.plan(manifest, 'static_wave')
+    assert wave['recipes'][0]['recipe'] == 'apero_static_spirou'
+    assert wave['recipes'][0]['keywords'] == dict(mode='wavelength')
+
     ref = execution.plan(manifest, 'ref_pre_wave')
     assert ref['recipes'][0]['recipe'] == 'apero_dark_ref'
     assert all(item['phase'] == 'pre_wave' for item in ref['recipes'])
@@ -321,28 +304,35 @@ def test_prepare_requires_evidence_for_real_calibration(guided: tuple) -> None:
         workflow.prepare_stage(path, roots, 'detector_static', dict())
 
 
-def test_coarse_inspect_is_profile_free(tmp_path: Path) -> None:
-    """Inspect coarse-wavelength inputs without solving or downloading.
-
-    :param tmp_path: Empty isolated folder.
-    :return: None.
-    """
-    pytest.importorskip('coarsewave')
-    state = coarse.inspect(str(tmp_path))
-    assert state['pairs'] == {}
-    assert state['fibers'] == [] or state['fibers'] is not None
-
-
-def test_coarse_plan_is_profile_free() -> None:
-    """Build a coarse-wavelength plan without solving or downloading.
+def test_review_descriptions_are_plain_text() -> None:
+    """Show recipe, sequence and file descriptions as readable text.
 
     :return: None.
     """
-    plan = coarse.plan('/tmp/raw', '/tmp/work/coarse', 'custom',
-                       ['A', 'B'], 'A', False)
-    assert plan['folder'] == '/tmp/raw'
-    assert plan['fibers'] == ['A', 'B']
-    assert plan['ref'] == 'A'
+    root = Path(__file__).resolve().parents[2]
+    source = (root / 'apero-drs' / 'apero' / 'instruments' / 'spirou' /
+              'recipe_definitions.py').read_text(encoding='utf-8')
+    recipes = {row['shortname']: row for row in
+               discovery._recipe_rows(source, root, 'SPIROU')}
+    # help text entries need the instrument tables: the page heading is used
+    assert recipes['BAD']['description'] == 'Bad pixel calibration'
+    assert not any(row['description'].startswith('#')
+                   for row in recipes.values())
+    edited = source + "\napero_badpix.description = 'Edited'\n"
+    rows = {row['shortname']: row for row in
+            discovery._recipe_rows(edited, root, 'SPIROU')}
+    assert rows['BAD']['description'] == 'Edited'
+    sequences = {row['name']: row for row in
+                 discovery._sequence_rows(source, root, 'SPIROU')}
+    assert not any(row['description'].startswith('!!!')
+                   for row in sequences.values())
+    files = dict(constructions=[dict(
+        variable='raw_test', line=1, positional=["'RAW_TEST'"],
+        keywords=[dict(name='hkeys', value="dict(KW_DPRTYPE='TEST')"),
+                  dict(name='description',
+                       value="'Raw test, '\n            'second part'")])])
+    rows = discovery._raw_file_rows(files, '', set())
+    assert rows[0]['description'] == 'Raw test, second part'
 
 
 def test_snapshot_rejects_unknown_card_context() -> None:

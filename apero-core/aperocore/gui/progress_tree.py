@@ -220,7 +220,8 @@ def count(children: List[Dict[str, Any]]) -> Dict[str, int]:
             total += subtotal['total']
         elif entry['status'] != 'not run':
             total += 1
-            done += 1 if entry['status'] in ['complete', 'skipped'] else 0
+            done += 1 if entry['status'] in ['complete', 'skipped',
+                                             'restored'] else 0
     return dict(done=done, total=total)
 
 

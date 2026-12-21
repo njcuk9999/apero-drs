@@ -455,6 +455,11 @@ def __setup__(name: str = 'None', instrument: str = 'None',
     # return arguments
     return recipe, params
 
+# True while apero_processing runs one item of its run list (it records the
+#    item as a progress step, so run() does not add another one)
+PROGRESS_RUN_ITEM = False
+
+
 def run(func: Any, recipe: DrsRecipe,
         params: ParamDict) -> Tuple[Dict[str, Any], bool]:
     """Run a recipe, optionally recording its progress.
@@ -466,7 +471,10 @@ def run(func: Any, recipe: DrsRecipe,
     """
     if progress.active():
         parent_depth = len(progress.current_path())
-        progress.start_child(func.__module__)
+        # a processing run item already has its own step: the recipe's steps
+        #    go straight inside it
+        if not PROGRESS_RUN_ITEM:
+            progress.start_child(func.__module__)
         status = 'failed'
         error = None
         try:

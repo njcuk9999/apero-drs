@@ -10,7 +10,6 @@ from typing import Any, Dict, List, Optional
 import apero
 
 from apero.tools.module.new_install import controller
-from apero.tools.module.new_install import coarse
 from apero.tools.module.new_install import discovery
 from apero.tools.module.new_install import execution
 from apero.tools.module.new_install import runner
@@ -127,7 +126,8 @@ def stage_plan(manifest: dict, stage: str) -> dict:
                            ['night calibration products']),
         'extract_lamps': ('Extract independent HC and FP lamp products.',
                           ['HC and FP extraction products']),
-        'static_wave': ('Run the guided coarse/static wavelength workflow.',
+        'static_wave': ('Solve a first wavelength solution per fiber from '
+                        'the extracted HC and FP.',
                         ['per-fiber wavelength solution']),
         'ref_post_wave': ('Review and rerun post-wavelength reference steps.',
                           ['post-wavelength reference products']),
@@ -440,22 +440,6 @@ def prepare_stage(path: workspace.PathValue,
                                         current['revision'], stage,
                                         'completed', dict(scaffold=result))
         return dict(plan=plan, result=result, revision=updated['revision'])
-
-    if stage == 'static_wave':
-        folder = options.get('folder')
-        if type(folder) is not str:
-            raise ValueError('Coarse-wavelength folder is required')
-        result = coarse.run(path, protected_roots, folder,
-                            out=options.get('out'),
-                            profile=options.get('profile'),
-                            fibers=options.get('fibers'),
-                            ref=options.get('ref'),
-                            independent=bool(options.get('independent', False)))
-        transition_args = [path, protected_roots, result['revision'], stage,
-                           'completed', dict(coarse=result['result'])]
-        updated = controller.transition(*transition_args)
-        return dict(plan=plan, result=result['result'],
-                    revision=updated['revision'])
 
     if stage == 'configuration':
         checkout = options.get('checkout')

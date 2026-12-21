@@ -544,6 +544,21 @@ def test_markdown_render_escapes() -> None:
     assert 'x &lt; y' in html
 
 
+def test_markdown_render_anchors() -> None:
+    """Headings take explicit anchors, links reach them, comments hide."""
+    html = webapp.render_markdown(
+        '## Step `a` {#step-a.b}\n\n<!-- directive: x -->\n\n'
+        'See [the step](#step-a.b) or [web](https://x.org).\n'
+        '[bad](#a"b) [js](javascript:alert)')
+    assert '<h3 id="step-a.b">Step <code>a</code></h3>' in html
+    assert '<a href="#step-a.b">the step</a>' in html
+    assert '<a href="https://x.org" target="_blank">web</a>' in html
+    assert 'directive' not in html
+    # only plain anchors and http(s) links become links
+    assert 'href="#a' not in html.replace('href="#step-a.b"', '')
+    assert 'href="javascript' not in html
+
+
 def test_interactive_job_roundtrip(tmp_path: Path) -> None:
     """An interactive job receives browser input and is registered."""
     state = webapp.GuiState()
@@ -676,6 +691,50 @@ def test_mpl_stream_interactive_and_step(tmp_path: Path) -> None:
     assert output.returncode == 0, output.stderr
     entry = json.loads((tmp_path / 'index.jsonl').read_text())
     assert 'figure' not in entry and entry['static_reason']
+
+
+def test_mpl_stream_shrinks_large_figures(tmp_path: Path,
+                                          monkeypatch) -> None:
+    """Oversized pickles are retried with binned images and slim lines.
+
+    The streamed copy keeps pixel coordinates; the live figure is restored.
+    """
+    import pickle
+    import numpy as np
+    from matplotlib.figure import Figure
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from aperocore.gui import mpl_stream
+    monkeypatch.setenv('APEROCORE_PLOT_STREAM_MAX_MB', '20')
+    figure = Figure()
+    FigureCanvasAgg(figure)
+    axes = figure.subplots(1, 2)
+    image = (np.random.default_rng(1).random((3000, 3000)) > 0.99)
+    shown = axes[0].imshow(image.astype(int), origin='lower')
+    xpix = np.arange(3000)
+    for order in range(400):
+        axes[1].plot(xpix, 10.0 * order + 1e-3 * xpix, 'r--')
+    axes[1].set(xlim=(0, 3000), ylim=(0, 300))
+    figure.savefig(str(tmp_path / 'before.png'))
+    lines = axes[1].get_lines()
+    assert len(pickle.dumps(figure)) > 20 * 1024 * 1024
+    path = tmp_path / 'figure.mplfig'
+    assert mpl_stream.pickle_figure(figure, str(path)) is None
+    assert path.stat().st_size <= 20 * 1024 * 1024
+    loaded = pickle.loads(path.read_bytes())
+    loaded_image = loaded.axes[0].get_images()[0]
+    assert max(loaded_image.get_array().shape) <= mpl_stream.PICKLE_IMAGE_PIX
+    assert loaded_image.get_extent() == shown.get_extent()
+    # flagged pixels stay visible after binning
+    assert np.nanmax(loaded_image.get_array()) == 1
+    # lines near the view are kept whole, far ones are dropped
+    assert len(loaded.axes[1].get_lines()[0].get_xdata()) == 3000
+    assert len(loaded.axes[1].get_lines()[-1].get_xdata()) <= 1
+    # the live figure is unchanged
+    assert shown.get_array().shape == (3000, 3000)
+    assert len(lines[-1].get_xdata()) == 3000
+    figure.savefig(str(tmp_path / 'after.png'))
+    assert ((tmp_path / 'before.png').read_bytes() ==
+            (tmp_path / 'after.png').read_bytes())
 
 
 def test_mpl_view_session_toolbar_and_roots(tmp_path: Path) -> None:

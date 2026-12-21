@@ -93,16 +93,24 @@ wavelength:
   # Switches to turn on/off certain steps (these must be run in order at
   #    least once if not running all at once)
   run_generate_hc_catalogue: True
+  # run the static night through apero_processing to extract the HC and FP
+  #    (False: use already extracted files from night_dir)
   run_generate_night: True
-  run_generate_wave_guess: True
+  # observation directory holding the extracted HC and FP when
+  #    run_generate_night is False (null: STATIC)
+  night_dir: null
 
-  # Fiber to use for wavelength solution (of all fibers)
+  # Reference fiber: solved blind (cavity unknown); the other fibers start
+  #    from its cavity
   wave_fiber: AB
+  # Fibers to solve (null: every science fiber and the reference fiber)
+  fibers: null
+  # Solve every fiber blind instead of starting from the reference cavity
+  independent: False
   # remove processed static data
   remove_processed: False
 
   # Input catalogue for the HC lines
-  #   Must be in format
   input_hc_cat:
     # Input hollow cathode catalogue (saved in the inpath directory)
     #   Our defaut comes from Redman et al 2011: https://iopscience.iop.org/article/10.1088/0067-0049/195/2/24
@@ -122,83 +130,69 @@ wavelength:
     # Some identification of species (if file has only one unique species set
     #    to None)
     species_col: Ion
-    # Species values to accept into our line list (i.e. those present in the HC)
+    # Species values to accept into our line list (i.e. those present in the
+    #    HC); also the species the solver matches
     species_keep:
       - UI
       - UII
-    # Rough wavelength domain for the instrument (i.e. wavelength of first 
-    # extracted pixel in bluest order and last pixel in reddest order) in nm
-    wave_domain:
-      - 955
-      - 2450
-    # window size for HC lines (in km/s) - keep only brightest line within this
-    # window
-    window_size: 50
+    # window size for HC lines (in km/s) - keep only brightest line within
+    #    this window (null: keep every line, as the solver expects)
+    window_size: null
 
-  # This is used mostly for debugging and forcing a previous wave solution
-  #   instead of generating a new one (do not use without good reason)
-  from_file:
-    # whether to force from file (if False we will generate a new solution and
-    #   not use the following parameters)
-    force: True
-    # the final wave solution file to use (if force is True)
-    # must exist in the inpath directory (otherwise we generate a new solution)
-    final_wave_sol: REF_WAVE_2400416c_AB.fits
-    # the final cavity length file to use (if force is True) v0.7 format
-    # must exist in the inpath directory (otherwise we generate a new solution)
-    final_fit_cavity: cavity_length_ll_fit.dat
-
-  # How many iterations to run to guess the wavelength solution
-  #   Minimum is 2, recommended is at least 3
-  number_iterations: 3
-
-   # Initial guess for cavity length (in nm)
-  cavity0: 23990000.0
-  # First to last orders (nm)
+  # Rough wavelength domain for the instrument (i.e. wavelength of first
+  #    extracted pixel in bluest order and last pixel in reddest order) in nm,
+  #    used to cut the HC catalogue
   wave_domain:
     - 955
     - 2450
-  # Fractional range for approximate wavelength
+  # Fractional margin on wave_domain for the HC catalogue
   wave_approx: 0.2
-  # Number of lines to use per order
-  n_lines: 50
-  # Degree for robust_polyfit of FP peak step
-  fp_peak_step_poly_deg: 1
-  # Degree for robust_polyfit of FP peak count
-  fp_peak_poly_deg: 3
-  # Percentile for FP peak amplitude threshold
-  fp_peak_keep_percentile: 90
-  # Factor for FP peak amplitude threshold
-  fp_peak_keep_factor: 0.3
-  # Step for polyfit in wave_guess/fp_pix
-  fp_peak_step_window: 5
-  # Degree for polyfit in wave_guess/fp_pix
-  fp_poly_deg: 5
-  # Number of sigma to blindy accept an order as valid
-  nsig_accept_fp: 15
-  # Range for integer offset search
-  fp_step_offs_range: 20
-  # Step for integer offset search
-  fp_step_offs_step: 1
-  # Number of bins for histogram in mini
-  fp_step_mad_bins: 40
-  # Range for histogram in mini
-  fp_step_mad_range:
-    - -10
-    - 10
-  # Threshold for mini selection
-  fp_step_mad_threshold: 2.0
-  # Minimum number of valid points for fit
-  fp_step_valid_min: 5
-  # define the cavity refinement polyfit degree
-  cavity_refine_poly_deg: 3
-  # define the cavity refinement sigma for robust_polyfit
-  cavity_refine_sigma: 8
-  # Degree for robust_polyfit on Chebyshev coeffs
-  robust_polyfit_deg: 7
-  # Sigma cut for robust_polyfit on Chebyshev coeffs
-  robust_polyfit_sigma: 3
 
+  # Solver settings (static_coarse_solver): what it needs to know of the
+  #    instrument; the cavity length is found from the data
+  coarse:
+    # approximate central wavelength of the first extracted order (nm)
+    wave_first: 972
+    # approximate central wavelength of the last extracted order (nm)
+    wave_last: 2475
+    # fractional tolerance on the central wavelength of any order (orders in
+    #    between follow 1/lambda linear in order number)
+    wave_tol: 0.05
+    # approximate resolving power (narrows the cavity search; null: any
+    #    value from 30 000 to 250 000 is tried)
+    resolution: 70000
+    # optional [min, max] range of the cavity D = 2 n d (mm); null: unknown
+    cavity_mm: null
+    # brightest HC lines per order used in the searches
+    n_hc_search: 60
+    # HC lines per order used in the final fit
+    n_hc_fit: 400
+    # orders probed in the cavity search
+    n_probes: 6
+    # degree of the cavity D(lambda) (0: chosen from the data)
+    cavity_deg: 0
+    # degree of the wavelength polynomial of each order
+    wave_deg: 5
+    # sign of the FP order along the comb (+1/-1; 0: from the FP)
+    sign: 0
+    # significance for an order's own solution
+    min_z: 5.0
+    # matching tolerance in HC half-widths
+    tol_scale: 1.0
+    # orders without HC confirmation get an integer from their neighbours
+    fill: True
+    # other fibers: degree of their correction to the reference cavity
+    ref_deg: 3
+    # processes for the cavity search (0: number of CPUs - 1)
+    workers: 0
+
+  # User fixes per fiber, after looking at the plots (rerun from the cavity
+  #    search checkpoint):
+  #    excluded: orders left out
+  #    forced_m: {order: integer M} as shown in a previous result
+  #    forced_offset: the global integer offset of that result
+  #    cavity_override: cavity D (nm) to use instead of the search peak
+  fixes: {}
 
 # ------------------------------------------------------------------------------
 # Telluric

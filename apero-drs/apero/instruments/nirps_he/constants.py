@@ -244,7 +244,7 @@ CDict.set('INDIVIDUAL', value=['A', 'B'], source=__NAME__, group=cgroup)
 CDict.set('SKYFIBERS', value=['A', 'B'], source=__NAME__, group=cgroup)
 
 # =============================================================================
-# PRE-PROCESSSING SETTINGS
+# PRE-PROCESSING SETTINGS
 # =============================================================================
 cgroup = 'PP'
 # Define object (science or telluric)
@@ -283,10 +283,6 @@ CDict.set('HOTPIX_FILE_FMT', value='csv', source=__NAME__, group=cgroup)
 # Defines the pp amplifier bias model (located in the data folder)
 CDict.set('AMP_ERROR_MODEL', value='amplifier_bias_model_nirps.fits',
           source=__NAME__, group=cgroup)
-
-# Defines the pp led flat file (located in the data folder)
-CDict.set('LED_FLAT_FILE', value='led_flat_he.fits', source=__NAME__,
-          group=cgroup)
 
 # Define the number of un-illuminated reference pixels at top of image
 CDict.set('NUM_REF_TOP', value=4, source=__NAME__, group=cgroup)
@@ -344,11 +340,6 @@ CDict.set('ALLOWED_PPM_TYPES', value=['FLAT_FLAT'], source=__NAME__, group=cgrou
 
 # Define the allowed number of sigma for preprocessing reference mask
 CDict.set('PPM_MASK_NSIG', value=10, source=__NAME__, group=cgroup)
-
-# Define the bin to use to correct low level frequences. This value cannot
-# be smaller than the order footprint on the array as it would lead to a set
-# of NaNs in the downsized image
-CDict.set('MEDAMP_BINSIZE', value=32, source=__NAME__, group=cgroup)
 
 # Define the amplitude of the flux-dependent along-readout-axis
 # derivative component
@@ -579,9 +570,6 @@ CDict.set('NUM_WID_SAMPLES', value=10, source=__NAME__, author='EA', group=cgrou
 # (from pixel - size to pixel + size)
 CDict.set('ORDERP_BOXSIZE', value=5, source=__NAME__, author='EA', group=cgroup)
 
-# row number of image to start localisation processing at
-CDict.set('START_ROW_OFFSET', value=0, source=__NAME__, author='EA', group=cgroup)
-
 # Definition of the central column for use in localisation
 CDict.set('MIDDLE_PIXEL_COL', value=2000, source=__NAME__, author='EA', group=cgroup)
 
@@ -591,69 +579,8 @@ CDict.set('HALF_ORDER_SPACING', value=300, source=__NAME__, group=cgroup)
 # Minimum amplitude to accept
 CDict.set('MINPEAK_AMP', value=10, source=__NAME__, group=cgroup)
 
-# Define the jump size when finding the order position
-# (jumps in steps of this from the center outwards)
-CDict.set('COL_SEP_FITTING', value=5, source=__NAME__, group=cgroup)
-
-# Definition of the extraction window size (half size)
-CDict.set('EXT_WIN_SIZE', value=10, source=__NAME__, group=cgroup)
-
-# Definition of the gap index in the selected area
-CDict.set('IMAGE_GAP', value=0, source=__NAME__, group=cgroup)
-
-# Define minimum width of order to be accepted
-CDict.set('ORDER_WID_MIN', value=2, source=__NAME__, group=cgroup)
-
-# Define the noise multiplier threshold in order to accept an
-# order center as usable i.e.
-# max(pixel value) - min(pixel value) > THRES * RDNOISE
-CDict.set('NOISE_MULT_THRES', value=50, source=__NAME__, group=cgroup)
-
-# Maximum rms for sigma-clip order fit (center positions)
-CDict.set('MAX_RMS_CENT', value=0.1, source=__NAME__, group=cgroup)
-
-# Maximum peak-to-peak for sigma-clip order fit (center positions)
-CDict.set('MAX_PTP_CENT', value=0.300, source=__NAME__, group=cgroup)
-
-# Maximum frac ptp/rms for sigma-clip order fit (center positions)
-CDict.set('PTP_RMS_CENT', value=8.0, source=__NAME__, group=cgroup)
-
-# Maximum rms for sigma-clip order fit (width)
-CDict.set('MAX_RMS_WID', value=5.0, source=__NAME__, group=cgroup)
-
-# Maximum fractional peak-to-peak for sigma-clip order fit (width)
-CDict.set('MAX_PTP_WID', value=30.0, source=__NAME__, group=cgroup)
-
 # Normalised amplitude threshold to accept pixels for background calculation
 CDict.set('BKGRD_THRES', value=0.15, source=__NAME__, group=cgroup)
-
-# Define the amount we drop from the centre of the order when
-# previous order center is missed (in finding the position)
-CDict.set('ORDER_CURVE_DROP', value=2.0, source=__NAME__, group=cgroup)
-
-# set the sigma clipping cut off value for cleaning coefficients
-CDict.set('COEFF_SIGCLIP', value=5, source=__NAME__, group=cgroup)
-
-# Defines the fit degree to fit in the coefficient cleaning
-CDict.set('COEFFSIG_DEG', value=5, source=__NAME__, group=cgroup)
-
-# Define the maximum value allowed in the localisation (cuts reddest orders)
-CDict.set('MAX_YPIX_VAL', value=4060, source=__NAME__, group=cgroup)
-
-# Saturation threshold for localisation
-CDict.set('SAT_THRES', value=1000, source=__NAME__, group=cgroup)
-
-# Maximum points removed in location fit
-CDict.set('QL_MAXFIT_RM_CTR', value=1500, source=__NAME__, group=cgroup)
-
-# Maximum points removed in width fit
-CDict.set('QL_MAXFIT_RM_WID', value=105, source=__NAME__, group=cgroup)
-
-# Maximum rms allowed in fitting location
-CDict.set('QC_RMSMAX_CTR', value=100, source=__NAME__, group=cgroup)
-
-# Maximum rms allowed in fitting width
-CDict.set('QC_RMSMAX_WID', value=500, source=__NAME__, group=cgroup)
 
 # Option for archiving the location image
 CDict.set('SAVE_SUPERIM_FILE', value=True, source=__NAME__, group=cgroup)
@@ -710,9 +637,6 @@ CDict.set('REF_FP_IBOXSIZE', value=11, source=__NAME__, group=cgroup)
 # Define the small search box size (in pixels) around the fp peaks
 CDict.set('REF_FP_SBOXSIZE', value=2, source=__NAME__, group=cgroup)
 
-# Define the minimum number of FP files in a group to mean group is valid
-CDict.set('FP_REF_MIN_INGROUP', value=3, source=__NAME__, group=cgroup)
-
 # Define which fiber should be used for fiber-dependent calibrations in
 # shape reference
 CDict.set('REF_FIBER', value='A', source=__NAME__, group=cgroup)
@@ -761,66 +685,6 @@ CDict.set('LONG_DX_MEDFILT_WID', value=9, source=__NAME__, group=cgroup)
 # per-order and per-x-pixel shift of the FP peaks
 CDict.set('QC_DXMAP_STD', value=5, source=__NAME__, group=cgroup)
 
-# Define the shape offset xoffset (before and after) fp peaks
-CDict.set('XOFFSET', value=30, source=__NAME__, group=cgroup)
-
-# Define the bottom percentile for fp peak
-CDict.set('OFF_BTM_PTILE', value=10, source=__NAME__, group=cgroup)
-
-# Define the top percentile for fp peak
-CDict.set('OFF_TOP_PTILE', value=95, source=__NAME__, group=cgroup)
-
-# Define the floor below which top values should be set to this fraction
-# away from the max top value
-CDict.set('OFF_TOP_FLOOR_FRAC', value=0.1, source=__NAME__, group=cgroup)
-
-# Define the median filter to apply to the hc (high pass filter)
-CDict.set('OFF_MED_FILT_WID', value=15, source=__NAME__, group=cgroup)
-
-# Define the maximum number of FP (larger than expected number)
-CDict.set('OFF_FPINDEX_MAX', value=30000, source=__NAME__, group=cgroup)
-
-# Define the valid length of a FP peak
-CDict.set('OFF_VALID_FP_LEN', value=5, source=__NAME__, group=cgroup)
-
-# Define the maximum allowed offset (in nm) that we allow for the detector
-CDict.set('OFF_DRIFT_MARGIN', value=20, source=__NAME__, group=cgroup)
-
-# Define the number of iterations to do for the wave_fp inversion trick
-CDict.set('OFF_WAVEFP_INV_IT', value=5, source=__NAME__, group=cgroup)
-
-# Define the border in pixels at the edge of the detector
-CDict.set('OFF_MASK_BORDER', value=30, source=__NAME__, group=cgroup)
-
-# Define the minimum maxpeak value as a fraction of the maximum maxpeak
-CDict.set('OFF_MM_PEAK_FRAC', value=0.4, source=__NAME__, group=cgroup)
-
-# Define the width of the FP mask (+/- the center)
-CDict.set('OFF_MASK_PWIDTH', value=3, source=__NAME__, group=cgroup)
-
-# Define the width of the FP to extract (+/- the center)
-CDict.set('OFF_MASK_EXTWID', value=5, source=__NAME__, group=cgroup)
-
-# Define the most deviant peaks - percentile from [min to max]
-CDict.set('OFF_DEV_PMIN', value=5, source=__NAME__, group=cgroup)
-CDict.set('OFF_DEV_PMAX', value=95, source=__NAME__, group=cgroup)
-
-# Define the maximum error in FP order assignment
-# we assume that the error in FP order assignment could range
-# from -50 to +50 in practice, it is -1, 0 or +1 for the cases we've
-# tested to date
-CDict.set('OFF_FPMAX_NUMERR', value=50, source=__NAME__, group=cgroup)
-
-# Define the number of sigmas that the HC spectrum is allowed to be away from
-# the predicted (from FP) position
-CDict.set('OFF_FIT_HC_SIG', value=3, source=__NAME__, group=cgroup)
-
-# Define the maximum allowed maximum absolute deviation away from the error fit
-CDict.set('OFF_MAXDEV_THRES', value=5, source=__NAME__, group=cgroup)
-
-# Define the very low thresholding values tend to clip valid points
-CDict.set('OFF_ABSDEV_THRES', value=0.2, source=__NAME__, group=cgroup)
-
 # Define the names of the unique fibers for use in getting the localisation
 # coefficients for dymap
 CDict.set('UFIBERS', value='A, B', source=__NAME__, group=cgroup)
@@ -841,25 +705,6 @@ cgroup = 'CAL.FLAT'
 # SNR calculation (half width from center to calculate SNR=flux/error)
 CDict.set('HALF_WINDOW', value=50, source=__NAME__, group=cgroup)
 
-# Minimum relative e2ds flux for the blaze computation
-CDict.set('BLAZE_THRES', value=16.0, source=__NAME__, group=cgroup)
-
-# The blaze polynomial fit degree
-CDict.set('BLAZE_DEG', value=10, source=__NAME__, group=cgroup)
-
-# Define the threshold, expressed as the fraction of the maximum peak,
-# below this threshold the blaze (and e2ds) is set to NaN
-CDict.set('BLAZE_SCUT', value=0.1, source=__NAME__, group=cgroup)
-
-# Define the rejection threshold for the blaze sinc fit
-CDict.set('BLAZE_SIGFIT', value=4.0, source=__NAME__, group=cgroup)
-
-# Define the hot bad pixel percentile level (using in blaze sinc fit)
-CDict.set('BLAZE_BPTILE', value=95, source=__NAME__, group=cgroup)
-
-# Define the number of times to iterate around blaze sinc fit
-CDict.set('BLAZE_NITER', value=2, source=__NAME__, group=cgroup)
-
 # Define the sinc fit median filter width (we want to fit the shape of
 # the order not line structures)
 CDict.set('BLAZE_SINC_MED_SIZE', value=50, source=__NAME__, group=cgroup)
@@ -873,21 +718,6 @@ CDict.set('QC_MAX_RMS', value=1.0, source=__NAME__, group=cgroup)
 
 # Define the order to plot in summary plots
 CDict.set('PLOT_ORDER', value=4, source=__NAME__, group=cgroup)
-
-# Define the high pass filter size in pixels
-CDict.set('HIGHPASS_SIZE', value=501, source=__NAME__, author='EA', group=cgroup)
-
-# Define the number of pixels left and right of the center of the image to
-# look at the flux at the edge of the orders
-CDict.set('QC_FLUX_EDGE_MIDSIZE', value=100, source=__NAME__, group=cgroup)
-
-# Define the fraction of flux allowed to be rejected from the combined left
-# and right edges of an order (QC parameter in flat recipe)
-CDict.set('QC_FLUX_EDGE_LIMIT', value=0.01, source=__NAME__, group=cgroup)
-
-# Define orders not to include in flux edge limit check
-CDict.set('QC_FLUX_EDGE_IGNORE', value=[43, 44, 45, 46], source=__NAME__,
-          group=cgroup)
 
 # Define whether to always extract flat files (i.e. overwrite existing files)
 CDict.set('ALWAYS_EXTRACT', value=False, source=__NAME__, group=cgroup)
@@ -928,10 +758,6 @@ CDict.set('ALLOWED_REF_TYPES', value=['DARK_FP'], source=__NAME__, group=cgroup)
 # existing files)
 CDict.set('ALWAYS_EXTRACT', value=False, source=__NAME__, group=cgroup)
 
-# Define the type of file to use for leak reference solution
-# (currently allowed are 'E2DSFF') - must match with LEAK_EXTRACT_FILE
-CDict.set('REF_EXT_TYPES', value='E2DSFF', source=__NAME__, group=cgroup)
-
 # Define whether we want to correct leakage by default
 CDict.set('CORRECT_LEAK', value=True, source=__NAME__, group=cgroup)
 
@@ -948,10 +774,6 @@ CDict.set('EXT_FILE', value='E2DSFF_FILE', source=__NAME__, group=cgroup)
 
 # Define the extraction files which are 2D images (i.e. order num x nbpix)
 CDict.set('EXT2D_FILES', value=['E2DSFF_FILE'],
-          source=__NAME__, group=cgroup)
-
-# Define the extraction files which are 1D spectra
-CDict.set('EXT1D_FILES', value=['S1D_W_FILE', 'S1D_V_FILE'],
           source=__NAME__, group=cgroup)
 
 # Define the thermal background percentile for the leak and leak reference
@@ -1015,12 +837,6 @@ CDict.set('SPLINE_ORDER', value='spline3', source=__NAME__, group=cgroup)
 CDict.set('EXTRACTION_OVERSAMPLING', value=1,
           source=__NAME__, group=cgroup)
 
-# Start order of the extraction in apero_flat if None starts from 0
-CDict.set('START_ORDER', value=None, source=__NAME__, group=cgroup)
-
-# End order of the extraction in apero_flat if None ends at last order
-CDict.set('END_ORDER', value=None, source=__NAME__, group=cgroup)
-
 # Half-zone extraction width left side (formally plage1)
 CDict.set('RANGE1', value={"A": 11, "B": 3},
           source=__NAME__, group=cgroup)
@@ -1029,27 +845,9 @@ CDict.set('RANGE1', value={"A": 11, "B": 3},
 CDict.set('RANGE2', value={"A": 11, "B": 3},
           source=__NAME__, group=cgroup)
 
-# Define the orders to skip extraction on (will set all order values
-# to NaN. If empty list no orders are skipped. Should be a string
-# containing a valid python list
-CDict.set('SKIP_ORDERS', value=[], source=__NAME__, group=cgroup)
-
-# Defines whether to run extraction with cosmic correction
-CDict.set('COSMIC_CORR', value=True, source=__NAME__, group=cgroup)
-
-# Define the number of sigmas away from the median flux which we use to
-# cut cosmic rays
-CDict.set('COSMIC_SIGCUT', value=10, source=__NAME__, group=cgroup)
-
-# Defines the maximum number of iterations we use to check for cosmics
-# (for each pixel)
-CDict.set('COSMIC_THRES', value=5, source=__NAME__, group=cgroup)
-
 # Saturation level reached warning
 CDict.set('QC_FLUX_MAX', value=50000, source=__NAME__, group=cgroup)
 
-# Define which extraction file to use for s1d creation
-CDict.set('S1D_INTYPE', value='E2DSFF', source=__NAME__, group=cgroup)
 # Define which extraction file (recipe definitions) linked to EXT_S1D_INTYPE
 CDict.set('S1D_INFILE', value='E2DSFF_FILE', source=__NAME__, group=cgroup)
 
@@ -1078,17 +876,6 @@ CDict.set('BERV_KIND', value='barycorrpy', source=__NAME__, group=cgroup)
 
 # Define the barycorrpy iers file
 CDict.set('BERV_IERS_FILE', value='finals2000A.all', source=__NAME__, group=cgroup)
-
-# Define the barycorrpy iers a url
-CDict.set('BERV_IERS_AURL',
-          value='ftp://cddis.gsfc.nasa.gov/pub/products/iers/finals2000A.all',
-          source=__NAME__, group=cgroup)
-
-# Define barycorrpy leap directory
-CDict.set('BERV_LEAPDIR', value='./data/core/barycorrpy/', source=__NAME__, group=cgroup)
-
-# Define whether to update leap seconds if older than 6 months
-CDict.set('BERV_LEAPUPDATE', value=True, source=__NAME__, group=cgroup)
 
 # Define the accuracy of the estimate (for logging only) [m/s]
 CDict.set('BERV_EST_ACC', value=10.0, source=__NAME__, group=cgroup)
@@ -1127,9 +914,6 @@ CDict.set('CAVITY_LL_FILE', value='cavity_length_ll_fit.dat', source=__NAME__, g
 
 # Define wave reference fiber (controller fiber)
 CDict.set('REF_FIBER', value='A', source=__NAME__, group=cgroup)
-
-# Define the initial value of FP effective cavity width 2xd in nm
-CDict.set('GUESS_CAVITY_WID', value=2.4e7, source=__NAME__, author='EA', group=cgroup)
 
 # Define the wave solution polynomial fit degree
 CDict.set('WAVESOL_FIT_DEG', value=5, source=__NAME__, author='EA', group=cgroup)
@@ -1172,14 +956,6 @@ CDict.set('FP_COUNT_OFFSET_ITRS', value=3, source=__NAME__, author='EA', group=c
 # (first time this is done)
 CDict.set('CAVITY_FIT_ITRS1', value=3, source=__NAME__, author='EA', group=cgroup)
 
-# Define the number of iterations required to check order offset
-CDict.set('ORDER_OFFSET_ITRS', value=2, source=__NAME__, author='EA', group=cgroup)
-
-# Define the maximum bulk offset of lines in an order can have
-# Note: depend on extraction sampling
-CDict.set('MAX_ORDER_BULKOFFSET', value=10, source=__NAME__,
-          author='EA', group=cgroup)
-
 # Define the required precision that the cavity width change must converge
 # to (will be a fraction of the error)
 CDict.set('DCAVITY_ERR_THRES', value=1.0e-2, source=__NAME__, author='EA', group=cgroup)
@@ -1193,9 +969,6 @@ CDict.set('HC_VEL_ODDRATIO', value=1.0e-2, source=__NAME__, author='EA', group=c
 
 # Define orders that we cannot fit HC or FP lines to (list of strings)
 CDict.set('REMOVE_ORDERS', value=[44, 45], source=__NAME__, group=cgroup)
-
-# Define the number of iterations required to do the final fplines wave solution
-CDict.set('FWAVESOL_ITRS', value=3, source=__NAME__, author='EA', group=cgroup)
 
 # Define the wave fiber comparison plot order number
 CDict.set('FIBER_COMP_PLOT_ORD', value=53, source=__NAME__, group=cgroup)
@@ -1224,26 +997,6 @@ CDict.set('LINELIST_AMPCOL', value='amp', source=__NAME__, author='EA', group=cg
 # Define whether to always extract HC/FP files in the wave code (even if they
 # have already been extracted
 CDict.set('ALWAYS_EXTRACT', value=False, source=__NAME__, author='EA', group=cgroup)
-
-# Define the type of file to use for wave solution (currently allowed are
-# 'E2DS' or 'E2DSFF'
-CDict.set('EXTRACT_TYPE', value='E2DSFF', source=__NAME__, author='EA', group=cgroup)
-
-# Define intercept and slope for a pixel shift
-CDict.set('PIXEL_SHIFT_INTER', value=0.0, source=__NAME__,
-          author='EA', group=cgroup)  # 6.26637214e+00
-
-CDict.set('PIXEL_SHIFT_SLOPE', value=0.0, source=__NAME__,
-          author='EA', group=cgroup)  # 4.22131253e-04
-
-# Defines echelle number of first extracted order
-CDict.set('TORDER_START', value=147, source=__NAME__, author='EA', group=cgroup)
-
-# Defines order from which the solution is calculated (first order)
-CDict.set('NORD_START', value=0, source=__NAME__, author='EA', group=cgroup)
-
-# Defines order to which the solution is calculated (last order)
-CDict.set('NORD_FINAL', value=75, source=__NAME__, author='EA', group=cgroup)
 
 # =============================================================================
 # CALIBRATION: WAVE LINES REFERENCE SETTINGS
@@ -1342,20 +1095,9 @@ CDict.set('WIDTH', value=7.5, source=__NAME__, author='EA', group=cgroup)
 # The target RV (CCF center) to use for the FP CCF
 CDict.set('TARGET_RV', value=0.0, source=__NAME__, author='EA', group=cgroup)
 
-# The detector noise to use for the FP CCF
-CDict.set('DETNOISE', value=100.0, source=__NAME__, author='EA', group=cgroup)
-
 # The filename of the CCF Mask to use for the FP CCF
 # Note this file is copied over if WAVE_CCF_UPDATE_MASK = True
 CDict.set('MASK', value='smart_fp_mask.mas', source=__NAME__,
-          author='EA', group=cgroup)
-
-# Define the default CCF MASK normalisation mode for FP CCF
-# options are:
-# 'None'         for no normalization
-# 'all'          for normalization across all orders
-# 'order'        for normalization for each order
-CDict.set('MASK_NORM', value='order', source=__NAME__,
           author='EA', group=cgroup)
 
 # Define the wavelength units for the mask for the FP CCF
@@ -1363,14 +1105,6 @@ CDict.set('MASK_UNITS', value='nm', source=__NAME__, author='EA', group=cgroup)
 
 # Define the ccf mask path the FP CCF
 CDict.set('MASK_PATH', value='ccf_masks/', source=__NAME__,
-          author='EA', group=cgroup)
-
-# Define the CCF mask format (must be an astropy.table format)
-CDict.set('MASK_FMT', value='ascii', source=__NAME__,
-          author='EA', group=cgroup)
-
-# Define the weight of the CCF mask (if 1 force all weights equal)
-CDict.set('MASK_MIN_WEIGHT', value=0.0, source=__NAME__,
           author='EA', group=cgroup)
 
 # Define the width of the template line (if 0 use natural)
@@ -1426,73 +1160,6 @@ CDict.set('RV_THRES_QC', value=50000.0, source=__NAME__,
 # CALIBRATION: WAVE HC SETTINGS
 # =============================================================================
 cgroup = 'CAL.WAVE.HC'
-# Define the mode to calculate the hc wave solution
-# Should be one of the following:
-# 0 - Etienne method
-CDict.set('MODE', value=0, source=__NAME__, author='EA',
-          group=cgroup)
-
-# width of the box for fitting HC lines. Lines will be fitted from -W to +W,
-# so a 2*W+1 window
-# Note: depend on extraction sampling
-CDict.set('HC_FITBOX_SIZE', value=6, source=__NAME__, author='EA', group=cgroup)
-
-# number of sigma above local RMS for a line to be flagged as such
-CDict.set('FITBOX_SIGMA', value=2.0, source=__NAME__, author='EA', group=cgroup)
-
-# the fit degree for the wave hc gaussian peaks fit
-CDict.set('FITBOX_GFIT_DEG', value=5, source=__NAME__, author='EA', group=cgroup)
-
-# the RMS of line-fitted line must be between DEVMIN and DEVMAX of the peak
-# value must be SNR>5 (or 1/SNR<0.2)
-CDict.set('FITBOX_RMS_DEVMIN', value=0.0, source=__NAME__,
-          author='EA', group=cgroup)
-CDict.set('FITBOX_RMS_DEVMAX', value=0.2, source=__NAME__,
-          author='EA', group=cgroup)
-
-# the e-width of the line expressed in pixels.
-# Note: depend on extraction sampling
-CDict.set('FITBOX_EWMIN', value=1.0, source=__NAME__,
-          author='EA', group=cgroup)
-# Note: depend on extraction sampling
-CDict.set('FITBOX_EWMAX', value=3.0, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Define the file type for saving the initial guess at the hc peak list
-CDict.set('LL_FILEFMT', value='ascii.rst', source=__NAME__,
-          author='EA', group=cgroup)
-
-# number of bright lines kept per order
-# avoid >25 as it takes super long
-# avoid <12 as some orders are ill-defined and we need >10 valid
-# lines anyway
-# 20 is a good number, and I see no reason to change it
-CDict.set('NMAX_BRIGHT', value=20, source=__NAME__, author='EA', group=cgroup)
-
-# Number of times to run the fit triplet algorithm
-CDict.set('NITER_FIT_TRIPLET', value=3, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Maximum distance between catalog line and init guess line to accept
-# line in m/s
-CDict.set('MAX_DV_CATLL_GUESS', value=60000, source=__NAME__,
-          author='EA', group=cgroup)
-
-# The fit degree between triplets
-CDict.set('TFIT_DEG', value=2, source=__NAME__, author='EA', group=cgroup)
-
-# Cut threshold for the triplet line fit (in km/s)
-CDict.set('TFIT_CUT_THRES', value=1.0, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Minimum number of lines required per order
-CDict.set('TFIT_MIN_NLINES', value=10, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Minimum total number of lines required
-CDict.set('TFIT_MIN_TLINES', value=200, source=__NAME__,
-          author='EA', group=cgroup)
-
 # this sets the order of the polynomial used to ensure continuity
 #     in the  xpix vs wave solutions by setting the first term = 12,
 #     we force that the zeroth element of the xpix of the wavelegnth
@@ -1500,36 +1167,6 @@ CDict.set('TFIT_MIN_TLINES', value=200, source=__NAME__,
 #     order number (format = string list separated by commas)
 # these values are too high and lead to stability problems in the fit
 # WAVE_HC_TFIT_ORDER_FIT_CONT.value = '12, 9, 6, 2, 2'
-
-CDict.set('TFIT_ORDER_FIT_CONT', value=[12, 8, 4, 1, 1, 1],
-          source=__NAME__, author='EA', group=cgroup)
-
-# Number of times to loop through the sigma clip for triplet fit
-CDict.set('TFIT_SIGCLIP_NUM', value=20, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Sigma clip threshold for triplet fit
-CDict.set('TFIT_SIGCLIP_THRES', value=3.5, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Define the distance in m/s away from the center of dv hist points
-# outside will be rejected [m/s]
-CDict.set('TFIT_DVCUT_ORDER', value=2000, source=__NAME__,
-          author='EA', group=cgroup)
-CDict.set('TFIT_DVCUT_ALL', value=5000, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Define the resolution and line profile map size (y-axis by x-axis)
-CDict.set('RESMAP_SIZE', value=[5, 4], source=__NAME__,
-          author='EA', group=cgroup)
-
-# Define the maximum allowed deviation in the RMS line spread function
-CDict.set('RES_MAXDEV_THRES', value=8, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Quality control criteria if sigma greater than this many sigma fails
-CDict.set('QC_SIG_MAX', value=8, source=__NAME__,
-          author='EA', group=cgroup)
 
 # Defines the dv span for PLOT_WAVE_HC_RESMAP debug plot, should be a
 # string list containing a min and max dv value
@@ -1550,52 +1187,10 @@ CDict.set('RESMAP_YLIM', value=[-0.05, 0.7], source=__NAME__,
 CDict.set('RESMAP_FITTYPE', value='super-gaussian', source=__NAME__,
           author='EA', group=cgroup)
 
-# Define the sigma clip for line profiles for the resolution map
-CDict.set('RESMAP_SIGCLIP', value=0.2, source=__NAME__,
-          author='EA', group=cgroup)
-
 # =============================================================================
 # CALIBRATION: WAVE LITTROW SETTINGS
 # =============================================================================
 cgroup = 'CAL.WAVE.LIT'
-# Define the order to start the Littrow fit from for the HC wave solution
-CDict.set('ORDER_INIT1', value=0, source=__NAME__, group=cgroup)
-
-# Define the order to start the Littrow fit from for the FP wave solution
-# TODO: Note currently used
-CDict.set('ORDER_INIT2', value=0, source=__NAME__, group=cgroup)
-
-# Define the order to end the Littrow fit at for the HC wave solution
-CDict.set('ORDER_FINAL1', value=75, source=__NAME__, group=cgroup)
-
-# Define the order to end the Littrow fit at for the FP wave solution
-# TODO: Note currently used
-CDict.set('ORDER_FINAL2', value=75, source=__NAME__, group=cgroup)
-
-# Define orders to ignore in Littrow fit
-CDict.set('REMOVE_ORDERS', value=[], source=__NAME__, group=cgroup)
-
-# Define the littrow cut steps for the HC wave solution
-CDict.set('CUT_STEP1', value=250, source=__NAME__, group=cgroup)
-
-# Define the littrow cut steps for the FP wave solution
-CDict.set('CUT_STEP2', value=500, source=__NAME__, group=cgroup)
-
-# Define the fit polynomial order for the Littrow fit (fit across the orders)
-# for the HC wave solution
-CDict.set('FIG_DEG1', value=8, source=__NAME__, group=cgroup)  # 5  # 4
-
-# Define the fit polynomial order for the Littrow fit (fit across the orders)
-# for the FP wave solution
-CDict.set('FIG_DEG2', value=8, source=__NAME__, group=cgroup)  # 4
-
-# Define the order fit for the Littrow solution (fit along the orders)
-# TODO needs to be the same as ic_ll_degr_fit
-CDict.set('EXT_ORDER_FIT_DEG', value=4, source=__NAME__, group=cgroup)  # 5  # 4
-
-# Maximum littrow RMS value
-CDict.set('QC_RMS_MAX', value=0.3, source=__NAME__, group=cgroup)
-
 # Maximum littrow Deviation from wave solution (at x cut points)
 CDict.set('QC_DEV_MAX', value=0.9, source=__NAME__, group=cgroup)
 
@@ -1603,12 +1198,6 @@ CDict.set('QC_DEV_MAX', value=0.9, source=__NAME__, group=cgroup)
 # CALIBRATION: WAVE FP SETTINGS
 # =============================================================================
 cgroup = 'CAL.WAVE.FP'
-# Define the mode to calculate the fp+hc wave solution
-# Should be one of the following:
-# 0 - following Bauer et al 15 (previously WAVE_E2DS_EA)
-# 1 - following C Lovis (previously WAVE_NEW)
-CDict.set('MODE', value=1, source=__NAME__, group=cgroup)
-
 # Define the initial value of FP effective cavity width 2xd in nm
 # 2xd = 24.5 mm = 24.5e6 nm for SPIRou
 CDict.set('DOPD0', value=2.4e7, source=__NAME__, group=cgroup)
@@ -1616,100 +1205,6 @@ CDict.set('DOPD0', value=2.4e7, source=__NAME__, group=cgroup)
 # Define the polynomial fit degree between FP line numbers and the
 # measured cavity width for each line
 CDict.set('CAVFIT_DEG', value=9, source=__NAME__, group=cgroup)
-
-# Define the FP jump size that is too large
-# Note: depend on extraction sampling
-CDict.set('LARGE_JUMP', value=250, source=__NAME__, group=cgroup)
-
-# Index of FP line to start order cross-matching from
-CDict.set('CROSSM_INDEX', value=-2, source=__NAME__, group=cgroup)
-
-# Define the percentile to normalize the spectrum to (per order)
-# used to determine FP peaks (peaks must be above a normalised limit
-# Defined in WAVE_FP_PEAK_LIM
-CDict.set('NORM_PTILE', value=95, source=__NAME__, group=cgroup)
-
-# Define the normalised limit below which FP peaks are not used
-CDict.set('PEAK_LIM', value=0.1, source=__NAME__, group=cgroup)
-
-# Define pixel to pixel width that is too large (removed from FP peaks)
-CDict.set('P2P_WID_CUT', value=30, source=__NAME__, group=cgroup)
-
-# Define the minimum instrumental error
-CDict.set('ERR_XMIN', value=0.01, source=__NAME__,
-          author='EA', group=cgroup)  # 0.03
-
-# Define the wavelength fit polynomial order
-CDict.set('LL_DEGR_FIT', value=4, source=__NAME__,
-          author='EA', group=cgroup)  # 5   #4  # 4
-
-# Define the max rms for the wavelength sigma-clip fit
-CDict.set('MAX_LLFIT_RMS', value=3.0, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Define the weight threshold (small number) below which we do not keep fp
-# lines
-CDict.set('WEIGHT_THRES', value=1.0e-30, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Minimum blaze threshold to keep FP peaks
-CDict.set('BLAZE_THRES', value=0.3, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Minimum FP peaks pixel separation fraction diff. from median
-CDict.set('XDIF_MIN', value=0.75, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Maximum FP peaks pixel separation fraction diff. from median
-CDict.set('XDIF_MAX', value=1.25, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Maximum fractional wavelength offset between cross-matched FP peaks
-CDict.set('LL_OFFSET', value=0.25, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Maximum DV to keep HC lines in combined (WAVE_NEW) solution
-CDict.set('DV_MAX', value=0.25, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Decide whether to refit the cavity width (will update if files do not
-# exist)
-CDict.set('UPDATE_CAVITY', value=True, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Select the FP cavity fitting (WAVE_MODE_FP = 1 only)
-# Should be one of the following:
-# 0 - derive using the 1/m vs d fit from HC lines
-# 1 - derive using the ll vs d fit from HC lines
-CDict.set('CAVFIT_MODE', value=1, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Select the FP wavelength fitting (WAVE_MODE_FP = 1 only)
-# Should be one of the following:
-# 0 - use fit_1d_solution function
-# 1 - fit with sigma-clipping and mod 1 pixel correction
-CDict.set('LLFIT_MODE', value=1, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Minimum FP peaks wavelength separation fraction diff. from median
-CDict.set('LLDIF_MIN', value=0.75, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Maximum FP peaks wavelength separation fraction diff. from median
-CDict.set('LLDIF_MAX', value=1.25, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Sigma-clip value for sigclip_polyfit
-CDict.set('SIGCLIP', value=7, source=__NAME__,
-          author='EA', group=cgroup)
-
-# First order for multi-order wave fp plot
-CDict.set('PLOT_MULTI_INIT', value=20, source=__NAME__,
-          author='EA', group=cgroup)
-
-# Number of orders in multi-order wave fp plot
-CDict.set('PLOT_MULTI_NBO', value=5, source=__NAME__,
-          author='EA', group=cgroup)
 
 # Define the dprtype for generating FPLINES (string list)
 CDict.set('DPRLIST', value=['OBJ_FP'], source=__NAME__,
@@ -1719,37 +1214,6 @@ CDict.set('DPRLIST', value=['OBJ_FP'], source=__NAME__,
 # None for no override
 CDict.set('FIBER_TYPES', value=[], source=__NAME__,
           author='EA', group=cgroup)
-
-# =============================================================================
-# CALIBRATION: WAVE NIGHT SETTINGS
-# =============================================================================
-cgroup = 'CAL.WAVE.NIGHT'
-# number of iterations for hc convergence
-CDict.set('NIGHT_NITER1', value=4, source=__NAME__, group=cgroup)
-
-# number of iterations for fp convergence
-CDict.set('NIGHT_NITER2', value=3, source=__NAME__, group=cgroup)
-
-# starting points for the cavity corrections
-CDict.set('DCAVITY', value=0, source=__NAME__, group=cgroup)
-
-# Define the sigma clip value to remove bad hc lines
-CDict.set('HC_SIGCLIP', value=50, source=__NAME__, group=cgroup)
-
-# median absolute deviation cut off
-CDict.set('MED_ABSDEV', value=5, source=__NAME__, group=cgroup)
-
-# sigma clipping for the fit
-CDict.set('NSIG_FIT_CUT', value=7, source=__NAME__, group=cgroup)
-
-# wave night plot hist number of bins
-CDict.set('PLT_NBINS', value=51, source=__NAME__, group=cgroup)
-
-# wave night plot hc bin lower bound in multiples of rms
-CDict.set('PLT_BINL', value=-20, source=__NAME__, group=cgroup)
-
-# wave night plot hc bin upper bound in multiples of rms
-CDict.set('PLT_BINU', value=20, source=__NAME__, group=cgroup)
 
 # =============================================================================
 # OBJ.LIST: OBJECT LIST SETTINGS
@@ -2224,6 +1688,10 @@ CDict.set('FIT_TYPE', value=0, source=__NAME__, group=cgroup)
 # Define the percentile the blaze is normalised by before using in CCF calc
 CDict.set('BLAZE_NORM_PTILE', value=90, source=__NAME__, group=cgroup)
 
+# Minimum normalised blaze for a pixel to be used in the CCF
+CDict.set('BLAZE_THRES', value=0.3, source=__NAME__,
+          author='EA', group=cgroup)
+
 # Define the minimum number of sigma the peak CCF must have to be acceptable
 CDict.set('NSIG_THRES', value=5, source=__NAME__, author='EA', group=cgroup)
 
@@ -2581,6 +2049,9 @@ CDict.set('CCF_PHOTON_UNCERT', value=True, source=__NAME__, group=cgroup)
 
 # turn on the static detector debug plot
 CDict.set('STATIC_DET', value=True, source=__NAME__, group=cgroup)
+
+# turn on the static wavelength debug plot
+CDict.set('STATIC_WAVE', value=True, source=__NAME__, group=cgroup)
 
 # =============================================================================
 # TOOLS SETTINGS

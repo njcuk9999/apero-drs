@@ -463,19 +463,37 @@ CDict.add('CHECKFP_PERCENTILE', value=None,
                       'of the frame (5% in SPIRou+NIRPS, 1% in ILocater), '
                       'we check that the 1-FP_coverage is far higher '
                       '(defined as N times the readout noise in reference '
-                      'pixels; variable name X) than the median of frame.')
+                      'pixels; variable name X) than the median of frame.',
+          long_description=('Percentile of the central region of an FP image '
+                            'taken as its peak flux by the FP check (shape '
+                            'and wavelength recipes). With FP peaks covering '
+                            'a few percent of the frame, a high percentile '
+                            '(e.g. 95) lands on the FP lines.'))
 
 # define the check FP threshold qc parameter
 CDict.add('CHECK_FP_THRES', value=None,
           dtype=float, minimum=0.0, source=__NAME__,
           group=cgroup,
-          description='define the check FP threshold qc parameter')
+          description='Minimum FP peak flux over the reference-pixel noise '
+                      'for an FP file to be used',
+          long_description=('The FP check divides the '
+                            'CAL.GEN.CHECKFP_PERCENTILE percentile of the '
+                            'central region of each FP image by the median '
+                            'absolute deviation of the top PP.NUM_REF_TOP '
+                            'reference rows (the read noise). Files below '
+                            'this ratio are skipped with a warning; the '
+                            'recipe stops if no FP file is left. Used by '
+                            'apero_shape and the wavelength recipes.'))
 
 # define the check FP center image size [px]
 CDict.add('CHECK_FP_CENT_SIZE', value=None,
           dtype=int, minimum=0, source=__NAME__,
           group=cgroup,
-          description='define the check FP center image size [px]')
+          description='Half-size [px] of the central region used by the FP '
+                      'check',
+          long_description=('The FP check measures the FP flux in a box of '
+                            '+/- this many pixels around the image centre '
+                            '(see CAL.GEN.CHECK_FP_THRES).'))
 
 # Define whether to force wave solution from calibration database (instead of
 #  using header wave solution if available)
@@ -524,29 +542,52 @@ CDict.add('SKYFIBERS', value=None, dtype=list,
                       'channel and the calib channel')
 
 # =============================================================================
-# PRE-PROCESSSING SETTINGS
+# PRE-PROCESSING SETTINGS
 # =============================================================================
 cgroup = 'PP'
-CDict.add_group(cgroup, description='PP: PRE-PROCESSSING SETTINGS')
+CDict.add_group(cgroup, description='PP: PRE-PROCESSING SETTINGS')
 
 # Define object (science or telluric)
 CDict.add('OBJ_DPRTYPES', value=None,
           dtype=list, dtypei=str,
           source=__NAME__, group=cgroup,
-          description='Define object (science or telluric)')
+          description='Define object (science or telluric)',
+          long_description=('DPRTYPEs that are science or telluric '
+                            'observations. apero_preprocess resolves the '
+                            'target (object name, Gaia ID, astrometry) only '
+                            'for raw files whose DPRTYPE is in this list, '
+                            'and the rejection check of the raw directory '
+                            'uses it to find science files. Calibration '
+                            'DPRTYPEs must not be listed here.'))
 
 # Defines the box size surrounding hot pixels to use
 CDict.add('HOTPIX_BOXSIZE', value=None, dtype=int,
           minimum=1, source=__NAME__, group=cgroup,
           description=('Defines the box size surrounding '
-                       'hot pixels to use'))
+                       'hot pixels to use'),
+          long_description=('Box size in pixels of the median filter used by '
+                            'apero_pphotpix to find hot pixels. A hot pixel '
+                            'is a pixel far above the median of this box '
+                            'while the box itself is well behaved. Only used '
+                            'when the hot pixel list (PP.HOTPIX_FILE) is '
+                            'made; it does not change apero_preprocess '
+                            'itself.'))
 
 # Defines the size around badpixels that is considered part of the bad pixel
 CDict.add('CORRUPT_MED_SIZE', value=None, dtype=int,
           minimum=1, source=__NAME__, group=cgroup,
           description=('Defines the size around badpixels '
                        'that is considered part of the '
-                       'bad pixel'))
+                       'bad pixel'),
+          long_description=('Half-width in pixels of the box cut around each '
+                            'known hot pixel in the corruption check of '
+                            'apero_preprocess. The boxes (2 x size + 1 '
+                            'pixels wide) are stacked and median combined: a '
+                            'sharp peak at the centre (the hot pixels in '
+                            'place) gives a high PP.CORRUPT_SNR_HOTPIX and '
+                            'also measures any detector shift (dx, dy). Hot '
+                            'pixels closer than this to the edge are not '
+                            'used.'))
 
 # Define the fraction of the required exposure time that is required for a
 #   valid observation
@@ -556,83 +597,148 @@ CDict.add('BAD_EXPTIME_FRACTION', value=None,
           description=('Define the fraction of the '
                        'required exposure time that '
                        'is required for a valid '
-                       'observation'))
+                       'observation'),
+          long_description=('Quality control of apero_preprocess: the '
+                            'exposure time (KW_EXPTIME) must be at least '
+                            'this fraction of the requested exposure time '
+                            '(KW_EXPREQ). Files with a shorter exposure '
+                            '(e.g. aborted exposures) fail quality control '
+                            'and are not used further.'))
 
 # Defines the threshold in sigma that selects hot pixels
 CDict.add('CORRUPT_HOT_THRES', value=None, dtype=int,
           minimum=0, source=__NAME__, group=cgroup,
           description=('Defines the threshold in sigma that '
-                       'selects hot pixels'))
+                       'selects hot pixels'),
+          long_description=('Threshold in sigma above the local median for a '
+                            'pixel to be listed as hot by apero_pphotpix '
+                            '(with PP.HOTPIX_BOXSIZE). Higher values keep '
+                            'fewer, brighter hot pixels in PP.HOTPIX_FILE.'))
 
 # Define the total number of amplifiers
 CDict.add('TOTAL_AMP_NUM', value=None, dtype=int,
           minimum=0, source=__NAME__, group=cgroup,
-          description='Define the total number of amplifiers')
+          description='Define the total number of amplifiers',
+          long_description=('Total number of readout amplifiers (output '
+                            'channels) across the detector. The image is '
+                            'split into this many equal-width strips along '
+                            'the readout direction for the per-amplifier '
+                            'corrections of apero_preprocess (reference '
+                            'pixel, cosmic and dark amplifier corrections) '
+                            'and for the amplifier dark model of the '
+                            'detector static stage. The detector width must '
+                            'divide exactly by it.'))
 
 # Define the number of dark amplifiers
 CDict.add('NUM_DARK_AMP', value=None, dtype=int,
           minimum=0, source=__NAME__, group=cgroup,
-          description='Define the number of dark amplifiers')
+          description='Define the number of dark amplifiers',
+          long_description=('Number of amplifiers at the start of the image '
+                            '(lowest x) that receive no light (dark '
+                            'amplifiers). apero_preprocess uses them to '
+                            'build the common amplifier pattern (median '
+                            'filter of the dark amplifiers), and the '
+                            'corruption check uses this region for its RMS '
+                            'tests. 0 if every amplifier is illuminated.'))
 
 # Define the number of bins used in the dark median process
 CDict.add('DARK_MED_BINNUM', value=None, dtype=int,
           minimum=0, source=__NAME__, group=cgroup,
           description=('Define the number of bins used in the '
-                       'dark median process - [apero_preprocess]'))
+                       'dark median process - [apero_preprocess]'),
+          long_description=('Number of bins along y used to make the '
+                            'low-frequency model of the dark amplifiers '
+                            '(median-binned image, then smoothed back to '
+                            'full size) before their common pattern is '
+                            'measured in apero_preprocess. More bins follow '
+                            'faster changes but are noisier.'))
 
 #   Defines the pp hot pixel file (located in the data folder)
 CDict.add('HOTPIX_FILE', value=None, dtype=str, source=__NAME__,
           group=cgroup,
           description='Defines the pp hot pixel file (located in '
-                      'the data folder)')
+                      'the data folder)',
+          long_description=('File name of the hot pixel list (csv x/y '
+                            'positions) in the engineering assets directory '
+                            '(DATA.DATA_ENGINEERING). apero_preprocess reads '
+                            'it for the corruption check and detector shift; '
+                            'it is made by apero_pphotpix (the detector '
+                            'static stage).'))
 
 #   Defines the pp hot pixel file type
 CDict.add('HOTPIX_FILE_FMT', value='csv', dtype=str, source=__NAME__,
           group=cgroup, options=['fits', 'csv'],
-          description='Defines the pp hot pixel file type (fits or csv)')
+          description='Defines the pp hot pixel file type (fits or csv)',
+          long_description=('Table format of PP.HOTPIX_FILE as understood by '
+                            'astropy.table (e.g. csv or fits).'))
 
 #   Defines the pp amplifier bias model (located in the data folder)
 CDict.add('AMP_ERROR_MODEL', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description='Defines the pp amplifier bias model '
-                      '(located in the data folder)')
-
-# Defines the pp led flat file (located in the data folder)
-# TODO: Note used??
-CDict.add('LED_FLAT_FILE', value=None, dtype=str,
-          source=__NAME__, group=cgroup,
-          description='Defines the pp led flat file '
-                      '(located in the data folder)')
+                      '(located in the data folder)',
+          long_description=('File name of the amplifier bias model in the '
+                            'engineering assets directory '
+                            '(DATA.DATA_ENGINEERING), made by the detector '
+                            'static stage. apero_preprocess subtracts it to '
+                            'remove the amplifier-dependent bias pattern.'))
 
 # Define the number of un-illuminated reference pixels at top of image
 CDict.add('NUM_REF_TOP', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('Define the number of un-illuminated '
-                       'reference pixels at top of image'))
+                       'reference pixels at top of image'),
+          long_description=('Number of non-illuminated reference rows at the '
+                            'top of the image. apero_preprocess uses them '
+                            '(with PP.NUM_REF_BOTTOM) to remove the '
+                            'per-amplifier offset and as the variance '
+                            'reference in the cosmic-ray masking; they are '
+                            'not masked as cosmics. The FP check of the '
+                            'calibration recipes ignores these rows.'))
 
 # Define the number of un-illuminated reference pixels at bottom of image
 CDict.add('NUM_REF_BOTTOM', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('Define the number of un-illuminated '
-                       'reference pixels at bottom of image'))
+                       'reference pixels at bottom of image'),
+          long_description=('Number of non-illuminated reference rows at the '
+                            'bottom of the image. Used with PP.NUM_REF_TOP '
+                            'for the per-amplifier offset correction and the '
+                            'cosmic-ray variance reference in '
+                            'apero_preprocess.'))
 
 # Define the number of un-illuminated reference pixels at left of image
 CDict.add('NUM_REF_LEFT', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('Define the number of un-illuminated '
-                       'reference pixels at left of image'))
+                       'reference pixels at left of image'),
+          long_description=('Number of non-illuminated reference columns at '
+                            'the left of the image. apero_preprocess '
+                            'median-combines them (with PP.NUM_REF_RIGHT), '
+                            'median filters this profile and subtracts it '
+                            'from every column to remove correlated (1/f) '
+                            'readout noise along the readout direction.'))
 
 # Define the number of un-illuminated reference pixels at right of image
 CDict.add('NUM_REF_RIGHT', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('Define the number of un-illuminated '
-                       'reference pixels at right of image'))
+                       'reference pixels at right of image'),
+          long_description=('Number of non-illuminated reference columns at '
+                            'the right of the image, used with '
+                            'PP.NUM_REF_LEFT for the correlated noise '
+                            'correction of apero_preprocess.'))
 
 # Define the percentile value for the rms normalisation (0-100)
 CDict.add('RMS_PERCENTILE', value=None, dtype=int,
           minimum=0, maximum=100, source=__NAME__, group=cgroup,
           description=('Define the percentile value for the '
-                       'rms normalisation (0-100)'))
+                       'rms normalisation (0-100)'),
+          long_description=('Percentile (0-100) of the image used to '
+                            'normalise the four RMS values of the corruption '
+                            'check of apero_preprocess (row/column noise of '
+                            'the dark amplifiers). The normalised RMS values '
+                            'are compared with PP.CORRUPT_RMS_THRES.'))
 
 # Define the lowest rms value of the rms percentile allowed if the value of
 #   the pp_rms_percentile-th is lower than this this value is used
@@ -643,19 +749,37 @@ CDict.add('LOWEST_RMS_PERCENTILE', value=None,
                        'the rms percentile allowed if '
                        'the value of the '
                        'pp_rms_percentile-th is lower '
-                       'than this this value is used'))
+                       'than this this value is used'),
+          long_description=('Lower limit of the normalisation value of the '
+                            'corruption check: when the PP.RMS_PERCENTILE '
+                            'percentile of the image is below this (a dark '
+                            'or nearly empty image), this value is used '
+                            'instead so the RMS values are not inflated by a '
+                            'tiny normaliser.'))
 
 # Defines the snr hotpix threshold to define a corrupt file
 CDict.add('CORRUPT_SNR_HOTPIX', value=None, dtype=float,
           minimum=0.0, source=__NAME__, group=cgroup,
           description=('Defines the snr hotpix threshold '
-                       'to define a corrupt file'))
+                       'to define a corrupt file'),
+          long_description=('Quality control of apero_preprocess: minimum '
+                            'signal-to-noise of the stacked hot pixels (see '
+                            'PP.CORRUPT_MED_SIZE). A corrupt or wrongly read '
+                            'file loses the hot pixel peak and fails. Lower '
+                            'this if valid files fail; the value is logged '
+                            'for each file.'))
 
 # Defines the RMS threshold to also catch corrupt files
 CDict.add('CORRUPT_RMS_THRES', value=None, dtype=float,
           minimum=0.0, source=__NAME__, group=cgroup,
           description=('Defines the RMS threshold to also '
-                       'catch corrupt files'))
+                       'catch corrupt files'),
+          long_description=('Quality control of apero_preprocess: maximum '
+                            'normalised RMS of the dark amplifier region '
+                            '(see PP.RMS_PERCENTILE). Files with stronger '
+                            'row or column noise than this are flagged as '
+                            'corrupt. The threshold is drawn on the PP '
+                            'quality control plot.'))
 
 # super-pessimistic noise estimate. Includes uncorrected common noise
 CDict.add('COSMIC_NOISE_EST', value=None,
@@ -663,82 +787,121 @@ CDict.add('COSMIC_NOISE_EST', value=None,
           group=cgroup,
           description=('super-pessimistic noise '
                        'estimate. Includes uncorrected '
-                       'common noise'))
+                       'common noise'),
+          long_description=('Pessimistic read noise estimate (ADU) added to '
+                            'the expected signal in the cosmic-ray masking '
+                            'of apero_preprocess. The measured slope '
+                            'variance is compared with signal + noise '
+                            'squared; a larger value makes the test less '
+                            'sensitive at low flux.'))
 
 # define the cuts in sigma where we should look for cosmics (variance)
 CDict.add('COSMIC_VARCUT1', value=None, dtype=float,
           minimum=0.0, source=__NAME__, group=cgroup,
           description=('define the cuts in sigma where we '
-                       'should look for cosmics (variance)'))
+                       'should look for cosmics (variance)'),
+          long_description=('Cosmic-ray masking on the slope variance '
+                            '(apero_preprocess): pixels whose normalised '
+                            'variance excess is above this value seed the '
+                            'mask. The mask then grows into neighbouring '
+                            'pixels above PP.COSMIC_VARCUT2. Lower values '
+                            'mask more pixels.'))
 
 # define the cuts in sigma where we should look for cosmics (variance)
 CDict.add('COSMIC_VARCUT2', value=None, dtype=float,
           minimum=0.0, source=__NAME__, group=cgroup,
           description=('define the cuts in sigma where we '
-                       'should look for cosmics (variance)'))
+                       'should look for cosmics (variance)'),
+          long_description=('Second (lower) threshold of the slope variance '
+                            'cosmic-ray mask: pixels above it are masked '
+                            'only when they touch a pixel above '
+                            'PP.COSMIC_VARCUT1, so the whole cosmic-ray '
+                            'track is removed.'))
 
 # define the cuts in sigma where we should look for cosmics (intercept)
 CDict.add('COSMIC_INTCUT1', value=None, dtype=float,
           minimum=0.0, source=__NAME__, group=cgroup,
           description=('define the cuts in sigma where we '
-                       'should look for cosmics (intercept)'))
+                       'should look for cosmics (intercept)'),
+          long_description=('Cosmic-ray masking on the ramp intercept '
+                            '(apero_preprocess): pixels whose squared, '
+                            'normalised intercept deviation is above this '
+                            'value seed the mask; it then grows into '
+                            'neighbours above PP.COSMIC_INTCUT2. This '
+                            'catches hits in the first reads. Reference '
+                            'pixels are never masked.'))
 
 # define the cuts in sigma where we should look for cosmics (intercept)
 CDict.add('COSMIC_INTCUT2', value=None, dtype=float,
           minimum=0.0, source=__NAME__, group=cgroup,
           description=('define the cuts in sigma where we '
-                       'should look for cosmics (intercept)'))
+                       'should look for cosmics (intercept)'),
+          long_description=('Second (lower) threshold of the intercept '
+                            'cosmic-ray mask: pixels above it are masked '
+                            'only when they touch a pixel above '
+                            'PP.COSMIC_INTCUT1.'))
 
 # random box size [in pixels] to speed-up low-frequency band computation
 CDict.add('COSMIC_BOXSIZE', value=None, dtype=int,
           minimum=0.0, source=__NAME__, group=cgroup,
           description=('random box size [in pixels] to '
                        'speed-up low-frequency band '
-                       'computation'))
+                       'computation'),
+          long_description=('Box size in pixels of the regions whose median '
+                            'intercept is removed before the intercept '
+                            'cosmic-ray test, so that large-scale intercept '
+                            'structure is not taken for cosmic rays.'))
 
 # Define whether to skip preprocessed files that have already be processed
 CDict.add('SKIP_DONE', value=None, dtype=bool,
           source=__NAME__, user=True, active=False, group=cgroup,
           description='Define whether to skip preprocessed files '
-                      'that have already be processed')
+                      'that have already be processed',
+          long_description=('If True, apero_preprocess skips raw files whose '
+                            'preprocessed (_pp) file already exists. Leave '
+                            'False to always make the file again (the '
+                            'onboarding runs choose which files to run).'))
 
 # Define dark dprtypes for threshold quality control check (PP_DARK_THRES)
 CDict.add('DARK_DPRTYPES', value=None,
           dtype=list, dtypei=str,
           source=__NAME__, active=False, group=cgroup,
           description='Define dark dprtypes for threshold '
-                      'quality control check (PP_DARK_THRES)')
+                      'quality control check (PP_DARK_THRES)',
+          long_description=('DPRTYPEs that should be dark exposures. '
+                            'apero_preprocess checks that the 90th '
+                            'percentile of these images is below '
+                            'PP.DARK_THRES; brighter images (e.g. light '
+                            'leaks, wrong DPRTYPE) fail quality control.'))
 
 # Define the threshold for a suitable dark dprtypes (above this will not be
 #    processed)
 CDict.add('DARK_THRES', value=None, dtype=float,
           source=__NAME__, active=False, group=cgroup,
           description='Define the threshold for a suitable dark '
-                      'dprtypes (above this will not be processed)')
+                      'dprtypes (above this will not be processed)',
+          long_description=('Maximum 90th percentile of the image of a file '
+                            'listed in PP.DARK_DPRTYPES for it to pass the '
+                            'dark quality control of apero_preprocess.'))
 
 # Define allowed preprocess reference file types (PP DPRTYPE)
 CDict.add('ALLOWED_PPM_TYPES', value=None,
           dtype=list, dtypei=str,
           source=__NAME__, group=cgroup,
           description='Define allowed preprocess reference '
-                      'filetypes (PP DPRTYPE)')
+                      'filetypes (PP DPRTYPE)',
+          long_description=('DPRTYPEs that apero_pp_ref accepts to build the '
+                            'preprocessing reference mask (instruments that '
+                            'use one).'))
 
 # Define the allowed number of sigma for preprocessing reference mask
 CDict.add('PPM_MASK_NSIG', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description='Define allowed preprocess reference mask '
-                      'number of sigma')
-
-# Define the bin to use to correct low level frequences. This value cannot
-#   be smaller than the order footprint on the array as it would lead to a set
-#   of NaNs in the downsized image
-CDict.add('MEDAMP_BINSIZE', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description='Define the bin to use to correct low '
-                      'level frequences. This value cannot be '
-                      'smaller than the order footprint on the '
-                      'array as it would lead to a set of NaNs '
-                      'in the downsized image')
+                      'number of sigma',
+          long_description=('Number of sigma used to build the preprocessing '
+                            'reference mask in apero_pp_ref; the value is '
+                            'written to the header (KW_PP_REF_NSIG).'))
 
 # Define the amplitude of the flux-dependent along-readout-axis derivative
 #     component
@@ -747,7 +910,15 @@ CDict.add('CX_AMP_FLUX', value=None,
           group=cgroup,
           description='Define the amplitude of the '
                       'flux-dependent along-readout-axis '
-                      'derivative component')
+                      'derivative component',
+          long_description=('Capacitive coupling correction of '
+                            'apero_preprocess: amplitude of the term '
+                            'proportional to the flux. Together with '
+                            'PP.CX_AMP_DFLUX and PP.CX_AMP_D2FLUX it builds '
+                            'the "butterfly" map of signal leaking between '
+                            'neighbouring pixels along the readout axis, '
+                            'which is subtracted (not for DPRTYPEs in '
+                            'PP.NOSCI_CAPC_DPRTYPES).'))
 
 # Define amplitude of the flux-dependent along-readout-axis 1st derivative
 #     component
@@ -756,7 +927,11 @@ CDict.add('CX_AMP_DFLUX', value=None,
           group=cgroup,
           description='Define amplitude of the '
                       'flux-dependent along-readout-axis '
-                      '2nd derivative component')
+                      '2nd derivative component',
+          long_description=('Capacitive coupling correction: amplitude of '
+                            'the term proportional to the first derivative '
+                            'of the flux along the readout axis (see '
+                            'PP.CX_AMP_FLUX).'))
 
 # Define amplitude of the flux-dependent along-readout-axis 2nd derivative
 #     component
@@ -765,7 +940,11 @@ CDict.add('CX_AMP_D2FLUX', value=None,
           group=cgroup,
           description='Define amplitude of the '
                       'flux-dependent along-readout-axis '
-                      '2nd derivative component')
+                      '2nd derivative component',
+          long_description=('Capacitive coupling correction: amplitude of '
+                            'the term proportional to the second derivative '
+                            'of the flux along the readout axis (see '
+                            'PP.CX_AMP_FLUX).'))
 
 # Define the partial APERO DPRTYPES which we should not do the science
 #    capacitive coupling
@@ -774,14 +953,25 @@ CDict.add('NOSCI_CAPC_DPRTYPES', value=None,
           group=cgroup,
           description='Define the partial APERO DPRTYPES '
                       'which we should not do the '
-                      'science capacitive coupling')
+                      'science capacitive coupling',
+          long_description=('Parts of DPRTYPE names for which '
+                            'apero_preprocess does not apply the '
+                            'flux-dependent capacitive coupling correction '
+                            '(e.g. HCONE, HCTWO: any DPRTYPE containing one '
+                            'of these strings). Use it for very bright, '
+                            'line-dominated exposures where the model does '
+                            'not hold.'))
 
 # Define the default file type for pp_ref (used as --filtetype argument)
 CDict.add('REF_FILETYPE', value=None, dtype=list, dtypei=str,
           source=__NAME__, group=cgroup,
           description='Define the default file type for pp_ref '
                       '(used as --filetype argument). Must be a list '
-                      'even if only one file type is given.')
+                      'even if only one file type is given.',
+          long_description=('Default --filetype of apero_pp_ref (the '
+                            'DPRTYPEs combined into the preprocessing '
+                            'reference). Must be a list even for one file '
+                            'type.'))
 
 # =============================================================================
 # CALIBRATION: DARK SETTINGS
@@ -793,83 +983,123 @@ CDict.add_group(cgroup, description='CALIBRATION.DARK: '
 # Min dark exposure time
 CDict.add('QC_DARK_TIME', value=None, dtype=float, minimum=0.0,
           source=__NAME__, group=cgroup,
-          description='Min dark exposure time')
+          description='Min dark exposure time',
+          long_description=('Minimum exposure time (s) of a dark for '
+                            'apero_dark. A shorter dark stops the recipe '
+                            'with an error, because its dark current cannot '
+                            'be measured reliably.'))
 
 # Max dark median level [ADU/s]
 CDict.add('QC_MAX_DARKLEVEL', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Max dark median level [ADU/s]')
+          description='Max dark median level [ADU/s]',
+          long_description=('Quality control of apero_dark: maximum median '
+                            'dark current (ADU/s) of the whole image. A '
+                            'higher median (light leak, warm detector) fails '
+                            'quality control and the dark is not added to '
+                            'the calibration database.'))
 
 # Max fraction of dark pixels (percent)
 CDict.add('QC_MAX_DARK', value=None, dtype=float, source=__NAME__,
           group=cgroup,
-          description='Max fraction of dark pixels (percent)')
+          description='Max fraction of dark pixels (percent)',
+          long_description=('Quality control of apero_dark: maximum '
+                            'percentage of pixels brighter than '
+                            'CAL.DARK.CUTLIMIT. Raise it if a valid detector '
+                            'has more hot pixels.'))
 
 # Max fraction of dead pixels
 CDict.add('QC_MAX_DEAD', value=None, dtype=float, source=__NAME__,
-          group=cgroup, description='Max fraction of dead pixels')
+          group=cgroup, description='Max fraction of dead pixels',
+          long_description=('Quality control of apero_dark: maximum '
+                            'percentage of pixels that are either non-finite '
+                            '(dead) or brighter than CAL.DARK.CUTLIMIT.'))
 
 # Defines the resized blue image
 CDict.add('X_BLUE_LOW', value=None, dtype=int, minimum=0,
           source=__NAME__, group=cgroup,
-          description='Defines the resized blue image')
+          description='Defines the resized blue image',
+          long_description=('Start column (x) of the "blue" region of the '
+                            'image used by apero_dark to measure dark '
+                            'statistics (median, percentiles, histogram) '
+                            'separately from the red region; also drawn on '
+                            'the dark plot. The blue and red regions are '
+                            'rectangles X_*_LOW:X_*_HIGH, Y_*_LOW:Y_*_HIGH '
+                            'on the preprocessed image.'))
 CDict.add('X_BLUE_HIGH', value=None, dtype=int, minimum=0,
-          source=__NAME__, group=cgroup, description='')
+          source=__NAME__, group=cgroup, description='',
+          long_description=('End column (x) of the blue dark statistics '
+                            'region (see CAL.DARK.X_BLUE_LOW).'))
 CDict.add('Y_BLUE_LOW', value=None, dtype=int, minimum=0,
-          source=__NAME__, group=cgroup, description='')
+          source=__NAME__, group=cgroup, description='',
+          long_description=('Start row (y) of the blue dark statistics '
+                            'region (see CAL.DARK.X_BLUE_LOW).'))
 CDict.add('Y_BLUE_HIGH', value=None, dtype=int, minimum=0,
-          source=__NAME__, group=cgroup, description='')
+          source=__NAME__, group=cgroup, description='',
+          long_description=('End row (y) of the blue dark statistics region '
+                            '(see CAL.DARK.X_BLUE_LOW).'))
 
 # Defines the resized red image
 CDict.add('X_RED_LOW', value=None, dtype=int, minimum=0,
           source=__NAME__, group=cgroup,
-          description='Defines the resized red image')
+          description='Defines the resized red image',
+          long_description=('Start column (x) of the "red" region of the '
+                            'image used by apero_dark to measure dark '
+                            'statistics separately from the blue region (see '
+                            'CAL.DARK.X_BLUE_LOW).'))
 CDict.add('X_RED_HIGH', value=None, dtype=int, minimum=0,
-          source=__NAME__, group=cgroup, description='')
+          source=__NAME__, group=cgroup, description='',
+          long_description=('End column (x) of the red dark statistics '
+                            'region.'))
 CDict.add('Y_RED_LOW', value=None, dtype=int, minimum=0,
-          source=__NAME__, group=cgroup, description='')
+          source=__NAME__, group=cgroup, description='',
+          long_description=('Start row (y) of the red dark statistics '
+                            'region.'))
 CDict.add('Y_RED_HIGH', value=None, dtype=int, minimum=0,
-          source=__NAME__, group=cgroup, description='')
+          source=__NAME__, group=cgroup, description='',
+          long_description='End row (y) of the red dark statistics region.')
 
 # Define a bad pixel cut limit (in ADU/s)
 CDict.add('CUTLIMIT', value=None, dtype=float, source=__NAME__,
           group=cgroup,
-          description='Define a bad pixel cut limit (in ADU/s)')
+          description='Define a bad pixel cut limit (in ADU/s)',
+          long_description=('Dark current (ADU/s) above which a pixel counts '
+                            'as a bad (hot) dark pixel. Used for the '
+                            'CAL.DARK.QC_MAX_DARK and CAL.DARK.QC_MAX_DEAD '
+                            'quality control of apero_dark.'))
 
 # Defines the lower and upper percentiles when measuring the dark
 CDict.add('QMIN', value=None, dtype=int, source=__NAME__,
           minimum=0, maximum=100, group=cgroup,
           description=('Defines the lower and upper percentiles when '
-                       'measuring the dark'))
+                       'measuring the dark'),
+          long_description=('Lower percentile (0-100) of the dark image '
+                            'logged by apero_dark (with CAL.DARK.QMAX) for '
+                            'the full image and the blue and red regions. '
+                            'Only reported, not used in quality control.'))
 CDict.add('QMAX', value=None, dtype=int, source=__NAME__,
-          minimum=0, maximum=100, group=cgroup, description='')
+          minimum=0, maximum=100, group=cgroup, description='',
+          long_description=('Upper percentile (0-100) of the dark image '
+                            'logged by apero_dark (see CAL.DARK.QMIN).'))
 
 # The number of bins in dark histogram
 CDict.add('HISTO_BINS', value=None, dtype=int, source=__NAME__,
           minimum=1, group=cgroup,
-          description='The number of bins in dark histogram')
+          description='The number of bins in dark histogram',
+          long_description=('Number of bins of the dark current histogram '
+                            'drawn by apero_dark.'))
 
 # The range of the histogram in ADU/s
 CDict.add('HISTO_RANGE_LOW', value=None, dtype=int,
           source=__NAME__, group=cgroup,
-          description='The minimum of the histogram in ADU/s')
+          description='The minimum of the histogram in ADU/s',
+          long_description=('Lower edge (ADU/s) of the dark current '
+                            'histogram drawn by apero_dark.'))
 CDict.add('HISTO_RANGE_HIGH', value=None, dtype=int,
           source=__NAME__, group=cgroup,
-          description='The maximum of the histogram in ADU/s')
-
-#  Define whether to use SKYDARK for dark corrections
-CDict.add('USE_SKYDARK_CORR', value=None,
-          dtype=bool, source=__NAME__, group=cgroup,
-          description=('Define whether to use SKYDARK for '
-                       'dark corrections'))
-
-#  If use_skydark_correction is True define whether we use
-#     the SKYDARK only or use SKYDARK/DARK (whichever is closest)
-CDict.add('USE_SKYDARK_ONLY', value=None, dtype=bool,
-          source=__NAME__, group=cgroup,
-          description=('If use_skydark_correction is True define'
-                       ' whether we use the SKYDARK only or use '
-                       'SKYDARK/DARK (whichever is closest)'))
+          description='The maximum of the histogram in ADU/s',
+          long_description=('Upper edge (ADU/s) of the dark current '
+                            'histogram drawn by apero_dark.'))
 
 #  Define the allowed DPRTYPES for finding files for DARK_REF will
 #      only find those types define by 'filetype' but 'filetype' must
@@ -881,7 +1111,10 @@ CDict.add('ALLOWED_TYPES', value=None,
                        'finding files for DARK_REF will '
                        'only find those types define by '
                        'filetype but filetype must be one '
-                       'of theses'))
+                       'of theses'),
+          long_description=('DPRTYPEs apero_dark_ref may combine into the '
+                            'reference dark. Requested file types '
+                            '(--filetype) outside this list are refused.'))
 
 # Define the file type to use by default in the dark reference code
 # Must be a list even if only one given
@@ -889,32 +1122,50 @@ CDict.add('REF_FILETYPE', value=None, dtype=list, dtypei=str, source=__NAME__,
           group=cgroup,
           description=('Define the file types to use by default in the '
                        'dark reference code. '
-                       'Must be a list even if only one given.'))
+                       'Must be a list even if only one given.'),
+          long_description=('Default --filetype of apero_dark_ref: the '
+                            'DPRTYPEs combined into the reference dark (each '
+                            'must also be in CAL.DARK.ALLOWED_TYPES). Must '
+                            'be a list even for one file type.'))
 
 # Define the maximum time span to combine dark files over (in hours)
 CDict.add('REF_MTIME', value=None,
           dtype=float, source=__NAME__, group=cgroup,
           description=('Define the maximum time span to '
                        'combine dark files over (in '
-                       'hours)'))
+                       'hours)'),
+          long_description=('apero_dark_ref groups dark files taken within '
+                            'this many hours of each other; each group is '
+                            'combined first, then the groups are combined '
+                            'into the reference dark.'))
 
 # median filter size for dark reference
 CDict.add('REF_MEDSIZE', value=None, dtype=int,
           source=__NAME__, group=cgroup,
-          description='median filter size for dark reference')
+          description='median filter size for dark reference',
+          long_description=('Number of neighbouring dark groups (on each '
+                            'side) median combined in apero_dark_ref to '
+                            'remove the low-frequency (slowly varying) part '
+                            'of each group before the final combination.'))
 
 # define the maximum number of files to use in the dark reference
 CDict.add('REF_MAXFILES', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description='define the maximum number of files '
-                      'to use in the dark reference')
+                      'to use in the dark reference',
+          long_description=('Maximum number of dark files combined by '
+                            'apero_dark_ref. When more are available, files '
+                            'spread uniformly in time are kept.'))
 
 # define the minimimum allowed exptime for dark files to be used in
 #    dark ref
 CDict.add('REF_MIN_EXPTIME', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description='define the minimimum allowed exptime '
-                      'for dark files to be used in')
+                      'for dark files to be used in',
+          long_description=('Minimum exposure time (s) of a dark file for '
+                            'apero_dark_ref to use it; shorter darks are '
+                            'skipped.'))
 
 # =============================================================================
 # CALIBRATION: BAD PIXEL MAP SETTINGS
@@ -927,7 +1178,12 @@ CDict.add_group(cgroup, description='CALIBRATION.BAD_PIXEL_MAP: '
 CDict.add('FULL_FLAT', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description=('Defines the full detector flat file '
-                       '(located in the data folder)'))
+                       '(located in the data folder)'),
+          long_description=('File name of the full-detector engineering flat '
+                            'in the assets directory. apero_badpix marks '
+                            'pixels whose response in this flat is below '
+                            'CAL.BPIX.FULL_THRES as bad (in addition to the '
+                            'dark and flat criteria).'))
 
 # Percentile to normalise to when normalising and median filtering
 #    image [percentage]
@@ -936,50 +1192,86 @@ CDict.add('NORM_PERCENTILE', value=None,
           minimum=0.0, maximum=100.0, group=cgroup,
           description=('Percentile to normalise to when '
                        'normalising and median filtering '
-                       'image [percentage]'))
+                       'image [percentage]'),
+          long_description=('Percentile (0-100) of the median-filtered flat '
+                            'used by apero_badpix to normalise it, so that '
+                            'the illuminated orders are close to 1. The '
+                            'normalised image is compared with '
+                            'CAL.BPIX.ILLUM_CUT.'))
 
 # Define the median image in the x dimension over a boxcar of this width
 CDict.add('FLAT_MED_WID', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
           description=('Define the median image in the x '
                        'dimension over a boxcar of this '
-                       'width'))
+                       'width'),
+          long_description=('Width in pixels of the running median along x '
+                            'used by apero_badpix to build a smooth version '
+                            'of the flat (and to remove scattered light from '
+                            'the dark). Each flat pixel is compared with '
+                            'this median; the width must be small enough to '
+                            'follow the order profile but larger than '
+                            'clusters of bad pixels.'))
 
 # Define the maximum differential pixel cut ratio
 CDict.add('FLAT_CUT_RATIO', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('Define the maximum differential '
-                       'pixel cut ratio'))
+                       'pixel cut ratio'),
+          long_description=('apero_badpix flags a flat pixel as bad when its '
+                            'ratio to the running median '
+                            '(CAL.BPIX.FLAT_MED_WID) differs from 1 by more '
+                            'than this value. Lower values flag more pixels.'))
 
 # Define the illumination cut parameter
 CDict.add('ILLUM_CUT', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
-          description='Define the illumination cut parameter')
+          description='Define the illumination cut parameter',
+          long_description=('Normalised flat level below which a pixel is '
+                            'considered un-illuminated; there the flat ratio '
+                            'test is skipped and only the dark decides '
+                            'whether the pixel is bad.'))
 
 # Define the maximum flux in ADU/s to be considered too hot to be used
 CDict.add('MAX_HOTPIX', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('Define the maximum flux in ADU/s to '
-                       'be considered too hot to be used'))
+                       'be considered too hot to be used'),
+          long_description=('Dark current (ADU/s, after removing the running '
+                            'median) above which apero_badpix flags a pixel '
+                            'as hot (bad).'))
 
 # Defines the threshold on the full detector flat file to deem pixels as good
 CDict.add('FULL_THRES', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('Defines the threshold on the full '
                        'detector flat file to deem pixels '
-                       'as good'))
+                       'as good'),
+          long_description=('Pixels whose value in the full engineering flat '
+                            '(CAL.BPIX.FULL_FLAT) is below this threshold '
+                            'are flagged as bad by apero_badpix.'))
 
 #   Defines areas that are large/small for bad pixel erosion
 CDict.add('ERODE_SIZE', value=None, dtype=int,
           source=__NAME__, minimum=1, group=cgroup,
           description=('Defines areas that are large/small '
-                       'for bad pixel erosion'))
+                       'for bad pixel erosion'),
+          long_description=('Radius in pixels of the circular erosion '
+                            'applied to the bad pixel map in apero_badpix. '
+                            'Bad pixel regions that survive the erosion '
+                            'count as large regions; isolated bad pixels '
+                            'disappear in this step and are kept unchanged.'))
 
 #   Defines how much larger to make eroded bad pixel regions
 CDict.add('DILATE_SIZE', value=None, dtype=int,
           source=__NAME__, minimum=1, group=cgroup,
           description=('Defines how much larger to make '
-                       'eroded bad pixel regions'))
+                       'eroded bad pixel regions'),
+          long_description=('Radius in pixels of the circular dilation '
+                            'applied to the large bad pixel regions found '
+                            'with CAL.BPIX.ERODE_SIZE, so that their edges '
+                            'are flagged as bad too. Must be larger than '
+                            'CAL.BPIX.ERODE_SIZE to grow the regions.'))
 
 # =============================================================================
 # CALIBRATION: BACKGROUND CORRECTION SETTINGS
@@ -993,21 +1285,36 @@ CDict.add_group(cgroup, description='CALIBRATION.BACKGROUND_CORRECTION: '
 CDict.add('BKGR_BOXSIZE', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
           description=('Width of the box to produce the background '
-                       'mask'))
+                       'mask'),
+          long_description=('Box width in pixels used by apero_badpix to '
+                            'make the background map: in each box the '
+                            'darkest pixels (CAL.BCORR.BKGR_PERCENTAGE) '
+                            'define the local minimum, and pixels close to '
+                            'it are marked as background (between the '
+                            'orders). The map tells the background '
+                            'correction which pixels to fit.'))
 
 #  Do background percentile to compute minimum value (%)
 CDict.add('BKGR_PERCENTAGE', value=None, dtype=float,
           source=__NAME__, minimum=0.0, maximum=100.0,
           group=cgroup,
           description=('Do background percentile to compute '
-                       'minimum value (%)'))
+                       'minimum value (%)'),
+          long_description=('Percentile (0-100) of each '
+                            'CAL.BCORR.BKGR_BOXSIZE box taken as the local '
+                            'minimum when apero_badpix makes the background '
+                            'map.'))
 
 #  Size in pixels of the convolve tophat for the background mask
 CDict.add('BKGR_MASK_CSIZE', value=None,
           dtype=int, source=__NAME__, minimum=0,
           group=cgroup,
           description=('Size in pixels of the convolve '
-                       'tophat for the background mask'))
+                       'tophat for the background mask'),
+          long_description=('Size in pixels of the top-hat used by '
+                            'apero_badpix to convolve the background map, so '
+                            'that pixels next to the orders (wings of the '
+                            'order profile) are not counted as background.'))
 
 #  If a pixel has this or more "dark" neighbours, we consider it dark
 #      regardless of its initial value
@@ -1015,13 +1322,21 @@ CDict.add('NBAD_NEIGHBOURS', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
           description=('If a pixel has this or more "dark" '
                        'neighbours, we consider it dark '
-                       'regardless of its initial value'))
+                       'regardless of its initial value'),
+          long_description=('In the background map of apero_badpix, a pixel '
+                            'with at least this many background ("dark") '
+                            'neighbours is marked as background whatever its '
+                            'own value, which fills small gaps.'))
 
 #  Do not correct for background measurement (True or False)
 CDict.add('NO_CORR', value=None, dtype=bool,
           source=__NAME__, group=cgroup,
           description=('Do not correct for background '
-                       'measurement (True or False)'))
+                       'measurement (True or False)'),
+          long_description=('If True, no background is subtracted from '
+                            'calibrated images (the background map is still '
+                            'made). Use only to test whether the background '
+                            'correction is the cause of a problem.'))
 
 #  Kernel amplitude determined from drs_local_scatter.py
 #    If zero the scattering is skipped
@@ -1029,15 +1344,33 @@ CDict.add('KER_AMP', value=None, dtype=float, source=__NAME__,
           group=cgroup,
           description=('Kernel amplitude determined from '
                        'drs_local_scatter.py, '
-                       'If zero the scattering is skipped'))
+                       'If zero the scattering is skipped'),
+          long_description=('Amplitude of the scattered-light kernel of the '
+                            'old local background correction (0 skips it). '
+                            'Used only by the older background correction '
+                            '(background.correction), which the calibration '
+                            'recipes no longer call: the lower-envelope fit '
+                            '(CAL.BCORR.ENV_*) replaced it.'))
 
 #  Background kernel width in x and y [pixels]
 CDict.add('KER_WX', value=None, dtype=int, source=__NAME__,
           group=cgroup,
-          description='Background kernel width in x [pixels]')
+          description='Background kernel width in x [pixels]',
+          long_description=('Width in x (pixels) of the 2D Gaussian '
+                            'scattered-light kernel. Used only by the older '
+                            'background correction (background.correction), '
+                            'which the calibration recipes no longer call: '
+                            'the lower-envelope fit (CAL.BCORR.ENV_*) '
+                            'replaced it.'))
 CDict.add('KER_WY', value=None, dtype=int, source=__NAME__,
           group=cgroup,
-          description='Background kernel width in y [pixels]')
+          description='Background kernel width in y [pixels]',
+          long_description=('Width in y (pixels) of the 2D Gaussian '
+                            'scattered-light kernel. Used only by the older '
+                            'background correction (background.correction), '
+                            'which the calibration recipes no longer call: '
+                            'the lower-envelope fit (CAL.BCORR.ENV_*) '
+                            'replaced it.'))
 
 #  construct a convolution kernel. We go from -IC_BKGR_KER_SIG to
 #      +IC_BKGR_KER_SIG sigma in each direction. Its important no to
@@ -1050,7 +1383,14 @@ CDict.add('KER_SIG', value=None, dtype=float, source=__NAME__,
                       'in each direction. Its important no to make '
                       'the kernel too big as this slows-down the '
                       '2D convolution. Do NOT make it a -10 to +10 '
-                      'sigma gaussian!')
+                      'sigma gaussian!',
+          long_description=('Extent of the scattered-light kernel in sigma '
+                            '(from -KER_SIG to +KER_SIG); larger kernels '
+                            'slow the 2D convolution. Used only by the older '
+                            'background correction (background.correction), '
+                            'which the calibration recipes no longer call: '
+                            'the lower-envelope fit (CAL.BCORR.ENV_*) '
+                            'replaced it.'))
 
 #  correction_lower_envelope: degree of the 2D background polynomial
 #      along the columns (x direction)
@@ -1058,14 +1398,27 @@ CDict.add('ENV_XORDER', value=None, dtype=int, source=__NAME__,
           minimum=0, group=cgroup,
           description='correction_lower_envelope: degree of the 2D '
                       'background polynomial along the columns '
-                      '(x direction)')
+                      '(x direction)',
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Degree of the 2D polynomial surface along x '
+                            '(columns). Higher degrees follow more structure '
+                            'but can start to fit the orders.'))
 
 #  correction_lower_envelope: degree of the 2D background polynomial
 #      along the rows (y direction)
 CDict.add('ENV_YORDER', value=None, dtype=int, source=__NAME__,
           minimum=0, group=cgroup,
           description='correction_lower_envelope: degree of the 2D '
-                      'background polynomial along the rows (y direction)')
+                      'background polynomial along the rows (y direction)',
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Degree of the 2D polynomial surface along y '
+                            '(rows).'))
 
 #  correction_lower_envelope: what a pixel above the fitted surface costs
 #      relative to one below it, either a float or 'auto' (solves for the
@@ -1077,13 +1430,30 @@ CDict.add('ENV_FPOS', value=None, dtype=str, source=__NAME__,
                       "fitted surface costs relative to one below it, "
                       "either a float or 'auto' (solves for the value "
                       "that puts half the believable pixels on each side "
-                      "of the surface)")
+                      "of the surface)",
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Cost of a pixel above the fitted surface '
+                            'relative to one below it (an asymmetric fit '
+                            'that stays under the light from the orders). '
+                            "'auto' solves for the value that puts half of "
+                            'the believable pixels on each side of the '
+                            'surface; a number fixes it.'))
 
 #  correction_lower_envelope: prior on a pixel being bad rather than noise
 CDict.add('ENV_FBAD', value=None, dtype=float, source=__NAME__,
           minimum=0.0, group=cgroup,
           description='correction_lower_envelope: prior on a pixel being '
-                      'bad rather than noise')
+                      'bad rather than noise',
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Prior probability that a pixel is bad (an '
+                            'outlier) rather than noise. Higher values '
+                            'reject outliers more readily.'))
 
 #  correction_lower_envelope: sigma inflation factors of the first passes,
 #      so nothing is rejected while the surface first walks down
@@ -1091,20 +1461,44 @@ CDict.add('ENV_ANNEAL', value=None, dtype=list, dtypei=float,
           source=__NAME__, group=cgroup,
           description='correction_lower_envelope: sigma inflation '
                       'factors of the first passes, so nothing is '
-                      'rejected while the surface first walks down')
+                      'rejected while the surface first walks down',
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Sigma inflation factors of the first passes of '
+                            'the fit (e.g. 8, 4, 2, 1.4, 1), so that nothing '
+                            'is rejected while the surface first walks down '
+                            'from its starting guess.'))
 
 #  correction_lower_envelope: maximum number of passes after the annealing
 CDict.add('ENV_NITER', value=None, dtype=int, source=__NAME__,
           minimum=1, group=cgroup,
           description='correction_lower_envelope: maximum number of '
-                      'passes after the annealing')
+                      'passes after the annealing',
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Maximum number of passes of the fit after the '
+                            'annealing passes (CAL.BCORR.ENV_ANNEAL); it '
+                            'stops earlier when it converges '
+                            '(CAL.BCORR.ENV_TOL).'))
 
 #  correction_lower_envelope: the quantile taken in each tile for the
 #      first guess of the surface
 CDict.add('ENV_START_Q', value=None, dtype=float, source=__NAME__,
           minimum=0.0, maximum=1.0, group=cgroup,
           description='correction_lower_envelope: the quantile taken in '
-                      'each tile for the first guess of the surface')
+                      'each tile for the first guess of the surface',
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Quantile (0-1) of each tile used as the first '
+                            'guess of the surface (tiles set by '
+                            'CAL.BCORR.ENV_NBIN). A low quantile starts near '
+                            'the background between the orders.'))
 
 #  correction_lower_envelope: number of tiles (in y, in x) used for the
 #      first guess of the surface
@@ -1112,7 +1506,13 @@ CDict.add('ENV_NBIN', value=None, dtype=list, dtypei=int,
           source=__NAME__, group=cgroup,
           description='correction_lower_envelope: number of tiles '
                       '(in y, in x) used for the first guess of the '
-                      'surface')
+                      'surface',
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Number of tiles [in y, in x] used for the first '
+                            'guess of the surface.'))
 
 #  correction_lower_envelope: convergence tolerance - stop when the
 #      surface moves by less than this many sigma
@@ -1120,14 +1520,29 @@ CDict.add('ENV_TOL', value=None, dtype=float, source=__NAME__,
           minimum=0.0, group=cgroup,
           description='correction_lower_envelope: convergence tolerance '
                       '- stop when the surface moves by less than this '
-                      'many sigma')
+                      'many sigma',
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Convergence tolerance: the fit stops when the '
+                            'surface moves by less than this many sigma '
+                            'between passes.'))
 
 #  correction_lower_envelope: median-binning factor used for fitting
 CDict.add('ENV_BIN_SIZE', value=None, dtype=int, source=__NAME__,
           minimum=1, group=cgroup,
           description='correction_lower_envelope: median-binning factor '
                       'used to fit the surface before evaluating it on the '
-                      'full detector frame')
+                      'full detector frame',
+          long_description=('The 2D lower-envelope background fit '
+                            '(correction_lower_envelope) is applied to every '
+                            'calibrated image (after dark and bad pixel '
+                            'corrections) unless CAL.BCORR.NO_CORR is True. '
+                            'Median-binning factor of the image before the '
+                            'fit (the surface is then evaluated on the full '
+                            'detector). Larger values are faster and less '
+                            'sensitive to bad pixels.'))
 
 # =============================================================================
 # CALIBRATION: LOCALISATION SETTINGS
@@ -1143,21 +1558,42 @@ CDict.add('BINSIZE', value=None, dtype=int, source=__NAME__,
           description='median-binning size in the dispersion '
                       'direction. This is just used to get an '
                       'order-of-magnitude of the order profile '
-                      'along a given column')
+                      'along a given column',
+          long_description=('apero_loc finds the orders by thresholding the '
+                            'flat image, labelling connected regions and '
+                            'fitting each region. Width in pixels (along the '
+                            'dispersion direction) of the columns '
+                            'median-combined to build the illumination '
+                            'threshold. It only needs to give an '
+                            'order-of-magnitude profile; the same number of '
+                            'columns is ignored at each edge of the image.'))
 
 # the zero point percentile of a box
 CDict.add('BOX_PTILE_LOW', value=None,
           dtype=int, minimum=0, source=__NAME__,
           group=cgroup,
           description='the zero point percentile of a '
-                      'box')
+                      'box',
+          long_description=('apero_loc finds the orders by thresholding the '
+                            'flat image, labelling connected regions and '
+                            'fitting each region. Percentile (0-100) of the '
+                            'running filter that gives the zero point (the '
+                            'level between the orders). The threshold is '
+                            'this level plus half of the '
+                            'CAL.LOC.BOX_PTILE_HIGH level.'))
 
 # the percentile of a box that is always an illuminated pixel
 CDict.add('BOX_PTILE_HIGH', value=None,
           dtype=int, minimum=0, source=__NAME__,
           group=cgroup,
           description='the percentile of a box that is '
-                      'always an illuminated pixel')
+                      'always an illuminated pixel',
+          long_description=('apero_loc finds the orders by thresholding the '
+                            'flat image, labelling connected regions and '
+                            'fitting each region. Percentile (0-100) of the '
+                            'running filter assumed to always be an '
+                            'illuminated pixel; a pixel is in an order when '
+                            'it is above zero point + half of this value.'))
 
 # the size of the percentile filter - should be a bit bigger than the
 # inter-order gap
@@ -1167,7 +1603,14 @@ CDict.add('PTILE_FILTER_SIZE', value=None,
           description='the size of the pecentile '
                       'filter - should be a bit '
                       'bigger than the inter-order '
-                      'gap')
+                      'gap',
+          long_description=('apero_loc finds the orders by thresholding the '
+                            'flat image, labelling connected regions and '
+                            'fitting each region. Size in pixels (across the '
+                            'orders) of the running percentile filters of '
+                            'CAL.LOC.BOX_PTILE_LOW/HIGH. It must be a bit '
+                            'larger than the gap between orders, so each '
+                            'window contains both an order and the gap.'))
 
 # the fiber dilation number of iterations this should only be used when
 #     we want a combined localisation solution i.e. AB from A and B
@@ -1178,30 +1621,56 @@ CDict.add('FIBER_DILATE_ITRS', value=None,
                       'iterations this should only '
                       'be  used when we want a '
                       'combined  localisation '
-                      'solution i.e. AB from A and B')
+                      'solution i.e. AB from A and B',
+          long_description=('apero_loc finds the orders by thresholding the '
+                            'flat image, labelling connected regions and '
+                            'fitting each region. Number of binary dilations '
+                            'of the order mask for fibers whose orders come '
+                            'as doublets (e.g. AB from A and B), which '
+                            'merges the two slices into one region. Other '
+                            'fibers are dilated once.'))
 
 # the minimum area (number of pixels) that defines an order
 CDict.add('MIN_ORDER_AREA', value=None, minimum=1,
           dtype=int, source=__NAME__, group=cgroup,
           description='the minimum area (number of pixels) '
-                      'that defines an order')
+                      'that defines an order',
+          long_description=('apero_loc finds the orders by thresholding the '
+                            'flat image, labelling connected regions and '
+                            'fitting each region. Minimum number of pixels '
+                            'of a connected region for it to count as an '
+                            'order. Smaller regions (bad pixels, fragments) '
+                            'are ignored. Lower it if short or faint orders '
+                            'are missed.'))
 
 # Order of polynomial to fit for widths
 CDict.add('WID_POLYDEG', value=None, minimum=1,
           dtype=int, source=__NAME__, group=cgroup,
-          description='Order of polynomial to fit for widths')
+          description='Order of polynomial to fit for widths',
+          long_description=('Degree of the polynomial fitted along x to the '
+                            'width of each order in apero_loc (the width is '
+                            'measured at CAL.LOC.NUM_WID_SAMPLES points). '
+                            'Also recorded in the header (KW_LOC_DEG_W).'))
 
 # Order of polynomial to fit for positions
 CDict.add('CENT_POLYDEG', value=None, minimum=1,
           dtype=int, source=__NAME__, group=cgroup,
           description='Order of polynomial to fit for '
-                      'positions')
+                      'positions',
+          long_description=('Degree of the Chebyshev polynomial fitted along '
+                            'x to the centre of each order in apero_loc. '
+                            'These coefficients define where the orders are '
+                            'for all later recipes.'))
 
 # range width size (used to fit the width of the orders at certain points)
 CDict.add('RANGE_WID_SUM', value=None, minimum=1,
           dtype=int, source=__NAME__, group=cgroup,
           description='range width size (used to fit the width '
-                      'of the orders at certain points)')
+                      'of the orders at certain points)',
+          long_description=('apero_loc measures the order width at '
+                            'CAL.LOC.NUM_WID_SAMPLES positions along x by '
+                            'counting illuminated pixels within +/- this '
+                            'many columns of each position.'))
 
 # define the minimum detector position where the centers of the orders should
 #   fall (across order direction)
@@ -1209,7 +1678,13 @@ CDict.add('YDET_MIN', value=None, dtype=int, source=__NAME__,
           group=cgroup, minimum=0,
           description='define the minimum detector position where '
                       'the centers of the orders should fall '
-                      '(across order direction)')
+                      '(across order direction)',
+          long_description=('Minimum y position (across the orders) of an '
+                            'order centre at the middle of the detector. '
+                            'apero_loc drops orders centred below it '
+                            '(partial orders at the edge); the localisation '
+                            'statistics only use rows between '
+                            'CAL.LOC.YDET_MIN and CAL.LOC.YDET_MAX.'))
 
 # define the maximum detector position where the centers of the orders should
 #   fall (across order direction)
@@ -1217,13 +1692,20 @@ CDict.add('YDET_MAX', value=None, dtype=int, source=__NAME__,
           group=cgroup, minimum=0,
           description='define the maximum detector position where '
                       'the centers of the orders should fall '
-                      '(across order direction)')
+                      '(across order direction)',
+          long_description=('Maximum y position of an order centre at the '
+                            'middle of the detector; orders centred above it '
+                            'are dropped by apero_loc (see '
+                            'CAL.LOC.YDET_MIN).'))
 
 # define the number of width samples to use in localisation
 CDict.add('NUM_WID_SAMPLES', value=None, dtype=int,
           source=__NAME__, group=cgroup, minimum=1,
           description='define the number of width samples to '
-                      'use in localisation')
+                      'use in localisation',
+          long_description=('Number of positions along x where apero_loc '
+                            'measures the order width before fitting it '
+                            '(CAL.LOC.WID_POLYDEG).'))
 
 # Size of the order_profile smoothed box
 #   (from pixel - size to pixel + size)
@@ -1231,200 +1713,108 @@ CDict.add('ORDERP_BOXSIZE', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('Size of the order_profile smoothed '
                        'box (from pixel - size to pixel '
-                       '+ size)'))
-
-# row number of image to start localisation processing at
-CDict.add('START_ROW_OFFSET', value=None, dtype=int,
-          source=__NAME__, minimum=0, group=cgroup,
-          description=('row number of image to start '
-                       'localisation processing at'))
+                       '+ size)'),
+          long_description=('Half-size in pixels of the box along x of the '
+                            'running median used to make the smoothed order '
+                            'profile image (from pixel - size to pixel + '
+                            'size, for every row). The order profile is used '
+                            'for the optimal extraction weights.'))
 
 # Definition of the central column for use in localisation
 CDict.add('MIDDLE_PIXEL_COL', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
           description=('Definition of the central column '
-                       'for use in localisation'))
+                       'for use in localisation'),
+          long_description=('Used by the localisation statistics of '
+                            'apero_loc (signal, background and number of '
+                            'orders measured in a band around the central '
+                            'column) and their quality control. Central '
+                            'column (x) of the band.'))
 
 # Half spacing between orders
 CDict.add('HALF_ORDER_SPACING', value=None,
           dtype=int, source=__NAME__, minimum=0,
           group=cgroup,
-          description='Half spacing between orders')
+          description='Half spacing between orders',
+          long_description=('Used by the localisation statistics of '
+                            'apero_loc (signal, background and number of '
+                            'orders measured in a band around the central '
+                            'column) and their quality control. Half of the '
+                            'spacing between orders (pixels): the minimum '
+                            'and maximum of the profile are measured in '
+                            'boxes of this size.'))
 
 # Minimum amplitude to accept (in e-)
 CDict.add('MINPEAK_AMP', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('Minimum amplitude to accept '
-                       '(in e-)'))
+                       '(in e-)'),
+          long_description=('Used by the localisation statistics of '
+                            'apero_loc (signal, background and number of '
+                            'orders measured in a band around the central '
+                            'column) and their quality control. Minimum '
+                            'peak-to-valley amplitude for a position to '
+                            'count as illuminated in the statistics.'))
 
 # Normalised amplitude threshold to accept pixels for background calculation
 CDict.add('BKGRD_THRES', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('Normalised amplitude threshold to '
                        'accept pixels for background '
-                       'calculation'))
-
-# Define the amount we drop from the centre of the order when
-#    previous order center is missed (in finding the position)
-CDict.add('ORDER_CURVE_DROP', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Define the amount we drop from the '
-                       'centre of the order when previous '
-                       'order center is missed (in finding '
-                       'the position)'))
-
-# set the sigma clipping cut off value for cleaning coefficients
-CDict.add('COEFF_SIGCLIP', value=None, dtype=float,
-          source=__NAME__, minimum=0, group=cgroup,
-          description=('set the sigma clipping cut off value '
-                       'for cleaning coefficients'))
-
-#  Defines the fit degree to fit in the coefficient cleaning
-CDict.add('COEFFSIG_DEG', value=None, dtype=int,
-          source=__NAME__, minimum=1, group=cgroup,
-          description=('Defines the fit degree to fit in the '
-                       'coefficient cleaning'))
-
-#  Define the maximum value allowed in the localisation (cuts bluest orders)
-CDict.add('MAX_YPIX_VAL', value=None, dtype=int,
-          source=__NAME__, minimum=0, group=cgroup,
-          description='Define the maximum value allowed in '
-                      'the localisation (cuts bluest orders)')
-
-#   Define the jump size when finding the order position
-#       (jumps in steps of this from the center outwards)
-CDict.add('COL_SEP_FITTING', value=None, dtype=int,
-          source=__NAME__, minimum=1, group=cgroup,
-          description=('Define the jump size when finding '
-                       'the order position (jumps in '
-                       'steps of this from the center '
-                       'outwards)'))
-
-# Definition of the extraction window size (half size)
-CDict.add('EXT_WIN_SIZE', value=None, dtype=int,
-          source=__NAME__, minimum=1, group=cgroup,
-          description=('Definition of the extraction window '
-                       'size (half size)'))
-
-# Definition of the gap index in the selected area
-CDict.add('IMAGE_GAP', value=None, dtype=int, source=__NAME__,
-          minimum=0, group=cgroup,
-          description=('Definition of the gap index in the '
-                       'selected area'))
-
-# Define minimum width of order to be accepted
-CDict.add('ORDER_WID_MIN', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Define minimum width of order to be '
-                       'accepted'))
-
-# Define the noise multiplier threshold in order to accept an
-#     order center as usable i.e.
-#     max(pixel value) - min(pixel value) > THRES * RDNOISE
-CDict.add('NOISE_MULT_THRES', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('Define the noise multiplier '
-                       'threshold in order to accept '
-                       'an order center as usable '
-                       'i.e. max(pixel value) - '
-                       'min(pixel value) > '
-                       'THRES * RDNOISE'))
-
-# Maximum rms for sigma-clip order fit (center positions)
-CDict.add('MAX_RMS_CENT', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum rms for sigma-clip order fit '
-                       '(center positions)'))
-
-# Maximum peak-to-peak for sigma-clip order fit (center positions)
-CDict.add('MAX_PTP_CENT', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum peak-to-peak for sigma-clip '
-                       'order fit (center positions)'))
-
-# Maximum frac ptp/rms for sigma-clip order fit (center positions)
-CDict.add('PTP_RMS_CENT', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum frac ptp/rms for sigma-clip '
-                       'order fit (center positions)'))
-
-# Maximum rms for sigma-clip order fit (width)
-CDict.add('MAX_RMS_WID', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum rms for sigma-clip order fit '
-                       '(width)'))
-
-# Maximum fractional peak-to-peak for sigma-clip order fit (width)
-CDict.add('MAX_PTP_WID', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum fractional peak-to-peak for '
-                       'sigma-clip order fit (width)'))
-
-# Saturation threshold for localisation
-CDict.add('SAT_THRES', value=None, dtype=float, source=__NAME__,
-          minimum=0.0, group=cgroup,
-          description='Saturation threshold for localisation')
-
-# Maximum points removed in location fit
-CDict.add('QL_MAXFIT_RM_CTR', value=None,
-          dtype=int, source=__NAME__, minimum=0,
-          group=cgroup,
-          description=('Maximum points removed in '
-                       'location fit'))
-
-# Maximum points removed in width fit
-CDict.add('QL_MAXFIT_RM_WID', value=None,
-          dtype=int, source=__NAME__, minimum=0,
-          group=cgroup,
-          description=('Maximum points removed '
-                       'in width fit'))
-
-# Maximum rms allowed in fitting location
-CDict.add('QC_RMSMAX_CTR', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum rms allowed in fitting '
-                       'location'))
-
-# Maximum rms allowed in fitting width
-CDict.add('QC_RMSMAX_WID', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum rms allowed in fitting '
-                       'width'))
+                       'calculation'),
+          long_description=('Used by the localisation statistics of '
+                            'apero_loc (signal, background and number of '
+                            'orders measured in a band around the central '
+                            'column) and their quality control. Normalised '
+                            'amplitude (0-1, relative to the local minimum '
+                            'and maximum) below which a pixel counts as '
+                            'background.'))
 
 # Option for archiving the location image
 CDict.add('SAVE_SUPERIM_FILE', value=None,
           dtype=bool, source=__NAME__, group=cgroup,
           description=('Option for archiving the '
-                       'location image'))
+                       'location image'),
+          long_description=('If True, apero_loc also saves the image with '
+                            'the fitted order centres drawn over it (set to '
+                            'zero), to check the localisation by eye.'))
 
 # set the zoom in levels for the plots (xmin values)
 CDict.add('PLOT_CX_ZOOM1', value=None,
           dtype=list, dtypei=int,
           source=__NAME__, group=cgroup,
           description=('set the zoom in levels for '
-                       'the plots (xmin values)'))
+                       'the plots (xmin values)'),
+          long_description=('Lower x limits of the zoomed panels of the '
+                            'localisation plot (one per panel; the four '
+                            'PLOT_C*_ZOOM* lists must have the same length).'))
 
 # set the zoom in levels for the plots (xmax values)
 CDict.add('PLOT_CX_ZOOM2', value=None,
           dtype=list, dtypei=int,
           source=__NAME__, group=cgroup,
           description=('set the zoom in levels for the '
-                       'plots (xmax values)'))
+                       'plots (xmax values)'),
+          long_description=('Upper x limits of the zoomed panels of the '
+                            'localisation plot.'))
 
 # set the zoom in levels for the plots (ymin values)
 CDict.add('PLOT_CY_ZOOM1', value=None,
           dtype=list, dtypei=int,
           source=__NAME__, group=cgroup,
           description=('set the zoom in levels for the '
-                       'plots (ymin values)'))
+                       'plots (ymin values)'),
+          long_description=('Lower y limits of the zoomed panels of the '
+                            'localisation plot.'))
 
 # set the zoom in levels for the plots (ymax values)
 CDict.add('PLOT_CY_ZOOM2', value=None,
           dtype=list, dtypei=int,
           source=__NAME__, group=cgroup,
           description=('set the zoom in levels for the '
-                       'plots (ymax values)'))
+                       'plots (ymax values)'),
+          long_description=('Upper y limits of the zoomed panels of the '
+                            'localisation plot.'))
 
 # =============================================================================
 # CALIBRATION: SHAPE SETTINGS
@@ -1442,13 +1832,20 @@ CDict.add('ALLOWED_FP_TYPES', value=None,
           description=('Define the allowed DPRTYPES for finding '
                        'files for SHAPE_REF will only find '
                        'those types define by filetype but '
-                       'filetype must be one of theses '))
+                       'filetype must be one of theses '),
+          long_description=('DPRTYPEs apero_shape_ref accepts as the FP '
+                            'input; any other type stops the recipe with an '
+                            'error.'))
 
 # Define the maximum time span to combine fp files over (in hours)
 CDict.add('FP_REF_MATCH_TIME', value=None,
           dtype=float, source=__NAME__, group=cgroup,
           description=('Define the maximum time span to '
-                       'combine fp files over (in hours)'))
+                       'combine fp files over (in hours)'),
+          long_description=('apero_shape_ref groups FP files taken within '
+                            'this many hours of each other; each group is '
+                            'combined, aligned to the reference FP and then '
+                            'all groups are combined into the reference FP.'))
 
 # Define the percentile at which the FPs are normalised when getting the
 #    fp reference in shape reference recipe
@@ -1458,7 +1855,10 @@ CDict.add('FP_REF_PERCENT_THRES', value=None,
           description=('Define the percentile at which '
                        'the FPs are normalised when '
                        'getting the fp reference in shape '
-                       'reference recipe'))
+                       'reference recipe'),
+          long_description=('Percentile (0-100) used to normalise each FP '
+                            'before the FPs are combined into the reference '
+                            'FP of apero_shape_ref.'))
 
 #  Define the largest standard deviation allowed for the shift in
 #   x or y when doing the shape reference fp linear transform
@@ -1468,14 +1868,21 @@ CDict.add('QC_LTRANS_RTHRES', value=None,
                        'deviation allowed for the '
                        'shift in x or y when doing the '
                        'shape reference fp linear '
-                       'transform'))
+                       'transform'),
+          long_description=('Largest standard deviation allowed for the x or '
+                            'y shift of the linear transform between an FP '
+                            'group and the reference FP in apero_shape_ref. '
+                            'Groups with a worse fit are not used.'))
 
 # define the maximum number of files to use in the shape reference recipe
 CDict.add('REF_MAX_FILES', value=None,
           dtype=int, source=__NAME__, group=cgroup,
           description=('define the maximum number of '
                        'files to use in the shape '
-                       'reference recipe'))
+                       'reference recipe'),
+          long_description=('Maximum number of FP files combined by '
+                            'apero_shape_ref. When more are available, files '
+                            'spread uniformly in time are kept.'))
 
 #  Define the percentile which defines a true FP peak [0-100]
 CDict.add('REF_VALIDFP_PTILE',
@@ -1484,7 +1891,14 @@ CDict.add('REF_VALIDFP_PTILE',
           group=cgroup,
           description=('Define the percentile '
                        'which defines a true FP '
-                       'peak [0-100]'))
+                       'peak [0-100]'),
+          long_description=('The FP images are aligned with the reference FP '
+                            'by a linear transform (shift, scale, rotation) '
+                            'fitted on the FP peaks, in apero_shape_ref '
+                            '(combining FPs) and apero_shape (night FP vs '
+                            'reference). Percentile (0-100) of the image '
+                            'above which a pixel can be an FP peak (with '
+                            'CAL.SHAPE.REF_VALIDFP_THRES).'))
 
 #  Define the fractional flux an FP much have compared to its neighbours
 CDict.add('REF_VALIDFP_THRES',
@@ -1492,7 +1906,14 @@ CDict.add('REF_VALIDFP_THRES',
           source=__NAME__, group=cgroup,
           description=('Define the fractional '
                        'flux an FP much have '
-                       'compared to its neighbours'))
+                       'compared to its neighbours'),
+          long_description=('The FP images are aligned with the reference FP '
+                            'by a linear transform (shift, scale, rotation) '
+                            'fitted on the FP peaks, in apero_shape_ref '
+                            '(combining FPs) and apero_shape (night FP vs '
+                            'reference). A pixel is used as an FP peak only '
+                            'if it is this many times brighter than its '
+                            'neighbours.'))
 
 #  Define the number of iterations used to get the linear transform params
 CDict.add('REF_LINTRANS_NITER', value=None,
@@ -1500,7 +1921,15 @@ CDict.add('REF_LINTRANS_NITER', value=None,
           group=cgroup,
           description=('Define the number of '
                        'iterations used to get the '
-                       'linear transform params'))
+                       'linear transform params'),
+          long_description=('The FP images are aligned with the reference FP '
+                            'by a linear transform (shift, scale, rotation) '
+                            'fitted on the FP peaks, in apero_shape_ref '
+                            '(combining FPs) and apero_shape (night FP vs '
+                            'reference). Number of iterations of the fit; '
+                            'the first uses the large search box '
+                            '(CAL.SHAPE.REF_FP_IBOXSIZE), later ones the '
+                            'small box (CAL.SHAPE.REF_FP_SBOXSIZE).'))
 
 #  Define the initial search box size (in pixels) around the fp peaks
 CDict.add('REF_FP_IBOXSIZE', value=None,
@@ -1508,7 +1937,15 @@ CDict.add('REF_FP_IBOXSIZE', value=None,
           group=cgroup,
           description=('Define the initial search '
                        'box size (in pixels) around '
-                       'the fp peaks'))
+                       'the fp peaks'),
+          long_description=('The FP images are aligned with the reference FP '
+                            'by a linear transform (shift, scale, rotation) '
+                            'fitted on the FP peaks, in apero_shape_ref '
+                            '(combining FPs) and apero_shape (night FP vs '
+                            'reference). Size in pixels of the box searched '
+                            'around each FP peak in the first iteration. It '
+                            'must cover the largest expected offset between '
+                            'the images.'))
 
 #  Define the small search box size (in pixels) around the fp peaks
 CDict.add('REF_FP_SBOXSIZE',
@@ -1516,15 +1953,13 @@ CDict.add('REF_FP_SBOXSIZE',
           source=__NAME__, group=cgroup,
           description=('Define the small search '
                        'box size (in pixels) '
-                       'around the fp peaks'))
-
-#  Define the minimum number of FP files in a group to mean group is valid
-CDict.add('FP_REF_MIN_INGROUP', value=None,
-          dtype=int, minimum=1, source=__NAME__,
-          group=cgroup,
-          description=('Define the minimum number '
-                       'of FP files in a group to '
-                       'mean group is valid'))
+                       'around the fp peaks'),
+          long_description=('The FP images are aligned with the reference FP '
+                            'by a linear transform (shift, scale, rotation) '
+                            'fitted on the FP peaks, in apero_shape_ref '
+                            '(combining FPs) and apero_shape (night FP vs '
+                            'reference). Size in pixels of the box searched '
+                            'around each FP peak after the first iteration.'))
 
 #  Define which fiber should be used for fiber-dependent calibrations in
 #   shape reference recipe
@@ -1532,38 +1967,72 @@ CDict.add('REF_FIBER', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description=('Define which fiber should be used '
                        'for fiber-dependent calibrations '
-                       'in shape reference'))
+                       'in shape reference'),
+          long_description=('Fiber whose localisation apero_shape_ref uses '
+                            'to build the shape maps (e.g. AB, the combined '
+                            'science fibers).'))
 
 #  Define the shape reference dx rms quality control criteria (per order)
 CDict.add('REF_DX_RMS_QC', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description='Define the shape reference dx rms'
                       'quality control criteria (per '
-                      'order)')
+                      'order)',
+          long_description=('Quality control of apero_shape_ref: maximum RMS '
+                            '(pixels) of the residual dx map of each order. '
+                            'Any order above it fails the reference shape.'))
 
 # The number of iterations to run the shape finding out to
 CDict.add('NUM_ITER', value=None, dtype=int,
           minimum=1, source=__NAME__, group=cgroup,
           description=('The number of iterations to run '
-                       'the shape finding out to'))
+                       'the shape finding out to'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Number of '
+                            'iterations of the dx map measurement. The first '
+                            'uses the large angle range '
+                            '(CAL.SHAPE.LANGLE_MIN/MAX), later ones the '
+                            'small range around the previous solution. Also '
+                            'the number of iterations shown on the shape '
+                            'plot.'))
 
 # The order to use on the shape plot
 CDict.add('PLOT_SORDER', value=None,
           dtype=int, minimum=0, source=__NAME__,
           group=cgroup,
           description=('The order to use on the '
-                       'shape plot'))
+                       'shape plot'),
+          long_description='Order number shown on the shape (dx map) plot.')
 
 # The fit order to fit to the slope of the shape of the fibers
 CDict.add('FIT_SLOPE_DEG', value=None,
           dtype=int, source=__NAME__, group=cgroup,
-          description='width of the ABC fibers (in pixels)')
+          description=('Degree of the polynomial fitted along x to the '
+                       'section slopes of each order (dx map)'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Degree of '
+                            'the polynomial fitted along x to the slopes '
+                            'measured in the sections of an order.'))
 
 # number of sections per order to split the order into
 CDict.add('NSECTIONS', value=None, dtype=int,
           minimum=1, source=__NAME__, group=cgroup,
-          description='The fit order to fit to the slope of the shape '
-                      'of the fibers')
+          description=('Number of sections along x in which the slope of '
+                       'each order is measured (dx map)'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Number of '
+                            'sections along x in which the slope is measured '
+                            'independently (the slopes are then fitted with '
+                            'CAL.SHAPE.FIT_SLOPE_DEG).'))
 
 # the range of angles (in degrees) for the first iteration (large)
 # and subsequent iterations (small)
@@ -1571,7 +2040,15 @@ CDict.add('LANGLE_MIN', value=None,
           dtype=float, source=__NAME__, group=cgroup,
           description=('the range of angles (in degrees) '
                        'for the first iteration (large) '
-                       'and subsequent iterations (small)'))
+                       'and subsequent iterations (small)'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Lower end '
+                            '(degrees) of the range of angles tried in the '
+                            'first iteration. It must include the true tilt '
+                            'of the slit.'))
 
 # the range of angles (in degrees) for the first iteration (large)
 # and subsequent iterations (small)
@@ -1579,7 +2056,14 @@ CDict.add('LANGLE_MAX', value=None,
           dtype=float, source=__NAME__, group=cgroup,
           description=('the range of angles (in degrees) '
                        'for the first iteration (large) '
-                       'and subsequent iterations (small)'))
+                       'and subsequent iterations (small)'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Upper end '
+                            '(degrees) of the range of angles tried in the '
+                            'first iteration.'))
 
 # the range of angles (in degrees) for the first iteration (large)
 # and subsequent iterations (small)
@@ -1587,7 +2071,14 @@ CDict.add('SANGLE_MIN', value=None,
           dtype=float, source=__NAME__, group=cgroup,
           description=('the range of angles (in degrees) '
                        'for the first iteration (large) '
-                       'and subsequent iterations (small)'))
+                       'and subsequent iterations (small)'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Lower end '
+                            '(degrees) of the range of angles tried around '
+                            'the previous solution in the later iterations.'))
 
 # the range of angles (in degrees) for the first iteration (large)
 # and subsequent iterations (small)
@@ -1595,13 +2086,28 @@ CDict.add('SANGLE_MAX', value=None,
           dtype=float, source=__NAME__, group=cgroup,
           description=('the range of angles (in degrees) '
                        'for the first iteration (large) '
-                       'and subsequent iterations (small)'))
+                       'and subsequent iterations (small)'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Upper end '
+                            '(degrees) of the range of angles tried in the '
+                            'later iterations.'))
 
 # max sigma clip (in sigma) on points within a section
 CDict.add('SIGCLIP_MAX', value=None, dtype=float,
           minimum=0.0, source=__NAME__, group=cgroup,
           description=('max sigma clip (in sigma) on points '
-                       'within a section'))
+                       'within a section'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Sigma '
+                            'clipping limit when the section slopes are '
+                            'fitted along the order; sections further away '
+                            'are rejected.'))
 
 # the size of the median filter to apply along the order (in pixels)
 CDict.add('MED_FILT_SIZE', value=None,
@@ -1609,7 +2115,15 @@ CDict.add('MED_FILT_SIZE', value=None,
           group=cgroup,
           description=('the size of the median filter '
                        'to apply along the order '
-                       '(in pixels)'))
+                       '(in pixels)'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Size in '
+                            'pixels of the median filter along the order '
+                            'used to remove the continuum before the FP '
+                            'lines are cross-correlated.'))
 
 # The minimum value for the cross-correlation to be deemed good
 CDict.add('MIN_GOOD_CORR', value=None,
@@ -1617,18 +2131,41 @@ CDict.add('MIN_GOOD_CORR', value=None,
           group=cgroup,
           description=('The minimum value for the '
                        'cross-correlation to be '
-                       'deemed good'))
+                       'deemed good'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Minimum '
+                            'peak of the cross-correlation (Pearson r) for a '
+                            'position along the slit to be used in the dx '
+                            'measurement.'))
 
 # Define the first pass (short) median filter width for dx
 CDict.add('SHORT_DX_MEDFILT_WID', value=None,
           dtype=int, source=__NAME__, group=cgroup,
           description=('Define the first pass (short) '
-                       'median filter width for dx'))
+                       'median filter width for dx'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Width of '
+                            'the first (short) median filter applied to the '
+                            'measured dx along x, which removes isolated '
+                            'outliers.'))
 
 # Define the second pass (long) median filter width for dx.
 #  Used to fill NaN positions in dx that are not covered by short pass
 CDict.add('LONG_DX_MEDFILT_WID', value=None,
-          dtype=int, source=__NAME__, group=cgroup)
+          dtype=int, source=__NAME__, group=cgroup,
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Width of '
+                            'the second (long) median filter applied to the '
+                            'dx values after the short filter.'))
 
 #  Defines the largest allowed standard deviation for a given
 #  per-order and per-x-pixel shift of the FP peaks
@@ -1636,150 +2173,16 @@ CDict.add('QC_DXMAP_STD', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('Defines the largest allowed standard '
                        'deviation for a given per-order and '
-                       'per-x-pixel shift of the FP peaks'))
-
-# defines the shape offset xoffset (before and after) fp peaks
-CDict.add('XOFFSET', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description=('defines the shape offset xoffset '
-                       '(before and after) fp peaks'))
-
-# defines the bottom percentile for fp peak
-CDict.add('OFF_BTM_PTILE',
-          value=None, dtype=float, source=__NAME__,
-          group=cgroup,
-          description=('defines the bottom '
-                       'percentile for fp peak'))
-
-# defines the top percentile for fp peak
-CDict.add('OFF_TOP_PTILE', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('defines the top percentile '
-                       'for fp peak'))
-
-# defines the floor below which top values should be set to
-# this fraction away from the max top value
-CDict.add('OFF_TOP_FLOOR_FRAC', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('defines the floor below which '
-                       'top values should be set to '
-                       'this fraction away from the '
-                       'max top value'))
-
-# define the median filter to apply to the hc (high pass filter)]
-CDict.add('OFF_MED_FILT_WID',
-          value=None, dtype=int, source=__NAME__,
-          group=cgroup,
-          description=('define the median filter to '
-                       'apply to the hc (high pass '
-                       'filter)]'))
-
-# Maximum number of FP (larger than expected number
-#    (~10000 to ~25000)
-CDict.add('OFF_FPINDEX_MAX', value=None,
-          dtype=int, source=__NAME__,
-          minimum=10000, maximum=25000, group=cgroup,
-          description=('Maximum number of FP (larger '
-                       'than expected number (~10000 to '
-                       '~25000)'))
-
-# Define the valid length of a FP peak
-CDict.add('OFF_VALID_FP_LEN', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the valid length of a'
-                       ' FP peak'))
-
-# Define the maximum allowed offset (in nm) that we allow for
-#   the detector)
-CDict.add('OFF_DRIFT_MARGIN', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('Define the maximum allowed '
-                       'offset (in nm) that we allow '
-                       'for the detector)'))
-
-# Define the number of iterations to do for the wave_fp
-#   inversion trick
-CDict.add('OFF_WAVEFP_INV_IT',
-          value=None, dtype=int, source=__NAME__,
-          group=cgroup,
-          description=('Define the number of '
-                       'iterations to do for the '
-                       'wave_fp inversion trick'))
-
-# Define the border in pixels at the edge of the detector
-CDict.add('OFF_MASK_BORDER', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the border in pixels at '
-                       'the edge of the detector'))
-
-# Define the minimum maxpeak value as a fraction of the
-#  maximum maxpeak
-CDict.add('OFF_MM_PEAK_FRAC', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('Define the minimum maxpeak '
-                       'value as a fraction of the '
-                       'maximum maxpeak'))
-
-# Define the width of the FP mask (+/- the center)
-CDict.add('OFF_MASK_PWIDTH', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the width of the FP '
-                       'mask (+/- the center)'))
-
-# Define the width of the FP to extract (+/- the center)
-CDict.add('OFF_MASK_EXTWID', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the width of the FP to '
-                       'extract (+/- the center)'))
-
-# Define the most deviant peaks - percentile from [min to max]
-CDict.add('OFF_DEV_PMIN', value=None,
-          dtype=float, minimum=0, maximum=100,
-          source=__NAME__, group=cgroup,
-          description=('Define the most deviant peaks - '
-                       'percentile from [min to max]'))
-CDict.add('OFF_DEV_PMAX', value=None,
-          dtype=float, minimum=0, maximum=100,
-          source=__NAME__, group=cgroup,
-          description='')
-
-# Define the maximum error in FP order assignment
-#  we assume that the error in FP order assignment could range
-#  from -50 to +50 in practice, it is -1, 0 or +1 for the cases we've
-#  tested to date
-CDict.add('OFF_FPMAX_NUMERR', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the maximum error in '
-                       'FP order assignment we '
-                       'assume that the error in FP '
-                       'order assignment could range '
-                       'from -50 to +50 in practice, '
-                       'it is -1, 0 or +1 for the '
-                       'cases weve tested to date'))
-
-# The number of sigmas that the HC spectrum is allowed to be
-#   away from the predicted (from FP) position
-CDict.add('OFF_FIT_HC_SIG', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('The number of sigmas that the '
-                       'HC spectrum is allowed to be '
-                       'away from the predicted (from '
-                       'FP) position'))
-
-# Define the maximum allowed maximum absolute deviation away
-#   from the error fit
-CDict.add('OFF_MAXDEV_THRES', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('Define the maximum allowed '
-                       'maximum absolute deviation '
-                       'away from the error fit'))
-
-# very low thresholding values tend to clip valid points
-CDict.add('OFF_ABSDEV_THRES', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('very low thresholding '
-                       'values tend to clip valid '
-                       'points'))
+                       'per-x-pixel shift of the FP peaks'),
+          long_description=('apero_shape_ref measures the tilt of the slit '
+                            'image (dx map) order by order from the FP: each '
+                            'order is cut into sections along x, and the '
+                            'slope that best aligns the FP lines across the '
+                            'order is found by cross-correlation. Largest '
+                            'standard deviation allowed for the per-order, '
+                            'per-x-pixel shift of the dx map update; larger '
+                            'values stop the measurement with a quality '
+                            'control failure.'))
 
 # define the names of the unique fibers (i.e. not AB) for use in
 #   getting the localisation coefficients for dymap
@@ -1788,7 +2191,11 @@ CDict.add('UFIBERS', value=None, dtype=str,
           description=('define the names of the unique '
                        'fibers (i.e. not AB) for use in '
                        'getting the localisation '
-                       'coefficients for dymap'))
+                       'coefficients for dymap'),
+          long_description=('Comma-separated names of the individual fibers '
+                            '(e.g. "A, B", not the combined AB) whose '
+                            'localisations apero_shape_ref uses to build the '
+                            'dy map (the vertical offset of the orders).'))
 
 #  Define first zoom plot for shape local zoom debug plot
 #     should be a string list (xmin, xmax, ymin, ymax)
@@ -1797,7 +2204,10 @@ CDict.add('LOCAL_PZOOM1', value=None,
           source=__NAME__, group=cgroup,
           description=('Define first zoom plot for shape local '
                        'zoom debug plot should be a string '
-                       'list (xmin, xmax, ymin, ymax)'))
+                       'list (xmin, xmax, ymin, ymax)'),
+          long_description=('First zoom [xmin, xmax, ymin, ymax] of the '
+                            'local shape debug plot (image before and after '
+                            'the shape correction).'))
 
 #  Define second zoom plot for shape local zoom debug plot
 #     should be a string list (xmin, xmax, ymin, ymax)
@@ -1806,7 +2216,9 @@ CDict.add('LOCAL_PZOOM2', value=None,
           source=__NAME__, group=cgroup,
           description=('Define second zoom plot for shape '
                        'local zoom debug plot should be a '
-                       'string list (xmin, xmax, ymin, ymax)'))
+                       'string list (xmin, xmax, ymin, ymax)'),
+          long_description=('Second zoom [xmin, xmax, ymin, ymax] of the '
+                            'local shape debug plot.'))
 
 # =============================================================================
 # CALIBRATION: FLAT SETTINGS
@@ -1822,50 +2234,22 @@ CDict.add('HALF_WINDOW', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description='Half size blaze smoothing window (expressed in native '
                       'pixels)  also used for SNR calculation '
-                      '(half width from center to calculate SNR=flux/error)')
-
-# TODO: is blaze_cut needed with sinc function?
-# Minimum relative e2ds flux for the blaze computation
-CDict.add('BLAZE_THRES', value=None, dtype=float,
-          source=__NAME__, group=cgroup,
-          description=('Minimum relative e2ds flux for the '
-                       'blaze computation'))
-
-# TODO: is blaze_deg needed with sinc function?
-# The blaze polynomial fit degree
-CDict.add('BLAZE_DEG', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description='The blaze polynomial fit degree')
-
-# Define the threshold, expressed as the fraction of the maximum peak, below
-#    this threshold the blaze (and e2ds) is set to NaN
-CDict.add('BLAZE_SCUT', value=None, dtype=float,
-          source=__NAME__, group=cgroup,
-          description=('Define the threshold, expressed as the '
-                       'fraction of the maximum peak, below this '
-                       'threshold the blaze (and e2ds) is set to '
-                       'NaN'))
-
-# Define the rejection threshold for the blaze sinc fit
-CDict.add('BLAZE_SIGFIT', value=None, dtype=float,
-          source=__NAME__, group=cgroup,
-          description=('Define the rejection threshold for the '
-                       'blaze sinc fit'))
-
-# Define the hot bad pixel percentile level (using in blaze sinc fit)
-CDict.add('BLAZE_BPTILE', value=None, dtype=float,
-          source=__NAME__, group=cgroup,
-          description=('Define the hot bad pixel percentile '
-                       'level (using in blaze sinc fit)'))
-
-# Define the number of times to iterate around blaze sinc fit
-CDict.add('BLAZE_NITER', value=None, dtype=int,
-          source=__NAME__, minimum=0, group=cgroup)
+                      '(half width from center to calculate SNR=flux/error)',
+          long_description=('Half-width (native pixels, multiplied by the '
+                            'extraction oversampling) of the window at the '
+                            'centre of each order where the signal-to-noise '
+                            '(flux / error) of an extraction is measured. '
+                            'The SNR is recorded in the headers and used by '
+                            'quality control and later recipes.'))
 
 # Define the sinc fit median filter width (we want to fit the shape of the
 #   order not line structures)
 CDict.add('BLAZE_SINC_MED_SIZE', value=None, dtype=int,
-          source=__NAME__, minimum=0, group=cgroup)
+          source=__NAME__, minimum=0, group=cgroup,
+          long_description=('Median filter width of the sinc blaze fit '
+                            '(calculate_blaze_flat_sinc). That fit is no '
+                            'longer called by apero_flat, so the value has '
+                            'no effect.'))
 
 # Define the orders not to plot on the RMS plot should be a string
 #     containing a list of integers
@@ -1874,51 +2258,39 @@ CDict.add('RMS_SKIP_ORDERS', value=None,
           source=__NAME__, group=cgroup,
           description=('Define the orders not to plot on the '
                        'RMS plot should be a string '
-                       'containing a list of integers'))
+                       'containing a list of integers'),
+          long_description=('Orders left out of the CAL.FLAT.QC_MAX_RMS '
+                            'quality control of apero_flat (e.g. orders in '
+                            'telluric bands or at the detector edge whose '
+                            'flat RMS is always high).'))
 
 # Maximum allowed RMS of flat field
 CDict.add('QC_MAX_RMS', value=None, dtype=float, source=__NAME__,
           group=cgroup,
-          description='Maximum allowed RMS of flat field')
+          description='Maximum allowed RMS of flat field',
+          long_description=('Quality control of apero_flat: maximum RMS of '
+                            'the flat field in any order (except '
+                            'CAL.FLAT.RMS_SKIP_ORDERS). Above it the flat '
+                            'fails and is not added to the calibration '
+                            'database.'))
 
 # Define the order to plot in summary plots
 CDict.add('PLOT_ORDER', value=None, dtype=int, source=__NAME__,
           group=cgroup,
-          description='Define the order to plot in summary plots')
-
-# Define the high pass filter size in km/s
-CDict.add('HIGHPASS_SIZE', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description='Define the high pass filter size in '
-                      'km/s')
-
-# Define the number of pixels left and right of the center of the image to
-# look at the flux at the edge of the orders
-CDict.add('QC_FLUX_EDGE_MIDSIZE', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description='Define the number of pixels  left and right of the '
-                      'center of the image to look at the flux at the edge of '
-                      'the orders')
-
-# Define the fraction of flux allowed to be rejected from the combined left
-# and right edges of an order (QC parameter in flat recipe)
-CDict.add('QC_FLUX_EDGE_LIMIT', value=None, dtype=float, source=__NAME__,
-          group=cgroup,
-          description='Define the fraction of flux allowed to be rejected from '
-                      'the combined left and right edges of an order '
-                      '(QC parameter in flat recipe)')
-
-# Define orders not to include in flux edge limit check
-CDict.add('QC_FLUX_EDGE_IGNORE', value=None,  dtype=list, dtypei=int,
-          source=__NAME__, group=cgroup,
-          description='Define orders not to include in flux edge limit check')
+          description='Define the order to plot in summary plots',
+          long_description=('Order shown in the apero_flat plots and summary '
+                            'plots of the blaze and flat.'))
 
 # Define whether to always extract flat files (i.e. overwrite existing files)
 CDict.add('ALWAYS_EXTRACT', value=None, dtype=bool,
           source=__NAME__, user=True, active=False,
           group=cgroup,
           description=('Define whether to always extract flat files '
-                       '(i.e. overwrite existing files)'))
+                       '(i.e. overwrite existing files)'),
+          long_description=('If True, apero_flat extracts the flat files '
+                            'again even when their extracted (e2ds) files '
+                            'already exist. The --forceext argument takes '
+                            'precedence.'))
 
 # Maximum Voronoi half-cell width for flat-response convolution, in detector
 # pixels.  Prevents a sample at a gap edge from claiming half the gap.
@@ -1926,20 +2298,38 @@ CDict.add('RESPONSE_MAX_HALF_CELL', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('Maximum Voronoi cell half-width in detector pixels '
                        'used by the flat-response convolve_irregular call; '
-                       'caps cells that border detector gaps'))
+                       'caps cells that border detector gaps'),
+          long_description=('apero_flat resamples the flat response onto the '
+                            'output pixel grid with an irregular-grid '
+                            'convolution (each input sample owns a Voronoi '
+                            'cell). This caps the half-width of a cell '
+                            '(detector pixels, times the oversampling) so '
+                            'that samples next to detector gaps do not '
+                            'spread over the gap.'))
 
 # Gaussian FWHM (in oversampled output pixels) for flat-response convolution
 CDict.add('RESPONSE_FWHM_PIX', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('Gaussian FWHM in oversampled output pixels for '
-                       'the flat-response convolve_irregular kernel'))
+                       'the flat-response convolve_irregular kernel'),
+          long_description=('FWHM (oversampled output pixels) of the '
+                            'Gaussian kernel of the irregular-grid '
+                            'convolution that makes the flat response in '
+                            'apero_flat. Larger values smooth the response '
+                            'more.'))
 
 # Effective blackbody temperature of the flat lamp used in the physical
 # blaze model fit (BB_photon * Trans * sinc^2 * dlambda/dpix)
 CDict.add('BLAZE_TEFF', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('Effective blackbody temperature of the flat lamp '
-                       'in Kelvin used by the physical blaze model fit'))
+                       'in Kelvin used by the physical blaze model fit'),
+          long_description=('apero_flat fits a physical blaze model '
+                            '(blackbody lamp spectrum times an order '
+                            'transmission) to each flat response. Effective '
+                            'temperature (K) of the lamp blackbody. It is '
+                            'the starting value of the fit and is written to '
+                            'the header.'))
 
 # Red wavelength limit (nm) beyond which the blaze model is not fitted;
 # the detector cut-off is sharper than the model can follow there.
@@ -1947,14 +2337,26 @@ CDict.add('BLAZE_WAVE_FIT_MAX', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('Red wavelength limit in nm: the physical blaze '
                        'model is only fitted blueward of this; the model '
-                       'is still evaluated there as an extrapolation'))
+                       'is still evaluated there as an extrapolation'),
+          long_description=('apero_flat fits a physical blaze model '
+                            '(blackbody lamp spectrum times an order '
+                            'transmission) to each flat response. Red '
+                            'wavelength limit (nm): the model is fitted only '
+                            'bluewards of it and extrapolated redwards (e.g. '
+                            'where the lamp or thermal background is not '
+                            'reliable).'))
 
 # Sigma-clipping threshold for iterative outlier rejection in the blaze fit
 CDict.add('BLAZE_SIGMA_CLIP', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('Sigma-clipping threshold used in iterative '
                        'rejection of outlier pixels during the physical '
-                       'blaze model fit'))
+                       'blaze model fit'),
+          long_description=('apero_flat fits a physical blaze model '
+                            '(blackbody lamp spectrum times an order '
+                            'transmission) to each flat response. Sigma '
+                            'clipping threshold of the iterative rejection '
+                            'of outlier pixels during the fit.'))
 
 # Half-width in pixels of the window around each order peak used to place
 # transmission spline knots (one knot per order, at its peak)
@@ -1962,7 +2364,13 @@ CDict.add('BLAZE_PEAK_HW', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('Half-width in pixels around each order peak used '
                        'to derive the spline knot value for the '
-                       'transmission component of the blaze model'))
+                       'transmission component of the blaze model'),
+          long_description=('apero_flat fits a physical blaze model '
+                            '(blackbody lamp spectrum times an order '
+                            'transmission) to each flat response. Half-width '
+                            'in pixels around the peak of each order used to '
+                            'set the transmission spline value of that '
+                            'order.'))
 
 # Polynomial degree of the log-transmission spline in the blaze model;
 # 1 = piecewise-linear between order peaks (recommended)
@@ -1971,7 +2379,13 @@ CDict.add('BLAZE_SPLINE_K', value=None, dtype=int,
           description=('Degree of the interpolating spline used for '
                        'log(transmission) in the physical blaze model; '
                        '1 gives piecewise-linear interpolation between '
-                       'order peaks'))
+                       'order peaks'),
+          long_description=('apero_flat fits a physical blaze model '
+                            '(blackbody lamp spectrum times an order '
+                            'transmission) to each flat response. Degree of '
+                            'the spline through the order transmissions (in '
+                            'log); 1 gives piecewise-linear interpolation '
+                            'between order peaks.'))
 
 # =============================================================================
 # CALIBRATION: LEAKAGE SETTINGS
@@ -1983,7 +2397,11 @@ CDict.add('ALLOWED_REF_TYPES', value=None,
           source=__NAME__, group=cgroup,
           description=('Define the types of input file '
                        'allowed by the leakage reference '
-                       'recipe'))
+                       'recipe'),
+          long_description=('DPRTYPEs apero_leak_ref accepts (e.g. DARK_FP: '
+                            'dark science fibers with the FP in the '
+                            'reference fiber). Requested file types outside '
+                            'this list are refused.'))
 
 # define whether to always extract leak reference files
 #      (i.e. overwrite existing files)
@@ -1991,35 +2409,46 @@ CDict.add('ALWAYS_EXTRACT', value=None, dtype=bool,
           source=__NAME__, group=cgroup,
           description=('define whether to always extract '
                        'leak reference files (i.e. overwrite '
-                       'existing files)'))
-
-# define the type of file to use for leak reference solution
-#    (currently allowed are 'E2DSFF') - must match with LEAK_EXTRACT_FILE
-CDict.add('REF_EXT_TYPES', value=None, dtype=str,
-          source=__NAME__, group=cgroup,
-          description=('define the type of file to use for '
-                       'leak reference solution (currently '
-                       'allowed are E2DSFF) - must match with '
-                       'LEAK_EXTRACT_FILE'))
+                       'existing files)'),
+          long_description=('If True, apero_leak_ref extracts the input '
+                            'files again even when their extracted files '
+                            'already exist. The --forceext argument takes '
+                            'precedence.'))
 
 # Define whether we want to correct leakage by default
 CDict.add('CORRECT_LEAK', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description='Define whether we want to correct '
-                      'leakage by default')
+                      'leakage by default',
+          long_description=('Default of the --leakcorr argument of '
+                            'apero_extract: whether to correct the FP leak '
+                            'into the science fibers. Extraction removes the '
+                            'FP leak from the science fibers: the leak '
+                            'reference is scaled, order by order, to the FP '
+                            'amplitude measured in the reference fiber of '
+                            'the observation, then subtracted. It is skipped '
+                            'in quick-look mode, for flats and when no leak '
+                            'reference exists.'))
 
 # Define DPRTYPE in reference fiber to do correction
 CDict.add('REF_TYPES', value=None,
           dtype=list, dtypei=str,
           source=__NAME__, group=cgroup,
           description='Define DPRTYPE in reference fiber to do '
-                      'correction')
+                      'correction',
+          long_description=('Fiber types of the reference fiber for which '
+                            'the leak correction is done (e.g. FP). '
+                            'Observations with another reference fiber type '
+                            '(dark, HC) are not corrected.'))
 
 # define the maximum number of files to use in the leak reference
 CDict.add('REF_MAX_FILES', value=None, dtype=int,
           source=__NAME__, group=cgroup, minimum=0,
           description='define the maximum number of files to '
-                      'use in the leak reference')
+                      'use in the leak reference',
+          long_description=('Maximum number of DARK_FP files combined by '
+                            'apero_leak_ref; when more are available, files '
+                            'spread uniformly in time are kept.'))
 
 # define the type of file to use for the leak correction (currently allowed are
 #     'E2DS_FILE' or 'E2DSFF_FILE' (linked to recipe definition outputs)
@@ -2030,7 +2459,11 @@ CDict.add('EXT_FILE', value=None, dtype=str,
                        'leak correction (currently allowed are '
                        'E2DSFF_FILE (linked to '
                        'recipe definition outputs) must match '
-                       'with LEAKREF_EXTRACT_TYPE'))
+                       'with LEAKREF_EXTRACT_TYPE'),
+          long_description=('Output file definition (recipe definitions) of '
+                            'the extraction product corrected for the leak '
+                            'and used to build the leak reference (e.g. '
+                            'E2DSFF_FILE).'))
 
 # define the extraction files which are 2D images (i.e. order num x nbpix)
 CDict.add('EXT2D_FILES', value=None,
@@ -2038,56 +2471,114 @@ CDict.add('EXT2D_FILES', value=None,
           source=__NAME__, group=cgroup,
           description=('define the extraction files which '
                        'are 2D images (i.e. order num x '
-                       'nbpix)'))
-
-# define the extraction files which are 1D spectra
-CDict.add('EXT1D_FILES', value=None,
-          dtype=list, dtypei=str,
-          source=__NAME__, group=cgroup,
-          description=('define the extraction files which '
-                       'are 1D spectra'))
+                       'nbpix)'),
+          long_description=('Output file definitions of the extraction '
+                            'products that are 2D (order x pixel) and are '
+                            'corrected for the leak.'))
 
 # define the thermal background percentile for the leak and leak reference
 CDict.add('BCKGRD_PTILE', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('define the thermal background '
                        'percentile for the leak and '
-                       'leak reference'))
+                       'leak reference'),
+          long_description=('apero_leak_ref builds the leak reference from '
+                            'DARK_FP files: in each order of the science '
+                            'fibers it removes the pedestal (thermal '
+                            'background) and normalises by the reference '
+                            '(FP) fiber amplitude, so it measures how much '
+                            'FP light leaks into the science fibers. '
+                            'Extraction removes the FP leak from the science '
+                            'fibers: the leak reference is scaled, order by '
+                            'order, to the FP amplitude measured in the '
+                            'reference fiber of the observation, then '
+                            'subtracted. Percentile (0-100) of each order '
+                            'taken as the pedestal (thermal background) '
+                            'removed before the FP amplitude is measured.'))
 
 # define the normalisation percentile for the leak and leak reference
 CDict.add('NORM_PTILE', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('define the normalisation percentile '
-                       'for the leak and leak reference'))
+                       'for the leak and leak reference'),
+          long_description=('apero_leak_ref builds the leak reference from '
+                            'DARK_FP files: in each order of the science '
+                            'fibers it removes the pedestal (thermal '
+                            'background) and normalises by the reference '
+                            '(FP) fiber amplitude, so it measures how much '
+                            'FP light leaks into the science fibers. '
+                            'Percentile (0-100) of each order used to '
+                            'normalise the leak reference.'))
 
 # define the e-width of the smoothing kernel for leak reference
 CDict.add('REF_WSMOOTH', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
           description=('define the e-width of the smoothing kernel '
-                       'for leak reference'))
+                       'for leak reference'),
+          long_description=('apero_leak_ref builds the leak reference from '
+                            'DARK_FP files: in each order of the science '
+                            'fibers it removes the pedestal (thermal '
+                            'background) and normalises by the reference '
+                            '(FP) fiber amplitude, so it measures how much '
+                            'FP light leaks into the science fibers. E-width '
+                            '(pixels) of the Gaussian kernel used to smooth '
+                            'the leak reference along each order.'))
 
 # define the kernel size for leak reference
 CDict.add('REF_KERSIZE', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
-          description='define the kernel size for leak reference')
+          description='define the kernel size for leak reference',
+          long_description=('apero_leak_ref builds the leak reference from '
+                            'DARK_FP files: in each order of the science '
+                            'fibers it removes the pedestal (thermal '
+                            'background) and normalises by the reference '
+                            '(FP) fiber amplitude, so it measures how much '
+                            'FP light leaks into the science fibers. Extent '
+                            'of the smoothing kernel in units of '
+                            'CAL.LEAK.REF_WSMOOTH (the kernel runs from '
+                            '-size x width to +size x width).'))
 
 # define the lower bound percentile for leak correction
 CDict.add('LOW_PTILE', value=None, dtype=float,
           source=__NAME__, minimum=0.0, maximum=100.0,
           group=cgroup,
           description=('define the lower bound percentile '
-                       'for leak correction'))
+                       'for leak correction'),
+          long_description=('Extraction removes the FP leak from the science '
+                            'fibers: the leak reference is scaled, order by '
+                            'order, to the FP amplitude measured in the '
+                            'reference fiber of the observation, then '
+                            'subtracted. Lower percentile (0-100) of the '
+                            'reference fiber flux used to measure the FP '
+                            'amplitude; with CAL.LEAK.HIGH_PTILE it ignores '
+                            'a few hot or dark pixels along the order.'))
 
 # define the upper bound percentile for leak correction
 CDict.add('HIGH_PTILE', value=None, dtype=float,
           source=__NAME__, minimum=0.0, maximum=100.0,
-          group=cgroup)
+          group=cgroup,
+          long_description=('Extraction removes the FP leak from the science '
+                            'fibers: the leak reference is scaled, order by '
+                            'order, to the FP amplitude measured in the '
+                            'reference fiber of the observation, then '
+                            'subtracted. Upper percentile (0-100) of the '
+                            'reference fiber flux used to measure the FP '
+                            'amplitude (see CAL.LEAK.LOW_PTILE).'))
 
 # define the limit on surpious FP ratio (1 +/- limit)
 CDict.add('BAD_RATIO_OFFSET', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('define the limit on surpious FP '
-                       'ratio (1 +/- limit)'))
+                       'ratio (1 +/- limit)'),
+          long_description=('Extraction removes the FP leak from the science '
+                            'fibers: the leak reference is scaled, order by '
+                            'order, to the FP amplitude measured in the '
+                            'reference fiber of the observation, then '
+                            'subtracted. The measured FP ratio of an order '
+                            'must agree with the approximate ratio within 1 '
+                            '+/- this fraction; otherwise it is spurious (a '
+                            'warning is logged) and the approximate ratio is '
+                            'used.'))
 
 # =============================================================================
 # CALIBRATION: EXTRACTION SETTINGS
@@ -2102,92 +2593,221 @@ CDict.add('QUICKLOOK', value=None, dtype=bool,
           source=__NAME__, group=cgroup,
           description=('Whether extraction code is done in quick '
                        'look mode (do not use for final '
-                       'products)'))
+                       'products)'),
+          long_description=('Quick-look mode: extraction skips the '
+                            'barycentric correction, the wavelength solution '
+                            'and the s1d and other products, and calibration '
+                            'files are searched more loosely. Only for fast '
+                            'checks; never for final products.'))
 
 # Maximum fraction of unusable profile pixels allowed in a fit column
 CDict.add('TRACE_NAN_FRAC', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Maximum missing profile fraction for a fit column')
+          description='Maximum missing profile fraction for a fit column',
+          long_description=('The model extraction fits each order ribbon of '
+                            'the straightened image as the profiles of the '
+                            'two fibers plus a zero point, column by column. '
+                            'A column of an order is fitted only if at most '
+                            'this fraction of its profile pixels is missing '
+                            '(NaN); otherwise it is left as NaN.'))
 
 # Fraction of pixels retained by the robust trimmed fit start
 CDict.add('TRIM_KEEP', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Fraction of pixels retained by the fit start')
+          description='Fraction of pixels retained by the fit start',
+          long_description=('The model extraction fits each order ribbon of '
+                            'the straightened image as the profiles of the '
+                            'two fibers plus a zero point, column by column. '
+                            'Fraction (0-1) of the pixels of each column '
+                            'kept by the trimmed starting fit (the pixels '
+                            'with the largest residuals are dropped '
+                            'repeatedly), which gives a start that ignores '
+                            'cosmic rays and bad pixels.'))
 
 # Number of iteratively reweighted least-squares passes
 CDict.add('IRLS_ITER', value=None, dtype=int,
           source=__NAME__, group=cgroup,
-          description='Number of robust extraction fit iterations')
+          description='Number of robust extraction fit iterations',
+          long_description=('The model extraction fits each order ribbon of '
+                            'the straightened image as the profiles of the '
+                            'two fibers plus a zero point, column by column. '
+                            'Number of iterations of the robust (iteratively '
+                            'reweighted) fit that follows the trimmed start.'))
 
 # Student-t degrees of freedom used by robust extraction fitting
 CDict.add('FIT_NU', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Student-t degrees of freedom for extraction fitting')
+          description='Student-t degrees of freedom for extraction fitting',
+          long_description=('The model extraction fits each order ribbon of '
+                            'the straightened image as the profiles of the '
+                            'two fibers plus a zero point, column by column. '
+                            'Degrees of freedom of the Student-t weights of '
+                            'the robust fit. Small values down-weight '
+                            'outliers strongly; large values tend to a '
+                            'Gaussian (least-squares) fit.'))
 
 # Initial readout-noise estimate used before the fit is refined
 CDict.add('RON_START', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Initial readout-noise estimate in electrons')
+          description='Initial readout-noise estimate in electrons',
+          long_description=('Before the fit, the extraction models the '
+                            'background between the orders with a coarse '
+                            'NaN-aware median filter and measures the read '
+                            'noise. Starting read noise (electrons) of the '
+                            'noise fit and the noise used when the read '
+                            'noise is not fitted (CAL.EXT.FIT_RON).'))
 
 # Whether and how the readout-noise estimate is refined
 CDict.add('FIT_RON', value=None, dtype=bool,
           source=__NAME__, group=cgroup,
-          description='Fit readout noise from the science residuals')
+          description='Fit readout noise from the science residuals',
+          long_description=('If True, the extraction fits the read noise '
+                            'that makes the residuals (image minus model) '
+                            'one sigma wide and extracts again with it; '
+                            'otherwise CAL.EXT.RON_START is used.'))
 CDict.add('RON_STRIDE', value=None, dtype=int,
           source=__NAME__, group=cgroup,
-          description='Spatial stride used by the readout-noise fit')
+          description='Spatial stride used by the readout-noise fit',
+          long_description=('Spatial stride (pixels) used to subsample the '
+                            'image when the read noise is fitted '
+                            '(CAL.EXT.FIT_RON); larger is faster.'))
 CDict.add('RON_LAG', value=None, dtype=int,
           source=__NAME__, group=cgroup,
-          description='Pixel lag used by the between-order noise check')
+          description='Pixel lag used by the between-order noise check',
+          long_description=('Before the fit, the extraction models the '
+                            'background between the orders with a coarse '
+                            'NaN-aware median filter and measures the read '
+                            'noise. Pixel lag of the pair differences '
+                            'between pixels outside the orders used to '
+                            'estimate the read noise between the orders.'))
 
 # Straight-frame background model controls
 CDict.add('BKG_BOX', value=None, dtype=list, dtypei=int,
           source=__NAME__, group=cgroup,
-          description='Background median-filter box as rows and columns')
+          description='Background median-filter box as rows and columns',
+          long_description=('Before the fit, the extraction models the '
+                            'background between the orders with a coarse '
+                            'NaN-aware median filter and measures the read '
+                            'noise. Median filter box [rows, columns] of the '
+                            'background model. The box must be larger than '
+                            'an order in rows so the orders do not leak into '
+                            'the background.'))
 CDict.add('BKG_STRIDE_FRAC', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Fraction of the background box used as grid stride')
+          description='Fraction of the background box used as grid stride',
+          long_description=('Before the fit, the extraction models the '
+                            'background between the orders with a coarse '
+                            'NaN-aware median filter and measures the read '
+                            'noise. Step of the coarse background grid as a '
+                            'fraction of CAL.EXT.BKG_BOX (smaller is '
+                            'smoother but slower).'))
 CDict.add('MASK_NSIG1', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Sigma threshold that seeds hysteresis masking')
+          description='Sigma threshold that seeds hysteresis masking',
+          long_description=('Before the fit, the extraction models the '
+                            'background between the orders with a coarse '
+                            'NaN-aware median filter and measures the read '
+                            'noise. Hysteresis masking of outliers: pixels '
+                            'more than this many sigma from the background '
+                            'model seed the mask.'))
 CDict.add('MASK_NSIG2', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Sigma threshold that grows hysteresis masking')
+          description='Sigma threshold that grows hysteresis masking',
+          long_description=('Before the fit, the extraction models the '
+                            'background between the orders with a coarse '
+                            'NaN-aware median filter and measures the read '
+                            'noise. Hysteresis masking: pixels above this '
+                            'many sigma are masked when they touch a pixel '
+                            'above CAL.EXT.MASK_NSIG1.'))
 
 # Robust ribbon-fit controls
 CDict.add('FIT_ROBUST', value=None, dtype=bool,
           source=__NAME__, group=cgroup,
-          description='Use robust reweighted simultaneous profile fitting')
+          description='Use robust reweighted simultaneous profile fitting',
+          long_description=('The model extraction fits each order ribbon of '
+                            'the straightened image as the profiles of the '
+                            'two fibers plus a zero point, column by column. '
+                            'If True, use the robust reweighted fit with '
+                            'residual clipping (slower, more resistant to '
+                            'cosmic rays); otherwise a plain weighted fit.'))
 CDict.add('FIT_NCLIP', value=None, dtype=int,
           source=__NAME__, group=cgroup,
-          description='Number of residual clipping passes for robust fitting')
+          description='Number of residual clipping passes for robust fitting',
+          long_description=('The model extraction fits each order ribbon of '
+                            'the straightened image as the profiles of the '
+                            'two fibers plus a zero point, column by column. '
+                            'Number of refit passes with residual clipping '
+                            '(robust fit).'))
 CDict.add('FIT_NSIG_CLIP', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Residual sigma threshold for fit clipping')
+          description='Residual sigma threshold for fit clipping',
+          long_description=('The model extraction fits each order ribbon of '
+                            'the straightened image as the profiles of the '
+                            'two fibers plus a zero point, column by column. '
+                            'Residual threshold in sigma above which a pixel '
+                            'is clipped before the next refit pass.'))
 CDict.add('FIT_ZP_MAD_CUT', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='MAD threshold for rejecting fit zero-point columns')
+          description='MAD threshold for rejecting fit zero-point columns',
+          long_description=('The model extraction fits each order ribbon of '
+                            'the straightened image as the profiles of the '
+                            'two fibers plus a zero point, column by column. '
+                            'Columns whose fitted zero point differs from '
+                            'the median by more than this many MADs are '
+                            'rejected and refitted.'))
 
 # Irregular spectrum-grid extraction controls
 CDict.add('SAVGOL_WINDOW', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Local polynomial fitting window in pixels')
+          description='Local polynomial fitting window in pixels',
+          long_description=('The final spectrum is extracted in the unshaped '
+                            'science frame by a local weighted polynomial '
+                            'fit (Savitzky-Golay like) of flux / profile '
+                            'along x, onto the output grid. Width (pixels) '
+                            'of the local fit window.'))
 CDict.add('SAVGOL_POLYORDER', value=None, dtype=int,
           source=__NAME__, group=cgroup,
-          description='Local polynomial degree for spectrum extraction')
+          description='Local polynomial degree for spectrum extraction',
+          long_description=('The final spectrum is extracted in the unshaped '
+                            'science frame by a local weighted polynomial '
+                            'fit (Savitzky-Golay like) of flux / profile '
+                            'along x, onto the output grid. Degree of the '
+                            'local polynomial.'))
 CDict.add('SAVGOL_CUT', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Local-fit support radius in window widths')
+          description='Local-fit support radius in window widths',
+          long_description=('The final spectrum is extracted in the unshaped '
+                            'science frame by a local weighted polynomial '
+                            'fit (Savitzky-Golay like) of flux / profile '
+                            'along x, onto the output grid. Radius of the '
+                            'local fit, in window widths: samples further '
+                            'away are not used.'))
 CDict.add('SAVGOL_MINPTS', value=None, dtype=int,
           source=__NAME__, group=cgroup,
-          description='Minimum extra samples required by local fits')
+          description='Minimum extra samples required by local fits',
+          long_description=('The final spectrum is extracted in the unshaped '
+                            'science frame by a local weighted polynomial '
+                            'fit (Savitzky-Golay like) of flux / profile '
+                            'along x, onto the output grid. Minimum number '
+                            'of samples beyond the polynomial degree needed '
+                            'for a local fit; output points with fewer are '
+                            'NaN.'))
 CDict.add('SAVGOL_WEIGHT', value=None, dtype=str,
           source=__NAME__, group=cgroup,
-          description='Local-fit distance weight, gauss or triangular')
+          description='Local-fit distance weight, gauss or triangular',
+          long_description=('The final spectrum is extracted in the unshaped '
+                            'science frame by a local weighted polynomial '
+                            'fit (Savitzky-Golay like) of flux / profile '
+                            'along x, onto the output grid. Distance '
+                            "weighting of the local fit: 'gauss' or "
+                            "'triangular'."))
 # Shape-transform spline order used by model extraction
 CDict.add('SPLINE_ORDER', value=None, dtype=str,
           source=__NAME__, group=cgroup,
-          description='Shape-transform spline order for model extraction')
+          description='Shape-transform spline order for model extraction',
+          long_description=('Spline order of the shape transform used to '
+                            'straighten the image for the model extraction '
+                            "('spline3' for cubic, or an integer)."))
 
 # Oversampling factor for the flat-response convolution grid (integer >= 1)
 CDict.add('EXTRACTION_OVERSAMPLING', value=None, dtype=int,
@@ -2197,106 +2817,89 @@ CDict.add('EXTRACTION_OVERSAMPLING', value=None, dtype=int,
                        'x-grid has ncols * EXTRACTION_OVERSAMPLING points.'
                        'For example if the preprocessed e2ds has 4088 pixels,'
                        ' and EXTRACTION_OVERSAMPLING=2, the output will have '
-                       '8176 pixels.'))
-
-#  Start order of the extraction in apero_flat if None starts from 0
-CDict.add('START_ORDER', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description=('Start order of the extraction in apero_flat '
-                       'if None starts from 0'))
-
-#  End order of the extraction in apero_flat if None ends at last order
-CDict.add('END_ORDER', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description=('End order of the extraction in apero_flat if '
-                       'None ends at last order'))
+                       '8176 pixels.'),
+          long_description=('Oversampling of the extracted spectrum grid: '
+                            'the output has ncols x this many points per '
+                            'order (e.g. 4088 pixels and 2 gives 8176). The '
+                            'flat response, SNR window '
+                            '(CAL.FLAT.HALF_WINDOW) and wavelength solution '
+                            'use the same grid.'))
 
 # Half-zone extraction width left side (formally plage1)
 CDict.add('RANGE1', value=None,
           dtype=dict, dtypei=int,
           source=__NAME__, group=cgroup,
           description=('Half-zone extraction width left side '
-                       '(formally plage1)'))
+                       '(formally plage1)'),
+          long_description=('Half-width of the extraction zone on one side '
+                            'of the order centre, per fiber. Only drawn on '
+                            'the flat order edge plot; the model extraction '
+                            'uses the fiber profiles instead.'))
 
 # Half-zone extraction width right side (formally plage2)
 CDict.add('RANGE2', value=None,
           dtype=dict, dtypei=int,
           source=__NAME__, group=cgroup,
           description=('Half-zone extraction width right side '
-                       '(formally plage2)'))
-
-# Define the orders to skip extraction on (will set all order values
-#    to NaN. If None no orders are skipped. If Not None should be a
-#    string (valid python list)
-CDict.add('SKIP_ORDERS', value=None,
-          dtype=list, dtypei=int,
-          source=__NAME__, group=cgroup,
-          description=('Define the orders to skip extraction on '
-                       '(will set all order values to NaN. If '
-                       'None no orders are skipped. If Not None '
-                       'should be a string (valid python list)'))
-
-#  Defines whether to run extraction with cosmic correction
-CDict.add('COSMIC_CORR', value=None, dtype=bool,
-          source=__NAME__, group=cgroup,
-          description=('Defines whether to run extraction '
-                       'with cosmic correction'))
-
-#  Define the percentage of flux above which we use to cut
-CDict.add('COSMIC_SIGCUT', value=None, dtype=float,
-          source=__NAME__, group=cgroup,
-          description=('Define the number of sigmas away from '
-                       'the median flux which we use to cut '
-                       'cosmic rays'))
-
-#  Defines the maximum number of iterations we use to check for cosmics
-#      (for each pixel)
-CDict.add('COSMIC_THRES', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description=('Defines the maximum number of '
-                       'iterations we use to check for '
-                       'cosmics (for each pixel)'))
+                       '(formally plage2)'),
+          long_description=('Half-width of the extraction zone on the other '
+                            'side of the order centre, per fiber (see '
+                            'CAL.EXT.RANGE1).'))
 
 # Saturation level reached warning
 CDict.add('QC_FLUX_MAX', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='Saturation level reached warning')
+          description='Saturation level reached warning',
+          long_description=('Saturation level (per frame) recorded with the '
+                            'extraction; the level for a combined file is '
+                            'this times the number of frames. Only written '
+                            'to the header and used for warnings.'))
 
-# Define which extraction file to use for s1d creation
-CDict.add('S1D_INTYPE', value=None, dtype=str,
-          source=__NAME__, group=cgroup,
-          description=('Define which extraction file to use for '
-                       's1d creation'))
 # Define which extraction file (recipe definitons) linked to EXT_S1D_INTYPE
 CDict.add('S1D_INFILE', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description=('Define which extraction file (recipe '
-                       'definitons) linked to EXT_S1D_INTYPE'))
+                       'definitons) linked to EXT_S1D_INTYPE'),
+          long_description=('Output file definition (recipe definitions) of '
+                            'the extraction used to make the s1d spectra of '
+                            'the leak correction (e.g. E2DSFF_FILE).'))
 
 # Define the start s1d wavelength (in nm)
 CDict.add('S1D_WAVESTART', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('Define the start s1d wavelength '
-                       '(in nm)'))
+                       '(in nm)'),
+          long_description=('Start wavelength (nm) of the s1d spectra and of '
+                            'the instrument range: also the lower bound of '
+                            'the FP cavity fit in the wavelength solution '
+                            'and of the telluric grids.'))
 
 # Define the end s1d wavelength (in nm)
 CDict.add('S1D_WAVEEND', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
-          description='Define the end s1d wavelength (in nm)')
+          description='Define the end s1d wavelength (in nm)',
+          long_description=('End wavelength (nm) of the s1d spectra and of '
+                            'the instrument range (see '
+                            'CAL.EXT.S1D_WAVESTART).'))
 
 #  Define the s1d spectral bin for S1D spectra (nm) when uniform in wavelength
 CDict.add('S1D_BIN_UWAVE', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('Define the s1d spectral bin for S1D '
                        'spectra (nm) when uniform in '
-                       'wavelength'))
+                       'wavelength'),
+          long_description=('Bin (nm) of the s1d spectra on a grid uniform '
+                            'in wavelength.'))
 
 #  Define the s1d spectral bin for S1D spectra (km/s) when uniform in velocity
 CDict.add('S1D_BIN_UVEL', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('Define the s1d spectral bin for '
                        'S1D spectra (km/s) when uniform in '
-                       'velocity'))
+                       'velocity'),
+          long_description=('Bin (km/s) of the s1d spectra on a grid uniform '
+                            'in velocity; also the velocity step of the '
+                            'telluric grids.'))
 
 #  Define the s1d smoothing kernel for the transition between orders in pixels
 CDict.add('S1D_EDGE_SSIZE', value=None,
@@ -2304,52 +2907,55 @@ CDict.add('S1D_EDGE_SSIZE', value=None,
           group=cgroup,
           description=('Define the s1d smoothing kernel '
                        'for the transition between '
-                       'orders in pixels'))
+                       'orders in pixels'),
+          long_description=('Size (pixels) of the smoothing kernel of the '
+                            'weights at the order edges when orders are '
+                            'merged into the s1d, so overlapping orders '
+                            'blend smoothly.'))
 
 #    Define dprtypes to calculate berv for
 CDict.add('ALLOWED_BERV_DPRTYPES', value=None,
           dtype=str, source=__NAME__, group=cgroup,
           description=('Define dprtypes to calculate '
-                       'berv for'))
+                       'berv for'),
+          long_description=('DPRTYPEs for which extraction computes the '
+                            'barycentric correction (BERV). Other files get '
+                            'no BERV.'))
 
 #    Define which BERV calculation to use ('barycorrpy' or 'estimate' or 'None')
 CDict.add('BERV_KIND', value=None, dtype=str, source=__NAME__,
           options=['barycorrpy', 'estimate', 'None'], group=cgroup,
           description=('Define which BERV calculation to use '
-                       '(barycorrpy or estimate or None)'))
+                       '(barycorrpy or estimate or None)'),
+          long_description=('How the barycentric correction is computed: '
+                            "'barycorrpy' (accurate, needs its IERS data), "
+                            "'estimate' (faster, about CAL.EXT.BERV_EST_ACC "
+                            "accuracy) or 'None' (no correction)."))
 
 #   Define the barycorrpy iers file
 CDict.add('BERV_IERS_FILE', value=None, dtype=str,
           source=__NAME__, group=cgroup,
-          description='Define the barycorrpy iers file')
-
-#   Define the barycorrpy iers a url
-CDict.add('BERV_IERS_AURL', value=None, dtype=str,
-          source=__NAME__, group=cgroup,
-          description='Define the barycorrpy iers a url')
-
-#   Define barycorrpy leap directory
-CDict.add('BERV_LEAPDIR', value=None, dtype=str,
-          source=__NAME__, group=cgroup,
-          description='Define barycorrpy leap directory')
-
-#   Define whether to update leap seconds if older than 6 months
-CDict.add('BERV_LEAPUPDATE', value=None, dtype=bool,
-          source=__NAME__, group=cgroup,
-          description=('Define whether to update leap '
-                       'seconds if older than 6 months'))
+          description='Define the barycorrpy iers file',
+          long_description=('IERS table file used by barycorrpy, in the '
+                            'assets core/barycorrpy directory.'))
 
 #    Define the accuracy of the estimate (for logging only) [m/s]
 CDict.add('BERV_EST_ACC', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('Define the accuracy of the estimate '
-                       '(for logging only) [m/s]'))
+                       '(for logging only) [m/s]'),
+          long_description=('Accuracy (m/s) quoted in the log when the BERV '
+                            'is an estimate; it does not change the '
+                            'calculation.'))
 
 # Define the order to plot in summary plots
 CDict.add('PLOT_ORDER', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('Define the order to plot in '
-                       'summary plots'))
+                       'summary plots'),
+          long_description=('Order shown in the extraction plots and summary '
+                            'plots (apero_extract and the flat response '
+                            'plot).'))
 
 # Define the wavelength lower bounds for s1d plots
 #     (must be a string list of floats) defines the lower wavelength in nm
@@ -2359,7 +2965,10 @@ CDict.add('S1D_PLOT_ZOOM1', value=None,
           description=('Define the wavelength lower '
                        'bounds for s1d plots (must be a '
                        'string list of floats) defines '
-                       'the lower wavelength in nm'))
+                       'the lower wavelength in nm'),
+          long_description=('Lower wavelengths (nm) of the zoomed panels of '
+                            'the s1d plots; one value per panel, matching '
+                            'CAL.EXT.S1D_PLOT_ZOOM2.'))
 
 # Define the wavelength upper bounds for s1d plots
 #     (must be a string list of floats) defines the upper wavelength in nm
@@ -2369,13 +2978,20 @@ CDict.add('S1D_PLOT_ZOOM2', value=None,
           description=('Define the wavelength upper '
                        'bounds for s1d plots (must be a '
                        'string list of floats) defines '
-                       'the upper wavelength in nm'))
+                       'the upper wavelength in nm'),
+          long_description=('Upper wavelengths (nm) of the zoomed panels of '
+                            'the s1d plots.'))
 
 # Photometric bands to use in peak-2-peak calculation (and their definitions)
 CDict.add('MEAS_SNR_PHOT_BANDS', value=apero_base.PHOT_BANDS,
           dtype=dict, source=__NAME__, group=cgroup,
           description='Photometric bands to use in peak-2-peak calculation '
-                       '(and their definitions)')
+                       '(and their definitions)',
+          long_description=('Photometric bands {name: [start, end] nm} in '
+                            'which the extraction measures the '
+                            'point-to-point scatter (a noise metric recorded '
+                            'in the header) and the telluric code builds its '
+                            'band masks.'))
 
 # =============================================================================
 # CALIBRATION: THERMAL SETTINGS
@@ -2388,7 +3004,12 @@ CDict.add_group(cgroup, description='CALIBRATION.THERMAL: '
 CDict.add('THERMAL_CORR', value=None, dtype=bool,
           source=__NAME__, user=True, active=False, group=cgroup,
           description='whether to apply the thermal correction '
-                      'to extractions')
+                      'to extractions',
+          long_description=('If True, extraction subtracts the thermal '
+                            'background (made by apero_thermal) from '
+                            'extracted spectra of the DPRTYPEs in '
+                            'CAL.THERM.CORR_TYPE1/2. It is never applied to '
+                            'flats or in quick-look mode.'))
 
 # define whether to always extract thermals (i.e. overwrite existing files)
 CDict.add('ALWAYS_EXTRACT', value=None,
@@ -2396,16 +3017,11 @@ CDict.add('ALWAYS_EXTRACT', value=None,
           user=True, active=False, group=cgroup,
           description='define whether to always extract '
                       'thermals (i.e. overwrite existing '
-                      'files)')
-
-# define the type of file to use for wave solution (currently allowed are
-#    'E2DSFF')
-CDict.add('EXTRACT_TYPE', value=None, dtype=str,
-          source=__NAME__, user=True, active=False,
-          group=cgroup,
-          description='define the type of file to use for '
-                      'wave solution (currently allowed '
-                      '"E2DSFF"')
+                      'files)',
+          long_description=('If True, apero_thermal extracts the dark files '
+                            'again even when their extracted files already '
+                            'exist. The --forceext argument takes '
+                            'precedence.'))
 
 # define DPRTYPEs we need to correct thermal background using
 #  telluric absorption (TAPAS)
@@ -2414,7 +3030,16 @@ CDict.add('CORR_TYPE1', value=None,
           source=__NAME__, group=cgroup,
           description=('define DPRTYPEs we need to '
                        'correct thermal background using '
-                       'telluric absorption (TAPAS)'))
+                       'telluric absorption (TAPAS)'),
+          long_description=('Parts of DPRTYPE names (science, e.g. OBJ, '
+                            'POLAR) corrected with thermal method 1, which '
+                            'uses the telluric (TAPAS) absorption to measure '
+                            'the thermal level. Thermal method 1 (science '
+                            'DPRTYPEs, CAL.THERM.CORR_TYPE1) scales the '
+                            'thermal background (from apero_thermal) to the '
+                            'observation using the pixels of the scaling '
+                            'order where the atmosphere is opaque (TAPAS '
+                            'transmission), then subtracts it.'))
 
 # define DPRTYPEs we need to correct thermal background using
 #   method 2
@@ -2423,19 +3048,33 @@ CDict.add('CORR_TYPE2', value=None,
           source=__NAME__, group=cgroup,
           description=('define DPRTYPEs we need to '
                        'correct thermal background '
-                       'using method 2'))
+                       'using method 2'),
+          long_description=('Parts of DPRTYPE names (calibrations, e.g. FP, '
+                            'HC, FLAT) corrected with thermal method 2. '
+                            'Thermal method 2 (calibration DPRTYPEs, '
+                            'CAL.THERM.CORR_TYPE2) scales the thermal '
+                            'background using the lower envelope of the '
+                            'spectrum in the scaling order, then subtracts '
+                            'it.'))
 
 # define the order to perform the thermal background scaling on
 CDict.add('SCALE_ORDER', value=None, dtype=int, source=__NAME__,
           group=cgroup,
           description=('define the order to perform the thermal '
-                       'background scaling on'))
+                       'background scaling on'),
+          long_description=('Order (normally the reddest) in which the '
+                            'thermal background is scaled to the '
+                            'observation, for both thermal methods.'))
 
 # width of the median filter used for the background
 CDict.add('FILT_WID', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('width of the median filter used for '
-                       'the background'))
+                       'the background'),
+          long_description=('Width (pixels) of the median filter used to '
+                            'find the lower envelope of the spectrum in '
+                            'thermal method 2, and the low-pass filter width '
+                            'of the excess emissivity correction.'))
 
 # define thermal limit - below this we do not correct thermal emission
 #   because we know from first principles that it should be too small
@@ -2444,17 +3083,29 @@ CDict.add('MIN_WAVE_LIM', value=None, dtype=float, source=__NAME__,
           description='define thermal limit - below this '
                       'we do not correct thermal emission '
                       'because we know from first principles '
-                      'that it should be too small')
+                      'that it should be too small',
+          long_description=('Wavelength (nm) below which no thermal '
+                            'correction is applied, because the thermal '
+                            'emission is negligible there.'))
 
 # define thermal red limit (in nm)
 CDict.add('RED_WAVE_LIM', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='define thermal red limit (in nm)')
+          description='define thermal red limit (in nm)',
+          long_description=('Red wavelength limit (nm) of the scaling domain '
+                            'of both thermal methods (the red end of the '
+                            'TAPAS model for method 1).'))
 
 # define thermal blue limit (in nm)
 CDict.add('BLUE_WAVE_LIM', value=None, dtype=float,
           source=__NAME__, group=cgroup,
-          description='define thermal blue limit (in nm)')
+          description='define thermal blue limit (in nm)',
+          long_description=('Thermal method 2 (calibration DPRTYPEs, '
+                            'CAL.THERM.CORR_TYPE2) scales the thermal '
+                            'background using the lower envelope of the '
+                            'spectrum in the scaling order, then subtracts '
+                            'it. Blue wavelength limit (nm) of the scaling '
+                            'domain.'))
 
 # maximum tapas transmission to be considered completely opaque for the
 # purpose of background determination in last order.
@@ -2463,7 +3114,15 @@ CDict.add('THRES_TAPAS', value=None, dtype=float,
           description=('maximum tapas transmission to be '
                        'considered completely opaque for '
                        'the purpose of background '
-                       'determination in last order.'))
+                       'determination in last order.'),
+          long_description=('Thermal method 1 (science DPRTYPEs, '
+                            'CAL.THERM.CORR_TYPE1) scales the thermal '
+                            'background (from apero_thermal) to the '
+                            'observation using the pixels of the scaling '
+                            'order where the atmosphere is opaque (TAPAS '
+                            'transmission), then subtracts it. Maximum TAPAS '
+                            'transmission for a pixel to count as opaque and '
+                            'be used to measure the scale.'))
 
 # define the percentile to measure the background for correction type 2
 CDict.add('ENVELOPE_PTILE', value=None,
@@ -2471,13 +3130,20 @@ CDict.add('ENVELOPE_PTILE', value=None,
           minimum=0, maximum=100, group=cgroup,
           description=('define the percentile to '
                        'measure the background for '
-                       'correction type 2'))
+                       'correction type 2'),
+          long_description=('Thermal method 2 (calibration DPRTYPEs, '
+                            'CAL.THERM.CORR_TYPE2) scales the thermal '
+                            'background using the lower envelope of the '
+                            'spectrum in the scaling order, then subtracts '
+                            'it. Percentile (0-100) of the spectrum taken as '
+                            'its lower envelope (the thermal level).'))
 
 # define the order to plot on the thermal debug plot
 CDict.add('PLOT_START_ORDER', value=None,
           dtype=int, source=__NAME__, group=cgroup,
           description=('define the order to plot on the '
-                       'thermal debug plot'))
+                       'thermal debug plot'),
+          long_description='First order shown on the thermal debug plot.')
 
 # define the dprtypes for which to apply the excess emissivity file
 CDict.add('EXCESS_DPRTYPES', value=None,
@@ -2485,14 +3151,23 @@ CDict.add('EXCESS_DPRTYPES', value=None,
           source=__NAME__, group=cgroup,
           description=('define the dprtypes for which '
                        'to apply the excess emissivity '
-                       'file'))
+                       'file'),
+          long_description=('DPRTYPEs of the thermal files (e.g. '
+                            'DARK_DARK_TEL) to which the excess emissivity '
+                            'correction (CAL.THERM.EXCESS_EMISSIVITY_FILE) '
+                            'is applied.'))
 
 # define the thermal emissivity file
 CDict.add('EXCESS_EMISSIVITY_FILE',
           value=None, dtype=str, source=__NAME__,
           group=cgroup,
           description='define the thermal '
-                      'emissivity file')
+                      'emissivity file',
+          long_description=('Table (csv) of the excess emissivity, in the '
+                            'calibration assets directory, added to the '
+                            'thermal of the CAL.THERM.EXCESS_DPRTYPES files '
+                            '(e.g. telescope emission missing from internal '
+                            'darks).'))
 
 # =============================================================================
 # CALIBRATION: WAVE GENERAL SETTINGS
@@ -2505,27 +3180,37 @@ CDict.add_group(cgroup, description='CALIBRATION.WAVE_GENERAL: '
 CDict.add('CAVITY_LL_FILE', value=None, dtype=str, source=__NAME__,
           group=cgroup,
           description=('Define the coefficients of the fit of '
-                       'wavelength vs d'))
+                       'wavelength vs d'),
+          long_description=('File name (in the wavelength assets directory) '
+                            'of the coefficients of the FP cavity length as '
+                            'a function of wavelength. The static wavelength '
+                            'stage writes it; the wavelength solution reads '
+                            'it as its starting cavity. If unset, the static '
+                            'stage does not write it.'))
 
 # Define wave reference fiber (controller fiber)
 CDict.add('REF_FIBER', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description='Define wave reference fiber (controller '
-                      'fiber)')
-
-# Define the initial value of FP effective cavity width 2xd in nm
-CDict.add('GUESS_CAVITY_WID', value=None,
-          dtype=float, minimum=0,
-          source=__NAME__, group=cgroup,
-          description='Define the initial value of FP '
-                      'effective cavity width 2xd in nm')
+                      'fiber)',
+          long_description=('Fiber whose wavelength solution is the '
+                            'reference (controller) for the others (e.g. '
+                            'AB): the other fibers are matched to it, and '
+                            'later recipes (telluric, templates) use its '
+                            'solution.'))
 
 # Define the wave solution polynomial fit degree
 CDict.add('WAVESOL_FIT_DEG', value=None,
           dtype=int, source=__NAME__, group=cgroup,
           minimum=0, maximum=20,
           description='Define the wave solution '
-                      'polynomial fit degree')
+                      'polynomial fit degree',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). Degree of '
+                            'the polynomial in pixel fitted to the line '
+                            'positions of each order.'))
 
 # Define the cavity fit polynomial fit degree for wave solution
 #   Note default: 9 for spirou  3 for NIRPS
@@ -2533,31 +3218,54 @@ CDict.add('CAVITY_FIT_DEG', value=None,
           dtype=int, source=__NAME__, group=cgroup,
           minimum=0, maximum=20,
           description='Define the cavity fit polynomial '
-                      'fit degree for wave solution')
+                      'fit degree for wave solution',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). Degree of '
+                            'the Chebyshev polynomial of the FP cavity '
+                            'length against wavelength; also the default '
+                            'when a wavelength file has no cavity '
+                            'coefficients.'))
 
 # Define the number of sigmas to use in wave sol robust fits
 CDict.add('NSIG_CUT', value=None, dtype=int, source=__NAME__,
           group=cgroup, minimum=0, maximum=20,
           description='Define the number of sigmas to use in wave '
-                      'sol robust fits')
+                      'sol robust fits',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). Sigma '
+                            'clipping threshold of the robust polynomial '
+                            'fits (per-order solution and cavity).'))
 
 # Define the sigma cut used when correcting FP peak numbers order-to-order
 CDict.add('FP_COUNT_CORR_NSIGCUT', value=None, dtype=float,
           source=__NAME__, group=cgroup, minimum=0,
           description='Define the sigma cut used when correcting FP '
-                      'peak numbers order-to-order')
+                      'peak numbers order-to-order',
+          long_description=('The FP peak numbers are checked from order to '
+                            'order and orders whose peaks were miscounted '
+                            'are corrected. Sigma cut of the robust fit used '
+                            'for that check.'))
 
 # Define the polynomial degree used when correcting FP peak numbers
 CDict.add('FP_COUNT_CORR_FIT_DEG', value=None, dtype=int,
           source=__NAME__, group=cgroup, minimum=1, maximum=20,
           description='Define the polynomial degree used when '
-                      'correcting FP peak numbers order-to-order')
+                      'correcting FP peak numbers order-to-order',
+          long_description=('Degree of the polynomial across orders used to '
+                            'check and correct FP peak numbers (see '
+                            'CAL.WAVE.GEN.FP_COUNT_CORR_NSIGCUT).'))
 
 # Define the maximum correction attempts for FP peak-number correction
 CDict.add('FP_COUNT_CORR_MAX_TRIES', value=None, dtype=int,
           source=__NAME__, group=cgroup, minimum=1,
           description='Define the maximum number of attempts when '
-                      'correcting FP peak numbers order-to-order')
+                      'correcting FP peak numbers order-to-order',
+          long_description=('Maximum number of passes of the FP peak-number '
+                            'correction.'))
 
 # Define the minimum number of HC lines in an order to try to find
 #   absolute numbering
@@ -2565,7 +3273,15 @@ CDict.add('MIN_HC_LINES', value=None, dtype=int,
           source=__NAME__, group=cgroup, minimum=1,
           description='Define the minimum number of HC lines '
                       'in an order to try to find absolute '
-                      'numbering')
+                      'numbering',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). An order '
+                            'needs more than this many valid HC lines to fix '
+                            'its absolute FP peak numbering from the HC; '
+                            'otherwise its numbering comes from the '
+                            'neighbouring orders.'))
 
 # Define the minimum number of FP lines in an order to try to find
 #   absolute numbering
@@ -2573,7 +3289,14 @@ CDict.add('MIN_FP_LINES', value=None, dtype=int,
           source=__NAME__, group=cgroup, minimum=1,
           description='Define the minimum number of FP lines '
                       'in an order to try to find absolute '
-                      'numbering')
+                      'numbering',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). Minimum '
+                            'number of valid FP lines for an order to be '
+                            'fitted; orders with fewer are skipped '
+                            '(warning).'))
 
 # Define the maximum offset in FP peaks to explore when FP peak counting
 CDict.add('MAX_FP_COUNT_OFFSET', value=None,
@@ -2581,7 +3304,14 @@ CDict.add('MAX_FP_COUNT_OFFSET', value=None,
           minimum=1,
           description='Define the maximum offset in FP '
                       'peaks to explore when FP peak '
-                      'counting')
+                      'counting',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). Largest '
+                            'offset in FP peak number (+/-) tried when '
+                            'matching the FP peak numbering of an order to '
+                            'its HC lines.'))
 
 # Define the number of iterations required to converge the FP peak counting
 #   offset loop
@@ -2590,7 +3320,12 @@ CDict.add('FP_COUNT_OFFSET_ITRS', value=None,
           minimum=1,
           description='Define the number of iterations '
                       'required to converge the FP '
-                      'peak counting offset loop')
+                      'peak counting offset loop',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). Number of '
+                            'iterations of the FP peak-number offset search.'))
 
 # Define the number of iterations required to converge on a cavity fit
 #  (first time this is done)
@@ -2599,22 +3334,13 @@ CDict.add('CAVITY_FIT_ITRS1', value=None,
           minimum=1,
           description='Define the number of iterations '
                       'required to converge on a cavity '
-                      'fit (first time this is done)')
-
-# Define the number of iterations required to check order offset
-CDict.add('ORDER_OFFSET_ITRS', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          minimum=1,
-          description='Define the number of iterations '
-                      'required to check order offset')
-
-# Define the maximum bulk offset of lines in a order can have
-CDict.add('MAX_ORDER_BULKOFFSET', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          minimum=1,
-          description='Define the maximum bulk '
-                      'offset of lines in a order '
-                      'can have')
+                      'fit (first time this is done)',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). Number of '
+                            'iterations of the first cavity fit (per order, '
+                            'with the HC lines).'))
 
 # Define the required precision that the cavity width change must converge
 #   to (will be a fraction of the error)
@@ -2624,7 +3350,14 @@ CDict.add('DCAVITY_ERR_THRES', value=None,
           description='Define the required precision'
                       ' that the cavity width change'
                       ' must converge  to (will be '
-                      'a fraction of the error)')
+                      'a fraction of the error)',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). The global '
+                            'cavity fit repeats until the change of the '
+                            'cavity width is below this fraction of its '
+                            'error (at most 20 times).'))
 
 # Define the number of iterations required to converge on a cavity fit
 #  (second time this is done)
@@ -2633,53 +3366,65 @@ CDict.add('CAVITY_FIT_ITRS2', value=None,
           minimum=1,
           description='Define the number of iterations '
                       'required to converge on a cavity '
-                      'fit (second time this is done)')
+                      'fit (second time this is done)',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). Number of '
+                            'iterations of the second (global) cavity fit '
+                            'with all orders.'))
 
 # Define the odd ratio that is used in generating the weighted mean
 CDict.add('HC_VEL_ODDRATIO', value=None,
           dtype=float, source=__NAME__, group=cgroup,
           minimum=0,
           description='Define the odd ratio that is used '
-                      'in generating the weighted mean')
+                      'in generating the weighted mean',
+          long_description=('apero_wave_ref and apero_wave_night fit the '
+                            'wavelength solution order by order from the HC '
+                            'lines (absolute wavelengths) and the FP lines '
+                            '(FP peak number and cavity length). Odd ratio '
+                            '(prior probability of an outlier) of the '
+                            'weighted mean of the HC line velocity residuals '
+                            'used to measure the HC/FP offset.'))
 
 # Define orders that we cannot fit HC or FP lines to (list of strings)
 CDict.add('REMOVE_ORDERS', value=None,
           dtype=list, dtypei=int,
           source=__NAME__, group=cgroup,
           description='Define orders that we cannot fit HC '
-                      'or FP lines to (list of strings)')
-
-# Define the number of iterations required to do the final fplines
-#   wave solution
-CDict.add('FWAVESOL_ITRS', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          minimum=0,
-          description='Define the number of iterations '
-                      'required to do the final fplines '
-                      'wave solution')
+                      'or FP lines to (list of strings)',
+          long_description=('Orders where no HC or FP line can be fitted '
+                            '(e.g. fully absorbed or outside the lamp '
+                            'range); the wavelength solution skips them and '
+                            'fills them from the global fit.'))
 
 # define the wave fiber comparison plot order number
 CDict.add('FIBER_COMP_PLOT_ORD', value=None,
           dtype=int, source=__NAME__, minimum=0,
           group=cgroup,
           description=('define the wave fiber '
-                       'comparison plot order number'))
-
-# Define the HC catalogue file
-CDict.add('HC_CAT_FILE', value=None, dtype=str, source=__NAME__, group=cgroup,
-          description='Define the HC catalogue file')
+                       'comparison plot order number'),
+          long_description=('Order shown on the plot comparing the solutions '
+                            'of the fibers.'))
 
 # Define the line list file (located in the DRS_WAVE_DATA directory)
 CDict.add('LINELIST_FILE', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description=('Define the line list file (located in '
-                       'the DRS_WAVE_DATA directory)'))
+                       'the DRS_WAVE_DATA directory)'),
+          long_description=('Line list of the HC lamp (in the wavelength '
+                            'assets directory) with the wavelengths and '
+                            'amplitudes of the lines used to fit the HC '
+                            'spectra.'))
 
 # Define the line list file format (must be astropy.table format)
 CDict.add('LINELIST_FMT', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description=('Define the line list file format (must '
-                       'be astropy.table format)'))
+                       'be astropy.table format)'),
+          long_description=('Table format of CAL.WAVE.GEN.LINELIST_FILE as '
+                            'understood by astropy.table (e.g. ascii.csv).'))
 
 # Define the line list file column names
 # and must be equal to the number of columns in file)
@@ -2688,13 +3433,17 @@ CDict.add('LINELIST_COLS', value=None,
           source=__NAME__, group=cgroup,
           description=('Define the line list file column '
                        'names and must be equal to the number '
-                       'of columns in file)'))
+                       'of columns in file)'),
+          long_description=('Column names of CAL.WAVE.GEN.LINELIST_FILE; '
+                            'must match the number of columns in the file.'))
 
 # Define the line list file row the data starts
 CDict.add('LINELIST_START', value=None, dtype=int,
           source=__NAME__, group=cgroup,
           description=('Define the line list file row the '
-                       'data starts'))
+                       'data starts'),
+          long_description=('Row of CAL.WAVE.GEN.LINELIST_FILE where the '
+                            'data start.'))
 
 # Define the line list file wavelength column and amplitude column
 #  Must be in WAVE_LINELIST_COLS
@@ -2703,9 +3452,16 @@ CDict.add('LINELIST_WAVECOL', value=None, dtype=str,
           description=('Define the line list file '
                        'wavelength column and amplitude '
                        'column Must be in '
-                       'WAVE_LINELIST_COLS'))
+                       'WAVE_LINELIST_COLS'),
+          long_description=('Column of the line list holding the wavelength '
+                            '(nm); must be one of '
+                            'CAL.WAVE.GEN.LINELIST_COLS.'))
 CDict.add('LINELIST_AMPCOL', value=None, dtype=str,
-          source=__NAME__, group=cgroup, description='')
+          source=__NAME__, group=cgroup,
+          description='Define the line list file amplitude column',
+          long_description=('Column of the line list holding the line '
+                            'amplitude; must be one of '
+                            'CAL.WAVE.GEN.LINELIST_COLS.'))
 
 # define whether to always extract HC/FP files in the wave code (even if they
 #    have already been extracted
@@ -2714,43 +3470,11 @@ CDict.add('ALWAYS_EXTRACT', value=None, dtype=bool,
           group=cgroup,
           description='define whether to always extract '
                       'HC/FP files in the wave code '
-                      '(even if they')
-
-# define the type of file to use for wave solution (currently allowed are
-#   'E2DSFF'
-CDict.add('EXTRACT_TYPE', value=None, dtype=str,
-          source=__NAME__, options=['E2DSFF'],
-          user=True, active=False, group=cgroup,
-          description='define the type of file to use for '
-                      'wave solution (currently allowed '
-                      '"E2DSFF"')
-
-# Define intercept and slope for a pixel shift
-CDict.add('PIXEL_SHIFT_INTER', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('Define intercept and slope for a '
-                       'pixel shift'))
-CDict.add('PIXEL_SHIFT_SLOPE', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description='')
-
-#  Defines echelle of first extracted order
-CDict.add('TORDER_START', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Defines echelle of first extracted '
-                       'order'))
-
-#  Defines order from which the solution is calculated
-CDict.add('NORD_START', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description=('Defines order from which the solution '
-                       'is calculated'))
-
-#  Defines order to which the solution is calculated
-CDict.add('NORD_FINAL', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description=('Defines order to which the solution is '
-                       'calculated'))
+                      '(even if they',
+          long_description=('If True, apero_wave_ref and apero_wave_night '
+                            'extract the HC and FP files again even when '
+                            'their extracted files already exist. The '
+                            '--forceext argument takes precedence.'))
 
 
 # =============================================================================
@@ -2764,78 +3488,148 @@ CDict.add_group(cgroup, description='CALIBRATION.WAVE_LINES_REFERENCE: '
 # min SNR to consider the line (for HC)
 CDict.add('NSIG_MIN_HC', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
-          description='min SNR to consider the line')
+          description='min SNR to consider the line',
+          long_description=('The HC and FP line lists (HCLINES/FPLINES '
+                            'tables) are built for each fiber from the '
+                            'extracted HC and FP spectra and a first-guess '
+                            'wavelength solution. An HC line whose fitted '
+                            'amplitude is below this many sigma is flagged '
+                            'as invalid (NaN); it stays in the table so all '
+                            'tables have the same length.'))
 
 # min SNR to consider the line (for FP)
 CDict.add('NSIG_MIN_FP', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
-          description='min SNR to consider the line')
+          description='min SNR to consider the line',
+          long_description=('The HC and FP line lists (HCLINES/FPLINES '
+                            'tables) are built for each fiber from the '
+                            'extracted HC and FP spectra and a first-guess '
+                            'wavelength solution. An FP line whose fitted '
+                            'amplitude is below this many sigma is flagged '
+                            'as invalid (NaN).'))
 
 # minimum distance to the edge of the array to consider a line
 CDict.add('REF_EDGE_WMAX', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
           description=('minimum distance to the edge of the '
-                       'array to consider a line'))
+                       'array to consider a line'),
+          long_description=('The HC and FP line lists (HCLINES/FPLINES '
+                            'tables) are built for each fiber from the '
+                            'extracted HC and FP spectra and a first-guess '
+                            'wavelength solution. Lines closer than this '
+                            'many pixels to either edge of the detector are '
+                            'dropped.'))
 
 # value in pixel (+/-) for the box size around each HC line to perform fit
 CDict.add('REF_HC_BOXSIZE', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
           description=('value in pixel (+/-) for the box size '
-                       'around each HC line to perform fit'))
+                       'around each HC line to perform fit'),
+          long_description=('The HC and FP line lists (HCLINES/FPLINES '
+                            'tables) are built for each fiber from the '
+                            'extracted HC and FP spectra and a first-guess '
+                            'wavelength solution. Half width (pixels) of the '
+                            'window around each expected HC line in which '
+                            'the line is fitted.'))
 
 # get valid hc dprtypes
 CDict.add('REF_HC_FIBTYPES', value=None,
           dtype=list, dtypei=str,
           source=__NAME__, group=cgroup,
-          description='get valid hc dprtypes')
+          description='get valid hc dprtypes',
+          long_description=('DPRTYPE fiber types that hold an HC lamp '
+                            'spectrum; their line list is built from the HC '
+                            'line list (CAL.WAVE.GEN.LINELIST_FILE).'))
 
 # get valid fp dprtypes
 CDict.add('REF_FP_FIBTYPES', value=None,
           dtype=list, dtypei=str,
-          source=__NAME__, group=cgroup)
+          source=__NAME__, group=cgroup,
+          long_description=('DPRTYPE fiber types that hold an FP spectrum; '
+                            'their line list is built from the FP peak '
+                            'numbers and the cavity length.'))
 
 # get the degree to fix reference wavelength to in hc mode
 CDict.add('REF_FITDEG', value=None, dtype=int,
           source=__NAME__, minimum=1, group=cgroup,
           description=('get the degree to fix reference wavelength '
-                       'to in hc mode'))
+                       'to in hc mode'),
+          long_description=('The HC and FP line lists (HCLINES/FPLINES '
+                            'tables) are built for each fiber from the '
+                            'extracted HC and FP spectra and a first-guess '
+                            'wavelength solution. Degree of the polynomial '
+                            'fitted to pixel against wavelength in each '
+                            'order to predict the pixel position of each '
+                            'catalogue HC line.'))
 
 # define the lowest N for fp peaks
 CDict.add('REF_FP_NLOW', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
-          description='define the lowest N for fp peaks')
+          description='define the lowest N for fp peaks',
+          long_description=('The HC and FP line lists (HCLINES/FPLINES '
+                            'tables) are built for each fiber from the '
+                            'extracted HC and FP spectra and a first-guess '
+                            'wavelength solution. Lowest FP peak number '
+                            '(interference order) considered; must be below '
+                            'the lowest peak number on the detector.'))
 
 # define the highest N for fp peaks
 CDict.add('REF_FP_NHIGH', value=None, dtype=int,
           source=__NAME__, minimum=1, group=cgroup,
-          description='define the highest N for fp peaks')
+          description='define the highest N for fp peaks',
+          long_description=('The HC and FP line lists (HCLINES/FPLINES '
+                            'tables) are built for each fiber from the '
+                            'extracted HC and FP spectra and a first-guess '
+                            'wavelength solution. Highest FP peak number '
+                            'considered; must be above the highest peak '
+                            'number on the detector.'))
 
 # define the number of iterations required to do the FP polynomial inversion
 CDict.add('REF_FP_POLYINV', value=None, dtype=int,
           source=__NAME__, minimum=1, group=cgroup,
           description=('define the number of iterations '
                        'required to do the FP polynomial '
-                       'inversion'))
+                       'inversion'),
+          long_description=('The HC and FP line lists (HCLINES/FPLINES '
+                            'tables) are built for each fiber from the '
+                            'extracted HC and FP spectra and a first-guess '
+                            'wavelength solution. Number of iterations used '
+                            'to invert the cavity polynomial (find the '
+                            'wavelength of each FP peak number).'))
 
 # define the guess HC exponetial width [pixels]
 CDict.add('REF_HC_GUESS_EWID', value=None, dtype=float,
           source=__NAME__, minimum=0, group=cgroup,
           description=('define the guess HC exponetial '
-                       'width [pixels]'))
+                       'width [pixels]'),
+          long_description=('The HC and FP line lists (HCLINES/FPLINES '
+                            'tables) are built for each fiber from the '
+                            'extracted HC and FP spectra and a first-guess '
+                            'wavelength solution. First-guess e-width '
+                            '(pixels) of the Gaussian fitted to each HC '
+                            'line; fits with a width outside 0.5 to 2 times '
+                            'this value are rejected.'))
 
 # Define the fiber offset (in pixels) away from reference fiber
 CDict.add('FIBER_OFFSET_MOD', value=None,
           dtype=dict, dtypei=float,
           source=__NAME__, group=cgroup,
           description='Define the fiber offset (in pixels) '
-                      'away from reference fiber')
+                      'away from reference fiber',
+          long_description=('Per-fiber pixel offset applied to the reference '
+                            'fiber wavelength solution before it is used as '
+                            'the first guess of another fiber. Use when '
+                            'fibers are shifted on the detector; 0 for none.'))
 
 # Define the fiber scale factor from reference fiber
 CDict.add('FIBER_SCALE_MOD', value=None,
           dtype=dict, dtypei=float,
           source=__NAME__, group=cgroup,
           description='Define the fiber scale factor '
-                      'from reference fiber')
+                      'from reference fiber',
+          long_description=('Per-fiber pixel scale applied to the reference '
+                            'fiber wavelength solution before it is used as '
+                            'the first guess of another fiber; 1 for none.'))
 
 # =============================================================================
 # CALIBRATION: WAVE RESOLUTION MAP SETTINGS
@@ -2849,7 +3643,12 @@ CDict.add('ORDER_BINS', value=None, dtype=int, source=__NAME__, minimum=1,
           group=cgroup,
           description='define the number of bins in '
                       'order direction to use in the '
-                      'resolution map')
+                      'resolution map',
+          long_description=('apero_wave_ref builds a resolution map: the HC '
+                            'lines are stacked in a grid of cells (orders x '
+                            'pixel position) and a line profile is fitted in '
+                            'each cell. Number of cells along the order '
+                            'direction.'))
 
 # define the number of bins in spatial direction to use in the resolution map
 CDict.add('SPATIAL_BINS', value=None,
@@ -2857,7 +3656,12 @@ CDict.add('SPATIAL_BINS', value=None,
           group=cgroup,
           description='define the number of bins in '
                       'spatial direction to use in the '
-                      'resolution map')
+                      'resolution map',
+          long_description=('apero_wave_ref builds a resolution map: the HC '
+                            'lines are stacked in a grid of cells (orders x '
+                            'pixel position) and a line profile is fitted in '
+                            'each cell. Number of cells along the pixel '
+                            '(spatial) direction.'))
 
 # define the low pass filter size for the HC E2DS file in the resolution map
 CDict.add('FILT_SIZE', value=None,
@@ -2865,21 +3669,38 @@ CDict.add('FILT_SIZE', value=None,
           source=__NAME__, minimum=1, group=cgroup,
           description='define the low pass filter size '
                       'for the HC E2DS file in the '
-                      'resolution map')
+                      'resolution map',
+          long_description=('apero_wave_ref builds a resolution map: the HC '
+                            'lines are stacked in a grid of cells (orders x '
+                            'pixel position) and a line profile is fitted in '
+                            'each cell. Size (pixels) of the low-pass filter '
+                            'subtracted from each HC order to remove the '
+                            'continuum before the lines are stacked.'))
 
 # define the broad resolution map velocity cut off (in km/s)
 CDict.add('VEL_CUTOFF1', value=None,
           dtype=float, source=__NAME__, minimum=0,
           group=cgroup,
           description='define the broad resolution map '
-                      'velocity cut off (in km/s)')
+                      'velocity cut off (in km/s)',
+          long_description=('apero_wave_ref builds a resolution map: the HC '
+                            'lines are stacked in a grid of cells (orders x '
+                            'pixel position) and a line profile is fitted in '
+                            'each cell. Lines are first kept within this '
+                            'velocity (km/s) of their centre (broad window).'))
 
 # define the tight resolution map velocity cut off (in km/s)
 CDict.add('VEL_CUTOFF2', value=None,
           dtype=float, source=__NAME__, minimum=0,
           group=cgroup,
           description='define the tight resolution map '
-                      'velocity cut off (in km/s)')
+                      'velocity cut off (in km/s)',
+          long_description=('apero_wave_ref builds a resolution map: the HC '
+                            'lines are stacked in a grid of cells (orders x '
+                            'pixel position) and a line profile is fitted in '
+                            'each cell. Then only points within this '
+                            'velocity (km/s) of the line centre enter the '
+                            'profile fit (tight window).'))
 
 # =============================================================================
 # CALIBRATION: WAVE CCF SETTINGS
@@ -2896,7 +3717,13 @@ CDict.add('NOISE_SIGDET', value=None, dtype=float,
           description=('The value of the noise for wave '
                        'dv rms calculation '
                        '\n\tsnr = flux/sqrt(flux + '
-                       'noise^2)'))
+                       'noise^2)'),
+          long_description=('The wavelength recipes cross-correlate each '
+                            'fiber FP spectrum with an FP line mask (FP '
+                            'CCF); this measures the drift between fibers '
+                            'and the simultaneous FP. Read noise (electrons) '
+                            'used in the CCF photon-noise estimate: snr = '
+                            'flux / sqrt(flux + noise^2).'))
 
 #   The size around a saturated pixel to flag as unusable for wave dv rms
 #      calculation
@@ -2904,89 +3731,99 @@ CDict.add('NOISE_BOXSIZE', value=None, dtype=int,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('The size around a saturated pixel '
                        'to flag as unusable for wave dv '
-                       'rms calculation'))
+                       'rms calculation'),
+          long_description=('The wavelength recipes cross-correlate each '
+                            'fiber FP spectrum with an FP line mask (FP '
+                            'CCF); this measures the drift between fibers '
+                            'and the simultaneous FP. Pixels within this '
+                            'distance of a saturated pixel are not used.'))
 
 #   The maximum flux for a good (unsaturated) pixel for wave dv rms calculation
 CDict.add('NOISE_THRES', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('The maximum flux for a good '
                        '(unsaturated) pixel for wave dv '
-                       'rms calculation'))
+                       'rms calculation'),
+          long_description=('The wavelength recipes cross-correlate each '
+                            'fiber FP spectrum with an FP line mask (FP '
+                            'CCF); this measures the drift between fibers '
+                            'and the simultaneous FP. Flux above which a '
+                            'pixel is treated as saturated.'))
 
 #   The CCF step size to use for the FP CCF
 CDict.add('STEP', value=None, dtype=float, source=__NAME__,
           minimum=0.0, group=cgroup,
-          description='The CCF step size to use for the FP CCF')
+          description='The CCF step size to use for the FP CCF',
+          long_description=('The wavelength recipes cross-correlate each '
+                            'fiber FP spectrum with an FP line mask (FP '
+                            'CCF); this measures the drift between fibers '
+                            'and the simultaneous FP. Velocity step (km/s) '
+                            'of the CCF.'))
 
 #   The CCF width size to use for the FP CCF
 CDict.add('WIDTH', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
-          description='The CCF width size to use for the FP CCF')
+          description='The CCF width size to use for the FP CCF',
+          long_description=('The wavelength recipes cross-correlate each '
+                            'fiber FP spectrum with an FP line mask (FP '
+                            'CCF); this measures the drift between fibers '
+                            'and the simultaneous FP. Half width (km/s) of '
+                            'the CCF around CAL.WAVE.CCF.TARGET_RV.'))
 
 #   The target RV (CCF center) to use for the FP CCF
 CDict.add('TARGET_RV', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('The target RV (CCF center) to use for '
-                       'the FP CCF'))
-
-#  The detector noise to use for the FP CCF
-CDict.add('DETNOISE', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('The detector noise to use for the '
-                       'FP CCF'))
+                       'the FP CCF'),
+          long_description=('The wavelength recipes cross-correlate each '
+                            'fiber FP spectrum with an FP line mask (FP '
+                            'CCF); this measures the drift between fibers '
+                            'and the simultaneous FP. Centre (km/s) of the '
+                            'CCF; 0 for an FP.'))
 
 #  The filename of the CCF Mask to use for the FP CCF
 CDict.add('MASK', value=None, dtype=str, source=__NAME__,
           group=cgroup,
           description=('The filename of the CCF Mask to use for '
-                       'the FP CCF'))
-
-# Define the default CCF MASK normalisation mode for FP CCF
-#   options are:
-#     'None'         for no normalization
-#     'all'          for normalization across all orders
-#     'order'        for normalization for each order
-CDict.add('MASK_NORM', value=None,
-          dtype=str, options=['None', 'all', 'order'],
-          source=__NAME__, group=cgroup,
-          description=('Define the default CCF MASK '
-                       'normalisation mode for FP CCF '
-                       '\noptions are: '
-                       '\n\tNone for no normalization '
-                       '\n\tall for normalization '
-                       'across all orders'
-                       '\n\torder for normalization '
-                       'for each order'))
+                       'the FP CCF'),
+          long_description=('The wavelength recipes cross-correlate each '
+                            'fiber FP spectrum with an FP line mask (FP '
+                            'CCF); this measures the drift between fibers '
+                            'and the simultaneous FP. File name of the FP '
+                            'mask (in the assets CCF mask directory, '
+                            'CAL.WAVE.CCF.MASK_PATH). If '
+                            'CAL.WAVE.CCF.UPDATE_MASK is True, '
+                            'apero_wave_ref rewrites it from the new cavity.'))
 
 # Define the wavelength units for the mask for the FP CCF
 CDict.add('MASK_UNITS', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description=('Define the wavelength units for '
-                       'the mask for the FP CCF'))
+                       'the mask for the FP CCF'),
+          long_description=('The wavelength recipes cross-correlate each '
+                            'fiber FP spectrum with an FP line mask (FP '
+                            'CCF); this measures the drift between fibers '
+                            'and the simultaneous FP. Wavelength units of '
+                            'the mask file (e.g. nm).'))
 
 # Define the ccf mask path the FP CCF
 CDict.add('MASK_PATH', value=None, dtype=str,
           source=__NAME__, group=cgroup,
-          description='Define the ccf mask path the FP CCF')
-
-# Define the CCF mask format (must be an astropy.table format)
-CDict.add('MASK_FMT', value=None, dtype=str,
-          source=__NAME__, group=cgroup,
-          description=('Define the CCF mask format (must be an '
-                       'astropy.table format)'))
-
-#  Define the weight of the CCF mask (if 1 force all weights equal)
-CDict.add('MASK_MIN_WEIGHT', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('Define the weight of the CCF '
-                       'mask (if 1 force all weights '
-                       'equal)'))
+          description='Define the ccf mask path the FP CCF',
+          long_description=('Subdirectory of the assets directory holding '
+                            'the CCF masks.'))
 
 #  Define the width of the template line (if 0 use natural)
 CDict.add('MASK_WIDTH', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('Define the width of the template '
-                       'line (if 0 use natural)'))
+                       'line (if 0 use natural)'),
+          long_description=('The wavelength recipes cross-correlate each '
+                            'fiber FP spectrum with an FP line mask (FP '
+                            'CCF); this measures the drift between fibers '
+                            'and the simultaneous FP. Width (km/s) of each '
+                            'mask line; 0 uses the natural line width. Saved '
+                            'in the CCF header.'))
 
 #  Define the number of orders (from zero to ccf_num_orders_max) to use
 #      to calculate the FP CCF
@@ -2994,7 +3831,12 @@ CDict.add('NORD_MAX', value=None, dtype=int,
           source=__NAME__, minimum=1, group=cgroup,
           description=('Define the number of orders (from '
                        'zero to ccf_num_orders_max) to use '
-                       'to calculate the FP CCF'))
+                       'to calculate the FP CCF'),
+          long_description=('The FP CCF of the wavelength recipes only '
+                            'uses orders 0 to this number - 1; the higher '
+                            'orders are left out (NaN) of the per-order CCF '
+                            'and of the stacked CCF. Also written to the CCF '
+                            'header (KW_CCF_NMAX).'))
 
 #  Define whether to regenerate the fp mask (WAVE_CCF_MASK) when we
 #      update the cavity width in the reference wave solution recipe
@@ -3003,28 +3845,37 @@ CDict.add('UPDATE_MASK', value=None, dtype=bool,
           description=('Define whether to regenerate the '
                        'fp mask (WAVE_CCF_MASK) when we '
                        'update the cavity width in the '
-                       'reference wave solution recipe'))
+                       'reference wave solution recipe'),
+          long_description=('If True, apero_wave_ref writes a new FP mask '
+                            '(CAL.WAVE.CCF.MASK) from the new cavity width. '
+                            'The mask is written into the assets directory.'))
 
 # define the width of the lines in the smart mask [km/s]
 CDict.add('SMART_MASK_WID', value=None,
           dtype=float, source=__NAME__,
           minimum=0, group=cgroup,
           description=('define the width of the lines '
-                       'in the smart mask [km/s]'))
+                       'in the smart mask [km/s]'),
+          long_description=('Width (km/s) of each line of the FP mask '
+                            'written by apero_wave_ref.'))
 
 # define the minimum wavelength for the smart mask [nm]
 CDict.add('SMART_MASK_MINLAM', value=None,
           dtype=float, source=__NAME__,
           minimum=0, group=cgroup,
           description=('define the minimum wavelength '
-                       'for the smart mask [nm]'))
+                       'for the smart mask [nm]'),
+          long_description=('Shortest wavelength (nm) of the FP mask written '
+                            'by apero_wave_ref.'))
 
 # define the maximum wavelength for the smart mask [nm]
 CDict.add('SMART_MASK_MAXLAM', value=None,
           dtype=float, source=__NAME__,
           minimum=0, group=cgroup,
           description=('define the maximum wavelength '
-                       'for the smart mask [nm]'))
+                       'for the smart mask [nm]'),
+          long_description=('Longest wavelength (nm) of the FP mask written '
+                            'by apero_wave_ref.'))
 
 # define a trial minimum FP N value (should be lower than true
 #     minimum FP N value)
@@ -3034,7 +3885,11 @@ CDict.add('SMART_MASK_TRIAL_NMIN',
           description='define a trial minimum FP '
                       'N value (should be lower '
                       'than true minimum FP N '
-                      'value)')
+                      'value)',
+          long_description=('Lowest trial FP peak number used to build the '
+                            'FP mask; must be below the true lowest peak '
+                            'number. Peaks outside the wavelength range are '
+                            'cut later.'))
 
 # define a trial maximum FP N value (should be higher than true
 #     maximum FP N value)
@@ -3044,7 +3899,10 @@ CDict.add('SMART_MASK_TRIAL_NMAX',
           description=('define a trial maximum FP '
                        'N value (should be higher '
                        'than true maximum FP N '
-                       'value)'))
+                       'value)'),
+          long_description=('Highest trial FP peak number used to build the '
+                            'FP mask; must be above the true highest peak '
+                            'number.'))
 
 # define the converges parameter for dwave in smart mask generation
 CDict.add('SMART_MASK_DWAVE_THRES',
@@ -3054,7 +3912,10 @@ CDict.add('SMART_MASK_DWAVE_THRES',
           description=('define the converges '
                        'parameter for dwave '
                        'in smart mask '
-                       'generation'))
+                       'generation'),
+          long_description=('Convergence threshold (nm) of the iteration '
+                            'that finds the wavelength of each FP peak from '
+                            'the cavity polynomial when building the mask.'))
 
 # define the quality control threshold from RV of CCF FP between reference
 #    fiber and other fibers, above this limit fails QC [m/s]
@@ -3063,7 +3924,13 @@ CDict.add('RV_THRES_QC', value=None, dtype=float,
           description=('define the quality control '
                        'threshold from RV of CCF FP between '
                        'reference fiber and other fibers, '
-                       'above this limit fails QC [m/s]'))
+                       'above this limit fails QC [m/s]'),
+          long_description=('Quality control of the wavelength solution '
+                            '(m/s). The velocity offset between each fiber '
+                            'and the reference fiber, measured from the FP '
+                            'lines, must be below this value. The median '
+                            'per-order FP CCF RV difference must be below 10 '
+                            'times this value.'))
 
 # =============================================================================
 # CALIBRATION: WAVE HC SETTINGS
@@ -3071,184 +3938,6 @@ CDict.add('RV_THRES_QC', value=None, dtype=float,
 cgroup = 'CAL.WAVE.HC'
 CDict.add_group(cgroup, description='CALIBRATION.WAVE_HC: '
                                     'CALIBRATION: WAVE HC SETTINGS')
-
-# Define the mode to calculate the hc wave solution
-CDict.add('MODE', value=None, dtype=int, source=__NAME__,
-          options=[0], user=True, active=False, group=cgroup,
-          description='Define the mode to calculate the hc '
-                      'wave solution')
-
-# width of the box for fitting HC lines. Lines will be fitted from -W to +W,
-#     so a 2*W+1 window
-CDict.add('HC_FITBOX_SIZE', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description=('width of the box for fitting HC '
-                       'lines. Lines will be fitted from -W '
-                       'to +W, so a 2*W+1 window'))
-
-# number of sigma above local RMS for a line to be flagged as such
-CDict.add('FITBOX_SIGMA', value=None, dtype=float,
-          source=__NAME__, group=cgroup,
-          description=('number of sigma above local RMS for '
-                       'a line to be flagged as such'))
-
-# the fit degree for the wave hc gaussian peaks fit
-CDict.add('FITBOX_GFIT_DEG', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('the fit degree for the wave hc '
-                       'gaussian peaks fit'))
-
-# the RMS of line-fitted line must be between DEVMIN and DEVMAX of the peak
-#     value must be SNR>5 (or 1/SNR<0.2)
-CDict.add('FITBOX_RMS_DEVMIN', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('the RMS of line-fitted line '
-                       'must be between DEVMIN and '
-                       'DEVMAX of the peak value must '
-                       'be SNR>5 (or 1/SNR<0.2)'))
-CDict.add('FITBOX_RMS_DEVMAX', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup, description='')
-
-# the e-width of the line expressed in pixels.
-CDict.add('FITBOX_EWMIN', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('the e-width of the line expressed '
-                       'in pixels.'))
-CDict.add('FITBOX_EWMAX', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description='')
-
-# define the file type for saving the initial guess at the hc peak list
-CDict.add('LL_FILEFMT', value=None, dtype=str,
-          source=__NAME__, group=cgroup,
-          description=('define the file type for saving the '
-                        'initial guess at the hc peak list'))
-
-# number of bright lines kept per order
-#     avoid >25 as it takes super long
-#     avoid <12 as some orders are ill-defined and we need >10 valid
-#         lines anyway
-#     20 is a good number, and we see no reason to change it
-CDict.add('NMAX_BRIGHT', value=None, dtype=int,
-          source=__NAME__, minimum=10, maximum=30,
-          group=cgroup,
-          description=('number of bright lines kept per '
-                       'order avoid >25 as it takes super '
-                       'long avoid <12 as some orders are '
-                       'ill-defined and we need >10 valid '
-                       'lines anyway 20 is a good number, '
-                       'and we see no reason to change it'))
-
-# Number of times to run the fit triplet algorithm
-CDict.add('NITER_FIT_TRIPLET', value=None,
-          dtype=int, source=__NAME__, minimum=1,
-          group=cgroup,
-          description=('Number of times to run the fit '
-                       'triplet algorithm'))
-
-# Maximum distance between catalog line and init guess line to accept
-#     line in m/s
-CDict.add('MAX_DV_CATLL_GUESS', value=None,
-          dtype=int, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('Maximum distance between '
-                       'catalog line and init guess '
-                       'line to accept line in m/s'))
-
-# The fit degree between triplets
-CDict.add('TFIT_DEG', value=None, dtype=int,
-          source=__NAME__, minimum=0, group=cgroup,
-          description='The fit degree between triplets')
-
-# Cut threshold for the triplet line fit [in km/s]
-CDict.add('TFIT_CUT_THRES', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('Cut threshold for the triplet '
-                       'line fit [in km/s]'))
-
-# Minimum number of lines required per order
-CDict.add('TFIT_MIN_NLINES', value=None,
-          dtype=int, source=__NAME__, minimum=0,
-          group=cgroup,
-          description=('Minimum number of lines '
-                       'required per order'))
-
-# Minimum total number of lines required
-CDict.add('TFIT_MIN_TLINES', value=None,
-          dtype=int, source=__NAME__, minimum=0,
-          group=cgroup,
-          description=('Minimum total number of '
-                       'lines required'))
-
-# this sets the order of the polynomial used to ensure continuity
-#     in the  xpix vs wave solutions by setting the first term = 12,
-#     we force that the zeroth element of the xpix of the wavelegnth
-#     grid is fitted with a 12th order polynomial as a function of
-#     order number
-CDict.add('TFIT_ORDER_FIT_CONT', value=None,
-          dtype=list, dtypei=int,
-          source=__NAME__, group=cgroup,
-          description=('this sets the order of the '
-                       'polynomial used to ensure '
-                       'continuity in the xpix vs '
-                       'wave solutions by setting '
-                       'the first term = 12, we '
-                       'force that the zeroth '
-                       'element of the xpix of the '
-                       'wavelegnth grid is fitted '
-                       'with a 12th order polynomial '
-                       'as a function of order '
-                       'number'))
-
-# Number of times to loop through the sigma clip for triplet fit
-CDict.add('TFIT_SIGCLIP_NUM', value=None,
-          dtype=int, source=__NAME__, minimum=1,
-          group=cgroup,
-          description=('Number of times to loop through '
-                       'the sigma clip for triplet fit'))
-
-# Sigma clip threshold for triplet fit
-CDict.add('TFIT_SIGCLIP_THRES', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('Sigma clip threshold for '
-                       'triplet fit'))
-
-# Define the distance in m/s away from the center of dv hist points
-#     outside will be rejected [m/s]
-CDict.add('TFIT_DVCUT_ORDER', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('Define the distance in m/s away '
-                       'from the center of dv hist '
-                       'points outside will be rejected '
-                       '[m/s]'))
-CDict.add('TFIT_DVCUT_ALL', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup, description='')
-
-# Define the resolution and line profile map size (y-axis by x-axis)
-CDict.add('RESMAP_SIZE', value=None,
-          dtype=list, dtypei=float,
-          source=__NAME__, group=cgroup,
-          description=('Define the resolution and line '
-                       'profile map size (y-axis by x-axis)'))
-
-# Define the maximum allowed deviation in the RMS line spread function
-CDict.add('RES_MAXDEV_THRES', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description=('Define the maximum allowed '
-                       'deviation in the RMS line '
-                       'spread function'))
-
-# quality control criteria if sigma greater than this many sigma fails
-CDict.add('QC_SIG_MAX', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('quality control criteria if sigma '
-                       'greater than this many sigma fails'))
 
 # Defines the dv span for PLOT_WAVE_HC_RESMAP debug plot, should be a
 #    string list containing a min and max dv value
@@ -3259,7 +3948,11 @@ CDict.add('RESMAP_DVSPAN', value=None,
                        'PLOT_WAVE_HC_RESMAP debug plot, '
                        'should be a string list '
                        'containing a min and max dv '
-                       'value'))
+                       'value'),
+          long_description=('Velocity span (km/s, min and max) of the old '
+                            'WAVE_HC_RESMAP debug plot. That plot function '
+                            'is no longer called, so this currently has no '
+                            'effect.'))
 
 # Defines the x limits for PLOT_WAVE_HC_RESMAP debug plot, should be a
 #   string list containing a min and max x value
@@ -3269,7 +3962,10 @@ CDict.add('RESMAP_XLIM', value=None,
           description=('Defines the x limits for '
                        'PLOT_WAVE_HC_RESMAP debug plot, '
                        'should be a string list containing '
-                       'a min and max x value'))
+                       'a min and max x value'),
+          long_description=('X-axis limits (km/s) of the old WAVE_HC_RESMAP '
+                            'debug plot. That plot function is no longer '
+                            'called, so this currently has no effect.'))
 
 # Defines the y limits for PLOT_WAVE_HC_RESMAP debug plot, should be a
 #   string list containing a min and max y value
@@ -3279,20 +3975,23 @@ CDict.add('RESMAP_YLIM', value=None,
           description=('Defines the y limits for '
                        'PLOT_WAVE_HC_RESMAP debug plot, '
                        'should be a string list containing a '
-                       'min and max y value'))
+                       'min and max y value'),
+          long_description=('Y-axis limits (normalised flux, min and max) of '
+                            'the line-profile panels of the WAVE_RESMAP '
+                            'debug plot made with the resolution map in '
+                            'apero_wave_ref.'))
 
 # Define whether to fit line profiles with "gaussian" or "super-gaussian"
 CDict.add('RESMAP_FITTYPE', value=None, dtype=str,
           source=__NAME__, group=cgroup,
           description='Define whether to fit line '
                       'profiles with "gaussian" or '
-                      '"super-gaussian"')
-
-# Define the sigma clip for line profiles for the resolution map
-CDict.add('RESMAP_SIGCLIP', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description='Define the sigma clip for line '
-                      'profiles for the resolution map')
+                      '"super-gaussian"',
+          long_description=('Profile fitted to the stacked HC lines of each '
+                            'resolution map cell: "gaussian" or '
+                            '"super-gaussian" (a Gaussian with a free '
+                            'exponent). The fitted width gives the '
+                            'resolution stored in the resolution map.'))
 
 # =============================================================================
 # CALIBRATION: WAVE LITTROW SETTINGS
@@ -3301,93 +4000,15 @@ cgroup = 'CAL.WAVE.LIT'
 CDict.add_group(cgroup, description='CALIBRATION.WAVE_LITTROW: '
                                     'CALIBRATION: WAVE LITTROW SETTINGS')
 
-#  Define the order to start the Littrow fit from for the HC wave solution
-CDict.add('ORDER_INIT1', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the order to start the '
-                       'Littrow fit from for the HC '
-                       'wave solution'))
-
-#  Define the order to start the Littrow fit from for the FP wave solution
-# TODO: Note currently used
-CDict.add('ORDER_INIT2', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the order to start the '
-                       'Littrow fit from for the FP '
-                       'wave solution'))
-
-#  Define the order to end the Littrow fit at for the HC wave solution
-CDict.add('ORDER_FINAL1', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the order to end the '
-                       'Littrow fit at for the HC '
-                       'wave solution'))
-
-#  Define the order to end the Littrow fit at for the FP wave solution
-# TODO: Note currently used
-CDict.add('ORDER_FINAL2', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the order to end the '
-                       'Littrow fit at for the FP '
-                       'wave solution'))
-
-#  Define orders to ignore in Littrow fit
-CDict.add('REMOVE_ORDERS', value=None,
-          dtype=str, source=__NAME__, group=cgroup,
-          description=('Define orders to ignore in '
-                       'Littrow fit'))
-
-#  Define the littrow cut steps for the HC wave solution
-CDict.add('CUT_STEP1', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the littrow cut steps for '
-                       'the HC wave solution'))
-
-#  Define the littrow cut steps for the FP wave solution
-CDict.add('CUT_STEP2', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the littrow cut steps for '
-                       'the FP wave solution'))
-
-#  Define the fit polynomial order for the Littrow fit (fit across the orders)
-#    for the HC wave solution
-CDict.add('FIG_DEG1', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the fit polynomial order '
-                       'for the Littrow fit (fit across '
-                       'the orders) for the HC wave '
-                       'solution'))
-
-#  Define the fit polynomial order for the Littrow fit (fit across the orders)
-#    for the FP wave solution
-CDict.add('FIG_DEG2', value=None,
-          dtype=int, source=__NAME__, group=cgroup,
-          description=('Define the fit polynomial order '
-                       'for the Littrow fit (fit across '
-                       'the orders) for the FP wave '
-                       'solution'))
-
-#  Define the order fit for the Littrow solution (fit along the orders)
-# TODO needs to be the same as ic_ll_degr_fit
-CDict.add('EXT_ORDER_FIT_DEG',
-          value=None, dtype=int, source=__NAME__,
-          group=cgroup,
-          description=('Define the order fit for '
-                       'the Littrow solution (fit '
-                       'along the orders) TODO '
-                       'needs to be the same as '
-                       'ic_ll_degr_fit'))
-
-#   Maximum littrow RMS value
-CDict.add('QC_RMS_MAX', value=None,
-          dtype=float, source=__NAME__, group=cgroup,
-          description='Maximum littrow RMS value')
-
 #   Maximum littrow Deviation from wave solution (at x cut points)
 CDict.add('QC_DEV_MAX', value=None,
           dtype=float, source=__NAME__, group=cgroup,
           description=('Maximum littrow Deviation from '
-                       'wave solution (at x cut points)'))
+                       'wave solution (at x cut points)'),
+          long_description=('Sets the y-axis range (+/- this value) of the '
+                            'Littrow check plot (WAVE_LITTROW_CHECK). The '
+                            'old quality control on the Littrow deviation is '
+                            'no longer applied.'))
 
 # =============================================================================
 # CALIBRATION: WAVE FP SETTINGS
@@ -3396,17 +4017,17 @@ cgroup = 'CAL.WAVE.FP'
 CDict.add_group(cgroup, description='CALIBRATION.WAVE_FP: '
                                     'CALIBRATION: WAVE FP SETTINGS')
 
-# Define the mode to calculate the fp wave solution
-CDict.add('MODE', value=None, dtype=int, source=__NAME__,
-          options=[0, 1], user=True, active=False, group=cgroup,
-          description='Define the mode to calculate the fp '
-                      'wave solution')
-
 # Define the initial value of FP effective cavity width 2xd in nm
 CDict.add('DOPD0', value=None, dtype=float,
           source=__NAME__, minimum=0.0, group=cgroup,
           description=('Define the initial value of FP effective '
-                       'cavity width 2xd in nm'))
+                       'cavity width 2xd in nm'),
+          long_description=('Pedestal (nm) of the FP effective cavity width '
+                            '2d: the cavity polynomial is fitted relative to '
+                            'this value. The wavelength of FP peak number N '
+                            'is (cavity + DOPD0) / N. When a cavity file is '
+                            'loaded, the value stored in its header replaces '
+                            'this one.'))
 
 #  Define the polynomial fit degree between FP line numbers and the
 #      measured cavity width for each line
@@ -3414,246 +4035,31 @@ CDict.add('CAVFIT_DEG', value=None, dtype=int,
           source=__NAME__, minimum=0, group=cgroup,
           description=('Define the polynomial fit degree '
                        'between FP line numbers and the '
-                       'measured cavity width for each line'))
-
-#  Define the FP jump size that is too large
-CDict.add('LARGE_JUMP', value=None, dtype=float,
-          source=__NAME__, minimum=0, group=cgroup,
-          description=('Define the FP jump size that is too '
-                       'large'))
-
-# index of FP line to start order cross-matching from
-CDict.add('CROSSM_INDEX', value=None, dtype=int,
-          source=__NAME__, group=cgroup,
-          description=('index of FP line to cross-match from'))
-
-# define the percentile to normalize the spectrum to (per order)
-#  used to determine FP peaks (peaks must be above a normalised limit
-#   defined in WAVE_FP_PEAK_LIM
-CDict.add('NORM_PTILE', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('define the percentile to '
-                       'normalize the spectrum to '
-                       '(per order) used to determine FP '
-                       'peaks (peaks must be above a '
-                       'normalised limit defined in '
-                       'WAVE_FP_PEAK_LIM'))
-
-# define the normalised limit below which FP peaks are not used
-CDict.add('PEAK_LIM', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('define the normalised limit below which '
-                       'FP peaks are not used'))
-
-#    Define pixel to pixel width that is too large (removed from FP peaks)
-CDict.add('P2P_WID_CUT', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('Define pixel to pixel width that is '
-                       'too large (removed from FP peaks)'))
-
-# Define the minimum instrumental error
-CDict.add('ERR_XMIN', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description='Define the minimum instrumental error')
-
-#  Define the wavelength fit polynomial order
-CDict.add('LL_DEGR_FIT', value=None, dtype=int,
-          source=__NAME__, minimum=0, group=cgroup,
-          description=('Define the wavelength fit polynomial '
-                       'order'))
-
-#  Define the max rms for the wavelength sigma-clip fit
-CDict.add('MAX_LLFIT_RMS', value=None, dtype=float,
-          source=__NAME__, minimum=0, group=cgroup,
-          description=('Define the max rms for the '
-                       'wavelength sigma-clip fit'))
-
-#  Define the weight threshold (small number) below which we do not keep fp
-#     lines
-CDict.add('WEIGHT_THRES', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Define the weight threshold (small '
-                       'number) below which we do not keep '
-                       'fp lines'))
-
-# Minimum blaze threshold to keep FP peaks
-CDict.add('BLAZE_THRES', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Minimum blaze threshold to keep '
-                       'FP peaks'))
-
-# Minimum FP peaks pixel separation fraction diff. from median
-CDict.add('XDIF_MIN', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Minimum FP peaks pixel separation '
-                       'fraction diff. from median'))
-
-# Maximum FP peaks pixel separation fraction diff. from median
-CDict.add('XDIF_MAX', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum FP peaks pixel separation '
-                       'fraction diff. from median'))
-
-# Maximum fract. wavelength offset between cross-matched FP peaks
-CDict.add('LL_OFFSET', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum fract. wavelength offset '
-                       'between cross-matched FP peaks'))
-
-# Maximum DV to keep HC lines in combined (WAVE_NEW) solution
-CDict.add('DV_MAX', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum DV to keep HC lines in combined '
-                       '(WAVE_NEW) solution'))
-
-# Decide whether to refit the cavity width (will update if files do not
-#   exist)
-CDict.add('UPDATE_CAVITY', value=None, dtype=bool,
-          source=__NAME__, group=cgroup,
-          description=('Decide whether to refit the cavity '
-                       'width (will update if files do not '
-                       'exist)'))
-
-# Select the FP cavity fitting (WAVE_MODE_FP = 1 only)
-#   Should be one of the following:
-#       0 - derive using the 1/m vs d fit from HC lines
-#       1 - derive using the ll vs d fit from HC lines
-# noinspection SqlDialectInspection
-CDict.add('CAVFIT_MODE', value=None, dtype=int,
-          source=__NAME__, options=[0, 1], group=cgroup,
-          description=('Select the FP cavity fitting '
-                       '(WAVE_MODE_FP = 1 only) Should be '
-                       'one of the following: 0 - derive '
-                       'using the 1/m vs d fit from HC '
-                       'lines 1 - derive using the ll vs '
-                       'd fit from HC lines'))
-
-# Select the FP wavelength fitting (WAVE_MODE_FP = 1 only)
-#   Should be one of the following:
-#       0 - use fit_1d_solution function
-#       1 - fit with sigma-clipping and mod 1 pixel correction
-CDict.add('LLFIT_MODE', value=None, dtype=int,
-          source=__NAME__, options=[0, 1], group=cgroup,
-          description=('Select the FP wavelength fitting '
-                       '(WAVE_MODE_FP = 1 only) Should be '
-                       'one of the following: '
-                       '\n\t0 - use fit_1d_solution function '
-                       '\n\t1 - fit with sigma-clipping and '
-                       'mod 1 pixel correction'))
-
-# Minimum FP peaks wavelength separation fraction diff. from median
-CDict.add('LLDIF_MIN', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Minimum FP peaks wavelength separation '
-                       'fraction diff. from median'))
-
-# Maximum FP peaks wavelength separation fraction diff. from median
-CDict.add('LLDIF_MAX', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('Maximum FP peaks wavelength separation '
-                       'fraction diff. from median'))
-
-# Sigma-clip value for sigclip_polyfit
-CDict.add('SIGCLIP', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description='Sigma-clip value for sigclip_polyfit')
-
-# First order for multi-order wave fp plot
-CDict.add('PLOT_MULTI_INIT', value=None,
-          dtype=int, source=__NAME__, minimum=0,
-          group=cgroup,
-          description=('First order for multi-order wave '
-                       'fp plot'))
-
-# Number of orders in multi-order wave fp plot
-CDict.add('PLOT_MULTI_NBO', value=None, dtype=int,
-          source=__NAME__, minimum=1, group=cgroup,
-          description=('Number of orders in multi-order '
-                       'wave fp plot'))
+                       'measured cavity width for each line'),
+          long_description=('Degree of the Chebyshev fit of the cavity '
+                            'length against wavelength used when the FP line '
+                            'list is built.'))
 
 # define the dprtype for generating FPLINES (string list)
 CDict.add('DPRLIST', value=None,
           dtype=list, dtypei=str,
           source=__NAME__, group=cgroup,
           description=('define the dprtype for generating '
-                       'FPLINES (string list)'))
+                       'FPLINES (string list)'),
+          long_description=('DPRTYPEs for which FP line tables (FPLINES) are '
+                            'made when files are extracted or leak-corrected '
+                            '(e.g. OBJ_FP); other types get none.'))
 
 # define the override for reference fiber for generating FPLINES
 #    None for no override
 CDict.add('FIBER_TYPES', value=None,
           dtype=list, dtypei=str,
           source=__NAME__, group=cgroup,
-          description='define the override for reference '
-                      'fiber for generating FPLINES (None for '
-                      'no override)')
-
-# =============================================================================
-# CALIBRATION: WAVE NIGHT SETTINGS
-# =============================================================================
-cgroup = 'CAL.WAVE.NIGHT'
-CDict.add_group(cgroup, description='CALIBRATION.WAVE_NIGHT: '
-                                    'CALIBRATION: WAVE NIGHT SETTINGS')
-
-# number of iterations for hc convergence
-CDict.add('NIGHT_NITER1', value=None,
-          dtype=int, source=__NAME__, minimum=1,
-          group=cgroup,
-          description=('number of iterations for hc '
-                       'convergence'))
-
-# number of iterations for fp convergence
-CDict.add('NIGHT_NITER2', value=None,
-          dtype=int, source=__NAME__, minimum=1,
-          group=cgroup,
-          description=('number of iterations for fp '
-                       'convergence'))
-
-# starting point for the cavity corrections
-CDict.add('DCAVITY', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('starting point for the cavity '
-                       'corrections'))
-
-# define the sigma clip value to remove bad hc lines
-CDict.add('HC_SIGCLIP', value=None, dtype=float,
-          source=__NAME__, minimum=0.0, group=cgroup,
-          description=('define the sigma clip value to '
-                       'remove bad hc lines'))
-
-# median absolute deviation cut off
-CDict.add('MED_ABSDEV', value=None,
-          dtype=float, source=__NAME__, minimum=0.0,
-          group=cgroup,
-          description=('median absolute deviation '
-                       'cut off'))
-
-# sigma clipping for the fit
-CDict.add('NSIG_FIT_CUT', value=None,
-          dtype=float, source=__NAME__, minimum=1,
-          group=cgroup,
-          description='sigma clipping for the fit')
-
-# wave night plot hist number of bins
-CDict.add('PLT_NBINS', value=None, dtype=int,
-          source=__NAME__, minimum=0, group=cgroup,
-          description=('wave night plot hist number of '
-                       'bins'))
-
-# wave night plot hc bin lower bound in multiples of rms
-CDict.add('PLT_BINL', value=None, dtype=float,
-          source=__NAME__, minimum=0, group=cgroup,
-          description=('wave night plot hc bin lower bound '
-                       'in multiples of rms'))
-
-# wave night plot hc bin upper bound in multiples of rms
-CDict.add('PLT_BINU', value=None, dtype=float,
-          source=__NAME__, minimum=0, group=cgroup,
-          description=('wave night plot hc bin upper bound in '
-                       'multiples of rms'))
-
+          description='Fibers for which FP line tables (FPLINES) are made',
+          long_description=('Fibers for which FP line tables are made at '
+                            'extraction. A fiber not in this list is '
+                            'replaced by the reference FP fiber, and FPLINES '
+                            'are only made for that fiber.'))
 
 # =============================================================================
 # OBJ.LIST: OBJECT LIST SETTINGS
@@ -3867,7 +4273,12 @@ CDict.add('CUT_BLAZE_NORM', value=None, dtype=float,
           source=__NAME__, group=cgroup,
           description=('Define level above which the blaze '
                        'is high enough to accurately '
-                       'measure telluric'))
+                       'measure telluric'),
+          long_description=('When an e2ds spectrum is resampled to the s1d '
+                            'grids (extraction, and the wavelength recipes '
+                            'rewriting the s1d of their extracted files), '
+                            'pixels whose normalised blaze is below this '
+                            'value are not used.'))
 
 # Define telluric include/exclude list directory
 CDict.add('LIST_DIR', value=None, dtype=str,
@@ -4508,7 +4919,10 @@ CDict.add_group(cgroup, description='OBJECT.CCF: '
 
 # Define the ccf mask path
 CDict.add('MASK_PATH', value=None, dtype=str, source=__NAME__,
-          group=cgroup, description='Define the ccf mask path')
+          group=cgroup, description='Define the ccf mask path',
+          long_description=('CCF masks (science masks and the FP mask of the '
+                            'wavelength recipes) are read from '
+                            'PATH.ASSETS/<this directory>/<mask file>.'))
 
 # Define the TEFF mask table for when CCF_DEFAULT_MASK is TEFF
 CDict.add('TEFF_MASK_TABLE', value=None, dtype=str,
@@ -4547,7 +4961,16 @@ CDict.add('DEFAULT_MASK', value=None, dtype=str,
 #     'order'        for normalization for each order
 CDict.add('MASK_NORM', value=None,
           dtype=str, options=['None', 'all', 'order'],
-          source=__NAME__, group=cgroup)
+          source=__NAME__, group=cgroup,
+          description='Normalisation of the CCF mask weights: None, all or '
+                      'order',
+          long_description=("'all' divides the mask weights by their mean "
+                            "absolute value over the whole mask, 'order' "
+                            'divides the weights of the lines in each order '
+                            "by their mean in that order, 'None' keeps the "
+                            'weights of the mask file. Used by every CCF '
+                            '(apero_ccf can override it with its mask '
+                            'normalisation argument).'))
 
 # Define the wavelength units for the mask
 CDict.add('MASK_UNITS', value=None, dtype=str,
@@ -4560,7 +4983,11 @@ CDict.add('MASK_UNITS', value=None, dtype=str,
 
 # Define the CCF mask format (must be an astropy.table format)
 CDict.add('MASK_FMT', value=None, dtype=str, source=__NAME__,
-          group=cgroup)
+          group=cgroup,
+          description='Table format of the CCF mask files',
+          long_description=('The astropy.table format the CCF mask files are '
+                            'read with (e.g. ascii); the table must have the '
+                            'columns ll_mask_s, ll_mask_e and w_mask.'))
 
 #  Define the weight of the CCF mask (if 1 force all weights equal)
 CDict.add('MASK_MIN_WEIGHT', value=None, dtype=float,
@@ -4612,7 +5039,15 @@ CDict.add('NOISE_THRES', value=None, dtype=float,
 #  Define the number of orders (from zero to ccf_num_orders_max) to use
 #      to calculate the CCF and RV
 CDict.add('N_ORD_MAX', value=None, dtype=int, source=__NAME__,
-          minimum=1, group=cgroup)
+          minimum=1, group=cgroup,
+          description='Number of orders (from order 0) used in the '
+                      'science CCF',
+          long_description='The science CCF (apero_ccf) only uses orders 0 '
+                           'to this number - 1; the CCF of later orders is '
+                           'left as NaN and does not enter the combined CCF '
+                           'or the RV. Also written to the CCF header '
+                           '(KW_CCF_NMAX). The FP CCF of the wavelength '
+                           'recipes uses CAL.WAVE.CCF.NORD_MAX instead.')
 
 # Allowed input DPRTYPES for input for CCF recipe
 CDict.add('ALLOWED_DPRTYPES', value=None,
@@ -4686,7 +5121,24 @@ CDict.add('BLAZE_NORM_PTILE', value=None,
           maximum=100, group=cgroup,
           description=('Define the percentile the '
                        'blaze is normalised by before '
-                       'using in CCF calc'))
+                       'using in CCF calc'),
+          long_description=('In every CCF (science and the FP CCF of the '
+                            'wavelength recipes) the blaze of each order is '
+                            'divided by this percentile of itself before the '
+                            'OBJ.CCF.BLAZE_THRES cut, so the cut is relative '
+                            'to the order peak whatever the lamp or star '
+                            'spectrum.'))
+
+# Minimum normalised blaze for a pixel to be used in the CCF
+CDict.add('BLAZE_THRES', value=None, dtype=float,
+          source=__NAME__, minimum=0.0, group=cgroup,
+          description=('Minimum normalised blaze for a pixel '
+                       'to be used in the CCF'),
+          long_description=('In every CCF (the science CCF of apero_ccf '
+                            'and the FP CCF of the wavelength recipes), the '
+                            'blaze of each order is normalised to its '
+                            'OBJ.CCF.BLAZE_NORM_PTILE percentile and pixels '
+                            'where it is below this value are ignored.'))
 
 # Define the minimum number of sigma the peak CCF must have to be acceptable
 CDict.add('NSIG_THRES', value=None, dtype=float,
@@ -4704,13 +5156,20 @@ CDict.add('FWHM_SIGCUT', value=None, dtype=float,
 CDict.add('BIS_CUT_TOP', value=None, dtype=float,
           source=__NAME__, minimum=0, group=cgroup,
           description='Define the top cut of the bisector cut '
-                      '(percent)')
+                      '(percent)',
+          long_description=('The bisector span of a CCF (science and FP) is '
+                            'the bisector velocity at this depth minus the '
+                            'one at OBJ.CCF.BIS_CUT_BOTTOM, both in percent '
+                            'of the depth of the fitted CCF. Also written to '
+                            'the CCF header.'))
 
 # Define the bottom cut of the bisector cut (percent)
 CDict.add('BIS_CUT_BOTTOM', value=None, dtype=float,
           source=__NAME__, minimum=0, group=cgroup,
           description='Define the bottom cut of the bisector'
-                      ' cut (percent)')
+                      ' cut (percent)',
+          long_description=('Lower depth (percent of the fitted CCF depth) of '
+                            'the bisector span; see OBJ.CCF.BIS_CUT_TOP.'))
 
 # =============================================================================
 # GENERAL POLARISATION SETTINGS
@@ -5811,6 +6270,12 @@ CDict.add('STATIC_DET', value=False,
           group=cgroup,
           description='turn on the static detector debug plot')
 
+# turn on the static wavelength debug plot
+CDict.add('STATIC_WAVE', value=False,
+          dtype=bool, source=__NAME__, user=True, active=False,
+          group=cgroup,
+          description='turn on the static wavelength debug plot')
+
 # =============================================================================
 # TOOLS REPROCESS SETTINGS
 # =============================================================================
@@ -6148,7 +6613,17 @@ CDict.add('CAL_PATH', value='calib', dtype=str,
 CDict.add('SHORTEST_LONG_DARK_EXPTIME', value=600, dtype=float,
           source=__NAME__, group=cgroup,
           description='Define the shortest allowed longest exposure time '
-                      'for the DARKs provided [in s]')
+                      'for the DARKs provided [in s]',
+          long_description='The detector static step fits the dark current '
+                           'of each amplifier pixel against exposure time. '
+                           'The longest DARK given must be at least this '
+                           'long (in seconds) or the step stops. With two '
+                           'or more exposure times they must differ by at '
+                           'least a factor of two; with a single exposure '
+                           'time the slope is set to zero and the median is '
+                           'used as the intercept. The detector settings of '
+                           'the static run file can override this value '
+                           '(shortest_long_dark_exptime).')
 
 # =============================================================================
 # INFO VISUALIZATION SETTINGS
@@ -6274,16 +6749,44 @@ CDict.set('FIND_TIMECOL', source=__NAME__, group='REF',
 # Detector setup metadata used by the static YAML editor.
 CDict.add('FLAT_BIN_SIZE', value=None, dtype=int, minimum=1,
           source=__NAME__, group='TOOLS.STATIC', onboarding=False,
-          description='Number of pixels per bin in the high-pass flat model.')
+          description='Number of pixels per bin in the high-pass flat model.',
+          long_description='The high-pass flat is the median LED frame '
+                           'divided iteratively by a median-binned, '
+                           'linearly upsampled copy of itself until the '
+                           'binned image changes by less than 1e-4. This is '
+                           'the size of a bin in pixels: smaller bins remove '
+                           'more large-scale structure (and more of the '
+                           'real pixel-to-pixel signal if too small); the '
+                           'detector size should be a multiple of it.')
 CDict.add('FRAC_FLAT_BAD', value=None, dtype=float, minimum=0, maximum=1,
           source=__NAME__, group='TOOLS.STATIC', onboarding=False,
-          description='Maximum fractional flat deviation for good pixels.')
+          description='Maximum fractional flat deviation for good pixels.',
+          long_description='After the large-scale structure is removed the '
+                           'high-pass flat is centred on 1. Pixels whose '
+                           'value differs from 1 by more than this fraction '
+                           '(e.g. 0.3 for 30%) are set to NaN in the static '
+                           'flat and so become bad pixels.')
 CDict.add('DARK_THRESHOLD', value=None, dtype=float, minimum=0,
           source=__NAME__, group='TOOLS.STATIC', onboarding=False,
-          description='Dark current threshold used to identify hot pixels.')
+          description='Dark current threshold used to identify hot pixels.',
+          long_description='A pixel is a hot pixel when its value in the '
+                           'first DARK file is above this threshold (in the '
+                           'units of that file), it is more than three times '
+                           'the median of its 3x3 neighbourhood, it is valid '
+                           'in the high-pass flat and none of its neighbours '
+                           'is also hot. Hot pixels are written to the '
+                           'static hot-pixel file with their significance.')
 CDict.add('LED_THRESHOLD', value=None, dtype=float, minimum=0,
           source=__NAME__, group='TOOLS.STATIC', onboarding=False,
-          description='Minimum flat illumination for valid detector pixels.')
+          description='Minimum flat illumination for valid detector pixels.',
+          long_description='Each LED frame is divided by its median before '
+                           'the frames are combined, so this threshold is a '
+                           'fraction of the median illumination. Pixels of '
+                           'the combined LED frame below it (masked or '
+                           'unilluminated regions), or more than 3 sigma '
+                           'beyond the 16th-84th percentile range, are '
+                           'excluded from the flat. Use 0 for a detector '
+                           'with no focal-plane mask.')
 
 #  End of configuration file
 # =============================================================================

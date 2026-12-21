@@ -7,6 +7,7 @@ import html
 import http.client
 import json
 import os
+import time
 import re
 import select
 import shutil
@@ -31,6 +32,7 @@ from apero.tools.module.new_install import controller
 from apero.tools.module.new_install import discovery
 from apero.tools.module.new_install import gui
 from apero.tools.module.new_install import raw
+from apero.tools.module.new_install import runner
 from apero.tools.module.new_install import workspace
 
 # =============================================================================
@@ -148,6 +150,8 @@ def test_core_routes_are_not_registered() -> None:
         '/api/transition',
         '/api/run-stage',
         '/api/stage-log', '/api/stage-plot', '/api/shutdown',
+        '/api/stage-parameters', '/api/stop-stage', '/api/file-run',
+        '/api/docs', '/api/step-run',
         '/api/add-definition', '/api/input-files', '/api/stage-figure',
         '/api/figure/send', '/api/figure/close'}
 
@@ -175,9 +179,11 @@ def test_page_tokens_and_http_boundary(running_server: tuple,
     assert b'id="tabbar"' in page
     assert b'id="refresh-onboarding"' in page
     assert b'id="shutdown-onboarding"' in page
-    assert b'id="stage-plan"' in page
+    assert b'id="stage-plan"' not in page
     assert b'id="run-stage"' in page
     assert b'id="stage-log"' in page
+    # plots open in apero_queue's shared interactive viewer
+    assert b'id="lightbox"' in page and b'id="lb-mpl"' in page
     assert b'/static/app/apero_icon.ico' in page
     assert b'data-top-tab="docs"' in page
     assert b'id="docs-panel"' in page
@@ -194,8 +200,8 @@ def test_page_tokens_and_http_boundary(running_server: tuple,
     assert b'data-instrument-example="SPIROU"' in page
     assert b'data-instrument-example="NIRPS"' in page
     assert b'id="approve-raw"' in page
-    assert b'<details id="advanced-stage">' in page
-    assert b'id="stage-evidence" rows="5"' in page
+    assert b'id="advanced-stage"' not in page
+    assert b'id="stage-evidence"' not in page
     assert b'id="next-stage"' in page
     assert b'id="configuration-panel"' in page
     assert b'id="prepare-configuration"' in page
@@ -226,6 +232,13 @@ def test_page_tokens_and_http_boundary(running_server: tuple,
     origin = dict(Origin='https://evil.test')
     assert _request(port, 'GET', '/', headers=origin)[0] == 403
     assert _request(port, 'GET', '/?csrf=' + app.token)[0] == 400
+    # interactive figures: mpl.js lays out with style attributes and the
+    #    shared transport long-polls with a query (the only one accepted)
+    policy = headers['Content-Security-Policy']
+    assert "style-src-attr 'unsafe-inline'" in policy
+    assert "script-src 'self';" in policy
+    assert _request(port, 'GET', '/api/figure/poll?id=none&wait=0')[0] == 410
+    assert _request(port, 'GET', '/api/figure/mpl.js?x=1')[0] == 400
     assert _request(port, 'GET', '/static/app/index.html')[0] == 404
     core = webapp.GuiApp()
     for path in core.get_routes:
@@ -671,6 +684,165 @@ def test_stage_plot_stream_is_interactive(running_server: tuple,
         _post(running_server, '/api/figure/close', dict(id=opened[2]['id']))
 
 
+def test_stage_plot_entries_keep_the_latest_copy(tmp_path: Path) -> None:
+    """List each streamed plot once, with the step that drew it.
+
+    :param tmp_path: Temporary stage plot directory.
+    :return: None.
+    """
+    entries = []
+    # a run and a re-run of the same step (the recipe module part of the
+    #    path is not part of the step)
+    for number, step in enumerate((['Recipe', 'apero.recipes.x', 'Plots'],
+                                   ['Recipe', 'Plots'])):
+        name = '{0:04d}-plot.png'.format(number)
+        (tmp_path / name).write_bytes(b'png')
+        (tmp_path / name.replace('.png', '.mplfig')).write_bytes(b'fig')
+        entries.append(dict(file=name, title='Dark amp', func='mod.plot',
+                            name='SUM_X', time=number, step=dict(path=step),
+                            description='Caption.',
+                            figure=name.replace('.png', '.mplfig')))
+    entries.append(dict(file='../escape.png', title='Bad'))
+    (tmp_path / 'index.jsonl').write_text(
+        ''.join(json.dumps(entry) + '\n' for entry in entries) + 'bad\n',
+        encoding='utf-8')
+    listed = gui._stage_plot_entries(tmp_path)
+    assert [item['file'] for item in listed] == ['0001-plot.png']
+    assert listed[0]['step']['path'] == ['Recipe', 'Plots']
+    assert listed[0]['func'] == 'mod.plot'
+    # the definition's caption and the kept figure reach the viewer
+    assert listed[0]['description'] == 'Caption.'
+    assert listed[0]['interactive'] is True
+
+
+def test_stage_plot_entries_keep_each_step(tmp_path: Path) -> None:
+    """Keep the same untitled plot once per step of a run (per fiber).
+
+    :param tmp_path: Temporary stage plot directory.
+    :return: None.
+    """
+    run = 'ID00000 LOCREF a.fits'
+    lines = []
+    for number, fiber in enumerate(('AB', 'C', 'AB')):
+        png = '{0:04d}-figure.png'.format(number)
+        (tmp_path / png).write_bytes(b'png')
+        path = ['Recipe', 'Process run list', run,
+                'Check quality for fiber group ' + fiber]
+        lines.append(json.dumps(dict(file=png, title='', func='mod.corner',
+                                     time=number,
+                                     step=dict(path=path))) + '\n')
+    (tmp_path / 'index.jsonl').write_text(''.join(lines), encoding='utf-8')
+    listed = gui._stage_plot_entries(tmp_path)
+    # fiber C is not replaced by the later fiber AB copy (and vice versa)
+    assert [item['file'] for item in listed] == ['0001-figure.png',
+                                                 '0002-figure.png']
+    assert gui._plot_step_context(
+        ['Recipe', 'apero.recipes.spirou.apero_flat_spirou',
+         'Process input file 1', 'apero.recipes.spirou.apero_extract_spirou',
+         'Write output products']) == (
+        '', 'Process input file 1',
+        'apero.recipes.spirou.apero_extract_spirou', 'Write output products')
+
+
+def test_recorded_job_after_restart(tmp_path: Path) -> None:
+    """A restarted server reports the latest recorded attempt's end."""
+    old = tmp_path / 'onboarding-preprocess-1.log'
+    old.write_text('old run\n')
+    os.utime(old, (100, 100))
+    new = tmp_path / 'onboarding-preprocess-2.log'
+    new.write_text('first\nlast line\n')
+    os.utime(new, (300, 300))
+    entry = dict(attempt_id='2', returncode=0, started=200,
+                 prepared=dict(log_dir=str(tmp_path)))
+    manifest = dict(outputs=dict(attempts=dict(preprocess=dict(
+        attempt_id='2', status='finished', history=[entry]))))
+    recorded = gui._recorded_job(manifest, 'preprocess')
+    assert recorded['returncode'] == 0
+    assert recorded['lines'][-1] == 'last line'
+    assert 'old run' not in recorded['lines']
+    # a newer attempt still being prepared/running has no recorded end
+    manifest['outputs']['attempts']['preprocess']['attempt_id'] = '3'
+    assert gui._recorded_job(manifest, 'preprocess') == {}
+    assert gui._recorded_job(manifest, 'ref_pre_wave') == {}
+
+
+def test_stage_plot_entries_keep_each_run(tmp_path: Path) -> None:
+    """Keep one copy per run-list file, also in a long (large) index.
+
+    :param tmp_path: Temporary stage plot directory.
+    :return: None.
+    """
+    # old lines that only make the index larger than a mebibyte
+    filler = json.dumps(dict(file='missing.png', title='x' * 1000)) + '\n'
+    lines = [filler] * 1200
+    for number, name in enumerate(('a.fits', 'b.fits', 'a.fits')):
+        png = '{0:04d}-plot.png'.format(number)
+        (tmp_path / png).write_bytes(b'png')
+        run = 'ID{0:05d} PP_EVERY {1}'.format(number + 1, name)
+        lines.append(json.dumps(dict(
+            file=png, title='Cosmics', func='mod.plot', time=number,
+            step=dict(path=['Recipe', 'Process run list', run]))) + '\n')
+    (tmp_path / 'index.jsonl').write_text(''.join(lines), encoding='utf-8')
+    assert (tmp_path / 'index.jsonl').stat().st_size > 1024 * 1024
+    listed = gui._stage_plot_entries(tmp_path)
+    # the same plot of two files is kept twice; a file run again keeps
+    #    only its newest copy
+    assert [item['file'] for item in listed] == ['0001-plot.png',
+                                                 '0002-plot.png']
+    steps = [dict(key=name, file=name, status='complete')
+             for name in ('a.fits', 'b.fits', 'c.fits')]
+    counts = {step['file']: step['plots']
+              for step in gui._file_step_states(steps, [], listed)}
+    assert counts == {'a.fits': 1, 'b.fits': 1, 'c.fits': 0}
+
+
+def test_file_run_route(running_server: tuple, inputs: dict,
+                        monkeypatch: Any) -> None:
+    """Return the plots and recipe log of one preprocessed file only.
+
+    :param running_server: Running loopback server.
+    :param inputs: Explicit protected roots and workspace inputs.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    status, headers, created = _post(running_server, '/api/create', inputs)
+    assert status == 200
+    workspace_root = Path(inputs['workspace'])
+    plot_root = workspace_root / 'plots' / 'preprocess'
+    plot_root.mkdir(parents=True)
+    lines = []
+    for number, name in enumerate(('a.fits', 'b.fits')):
+        png = '{0:04d}-plot.png'.format(number)
+        (plot_root / png).write_bytes(b'png')
+        run = 'ID{0:05d} PP_EVERY {1}'.format(number + 1, name)
+        lines.append(json.dumps(dict(
+            file=png, title=name, func='mod.plot', time=number,
+            step=dict(path=['Recipe', run]))) + '\n')
+    (plot_root / 'index.jsonl').write_text(''.join(lines), encoding='utf-8')
+    log = workspace_root / 'a.log'
+    log.write_text('start\nend\n', encoding='utf-8')
+    monkeypatch.setattr(gui.runner, 'preprocess_files',
+                        lambda manifest: ['a.fits', 'b.fits'])
+    monkeypatch.setattr(gui.runner, 'preprocess_file_log',
+                        lambda root, name: log if name == 'a.fits' else None)
+    body = dict(inputs, workspace_id=created['workspace_id'],
+                stage='preprocess')
+    status, headers, result = _post(running_server, '/api/file-run',
+                                    dict(body, file='a.fits'))
+    assert status == 200
+    assert [item['file'] for item in result['plots']] == ['0000-plot.png']
+    assert result['log']['lines'] == ['start', 'end']
+    status, headers, result = _post(running_server, '/api/file-run',
+                                    dict(body, file='b.fits'))
+    assert status == 200 and result['log'] is None
+    assert [item['file'] for item in result['plots']] == ['0001-plot.png']
+    # only files of the night, and only preprocessing
+    for bad in (dict(body, file='../a.fits'), dict(body, file='c.fits'),
+                dict(body, file='a.fits', stage='ref_pre_wave')):
+        status, headers, result = _post(running_server, '/api/file-run', bad)
+        assert status == 400
+
+
 def test_raw_review_rejects_unknown_dprtype(running_server: tuple,
                                             inputs: dict) -> None:
     """Reject classifications not declared by the APERO instrument source.
@@ -938,6 +1110,27 @@ def test_ui_draft_round_trips_in_workspace(running_server: tuple,
     assert saved[0] == 200
     opened = _post(running_server, '/api/open', inputs)[2]
     assert opened['ui_draft'] == state
+    large_state = dict(state, configuration_items=dict(
+        keywords=[dict(name='KW_TEST', description='x' * 130000)]))
+    large_saved = _post(running_server, '/api/draft', dict(
+        inputs, workspace_id=created['workspace_id'],
+        revision=saved[2]['revision'], state=large_state))
+    assert large_saved[0] == 200
+    reopened = _post(running_server, '/api/open', inputs)[2]
+    assert reopened['ui_draft'] == large_state
+    too_large = dict(state, configuration_items=dict(
+        keywords=[dict(name='KW_TEST', description='x' * gui.MAX_DRAFT)]))
+    rejected = _post(running_server, '/api/draft', dict(
+        inputs, workspace_id=created['workspace_id'],
+        revision=large_saved[2]['revision'], state=too_large))
+    assert rejected[0] == 413
+    assert rejected[2]['error'] == cli._text(280)
+    body_too_large = dict(state, padding='x' * gui.MAX_BODY)
+    rejected = _post(running_server, '/api/draft', dict(
+        inputs, workspace_id=created['workspace_id'],
+        revision=large_saved[2]['revision'], state=body_too_large))
+    assert rejected[0] == 413
+    assert rejected[2]['error'] == cli._text(280)
     stale = _post(running_server, '/api/draft', dict(
         inputs, workspace_id=created['workspace_id'],
         revision=created['revision'], state=state))
@@ -1134,11 +1327,198 @@ def test_run_stage_uses_server_derived_command(running_server: tuple,
     assert status == 200
     assert fake.started[2] == ['/usr/bin/apero-safe']
     assert result['command'] == '/usr/bin/apero-safe'
+    # two runs in the stage progress file: only the latest builds the tree
+    progress_file = Path(inputs['workspace']) / 'progress' / (
+        'detector_static.jsonl')
+    progress_file.parent.mkdir(exist_ok=True)
+    events = [dict(event='run_start'),
+              dict(event='step_start', path=['Old'], time=1.0),
+              dict(event='run_start'),
+              dict(event='step_start', path=['Recipe'], time=2.0),
+              dict(event='step_end', path=['Recipe'], status='complete',
+                   time=3.0),
+              dict(event='run_end', status='complete')]
+    progress_file.write_text(''.join(json.dumps(event) + '\n'
+                                     for event in events) + 'not json\n')
     status, headers, log = _post(running_server, '/api/stage-log', dict(
         inputs, workspace_id=created['workspace_id'],
         revision=manifest['revision'], stage='detector_static'))
     assert status == 200
     assert log['lines'] == ['line']
+    assert [node['name'] for node in log['tree']] == ['Recipe']
+    assert log['tree'][0]['status'] == 'complete'
+    assert log['steps'][0]['key'] == 'median_dark'
+    assert log['checkpoints'] == []
+    assert log['partial'] is False
+
+
+def test_partial_checkpoint_run_cannot_be_approved(running_server: tuple,
+                                                    inputs: dict) -> None:
+    """Refuse approving a detector run that stopped at a checkpoint.
+
+    :param running_server: Running loopback server.
+    :param inputs: Explicit protected roots and workspace inputs.
+    :return: None.
+    """
+    status, headers, created = _post(running_server, '/api/create', inputs)
+    assert status == 200
+    raw_root, roots = cli._roots(inputs['raw'], inputs['protect'])
+    manifest = workspace.load_manifest(inputs['workspace'], roots)
+    for stage in ('raw', 'scaffold', 'configuration'):
+        manifest = controller.transition(
+            inputs['workspace'], roots, manifest['revision'], stage,
+            'completed', dict(evidence=stage))
+    prepared = dict(checkpoint=dict(resume=None, stop='high_pass_flat'))
+    outputs = dict(manifest['outputs'], attempts=dict(detector_static=dict(
+        prepared=prepared, status='finished', history=[])))
+    manifest = workspace.update_manifest(inputs['workspace'], roots,
+                                         manifest['revision'],
+                                         dict(outputs=outputs))
+    body = dict(inputs, workspace_id=created['workspace_id'],
+                revision=manifest['revision'], stage='detector_static',
+                status='completed', decision=dict(approved=True,
+                                                  outputs=['a.fits'],
+                                                  runfiles=['run.yaml']))
+    status, headers, result = _post(running_server, '/api/transition', body)
+    assert status == 400
+    assert result['error'] == cli._text(303)
+
+
+def test_finished_run_waits_for_its_record(running_server: tuple,
+                                           inputs: dict,
+                                           monkeypatch: Any) -> None:
+    """Keep the page polling until the ended run is recorded.
+
+    The job manager reports the process ended before its completion
+    callback writes the attempt (a new revision); a page that stopped
+    polling then would run the next step with an old revision.
+
+    :param running_server: Running loopback server.
+    :param inputs: Explicit protected roots and workspace inputs.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    app, port = running_server
+    status, headers, created = _post(running_server, '/api/create', inputs)
+    assert status == 200
+    raw_root, roots = cli._roots(inputs['raw'], inputs['protect'])
+    manifest = workspace.load_manifest(inputs['workspace'], roots)
+    for stage in ('raw', 'scaffold', 'configuration'):
+        manifest = controller.transition(
+            inputs['workspace'], roots, manifest['revision'], stage,
+            'completed', dict(evidence=stage))
+
+    class EndedJobs:
+        """A job whose process ended (completion not yet recorded)."""
+
+        def get(self, channel: str) -> dict:
+            """Return the ended job.
+
+            :param channel: Shared job channel.
+            :return: Log summary.
+            """
+            return dict(running=False, lines=[], returncode=0)
+
+    monkeypatch.setattr(app, 'jobs', EndedJobs())
+    body = dict(inputs, workspace_id=created['workspace_id'],
+                stage='detector_static')
+    for recorded, running in (('running', True), ('finished', False)):
+        outputs = dict(manifest['outputs'], attempts=dict(
+            detector_static=dict(prepared=dict(), status=recorded,
+                                 history=[])))
+        manifest = workspace.update_manifest(inputs['workspace'], roots,
+                                             manifest['revision'],
+                                             dict(outputs=outputs))
+        status, headers, log = _post(running_server, '/api/stage-log', body)
+        assert status == 200
+        assert log['running'] is running
+        assert log['revision'] == manifest['revision']
+    # a run asked for with an older revision is refused as stale (409),
+    #    so the page can take the current revision and ask again
+    status, headers, result = _post(running_server, '/api/run-stage', dict(
+        body, revision=manifest['revision'] - 1, options={}))
+    assert status == 409
+    assert result['error'] == cli._text(355)
+
+
+def test_failed_run_and_latest_attempt_plots(running_server: tuple,
+                                            inputs: dict,
+                                            monkeypatch: Any) -> None:
+    """Report a recorded failure and only the plots of the latest attempt.
+
+    apero_processing exits with 0 when it fails (the attempt is recorded
+    failed from its progress); stages without checkpoints never resume, so
+    figures of older attempts are not shown as results of the new one.
+
+    :param running_server: Running loopback server.
+    :param inputs: Explicit protected roots and workspace inputs.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    app, port = running_server
+    status, headers, created = _post(running_server, '/api/create', inputs)
+    assert status == 200
+    raw_root, roots = cli._roots(inputs['raw'], inputs['protect'])
+    manifest = workspace.load_manifest(inputs['workspace'], roots)
+
+    class EndedJobs:
+        """A job whose process ended with 0."""
+
+        def get(self, channel: str) -> dict:
+            """Return the ended job.
+
+            :param channel: Shared job channel.
+            :return: Log summary.
+            """
+            return dict(running=False, lines=[], returncode=0)
+
+    monkeypatch.setattr(app, 'jobs', EndedJobs())
+    plot_root = Path(inputs['workspace']) / 'plots' / 'preprocess'
+    plot_root.mkdir(parents=True)
+    started = time.time()
+    entries = []
+    for name, when in (('old', started - 1000), ('new', started + 1)):
+        (plot_root / (name + '.png')).write_bytes(b'png')
+        os.utime(plot_root / (name + '.png'), (when, when))
+        entries.append(json.dumps(dict(file=name + '.png', title=name,
+                                       time=when)))
+    (plot_root / 'index.jsonl').write_text('\n'.join(entries) + '\n')
+    outputs = dict(manifest['outputs'], attempts=dict(preprocess=dict(
+        prepared=dict(), status='failed',
+        history=[dict(attempt_id='1', started=started, status='failed')])))
+    workspace.update_manifest(inputs['workspace'], roots,
+                              manifest['revision'], dict(outputs=outputs))
+    body = dict(inputs, workspace_id=created['workspace_id'],
+                stage='preprocess')
+    status, headers, log = _post(running_server, '/api/stage-log', body)
+    assert status == 200
+    assert log['failed'] is True and log['running'] is False
+    assert log['plots'] == ['new.png']
+    assert [entry['file'] for entry in log['plot_entries']] == ['new.png']
+
+
+def test_stage_parameters_route(running_server: tuple,
+                                inputs: dict) -> None:
+    """List the recipe steps and tunable constants of a processing stage.
+
+    :param running_server: Running loopback server.
+    :param inputs: Explicit protected roots and workspace inputs.
+    :return: None.
+    """
+    status, headers, created = _post(running_server, '/api/create', inputs)
+    assert status == 200
+    body = dict(inputs, workspace_id=created['workspace_id'])
+    status, headers, result = _post(running_server, '/api/stage-parameters',
+                                    dict(body, stage='preprocess'))
+    assert status == 200
+    assert [step['key'] for step in result['steps']] == ['PP_EVERY']
+    assert result['steps'][0]['groups'] == ['PP']
+    assert result['steps'][0]['status'] == 'pending'
+    # (no source discovery yet: no constants to list)
+    assert result['groups'] == []
+    status, headers, result = _post(running_server, '/api/stage-parameters',
+                                    dict(body, stage='not_a_stage'))
+    assert status == 400
 
 
 def test_no_outbound_network_or_commands(running_server: tuple, inputs: dict,
@@ -1462,7 +1842,11 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
     raw_root, roots = cli._roots(inputs['raw'], inputs['protect'])
     provenance = dict(raw_root=raw_root, protected_roots=roots)
     init_args = [pending_path, roots, inputs['instrument'], inputs['base']]
-    workspace.create_workspace(*init_args, inputs=provenance)
+    pending_manifest = workspace.create_workspace(*init_args,
+                                                  inputs=provenance)
+    pending_manifest['version'] = 1
+    pending_file = pending_path / workspace.MANIFEST
+    pending_file.write_text(json.dumps(pending_manifest), encoding='utf-8')
     advanced_path = tmp_path / 'advanced'
     init_args = [advanced_path, roots, raw_root, inputs['instrument'],
                  inputs['base']]
@@ -1517,8 +1901,7 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         activityHidden: document.getElementById('stage-activity').hidden,
         editHidden: document.getElementById('edit-stage').hidden,
         activityText: document.getElementById('stage-activity-summary')
-            .textContent,
-        approval: document.getElementById('stage-evidence').value
+            .textContent
     });
     const setField = (name, value) => {
         let field;
@@ -1548,6 +1931,20 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         if (message.textContent) throw new Error(message.textContent);
     };
     try {
+        const originalFetch = window.fetch;
+        try {
+            window.fetch = async () => new Response(
+                JSON.stringify({error: 'Distinct conflict reason'}),
+                {status: 409, headers: {'Content-Type': 'application/json'}});
+            let conflict;
+            try { await post('/api/open', {}); }
+            catch (error) { conflict = error; }
+            if (conflict?.message !== 'Distinct conflict reason') {
+                throw new Error('conflict reason was replaced');
+            }
+        } finally {
+            window.fetch = originalFetch;
+        }
         const baseControl = form.elements.namedItem('base');
         baseControl.value = 'NIRPS_HA';
         if (!recommendedCards().includes('ESO DPR TYPE')) {
@@ -1771,6 +2168,36 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         document.getElementById('prepare-configuration').click();
         await wait(() => document.querySelectorAll(
             '#configuration-groups input[data-confirm]').length > 5);
+        const expandedDraft = configurationItems();
+        expandedDraft.constants[0].long_description = 'x'.repeat(130000);
+        expandedDraft.constants[0].description = 'Edited description';
+        showConfigurationReview(configurationData, expandedDraft);
+        const compactDraft = configurationItems();
+        if ('long_description' in compactDraft.constants[0] ||
+            compactDraft.constants[0].description !==
+                'Edited description') {
+            throw new Error('configuration draft was not compacted');
+        }
+        if (!await saveDraftNow()) {
+            throw new Error('reopened configuration draft failed to save');
+        }
+        const configStep = visibleSteps.find(step =>
+            step.id === 'configuration');
+        const originalDecision = configStep.decision;
+        const originalDraft = opened.uiDraft;
+        const pendingItems = configurationItems();
+        const completedItems = structuredClone(pendingItems);
+        pendingItems.keywords[0].confirmed = false;
+        completedItems.keywords[0].confirmed = true;
+        configStep.decision = {items: completedItems};
+        opened.uiDraft = {...originalDraft, configuration_items: pendingItems};
+        showConfigurationReview(configurationData);
+        if (configurationItems().keywords[0].confirmed) {
+            throw new Error('saved draft review state was not restored');
+        }
+        configStep.decision = originalDecision;
+        opened.uiDraft = originalDraft;
+        showConfigurationReview(configurationData, pendingItems);
         const configNames = [...document.querySelectorAll(
             '.configuration-name')];
         if (!configNames.length || configNames.some(name =>
@@ -1802,7 +2229,8 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         if (!sequence?.dataset.help.includes('Recipes:')) {
             throw new Error('sequence recipe hover is missing');
         }
-        if (!document.querySelectorAll('.configuration-hkeys input').length) {
+        if (!document.querySelectorAll(
+                '.configuration-hkeys [data-header-value]').length) {
             throw new Error('raw hkey editors are missing');
         }
         document.querySelector('[data-config-view="files"]').click();
@@ -1815,17 +2243,11 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
             throw new Error('file rules are missing key, card or value');
         }
         const originalCard = ccasRules[0].querySelector(
-            '[data-header-key]').value;
-        ccasRules[0].querySelector('[data-header-key]').value = 'OBJECT';
-        ccasRules[0].querySelector('[data-header-key]')
-            .dispatchEvent(new Event('change', {bubbles: true}));
-        if (ccasRules.some(row =>
-                row.querySelector('[data-header-key]').value !== 'OBJECT')) {
-            throw new Error('FITS card edit was not synchronized by APERO key');
+            '[data-header-key]').dataset.card;
+        if (!originalCard || ccasRules[0].querySelector('[data-header-key]')
+                .tagName !== 'BUTTON') {
+            throw new Error('file rule card is not chosen from the overlay');
         }
-        ccasRules[0].querySelector('[data-header-key]').value = originalCard;
-        ccasRules[0].querySelector('[data-header-key]')
-            .dispatchEvent(new Event('change', {bubbles: true}));
         document.querySelector('[data-config-view="keywords"]').click();
         const ccasKeyword = [...document.querySelectorAll(
             '.configuration-name')].find(name =>
@@ -1834,10 +2256,8 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
             .querySelector('.configuration-edit').click();
         await wait(() => document.getElementById('add-definition-dialog')
             ?.classList.contains('open'));
-        const keywordValue = [...document.querySelectorAll(
-            '.definition-form > label')].find(label =>
-                label.textContent.trim().startsWith('value'))
-            .querySelector('input');
+        const keywordValue = document.querySelector(
+            '.definition-form .definition-field[data-field="value"] input');
         keywordValue.value = 'OBJECT';
         document.getElementById('add-definition-dialog')
             .querySelector('.gui-dialog-foot .primary').click();
@@ -1846,13 +2266,10 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         const updatedRules = [...document.querySelectorAll('.file-hkey-row')]
             .filter(row => row.querySelector('[data-apero-key]').value ===
                 'KW_CCAS');
-        if (updatedRules.some(row =>
-                row.querySelector('[data-header-key]').value !== 'OBJECT')) {
+        if (updatedRules.some(row => row.querySelector('[data-header-key]')
+                .dataset.card !== 'OBJECT')) {
             throw new Error('keyword dialog did not synchronize file rules');
         }
-        updatedRules[0].querySelector('[data-header-key]').value = originalCard;
-        updatedRules[0].querySelector('[data-header-key]')
-            .dispatchEvent(new Event('change', {bubbles: true}));
         document.querySelector('[data-config-view="recipes"]').click();
         const recipeToggle = document.querySelector(
             '.configuration-item [data-disabled]');
@@ -1893,16 +2310,29 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         sequenceRow.querySelector('.configuration-edit').click();
         await wait(() => document.getElementById('add-definition-dialog')
             ?.classList.contains('open'));
-        if (!document.querySelector('.definition-form input[type="search"]') ||
-                !document.querySelector('.sequence-recipe-choices input')) {
-            throw new Error('sequence recipe search/list controls are missing');
+        if (!document.querySelector('.sequence-picker input[type="search"]')
+                || !document.querySelector('.sequence-box.is-added '
+                                           + '.sequence-card')) {
+            throw new Error('sequence recipe search/boxes are missing');
         }
         const sharedRecipe = [...document.querySelectorAll(
-            '.sequence-recipe-choices input')].find(input =>
-                input.value === 'rd.ari_task');
-        if (!sharedRecipe?.checked) {
+            '.sequence-box.is-added .sequence-card')].find(card =>
+                card.textContent.endsWith('rd.ari_task'));
+        if (!sharedRecipe) {
             throw new Error('shared sequence recipe was not preserved');
         }
+        // a click moves a recipe out of the sequence and back in
+        const added = document.querySelectorAll(
+            '.sequence-box.is-added .sequence-card').length;
+        sharedRecipe.click();
+        const moved = [...document.querySelectorAll(
+            '.sequence-box.is-available .sequence-card')].find(card =>
+                card.textContent === 'rd.ari_task');
+        if (!moved || document.querySelectorAll(
+                '.sequence-box.is-added .sequence-card').length !== added - 1) {
+            throw new Error('sequence card did not move to available');
+        }
+        moved.click();
         document.getElementById('add-definition-dialog')
             .querySelector('.gui-dialog-foot .primary').click();
         await wait(() => !document.getElementById('add-definition-dialog')
@@ -1913,20 +2343,30 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
             ?.classList.contains('open') &&
             document.querySelector('.definition-form .file-hkey-row'));
         const definitionForm = document.querySelector('.definition-form');
-        const definitionLabels = [...definitionForm.querySelectorAll(
-            ':scope > label')];
-        const nameInput = definitionLabels.find(label =>
-            label.textContent.trim().startsWith('name')).querySelector('input');
+        const field = name => definitionForm.querySelector(
+            `.definition-field[data-field="${name}"]`);
+        const nameInput = field('name').querySelector('input');
         nameInput.value = 'RAW_BROWSER_TEST';
         const hkeyRow = definitionForm.querySelector('.file-hkey-row');
         if (![...hkeyRow.querySelector('[data-apero-key]').options].some(
                 option => option.value === 'KW_DPRTYPE')) {
             throw new Error('generated APERO keyword is missing');
         }
-        hkeyRow.querySelector('[data-header-key]').value = 'OBJECT';
+        hkeyRow.querySelector('[data-header-key]').click();
+        await wait(() => document.getElementById('header-picker')
+            ?.classList.contains('open'));
+        document.getElementById('header-picker-search').value = 'OBJECT';
+        document.getElementById('header-picker-search')
+            .dispatchEvent(new Event('input', {bubbles: true}));
+        [...document.querySelectorAll('.header-picker-row')].find(row =>
+            row.querySelector('code').textContent === 'OBJECT')
+            .querySelector('button').click();
+        if (hkeyRow.querySelector('[data-header-key]').dataset.card !==
+                'OBJECT') {
+            throw new Error('header picker did not set the rule card');
+        }
         hkeyRow.querySelector('[data-header-value]').value = 'Calibration';
-        definitionLabels.find(label => label.textContent.trim().startsWith(
-            'description')).querySelector('textarea').value =
+        field('description').querySelector('textarea').value =
                 'Browser-created file rule';
         document.getElementById('add-definition-dialog')
             .querySelector('.gui-dialog-foot .primary').click();
@@ -1945,10 +2385,9 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
         constantRow.querySelector('.configuration-edit').click();
         await wait(() => document.getElementById('add-definition-dialog')
             ?.classList.contains('open'));
-        const editLabels = [...document.querySelectorAll(
-            '.definition-form > label')];
-        editLabels.find(label => label.textContent.trim().startsWith(
-            'description')).querySelector('textarea').value =
+        document.querySelector(
+            '.definition-form .definition-field[data-field="description"]')
+            .querySelector('textarea').value =
                 'Browser-edited constant description';
         document.getElementById('add-definition-dialog')
             .querySelector('.gui-dialog-foot .primary').click();
@@ -2019,6 +2458,39 @@ def test_browser_stage_lifecycle(running_server: tuple, inputs: dict,
             'detector-settings')).gridTemplateColumns.split(' ');
         if (layout.length !== 1) {
             throw new Error('detector settings not linear');
+        }
+        // the draft keeps reviewed definitions while another stage is shown
+        //   (e.g. after reopening the workspace) and saves stage settings
+        if (!await saveDraftNow()) throw new Error('draft was not saved');
+        const reviewed = JSON.stringify(opened.uiDraft.configuration_items);
+        const reviewGroups = document.getElementById('configuration-groups');
+        const shown = [...reviewGroups.children];
+        reviewGroups.replaceChildren();
+        const draftWithoutReview = currentDraft();
+        reviewGroups.replaceChildren(...shown);
+        if (JSON.stringify(draftWithoutReview.configuration_items) !==
+                reviewed || !reviewed.includes('"confirmed":true')) {
+            throw new Error('draft lost the reviewed definitions');
+        }
+        if (!draftWithoutReview.stage_settings?.detector_static?.files) {
+            throw new Error('detector settings are not in the draft');
+        }
+        if (!document.getElementById('draft-state').classList
+                .contains('is-saved')) {
+            throw new Error('autosave status is not shown');
+        }
+        // the steps are walked through one at a time
+        await wait(() => !document.getElementById('stage-walkthrough')
+            .hidden);
+        if (!document.getElementById('run-next-step').textContent
+                .startsWith(words.runStep.split('{0}')[0]) ||
+                !document.getElementById('run-stage').hidden ||
+                document.getElementById('stage-setup').hidden ||
+                !document.getElementById('restart-steps').hidden) {
+            throw new Error('detector steps are not walked through');
+        }
+        if (document.getElementById('checkpoint-details').open) {
+            throw new Error('start/stop choices should start collapsed');
         }
         capture('configured');
         throw new Error('BROWSER_DONE');
@@ -2277,3 +2749,106 @@ def test_cli_rejects_bad_port(port: str, capsys: Any) -> None:
         cli.main(['gui', '--headless', '--port', port])
     assert error.value.code == 2
     assert capsys.readouterr().err
+
+def test_file_steps_follow_run_list_progress() -> None:
+    """The running and failed preprocessing files come from the run steps.
+
+    :return: None.
+    """
+    steps = [dict(key=name, file=name, status='queued')
+             for name in ('a.fits', 'b.fits', 'c.fits')]
+    tree = [dict(name='Recipe', status='running', children=[dict(
+        name='Process run list', status='running', children=[
+            dict(name='ID00001 PP_EVERY b.fits', status='failed',
+                 children=[]),
+            dict(name='ID00002 PP_EVERY c.fits', status='running',
+                 children=[dict(name='Write output products',
+                                status='running', children=[])]),
+            dict(name='ID00003 PP_EVERY a.fits', status='pending',
+                 children=[])])])]
+    states = {step['file']: step['status']
+              for step in gui._file_step_states(steps, tree)}
+    assert states == {'a.fits': 'queued', 'b.fits': 'failed',
+                      'c.fits': 'running'}
+
+
+def test_stop_stage_route(running_server: tuple, inputs: dict,
+                          monkeypatch: Any) -> None:
+    """Stop the running job of an execution stage only.
+
+    :param running_server: Running loopback server.
+    :param inputs: Explicit protected roots and workspace inputs.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    app, port = running_server
+    status, headers, created = _post(running_server, '/api/create', inputs)
+    assert status == 200
+    stopped = []
+
+    class Jobs:
+        """Jobs that only the preprocess channel runs."""
+
+        def stop(self, channel: str) -> dict:
+            """Stop one channel.
+
+            :param channel: Shared job channel.
+            :return: Stop result.
+            """
+            stopped.append(channel)
+            if channel == 'preprocess':
+                return dict(success=True, message='stopped')
+            return dict(success=False, message='no job running here')
+
+    monkeypatch.setattr(app, 'jobs', Jobs())
+    body = dict(inputs, workspace_id=created['workspace_id'])
+    status, headers, result = _post(running_server, '/api/stop-stage',
+                                    dict(body, stage='preprocess'))
+    assert status == 200 and result['success']
+    status, headers, result = _post(running_server, '/api/stop-stage',
+                                    dict(body, stage='ref_pre_wave'))
+    assert status == 400
+    status, headers, result = _post(running_server, '/api/stop-stage',
+                                    dict(body, stage='raw'))
+    assert status == 400
+    assert stopped == ['preprocess', 'ref_pre_wave']
+
+
+def test_recipe_step_plots_and_logs(tmp_path: Path) -> None:
+    """A step's plots and logs are those of its recipe during its last run.
+
+    :param tmp_path: Temporary test directory.
+    :return: None.
+    """
+    step = dict(key='BADREF', recipe='apero_badpix', started=100.0,
+                finished=200.0)
+    run_item = dict(time=150.0, step=dict(path=[
+        'Recipe', 'Process run list', 'ID00000 BADREF a.fits +3', 'Write']))
+    module = dict(time=160.0, step=dict(path=[
+        'Recipe', 'apero.recipes.spirou.apero_badpix_spirou',
+        'apero.recipes.spirou.apero_extract_spirou']))
+    other = dict(time=150.0, step=dict(path=[
+        'Recipe', 'Process run list', 'ID00001 LOCREF b.fits', 'Write']))
+    late = dict(time=300.0, step=module['step'])
+    assert gui._plot_entry_step(run_item, step, 'SPIROU')
+    assert gui._plot_entry_step(module, step, 'SPIROU')
+    assert not gui._plot_entry_step(other, step, 'SPIROU')
+    assert not gui._plot_entry_step(late, step, 'SPIROU')
+    counted = gui._recipe_step_plots([step, dict(step, started=None)],
+                                     [run_item, module, other, late],
+                                     'SPIROU')
+    assert [item['plots'] for item in counted] == [2, 0]
+    # logs: the recipe's logs written during the run, newest first
+    folder = tmp_path / 'log' / 'processing' / 'group' / 'night'
+    folder.mkdir(parents=True)
+    names = {'X1_apero_badpix_spirou.log': 120, 'X2_apero_badpix_spirou.log':
+             180, 'X3_apero_loc_spirou.log': 150,
+             'X4_apero_badpix_spirou.log': 50}
+    for name, when in names.items():
+        path = folder / name
+        path.write_text('log')
+        os.utime(path, (when, when))
+    logs = runner.step_logs(tmp_path, 'SPIROU', step)
+    assert [path.name for path in logs] == ['X2_apero_badpix_spirou.log',
+                                            'X1_apero_badpix_spirou.log']
+    assert runner.step_logs(tmp_path, 'SPIROU', dict(step, started=None)) == []

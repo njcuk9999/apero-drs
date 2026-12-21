@@ -260,7 +260,7 @@ apero_badpix.recipe_kind = 'calib-night'
 apero_badpix.calib_required = True
 apero_badpix.set_outputs(BADPIX=files.out_badpix, BACKMAP=files.out_backmap)
 apero_badpix.set_debug_plots('BADPIX_MAP')
-apero_badpix.set_summary_plots('SUM_BADPIX_MAP')
+apero_badpix.set_summary_plots('SUM_BADPIX_STATS', 'SUM_BADPIX_MAP')
 apero_badpix.set_arg(pos=0, **obs_dir)
 apero_badpix.set_kwarg(name='--flatfiles', dtype='files',
                        files=[files.pp_flat_flat],
@@ -338,6 +338,7 @@ apero_dark_ref.recipe_type = 'recipe'
 apero_dark_ref.recipe_kind = 'calib-reference'
 apero_dark_ref.calib_required = True
 apero_dark_ref.set_outputs(DARK_REF_FILE=files.out_dark_ref)
+apero_dark_ref.set_summary_plots('SUM_DARK_REF_FILES', 'SUM_DARK_REF_IMAGE')
 apero_dark_ref.set_kwarg(name='--filetype', dtype='List[str]',
                          default_ref='CAL.DARK.REF_FILETYPE',
                          helpstr=textentry('DARK_REF_FILETYPE'))

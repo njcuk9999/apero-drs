@@ -30,6 +30,8 @@
         </div>
       </div>
       <div id="global-actions">
+        <span id="draft-state" class="draft-state" role="status"
+          aria-live="polite"></span>
         <button id="theme-toggle" type="button">Theme</button>
         <button id="refresh-onboarding" type="button">&#8635; Refresh</button>
         <button id="logs-onboarding" type="button">Logs (0)</button>
@@ -116,6 +118,8 @@
       </section>
       </div>
       <div id="stage-panel" hidden>
+      <p class="stage-docs-link"><button type="button" id="stage-docs"
+          class="help-link">XX_T386_XX</button></p>
       <section class="scan" aria-labelledby="scan-title" hidden>
         <div class="section-heading"><h2 id="scan-title">XX_T54_XX</h2></div>
         <div class="raw-explainer">
@@ -217,25 +221,68 @@
           <label for="stage-progress">XX_T275_XX</label>
           <progress id="stage-progress"></progress>
         </div>
-        <div id="detector-settings" class="detector-settings" hidden></div>
+        <div id="stage-running" class="stage-running" hidden>
+          <span id="stage-running-text" class="section-purpose"></span>
+          <button type="button" id="stop-stage" class="danger">XX_T379_XX</button>
+        </div>
+        <details id="stage-setup" class="stage-setup" open hidden>
+          <summary>XX_T341_XX</summary>
+          <div id="detector-settings" class="detector-settings" hidden></div>
+        </details>
+        <details id="stage-parameters" class="stage-setup stage-parameters" hidden>
+          <summary>XX_T357_XX <span id="stage-parameters-count" class="parameter-count"></span></summary>
+          <p id="stage-parameters-help" class="section-purpose"></p>
+          <div class="parameter-filters">
+            <input type="search" id="stage-parameters-filter" placeholder="XX_T359_XX" aria-label="XX_T359_XX">
+            <label><input type="checkbox" id="stage-parameters-changed">XX_T360_XX</label>
+          </div>
+          <div id="stage-parameter-groups" class="parameter-groups"></div>
+        </details>
+        <section id="processing-steps" class="processing-steps" hidden aria-labelledby="processing-steps-title">
+          <h3 id="processing-steps-title">XX_T365_XX</h3>
+          <p id="processing-steps-status" class="section-purpose"></p>
+          <div class="actions">
+            <button type="button" id="run-next-recipe" class="primary"></button>
+            <button type="button" id="run-remaining-files" hidden>XX_T374_XX</button>
+            <button type="button" id="run-all-recipes">XX_T368_XX</button>
+          </div>
+          <ol id="processing-step-list" class="processing-step-list"></ol>
+        </section>
+        <div id="stage-walkthrough" class="stage-walkthrough" hidden>
+          <p id="walkthrough-status" class="section-purpose"></p>
+          <div class="actions">
+            <button type="button" id="run-next-step" class="primary"></button>
+            <button type="button" id="run-remaining-steps">XX_T343_XX</button>
+            <button type="button" id="restart-steps">XX_T344_XX</button>
+          </div>
+        </div>
+        <details id="checkpoint-details" class="checkpoint-details" hidden>
+          <summary>XX_T350_XX</summary>
+          <fieldset id="checkpoint-controls" class="checkpoint-controls" hidden>
+            <p class="section-purpose">XX_T302_XX</p>
+            <label>XX_T282_XX <select id="checkpoint-resume"></select></label>
+            <label>XX_T284_XX <select id="checkpoint-stop"></select></label>
+          </fieldset>
+        </details>
         <div class="actions">
           <button type="button" id="prepare-stage">XX_T132_XX</button>
           <button type="button" id="run-stage">XX_T107_XX</button>
           <button type="button" id="next-stage" class="primary" hidden>XX_T131_XX</button>
           <button type="button" id="approve-stage-result" class="primary" hidden>XX_T238_XX</button>
         </div>
-        <details id="advanced-stage">
-          <summary>XX_T165_XX</summary>
-          <p>XX_T166_XX</p>
-          <label>XX_T106_XX<textarea id="stage-evidence" rows="5">{}</textarea></label>
-          <div class="actions">
-            <button type="button" id="revalidate-stage">XX_T103_XX</button>
-            <button type="button" id="complete-stage">XX_T133_XX</button>
-            <button type="button" id="skip-stage">XX_T105_XX</button>
-          </div>
-        </details>
-        <pre id="stage-plan" hidden></pre>
         <div id="stage-console" hidden>
+          <div id="stage-steps-panel" hidden>
+            <div class="console-heading"><strong>XX_T281_XX</strong></div>
+            <div id="stage-steps-scroll" class="step-tree-scroll">
+            <table class="step-tree">
+              <thead><tr><th scope="col">XX_T287_XX</th>
+                <th scope="col">XX_T288_XX</th><th scope="col">XX_T289_XX</th>
+                <th scope="col">XX_T290_XX</th><th scope="col">XX_T291_XX</th>
+                <th scope="col"></th></tr></thead>
+              <tbody id="stage-steps"></tbody>
+            </table>
+            </div>
+          </div>
           <div class="console-heading"><strong>Activity</strong></div>
           <pre id="stage-log" aria-live="polite"></pre>
           <div id="stage-plots" class="plot-grid"></div>
@@ -254,15 +301,13 @@
       </details>
       <section id="docs-panel" hidden aria-labelledby="docs-title">
         <h1 id="docs-title">XX_T117_XX</h1>
-        <article id="doc-workspace"><h2>XX_T45_XX</h2><p>XX_T118_XX</p></article>
-        <article id="doc-raw"><h2>XX_T48_XX</h2><p>XX_T119_XX</p></article>
-        <article id="doc-instrument"><h2>XX_T46_XX / XX_T47_XX</h2>
-          <p>XX_T120_XX</p></article>
-        <article id="doc-protected"><h2>XX_T49_XX</h2><p>XX_T121_XX</p></article>
         <article id="config-item-doc" hidden>
           <h2 id="config-item-doc-title"></h2>
           <div id="config-item-doc-body"></div>
         </article>
+        <nav id="docs-contents" aria-label="XX_T388_XX"></nav>
+        <div id="docs-sections" class="docs-sections info-md"
+          aria-busy="true"></div>
       </section>
     </div>
   </main>
@@ -292,6 +337,52 @@
       data-workspace-version="XX_T279_XX"
       data-server-unavailable="XX_T277_XX"
       data-stale-workspace="XX_T278_XX"
+      data-resume-beginning="XX_T283_XX" data-stop-end="XX_T285_XX"
+      data-checkpoint-option="XX_T286_XX"
+      data-step-pending="XX_T292_XX" data-step-running="XX_T293_XX"
+      data-step-complete="XX_T294_XX" data-step-failed="XX_T295_XX"
+      data-step-restored="XX_T296_XX" data-step-skipped="XX_T297_XX"
+      data-step-unknown="XX_T298_XX" data-resume-after="XX_T299_XX"
+      data-stop-after="XX_T284_XX" data-no-checkpoint="XX_T300_XX"
+      data-partial-run="XX_T303_XX"
+      data-wave-requirements="XX_T304_XX" data-wave-fix-help="XX_T305_XX"
+      data-wave-settings="XX_T306_XX" data-wave-fixes="XX_T307_XX"
+      data-wave-excluded="XX_T308_XX" data-wave-forced="XX_T309_XX"
+      data-wave-offset="XX_T310_XX" data-wave-cavity="XX_T311_XX"
+      data-wave-independent="XX_T312_XX" data-wave-reference="XX_T313_XX"
+      data-wave-fibers="XX_T314_XX"
+      data-no-description="XX_T316_XX" data-input-dprtypes="XX_T317_XX"
+      data-added-recipes="XX_T318_XX" data-available-recipes="XX_T319_XX"
+      data-sequence-picker-help="XX_T320_XX" data-field-group="XX_T321_XX"
+      data-field-type="XX_T322_XX" data-field-element-type="XX_T323_XX"
+      data-field-minimum="XX_T324_XX" data-field-maximum="XX_T325_XX"
+      data-field-length="XX_T326_XX" data-field-options="XX_T327_XX"
+      data-field-comment="XX_T328_XX" data-field-header-rules="XX_T329_XX"
+      data-field-recipes="XX_T330_XX"
+      data-add-constants="XX_T331_XX" data-add-keywords="XX_T332_XX"
+      data-add-files="XX_T333_XX" data-add-recipes="XX_T334_XX"
+      data-add-sequences="XX_T335_XX" data-edit-constants="XX_T336_XX"
+      data-edit-keywords="XX_T337_XX" data-edit-files="XX_T338_XX"
+      data-edit-recipes="XX_T339_XX" data-edit-sequences="XX_T340_XX"
+      data-run-step="XX_T342_XX" data-next-step="XX_T345_XX"
+      data-all-steps-run="XX_T346_XX" data-step-finished="XX_T347_XX"
+      data-plots="XX_T348_XX" data-plot-count="XX_T349_XX"
+      data-back-to-list="XX_T351_XX"
+      data-draft-saving="XX_T352_XX" data-draft-saved="XX_T353_XX"
+      data-draft-failed="XX_T354_XX" data-run-failed="XX_T356_XX"
+      data-parameters-help="XX_T358_XX" data-parameter-default="XX_T361_XX"
+      data-parameter-reset="XX_T362_XX" data-parameter-used-by="XX_T363_XX"
+      data-parameters-changed="XX_T364_XX" data-run-this-step="XX_T366_XX"
+      data-run-from-here="XX_T367_XX" data-include-step="XX_T369_XX"
+      data-step-stale="XX_T370_XX" data-optional-step="XX_T372_XX"
+      data-invalid-parameters="XX_T371_XX" data-run-this-file="XX_T373_XX" data-file-log="XX_T382_XX"
+      data-no-file-log="XX_T383_XX" data-file-log-title="XX_T384_XX"
+      data-full-description="XX_T385_XX" data-step-docs="XX_T386_XX"
+      data-open-step="XX_T387_XX" data-docs-contents="XX_T388_XX"
+      data-run-remaining-files="XX_T374_XX" data-run-all-files="XX_T375_XX"
+      data-step-queued="XX_T376_XX" data-raw-files="XX_T377_XX"
+      data-files-done="XX_T378_XX" data-steps-title="XX_T365_XX"
+      data-run-all-steps="XX_T368_XX" data-run-stopped="XX_T380_XX"
        data-visible="XX_T61_XX" data-pending="XX_T62_XX"
        data-completed="XX_T63_XX" data-skipped="XX_T64_XX"
        data-stale="XX_T65_XX" data-open="XX_T60_XX"

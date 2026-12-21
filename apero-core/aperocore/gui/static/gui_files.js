@@ -43,6 +43,125 @@ GUI.setStepTreeOpen = function (nodes, state, keyFor, open) {
     });
 };
 
+/* ---- progress step trees ------------------------------------------------
+   GUI.stepTreeNodes(tree)   adapt a server tree (aperocore.gui.progress_tree)
+                             for rendering (key, status, leaf counts, source)
+   GUI.renderStepTree(body, roots, opts)
+                             fill a <tbody> with one row per step: name (with
+                             an open / close toggle), start time, duration,
+                             status badge, progress bar and optional actions
+     opts.open     object of open states keyed by node.key (kept by caller)
+     opts.onToggle callback after a toggle (caller re-renders)
+     opts.text     status labels (status -> text; text.unknown fallback)
+     opts.actions  function(node) -> list of elements for the last cell
+     opts.cls      class prefix (default 'step-tree')
+   ------------------------------------------------------------------------- */
+GUI.stepTreeNodes = function (tree) {
+    function adapt(entry) {
+        var node = Object.assign({}, entry);
+        node.key = JSON.stringify(node.path);
+        node.status = node.status === 'not run' ? 'skipped' : node.status;
+        node.source = typeof node.src_file === 'string' ? node.src_file : '';
+        node.sourceLine = Number.isInteger(node.src_line) ? node.src_line : null;
+        node.leavesTotal = node.leaves_total;
+        node.leavesDone = node.leaves_done;
+        node.children = (node.children || []).map(adapt);
+        return node;
+    }
+    return (Array.isArray(tree) ? tree : []).map(adapt);
+};
+
+GUI.stepDuration = function (node) {
+    if (typeof node.started !== 'number') { return ''; }
+    var end = typeof node.ended === 'number' ? node.ended : Date.now() / 1000;
+    var seconds = Math.max(0, Math.floor(end - node.started));
+    var hours = Math.floor(seconds / 3600);
+    var minutes = Math.floor((seconds % 3600) / 60);
+    var remain = seconds % 60;
+    var stamp = [hours, minutes, remain].map(function (value) {
+        return String(value).padStart(2, '0');
+    });
+    return stamp.join(':');
+};
+
+GUI.stepTime = function (value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) { return ''; }
+    var date = new Date(value * 1000);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString();
+};
+
+GUI.renderStepTree = function (body, roots, opts) {
+    opts = opts || {};
+    var cls = opts.cls || 'step-tree';
+    var text = opts.text || {};
+    var state = opts.open || {};
+    body.replaceChildren();
+    function appendNodes(nodes, depth) {
+        nodes.forEach(function (node) {
+            var row = document.createElement('tr');
+            row.className = node.status;
+            var name = document.createElement('td');
+            name.className = cls + '-name';
+            name.style.paddingLeft = (depth * 18 + 8) + 'px';
+            name.textContent = node.name;
+            var open = state[node.key];
+            if (open === undefined) {
+                open = depth < 2 || node.status !== 'complete';
+            }
+            if (node.children.length) {
+                var toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.textContent = open ? '\u25be' : '\u25b8';
+                toggle.onclick = function () {
+                    state[node.key] = !open;
+                    if (opts.onToggle) { opts.onToggle(); }
+                };
+                toggle.className = cls + '-toggle';
+                toggle.setAttribute('aria-expanded', String(open));
+                toggle.setAttribute('aria-label', node.name);
+                name.textContent = '';
+                name.append(toggle, node.name);
+            }
+            var started = document.createElement('td');
+            started.textContent = GUI.stepTime(node.started);
+            var duration = document.createElement('td');
+            duration.textContent = GUI.stepDuration(node);
+            var statusCell = document.createElement('td');
+            var badge = document.createElement('span');
+            badge.className = 'badge s-' + node.status + ' ' +
+                String(node.status).replace(/\s+/g, '-');
+            badge.textContent = text[node.status] || text.unknown ||
+                node.status;
+            statusCell.appendChild(badge);
+            var progress = document.createElement('td');
+            progress.className = cls + '-progress';
+            var total = typeof node.total === 'number' ? node.total :
+                (node.children.length ? node.leavesTotal : null);
+            var done = typeof node.done === 'number' ? node.done :
+                (node.children.length ? node.leavesDone : 0);
+            if (total || typeof node.done === 'number') {
+                var bar = document.createElement('progress');
+                bar.max = total || Math.max(1, done);
+                bar.value = done;
+                var label = document.createElement('span');
+                label.className = 'small';
+                label.textContent = done + (total ? ' / ' + total : '');
+                progress.append(bar, label);
+            }
+            progress.title = node.detail || '';
+            var actions = document.createElement('td');
+            actions.className = cls + '-actions';
+            (opts.actions ? opts.actions(node) : []).forEach(function (item) {
+                actions.appendChild(item);
+            });
+            row.append(name, started, duration, statusCell, progress, actions);
+            body.appendChild(row);
+            if (open) { appendNodes(node.children, depth + 1); }
+        });
+    }
+    appendNodes(roots || [], 0);
+};
+
 /* ---- file picker -------------------------------------------------------- */
 GUI.pickFile = function (opts) {
     // opts = {title, start, ext: ['.yaml'], any: bool (any directory),

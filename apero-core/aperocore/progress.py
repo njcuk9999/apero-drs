@@ -44,7 +44,7 @@ Events written (each with the step path = list of names from the root):
     step_start   path, total, items, src_file, src_line (where the code
                  marked the step), optional func (the function doing work)
     step_items   path, items          (items announced after the start)
-    step_end     path, status (complete / failed), error
+    step_end     path, status (complete / failed / restored), error
     step_advance path, done, total, detail
 
 Only the standard library is used and nothing here ever raises.
@@ -347,6 +347,37 @@ def publish_plan(plan: List[Dict[str, Any]], **context: Any) -> None:
     if _WRITER is None:
         return
     _write('plan', plan=plan, **context)
+
+
+def record(event: str, **fields: Any) -> None:
+    """Record a custom event (e.g. a saved checkpoint) at the current step.
+
+    :param event: Event name (must not be a step_* or plan event).
+    :param fields: JSON-friendly event values.
+    :return: None; does nothing when no progress writer is installed.
+    """
+    if _WRITER is None:
+        return
+    with _LOCK:
+        _write(event, path=current_path(), **fields)
+
+
+def restored(name: str, func: Optional[str] = None) -> None:
+    """Record a step whose results were loaded instead of computed.
+
+    The step starts and ends at once with status "restored" (e.g. the
+    steps before a resumed checkpoint).
+
+    :param name: Step name (must match the plan).
+    :param func: Dotted path of the function doing this work, or None.
+    :return: None
+    """
+    if _WRITER is None:
+        return
+    with _LOCK:
+        _close_marks('complete')
+        _push(name, False, None, None, func)
+        _pop('restored')
 
 
 def _push(name: str, mark: bool, total: Optional[int],

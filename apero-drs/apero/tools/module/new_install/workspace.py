@@ -31,6 +31,7 @@ MANIFEST = 'workspace.json'
 LOCK = '.workspace.lock'
 TEMP_PREFIX = '.workspace-tmp-'
 CURRENT_VERSION = 2
+SUPPORTED_VERSIONS = (1, CURRENT_VERSION)
 DATA_KEYS = ('steps', 'decisions', 'inputs', 'outputs')
 MANIFEST_KEYS = set(DATA_KEYS) | {'version', 'workspace_id', 'revision',
                                   'instrument', 'base_instrument'}
@@ -248,7 +249,7 @@ def _validate(manifest: Any) -> None:
     if type(manifest) is not dict or set(manifest) != MANIFEST_KEYS:
         raise ValueError('Invalid workspace manifest keys')
     if (type(manifest['version']) is not int or
-            manifest['version'] != CURRENT_VERSION):
+            manifest['version'] not in SUPPORTED_VERSIONS):
         raise ValueError('Unsupported workspace manifest version')
     revision = manifest['revision']
     if type(revision) is not int or revision < 0:

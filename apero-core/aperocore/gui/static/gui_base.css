@@ -265,6 +265,24 @@ tr.act-critical td { background: rgba(211, 60, 60, 0.05); }
 .badge.complete, .badge.finished { background: var(--ok); }
 .badge.failed, .badge.lost { background: var(--danger); }
 .badge.stopped { background: #8a5cd1; }
+.badge.restored { background: #3a8f8f; }
+.badge.skipped, .badge.not-run { background: #6e7681; }
+
+/* ---- progress step trees (GUI.renderStepTree) ---- */
+.step-tree { width: 100%; }
+.step-tree td { padding-top: 5px; padding-bottom: 5px;
+                vertical-align: middle; }
+.step-tree tr.running td { background: rgba(42,125,225,0.08); }
+.step-tree tr.pending td, .step-tree tr.skipped td { color: var(--muted); }
+.step-tree-name { white-space: pre-wrap; overflow-wrap: anywhere; }
+.step-tree-toggle { width: 20px; padding: 0; border: 0; background: none;
+                    color: inherit; }
+.step-tree-progress { min-width: 140px; }
+.step-tree-progress progress { display: block; width: 140px; height: 12px;
+                               accent-color: var(--accent); }
+.step-tree-actions { white-space: nowrap; text-align: right; }
+.step-tree-actions button { margin-left: 3px; padding: 2px 8px; }
+.step-tree-actions button:disabled { cursor: default; opacity: 0.3; }
 
 /* ---- console + activity log ---- */
 .console-section { margin-top: 16px; }
@@ -379,11 +397,10 @@ tr.act-critical td { background: rgba(211, 60, 60, 0.05); }
 .fv-hdu .hdu-meta { font-size: 11px; color: var(--muted); }
 .fv-main { overflow: auto; min-width: 0; }
 .fv-plot { background: #fff; color: #333; border-radius: 4px;
-    padding: 4px; margin-top: 8px; overflow: auto; }
+    padding: 4px; margin-top: 8px; overflow: auto;
+    scrollbar-gutter: stable; }
 .fv-plot:empty { display: none; }
 .fv-plot .ui-dialog-titlebar { display: none; }
-.fv-plot .mpl-message { font-family: ui-monospace, monospace;
-    font-size: 12px; float: right; padding: 6px; }
 /* filterable dropdown (GUI.combo) */
 .combo-wrap { position: relative; display: inline-block; }
 .combo-list { display: none; position: absolute; left: 0; top: 100%;
@@ -454,13 +471,24 @@ tr.act-critical td { background: rgba(211, 60, 60, 0.05); }
 .lb-mpl { display: none; }
 #lightbox.interactive .lb-mpl { display: block; background: #fff;
     border-radius: 4px; padding: 4px; color: #333; max-width: 96%;
-    max-height: 100%; overflow: auto; }
+    max-height: 100%; overflow: auto; scrollbar-gutter: stable; }
 #lightbox.interactive #lb-img, #lightbox.interactive #lb-zoom-btn {
     display: none; }
 /* the figure title is in the lightbox head already */
 .lb-mpl .ui-dialog-titlebar { display: none; }
-.lb-mpl .mpl-message { font-family: ui-monospace, monospace;
-    font-size: 12px; float: right; padding: 6px; }
+/* the toolbar is one fixed-height row: the cursor read-out written into
+   .mpl-message on every mouse move must not wrap onto a new line (that
+   grew the box, toggled its scrollbar and made mpl.js resize the canvas,
+   so the plot jumped under the mouse) */
+.lb-mpl .mpl-toolbar, .fv-plot .mpl-toolbar { display: flex;
+    align-items: center; flex-wrap: nowrap; gap: 6px; min-height: 34px; }
+.lb-mpl .mpl-toolbar > :not(.mpl-message),
+.fv-plot .mpl-toolbar > :not(.mpl-message) { flex: none; }
+.lb-mpl .mpl-message, .fv-plot .mpl-message {
+    font-family: ui-monospace, monospace; font-size: 12px; float: none;
+    padding: 6px; flex: 1 1 0; min-width: 0; height: 1.5em;
+    line-height: 1.5em; text-align: right; white-space: pre;
+    overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- diff viewer ---- */
 .diff-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;

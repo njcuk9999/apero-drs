@@ -888,7 +888,7 @@ def check_fp(params: ParamDict, image: np.ndarray, filename: str,
                        should be between 0 and 100
     :param fp_qc_thres: None or float, overrides 'CALIB_CHECK_FP_THES', this is
                         the quality control threshold for the measured FP
-    :param centersize: None or int, overrides 'CAl.GEN.CHECK_FP_CENT_SIZE', this
+    :param centersize: None or int, overrides 'CAL.GEN.CHECK_FP_CENT_SIZE', this
                        is the FP center size in pixels
     :param num_ref: None or int, overrides 'PP.NUM_REF_TOP', this is the number
                     of reference pixels at the top

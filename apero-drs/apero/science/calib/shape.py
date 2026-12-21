@@ -757,7 +757,7 @@ def calculate_dxmap(params: ParamDict, recipe: DrsRecipe, fpdata: np.ndarray,
     long_medfilt_wid = pcheck(params, 'CAL.SHAPE.LONG_DX_MEDFILT_WID',
                               'long_medfilt_width', kwargs, func_name)
     std_qc = pcheck(params, 'CAL.SHAPE.QC_DXMAP_STD', 'std_qc', kwargs, func_name)
-    fit_slope_deg = pcheck(params, 'CAl.SHAPE.FIT_SLOPE_DEG', 'fit_slope_deg',
+    fit_slope_deg = pcheck(params, 'CAL.SHAPE.FIT_SLOPE_DEG', 'fit_slope_deg',
                            kwargs, func_name)
     # get properties from property dictionaries
     acc, awid, nbo = dict(), dict(), 0

@@ -16,6 +16,7 @@ import traceback
 
 import apero as apero_pkg
 from aperocore import drs_lang
+from aperocore import progress
 from apero.core import drs_database
 from apero.core import drs_astrometrics
 from aperocore.core import drs_log
@@ -128,6 +129,9 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
         # ----------------------------------------------------------------------
         # Update the object database (recommended only for full reprocessing)
         # ----------------------------------------------------------------------
+        # progress: start a new sequential section
+        if progress.active():
+            progress.mark(str(textentry('40-000-00933')))
         # check that we have entries in the object database
         has_entries = manage_databases.object_db_populated(params,
                                                            recipe.shortname)
@@ -140,6 +144,9 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
         # ----------------------------------------------------------------------
         # Update the reject database (recommended only for full reprocessing)
         # ----------------------------------------------------------------------
+        # progress: start a new sequential section
+        if progress.active():
+            progress.mark(str(textentry('40-000-00934')))
         # check that we have entries in the object database
         has_entries = manage_databases.reject_db_populated(params, recipe)
         # update the database if required
@@ -148,6 +155,9 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
         # ---------------------------------------------------------------------
         # find all files via index database
         # ---------------------------------------------------------------------
+        # progress: start a new sequential section
+        if progress.active():
+            progress.mark(str(textentry('40-000-00935')))
         # construct the index database instance
         findexdbm = FileIndexDatabase(params, recipe.shortname)
         findexdbm.load_db()
@@ -164,11 +174,17 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
             #    for parallel runs to make it more efficient
             drs_processing.update_index_db(params, recipe.shortname)
         # ----------------------------------------------------------------------
+        # progress: start a new sequential section
+        if progress.active():
+            progress.mark(str(textentry('40-000-00936')))
         # fix the header data (object name, dprtype, mjdmid and trg_type etc)
         drs_processing.update_header_fix(params, recipe.shortname)
         # deal with pushing to the database
         drs_database.db_push(params)
         # ----------------------------------------------------------------------
+        # progress: start a new sequential section
+        if progress.active():
+            progress.mark(str(textentry('40-000-00937')))
         # find all previous runs
         skiptable = drs_processing.generate_skip_table(params, recipe)
 
@@ -198,6 +214,9 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
         # ----------------------------------------------------------------------
         # Process run list
         # ----------------------------------------------------------------------
+        # progress: start a new sequential section
+        if progress.active():
+            progress.mark(str(textentry('40-000-00938')))
         out = drs_processing.process_run_list(params, recipe.shortname,
                                               rlist, groupname)
         outlist, has_errors, ptime = out

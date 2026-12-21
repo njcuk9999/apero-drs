@@ -2910,7 +2910,7 @@ def generate_resolution_map(params: ParamDict, recipe: DrsRecipe,
     n_order_bin = pcheck(params, 'CAL.WAVE.RESMAP.ORDER_BINS', func=func_name,
                          override=nbin_order)
     # get number of spatial bins
-    n_spatial_bin = pcheck(params, 'CAL.WAVE.RESMAP.ORDER_BINS', func=func_name,
+    n_spatial_bin = pcheck(params, 'CAL.WAVE.RESMAP.SPATIAL_BINS', func=func_name,
                            override=nbin_spatial)
     # get low pass filter for hc e2ds file
     filtersize = pcheck(params, 'CAL.WAVE.RESMAP.FILT_SIZE', func=func_name,

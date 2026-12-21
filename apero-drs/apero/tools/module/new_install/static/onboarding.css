@@ -32,7 +32,9 @@
 .stages li small { grid-column: 2; color: var(--muted); }
 .stages li.visible small { color: var(--ok); }
 .content { grid-column: 2; min-width: 0; padding: 26px 32px 48px; }
-section { max-width: 850px; }
+/* sections use the whole page; long reading text keeps its own width */
+section { max-width: none; }
+#workspace-form { max-width: 900px; }
 .section-heading { display: flex; justify-content: space-between;
                    align-items: baseline; flex-wrap: wrap; gap: 8px; }
 h1 { margin: 0 0 18px; font-size: 22px; color: var(--strong); }
@@ -159,7 +161,7 @@ dd { margin: 4px 0; font-family: monospace; white-space: pre-wrap; }
   minmax(110px, .8fr) minmax(120px, 1fr) minmax(120px, 1fr) 32px;
   align-items: center; gap: 6px; min-width: 0; }
 .file-hkey-row select, .file-hkey-row input { min-width: 0; width: 100%; }
-.file-hkey-row button { width: 32px; padding: 2px; }
+.file-hkey-row .hkey-remove { width: 32px; padding: 2px; }
 .configuration-hkeys label { display: grid; grid-template-columns:
                             minmax(110px, .55fr) minmax(120px, 1fr);
                             align-items: center; gap: 7px; }
@@ -243,10 +245,66 @@ dd { margin: 4px 0; font-family: monospace; white-space: pre-wrap; }
   .configuration-hkeys, .configuration-value { grid-column: 1 / -1; }
   .configuration-confirm-label { grid-column: 3; }
 }
+/* configuration review: per-group columns */
+.configuration-section[data-group="recipes"] .configuration-item,
+.configuration-headings[data-group="recipes"] { grid-template-columns:
+  minmax(150px, .8fr) 110px minmax(140px, .8fr) minmax(0, 1.4fr) 100px 125px; }
+.configuration-cell { align-self: center; margin: 6px 10px; min-width: 0;
+  overflow-wrap: anywhere; }
+.configuration-shortname { font-family: ui-monospace, monospace;
+  color: var(--strong); font-weight: 600; }
+.configuration-dprtypes { display: flex; flex-wrap: wrap; gap: 4px; }
+.dprtype-chip { padding: 2px 7px; border: 1px solid var(--border);
+  border-radius: 10px; background: var(--panel); font-size: 11px;
+  font-family: ui-monospace, monospace; }
+.dprtype-chip.is-missing { color: var(--warning, #b97810);
+  border-color: var(--warning, #b97810); }
+.configuration-description { display: grid; gap: 6px; justify-items: start; }
+.configuration-description p { margin: 0; }
+.configuration-description p.is-empty { font-style: italic; }
+/* file header rules */
+.hkey-rules { display: grid; gap: 6px; min-width: 0; }
+.hkey-rule-list { display: grid; gap: 6px; }
+.hkey-card { justify-content: flex-start; width: 100%; min-width: 0;
+  padding: 6px 9px; text-align: left; font-family: ui-monospace, monospace;
+  background: var(--panel); color: var(--strong); overflow-wrap: anywhere; }
+.hkey-card.is-empty { border-style: dashed; color: var(--muted);
+  font-family: inherit; }
+.hkey-remove { width: 32px; padding: 2px; }
+.hkey-add { justify-self: start; width: auto; }
+/* add / edit definition dialog */
+.definition-form { grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px; }
+.definition-field { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.definition-field.is-wide { grid-column: 1 / -1; }
+.definition-label { font-weight: 650; color: var(--strong); }
+.definition-field input, .definition-field select,
+.definition-field textarea { width: 100%; }
+.definition-inline { display: flex; gap: 6px; }
+.definition-inline button { flex: 0 0 auto; width: auto; }
+.definition-field input[readonly] { color: var(--muted); }
+/* sequence recipes: the sequence and the recipes not in it */
+.sequence-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; }
+.sequence-picker > small { grid-column: 1 / -1; }
+.sequence-box { display: grid; gap: 8px; align-content: start; padding: 10px;
+  border: 1px solid var(--border); border-radius: 4px; background: var(--panel2); }
+.sequence-box h4 { margin: 0; font-size: 13px; }
+.sequence-cards { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px;
+  overflow: auto; align-content: start; }
+.sequence-card { width: auto; padding: 4px 9px; border-radius: 12px;
+  font-family: ui-monospace, monospace; font-size: 12px; }
+.sequence-box.is-added .sequence-card { border-color: var(--accent);
+  background: var(--diff-mod); }
+@media (max-width: 820px) {
+  .definition-form, .sequence-picker { grid-template-columns: minmax(0, 1fr); }
+  .configuration-section[data-group="recipes"] .configuration-item {
+    grid-template-columns: minmax(0, 1fr) 100px 115px; }
+  .configuration-cell { grid-column: 1 / -1; }
+}
 #stage-actions { border-top: 1px solid var(--border);
                  padding-top: 22px; margin-top: 18px; }
 #stage-actions h2 { font-size: 17px; }
-#stage-evidence { min-height: 92px; }
 #scaffold-preview { padding: 14px; border: 1px solid var(--border);
                     background: var(--panel2); margin: 14px 0; }
 #scaffold-preview code { display: block; margin: 8px 0; color: var(--accent);
@@ -257,12 +315,25 @@ dd { margin: 4px 0; font-family: monospace; white-space: pre-wrap; }
 .detector-settings section { padding: 12px; border: 1px solid var(--border); }
 .detector-setting { display: grid; gap: 5px; margin: 8px 0; }
 .detector-setting span { font-weight: 600; }
+/* a single path with its buttons (e.g. the engineering flat): one row */
+.detector-setting.is-single-line {
+  grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center;
+  gap: 8px; }
+@media (max-width: 640px) {
+  .detector-setting.is-single-line {
+    grid-template-columns: minmax(0, 1fr) auto auto; }
+  .detector-setting.is-single-line > span { grid-column: 1 / -1; }
+}
 .detector-setting input, .detector-setting textarea { width: 100%; }
 .detector-file-list { max-height: 220px; overflow: auto;
   border: 1px solid var(--border); padding: 8px; border-radius: 4px; }
 .detector-file-list label { display: flex; align-items: center;
   gap: 8px; margin: 6px 0; font-size: 12px; overflow-wrap: anywhere; }
 .detector-file-list input[type="checkbox"] { width: 16px; flex: 0 0 16px; }
+.detector-setting select { width: 100%; }
+.detector-setting input[type="checkbox"] { width: 16px; }
+.wave-fixes { margin: 8px 0; padding: 8px; border: 1px solid var(--border); }
+.wave-fixes legend { font-weight: 600; }
 .detector-no-files { color: var(--warning, #b97810); margin: 4px 0; }
 .detector-file-picker { display: grid; gap: 6px; max-height: 60vh; overflow: auto; }
 .detector-file-picker button { text-align: left; background: var(--panel2); }
@@ -330,6 +401,22 @@ input[data-help], select[data-help], textarea[data-help],
 #docs-panel h2 { margin: 0 0 8px; font-size: 16px; }
 #docs-panel p { margin: 0; max-width: 78ch; line-height: 1.55;
                 color: var(--fg); }
+/* the generated documentation (docs/*.md and the constants) */
+.stage-docs-link { margin: 0 0 8px; text-align: right; }
+#docs-contents ul { margin: 6px 0 0; padding-left: 20px; columns: 2;
+                    line-height: 1.6; }
+#docs-contents h2 { font-size: 14px; }
+#docs-panel .docs-section { max-width: 80ch; }
+#docs-panel .docs-section h3 { margin: 0 0 8px; font-size: 18px; }
+#docs-panel .docs-section h4 { margin: 18px 0 6px; font-size: 15px; }
+#docs-panel .docs-section h5 { margin: 14px 0 4px; font-size: 13px; }
+#docs-panel .docs-section p { margin: 0 0 8px; }
+#docs-panel .docs-section ul { margin: 0 0 8px; padding-left: 20px; }
+#docs-panel .docs-section pre code { padding: 0; background: none; }
+#docs-panel [id] {
+  scroll-margin-top: calc(var(--onboarding-navbar-height, 101px) + 12px); }
+.docs-open-step { width: auto; margin: 0 0 10px; padding: 3px 10px;
+                  font-size: 12px; }
 .picker-path { display: grid; grid-template-columns: minmax(0, 1fr) 38px auto;
                gap: 6px; margin-bottom: 10px; }
 .picker-list { max-height: min(420px, 55vh); min-height: 180px;
@@ -365,3 +452,139 @@ input[data-help], select[data-help], textarea[data-help],
   .selected-header span, .selected-header small,
   .header-picker-row .header-picker-example { grid-column: 1 / -1; }
 }
+/* ---- detector static checkpoints ---- */
+.checkpoint-controls { display: flex; flex-wrap: wrap; gap: 8px 16px;
+  align-items: end; border: 1px solid var(--border); border-radius: 6px;
+  padding: 8px 12px; margin: 12px 0; }
+.checkpoint-controls p { flex-basis: 100%; margin: 0; }
+.checkpoint-controls label { display: flex; flex-direction: column; gap: 4px; }
+#stage-steps-panel { margin-bottom: 12px; overflow-x: auto; }
+/* ---- checkpointed stages: setup, walkthrough, step plots ---- */
+.stage-setup { margin: 14px 0; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--panel2); }
+.stage-setup > summary { padding: 10px 12px; cursor: pointer; font-weight: 700; }
+.stage-setup[open] > summary { border-bottom: 1px solid var(--border); }
+.stage-setup .detector-settings { margin: 12px; }
+.stage-walkthrough { margin: 14px 0; padding: 12px 14px;
+  border: 1px solid var(--accent); border-radius: 6px; }
+.stage-walkthrough .section-purpose { margin: 0 0 8px; max-width: none; }
+.stage-walkthrough .actions { margin: 0; flex-wrap: wrap; }
+.checkpoint-details { margin: 8px 0; }
+.checkpoint-details > summary { cursor: pointer; color: var(--muted); }
+.step-tree { table-layout: auto; }
+/* a table cell: buttons wrap inside it instead of leaving the table */
+.step-tree-actions { white-space: normal; text-align: right; width: 1%; }
+.step-tree-actions button { display: inline-block; width: auto;
+  margin: 2px 0 2px 4px; padding: 3px 8px; font-size: 12px;
+  white-space: nowrap; }
+.step-tree-actions button.plots-ready { color: var(--accent);
+  border-color: var(--accent); }
+/* ---- draft autosave status (top bar) ---- */
+.draft-state { align-self: center; font-size: 12px; color: var(--muted);
+  white-space: nowrap; }
+.draft-state.is-saved { color: var(--ok); }
+.draft-state.is-failed { color: var(--danger); }
+
+/* ---- processing stages: parameters and recipe steps ---- */
+.stage-parameters > .section-purpose { margin: 10px 12px; max-width: none; }
+.parameter-filters { display: flex; flex-wrap: wrap; gap: 8px 16px;
+  align-items: center; margin: 0 12px 10px; }
+.parameter-filters input[type="search"] { flex: 1 1 260px; }
+.parameter-filters label { display: flex; gap: 6px; align-items: center;
+  white-space: nowrap; }
+.parameter-filters input[type="checkbox"] { width: auto; }
+.parameter-groups { margin: 0 12px 12px; }
+.parameter-group { border: 1px solid var(--border); border-radius: 6px;
+  margin: 6px 0; background: var(--panel, transparent); }
+.parameter-group > summary { display: flex; flex-wrap: wrap; gap: 4px 12px;
+  align-items: baseline; padding: 8px 10px; cursor: pointer; }
+.parameter-used-by { color: var(--muted); font-size: 12px; }
+.parameter-count { color: var(--accent); font-size: 12px; font-weight: 600; }
+.parameter-item { display: grid; align-items: center; gap: 4px 10px;
+  grid-template-columns: minmax(150px, 22%) minmax(160px, 1fr) 150px auto;
+  padding: 6px 10px; border-top: 1px solid var(--border); }
+.parameter-item[hidden] { display: none; }
+.parameter-name { font-family: monospace; font-size: 13px;
+  overflow-wrap: anywhere; }
+/* the name is a link to the constant in the documentation */
+.parameter-item button.parameter-name,
+.detector-setting button.parameter-name { width: auto; padding: 0;
+  border: 0; background: none; color: var(--fg); text-align: left;
+  font-size: 13px; cursor: help; text-decoration: underline dotted;
+  text-underline-offset: 3px; justify-self: start; }
+.parameter-item button.parameter-name:hover,
+.detector-setting button.parameter-name:hover { color: var(--accent);
+  background: none; }
+.parameter-editor > * { width: 100%; }
+.parameter-default { color: var(--muted); font-size: 12px;
+  overflow-wrap: anywhere; text-align: right; }
+.parameter-item button { width: auto; padding: 3px 8px; font-size: 12px; }
+.parameter-description { grid-column: 1 / -1; margin: 0;
+  color: var(--muted); font-size: 12px; }
+.parameter-item.is-changed { box-shadow: inset 3px 0 0 var(--accent); }
+.parameter-item.is-changed .parameter-name { font-weight: 700; }
+.parameter-item.invalid { box-shadow: inset 3px 0 0 var(--danger); }
+@media (max-width: 720px) {
+  .parameter-item { grid-template-columns: 1fr auto; }
+  .parameter-name, .parameter-editor { grid-column: 1 / -1; }
+}
+.processing-steps { margin: 14px 0; padding: 12px 14px;
+  border: 1px solid var(--accent); border-radius: 6px; }
+.processing-steps h3 { margin: 0 0 6px; }
+.processing-steps .section-purpose { margin: 0 0 8px; max-width: none; }
+.processing-steps .actions { margin: 0 0 8px; flex-wrap: wrap; }
+.processing-step-list { margin: 0; padding: 0; list-style: none; }
+.processing-step { display: flex; flex-wrap: wrap; align-items: center;
+  gap: 6px 12px; padding: 6px 0; border-top: 1px solid var(--border); }
+.processing-step-name { flex: 1 1 240px; font-family: monospace; }
+.processing-step-include { display: inline-flex; flex-direction: row;
+  gap: 4px; align-items: center; margin: 0 0 0 8px; font-family: system-ui, sans-serif;
+  font-size: 12px; font-weight: 400; color: var(--muted); }
+.processing-step-include input { width: auto; margin: 0; }
+.processing-step-status { font-size: 12px; color: var(--muted); }
+.processing-step.is-complete .processing-step-status { color: var(--ok); }
+.processing-step.is-failed .processing-step-status { color: var(--danger); }
+.processing-step.is-stale .processing-step-status { color: var(--accent); }
+.processing-step-actions { display: flex; gap: 6px; }
+.processing-step-actions button { width: auto; padding: 3px 8px;
+  font-size: 12px; }
+
+/* ---- stable stage page: running output scrolls inside fixed boxes ---- */
+/* the step table uses the page theme (the console around it is always
+   dark: its light text would vanish on a light theme's table) */
+#stage-console #stage-steps-panel { color: var(--text);
+  background: var(--panel); }
+#stage-console #stage-steps-panel .console-heading { color: var(--strong);
+  border-bottom-color: var(--border); }
+.step-tree-scroll { max-height: 60vh; overflow: auto; }
+.step-tree-scroll thead th { position: sticky; top: 0; z-index: 1;
+  background: var(--panel3); }
+#stage-console #stage-log { height: 240px; max-height: none;
+  overflow: auto; }
+.processing-step-list.is-file-list { max-height: 360px; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; }
+.processing-step-list.is-file-list .processing-step:first-child {
+  border-top: 0; }
+.processing-step.is-running .processing-step-status,
+.processing-step.is-queued .processing-step-status { color: var(--accent); }
+.processing-step.is-running { background: rgba(42,125,225,0.08); }
+.processing-step-kind { font-family: system-ui, sans-serif;
+  color: var(--muted); }
+/* the running stage and its stop button (above the setup, fixed place) */
+.stage-running { display: flex; align-items: center; gap: 12px;
+  margin: 10px 0; padding: 8px 12px; border: 1px solid var(--accent);
+  border-radius: 6px; }
+.stage-running .section-purpose { flex: 1; margin: 0; max-width: none;
+  font-family: ui-monospace, monospace; font-size: 12px;
+  overflow-wrap: anywhere; }
+.stage-running button { width: auto; flex: none; }
+
+/* recipe log of one preprocessed file or recipe step (dialog) */
+#file-log-dialog pre.file-log {
+  max-height: 65vh; overflow: auto; margin: 0; padding: 8px;
+  font-size: 12px; line-height: 1.35; white-space: pre;
+  background: var(--panel3); color: var(--text);
+  border: 1px solid var(--border); border-radius: 4px;
+}
+#file-log-dialog .file-log-path { word-break: break-all; margin: 0 0 6px; }
+#file-log-dialog .run-log-pick { width: auto; max-width: 100%; margin: 0 0 6px; }

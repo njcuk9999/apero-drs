@@ -725,9 +725,6 @@ def write_extraction_files(
     e2dsfile.add_hkey('KW_EXT_RANGE2', value=eprops['CAL.EXT.RANGE2'])
     # add cosmic parameters used
     e2dsfile.add_hkey('KW_COSMIC', value=eprops['COSMIC'])
-    e2dsfile.add_hkey('KW_COSMIC_CUT', value=eprops['COSMIC_SIGCUT'])
-    e2dsfile.add_hkey('KW_COSMIC_THRES',
-                      value=eprops['COSMIC_THRESHOLD'])
     # add saturation parameters used
     e2dsfile.add_hkey('KW_SAT_QC', value=eprops['SAT_LEVEL'])
     with warnings.catch_warnings(record=True) as _:
@@ -975,9 +972,6 @@ def write_extraction_files_ql(
     e2dsfile.add_hkey('KW_EXT_RANGE2', value=eprops['CAL.EXT.RANGE2'])
     # add cosmic parameters used
     e2dsfile.add_hkey('KW_COSMIC', value=eprops['COSMIC'])
-    e2dsfile.add_hkey('KW_COSMIC_CUT', value=eprops['COSMIC_SIGCUT'])
-    e2dsfile.add_hkey('KW_COSMIC_THRES',
-                      value=eprops['COSMIC_THRESHOLD'])
     # add saturation parameters used
     e2dsfile.add_hkey('KW_SAT_QC', value=eprops['SAT_LEVEL'])
     with warnings.catch_warnings(record=True) as _:
@@ -1064,10 +1058,6 @@ def extract_summary(recipe: DrsRecipe, params: ParamDict, qc_params: Any,
                          fiber=fiber)
     recipe.plot.add_stat('KW_COSMIC', value=eprops['COSMIC'],
                          fiber=fiber)
-    recipe.plot.add_stat('KW_COSMIC_CUT', value=eprops['COSMIC_SIGCUT'],
-                         fiber=fiber)
-    recipe.plot.add_stat('KW_COSMIC_THRES', fiber=fiber,
-                         value=eprops['COSMIC_THRESHOLD'])
 
 
 def main_extract(params: ParamDict, recipe: DrsRecipe, infile: DrsFitsFile,
@@ -1115,7 +1105,7 @@ def main_extract(params: ParamDict, recipe: DrsRecipe, infile: DrsFitsFile,
     # Get parameters from parameter dictionary
     # ------------------------------------------------------------------
     # get the oversampling factor from params
-    oversampling_factor = params['CAl.EXT.EXTRACTION_OVERSAMPLING']
+    oversampling_factor = params['CAL.EXT.EXTRACTION_OVERSAMPLING']
 
     # get the blaze width from params
     blaze_width = params['CAL.FLAT.HALF_WINDOW'] * oversampling_factor
@@ -1233,8 +1223,6 @@ def main_extract(params: ParamDict, recipe: DrsRecipe, infile: DrsFitsFile,
         eprops['RMS'] = np.zeros(e2dsff.shape[0])
         # cosmic correction: not applied in the model-based extraction
         eprops['COSMIC'] = False
-        eprops['COSMIC_SIGCUT'] = params['CAL.EXT.COSMIC_SIGCUT']
-        eprops['COSMIC_THRESHOLD'] = params['CAL.EXT.COSMIC_THRES']
         eprops.set_all_sources(func_name)
         eprops_all[fiber] = eprops
     # ------------------------------------------------------------------

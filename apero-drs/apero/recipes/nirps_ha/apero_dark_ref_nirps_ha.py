@@ -149,6 +149,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # Get all dark file properties
     # ----------------------------------------------------------------------
     dark_table = dark.construct_dark_table(params, list(filenames))
+    # plot the dark files used (streamed as soon as they are known)
+    recipe.plot('SUM_DARK_REF_FILES', dark_table=dark_table)
 
     # ----------------------------------------------------------------------
     # match files by date and median to produce reference dark
@@ -159,6 +161,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
                       func='apero.science.calib.dark.construct_ref_dark')
     cargs = [params, dark_table]
     ref_dark, reffile = dark.construct_ref_dark(*cargs)
+    # plot the reference dark and its pixel distribution
+    recipe.plot('SUM_DARK_REF_IMAGE', image=ref_dark)
     # Have to update obs_dir while locked for all param dicts (do not copy)
     #     Note: do not use 'uparamdicts' unless you know what you are doing.
     ukwargs = dict(key='OBS_DIR', value='other', source=mainname)

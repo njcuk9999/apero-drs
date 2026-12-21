@@ -94,6 +94,12 @@ The original scope and step descriptions are in [first_prompt.md](first_prompt.m
   richer outcome and parameter provenance records remain below.
 - [x] Support stopping and resuming individual steps and downstream stale-state
   invalidation. Recipe-level reruns and finer execution checkpoints remain open.
+- [x] Detector Static runs as named progress steps (plan + marks) with
+  `aperocore.checkpoint`: stop after a step, change settings, resume from any
+  saved step of any attempt, and go back. Stale checkpoints (changed inputs
+  of completed steps) are refused. Still open: run on real data, checkpoint
+  clean-up (delete attempts / unreferenced arrays) and the same step/checkpoint
+  structure for the other execution stages.
 - [x] Provide isolated source discovery plus workspace-owned profile, data,
   database, queue-progress and plot paths. Worker discovery and reset-target
   separation remain open.
@@ -118,16 +124,17 @@ The original scope and step descriptions are in [first_prompt.md](first_prompt.m
 - [ ] Run steps 6-7 on real reference/night data and approve QC/products.
 - [ ] Step 8: HC and FP extraction commands are generated from the static run
   template with progress/plot streaming. Run and inspect products on real data.
-- [ ] Step 9: integrate coarse wavelength through APERO's existing static
-  wavelength contract. The earlier coarse-wavelength methodology was already
-  incorporated into `apero_static_spirou.py`; even if the method has since
-  changed, the onboarding result must be converted to the APERO static
-  calibration files, units, headers, shapes, per-fiber layout and update
-  mechanism that this recipe expects. Compare the current `coarse_wavelength`
-  output with the formats produced and consumed by `apero_static_spirou.py`,
-  then reuse the same static-calibration validation, review and update path as
-  the other onboarding static calibrations. Standalone coarse-wave output is
-  not itself the APERO deliverable.
+- [x] Step 9: the coarse-wavelength solver is part of `apero_static`
+  (`static_coarse_features`, `static_coarse_solver`, `static_wavelength`):
+  eight checkpointed steps, APERO plots `STATIC_WAVE`/`SUM_STATIC_WAVE`,
+  STATIC_WAVE_REF per fiber and the cavity file. The onboarding
+  `static_wave` stage runs `apero_static.py --mode wavelength` on the lamps
+  extracted by step 8, with solver settings and per-fiber fixes (excluded
+  orders, forced integers, cavity length) as stage settings. The coarse-wave
+  adapter was removed.
+- [ ] Run step 9 on real extracted lamps; compare with the previous static
+  wavelength files and the nominal `apero_wave_ref` starting point.
+- [ ] Optional: add ORDERS/FP_LINES/HC_LINES tables to STATIC_WAVE_REF.
 - [ ] Steps 10-11: run and review the remaining reference and nightly sequence
   occurrences, including wavelength-dependent steps.
 - [ ] Step 12: review decisions, parameter changes, outputs and provenance;

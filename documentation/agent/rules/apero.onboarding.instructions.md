@@ -15,3 +15,16 @@
 - Progress plans, plot definitions and parameter metadata must identify the
   real function or function group that performs the work. Function names must
   be valid, source-authorized and resolved without executing the module.
+- Step checkpoints use `aperocore.checkpoint`: declare the work as ordered
+  `checkpoint.Step` objects whose functions pass results only through the
+  state dictionary (arrays and JSON values; no pickle), list their explicit
+  yaml inputs as `settings`, and use the same labels for the progress plan
+  and the steps (see `static_steps`). Keep step tables in a profile-free
+  module: the onboarding server lists them without `DRS_UCONFIG`. Never save
+  `ParamDict`, recipes, loggers or database objects; they are rebuilt by a
+  normal start. A step that writes to a database must run after the last
+  checkpoint or record what it wrote.
+- The onboarding GUI, its hover help and its documentation (`docs/overview.md`,
+  `docs/steps/<stage>.md`, the generated constants section) follow the
+  [GUI rules](apero.gui.instructions.md). Update the step documentation
+  whenever a stage, its recipes or its constant groups change.

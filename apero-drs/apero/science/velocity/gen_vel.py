@@ -852,10 +852,11 @@ def compute_ccf_science(params: ParamDict, recipe: Any,
                    mask_units=mask_units, fmt=ccf_fmt)
     ll_mask_d, ll_mask_ctr, w_mask = get_ccf_mask(params, **mkwargs)
 
-    # calculate the CCF per order
+    # calculate the CCF per order (orders from 0 to OBJ.CCF.N_ORD_MAX - 1)
     props = ccf_calculation_per_order(params, image, blaze, wavemap, berv,
                                       targetrv, ccfwidth, ccfstep, ll_mask_ctr,
-                                      w_mask, fit_type, fiber, ccfnormmode)
+                                      w_mask, fit_type, fiber, ccfnormmode,
+                                      ccfnmax=ccfnmax)
 
     # calculate the CCF for the stack
     props = ccf_calculation_stack(params, props, fit_type, fit_params,
@@ -1014,7 +1015,8 @@ def compute_ccf_fp(params: ParamDict, recipe: Any,
     # calculate the CCF per order
     props = ccf_calculation_per_order(params, image, blaze, wavemap, berv,
                                       targetrv, ccfwidth, ccfstep, ll_mask_ctr,
-                                      w_mask, fit_type, fiber, ccfnormmode)
+                                      w_mask, fit_type, fiber, ccfnormmode,
+                                      ccfnmax=ccfnmax)
 
     # calculate the CCF for the stack
     props = ccf_calculation_stack(params, props, fit_type, fit_params,
@@ -1094,7 +1096,8 @@ def ccf_calculation_per_order(
         wavemap: np.ndarray, berv: float, targetrv: float,
         ccfwidth: float, ccfstep: float, mask_centers: np.ndarray,
         mask_weights: np.ndarray, fit_type: int, fiber: str,
-        ccfnormmode: str, **kwargs: Any) -> ParamDict:
+        ccfnormmode: str, ccfnmax: Optional[int] = None,
+        **kwargs: Any) -> ParamDict:
     """Calculate and fit the CCF independently for each spectral order.
 
     Parameters
@@ -1115,6 +1118,9 @@ def ccf_calculation_per_order(
         Fiber label used for progress reporting.
     ccfnormmode : str
         Normalization mode for mask weights.
+    ccfnmax : int or None
+        Only orders below this number are cross-correlated (the others stay
+        NaN); None uses every order.
     **kwargs : Any
         Optional parameter overrides consumed by the parameter checks.
 
@@ -1128,7 +1134,7 @@ def ccf_calculation_per_order(
     # get properties from params
     blaze_norm_percentile = pcheck(params, 'OBJ.CCF.BLAZE_NORM_PTILE',
                                    'blaze_norm_percentile', kwargs, func_name)
-    blaze_threshold = pcheck(params, 'CAL.WAVE.FP.BLAZE_THRES', 'blaze_threshold',
+    blaze_threshold = pcheck(params, 'OBJ.CCF.BLAZE_THRES', 'blaze_threshold',
                              kwargs, func_name)
     # get rvmin and rvmax in km/s
     rvmin = targetrv - ccfwidth
@@ -1177,6 +1183,9 @@ def ccf_calculation_per_order(
     # ----------------------------------------------------------------------
     # loop around the orders
     for order_num in range(nbo):
+        # orders at or above the order limit are not used (stay NaN)
+        if ccfnmax is not None and order_num >= ccfnmax:
+            continue
         # log the process
         # log: Processing CCF fiber {0} for Order {1}
         WLOG(params, '', textentry('40-020-00005', args=[fiber, order_num]))

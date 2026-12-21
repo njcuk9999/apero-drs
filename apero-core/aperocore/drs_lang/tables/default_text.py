@@ -964,11 +964,11 @@ item.comment = 'Onboarding documentation tab'
 langlist.add(item)
 
 item = langlist.create('40-530-00117', kind='text')
-item.value['ENG'] = 'Workspace field guide'
-item.value['FR'] = 'Guide des champs de l’espace'
-item.value['ES'] = 'Guía de campos del espacio'
+item.value['ENG'] = 'Onboarding documentation'
+item.value['FR'] = 'Documentation de l’intégration d’un instrument'
+item.value['ES'] = 'Documentación de la incorporación de un instrumento'
 item.arguments = 'None'
-item.comment = 'Onboarding workspace documentation heading'
+item.comment = 'Onboarding documentation panel heading'
 langlist.add(item)
 
 item = langlist.create('40-530-00118', kind='text')
@@ -2808,6 +2808,1015 @@ item.value['ES'] = ('Este espacio usa un formato de configuracion incompatible. 
                     'Cree un espacio nuevo; los archivos existentes no cambian.')
 item.arguments = 'None'
 item.comment = 'Incompatible onboarding workspace format'
+langlist.add(item)
+
+item = langlist.create('40-530-00280', kind='text')
+item.value['ENG'] = ('The request exceeds the onboarding size limit. '
+                     'Reduce unusually large values or contact an APERO '
+                     'developer.')
+item.value['FR'] = ('La requete depasse la taille maximale. Reduisez les '
+                    'valeurs tres grandes ou contactez un developpeur APERO.')
+item.value['ES'] = ('La solicitud supera el limite de tamano. Reduzca los '
+                    'valores muy grandes o contacte a un desarrollador APERO.')
+item.arguments = 'None'
+item.comment = 'Onboarding request exceeds its size limit'
+langlist.add(item)
+
+item = langlist.create('40-530-00281', kind='text')
+item.value['ENG'] = 'Steps'
+item.value['FR'] = 'Étapes'
+item.value['ES'] = 'Pasos'
+item.arguments = 'None'
+item.comment = 'Heading of the onboarding stage step tree'
+langlist.add(item)
+
+item = langlist.create('40-530-00282', kind='text')
+item.value['ENG'] = 'Start from'
+item.value['FR'] = 'Démarrer depuis'
+item.value['ES'] = 'Empezar desde'
+item.arguments = 'None'
+item.comment = 'Onboarding checkpoint resume selector label'
+langlist.add(item)
+
+item = langlist.create('40-530-00283', kind='text')
+item.value['ENG'] = 'Beginning (run every step)'
+item.value['FR'] = 'Début (exécuter toutes les étapes)'
+item.value['ES'] = 'Inicio (ejecutar todos los pasos)'
+item.arguments = 'None'
+item.comment = 'Onboarding resume option without a checkpoint'
+langlist.add(item)
+
+item = langlist.create('40-530-00284', kind='text')
+item.value['ENG'] = 'Stop after'
+item.value['FR'] = 'Arrêter après'
+item.value['ES'] = 'Detener después de'
+item.arguments = 'None'
+item.comment = 'Onboarding checkpoint stop selector label and row action'
+langlist.add(item)
+
+item = langlist.create('40-530-00285', kind='text')
+item.value['ENG'] = 'Last step (run to the end)'
+item.value['FR'] = 'Dernière étape (exécuter jusqu’à la fin)'
+item.value['ES'] = 'Último paso (ejecutar hasta el final)'
+item.arguments = 'None'
+item.comment = 'Onboarding stop option running every step'
+langlist.add(item)
+
+item = langlist.create('40-530-00286', kind='text')
+item.value['ENG'] = 'After {0} (attempt {1})'
+item.value['FR'] = 'Après {0} (tentative {1})'
+item.value['ES'] = 'Después de {0} (intento {1})'
+item.arguments = ['step', 'attempt']
+item.comment = 'Onboarding checkpoint option: {0}=step, {1}=attempt'
+langlist.add(item)
+
+item = langlist.create('40-530-00287', kind='text')
+item.value['ENG'] = 'Step'
+item.value['FR'] = 'Étape'
+item.value['ES'] = 'Paso'
+item.arguments = 'None'
+item.comment = 'Onboarding step tree column'
+langlist.add(item)
+
+item = langlist.create('40-530-00288', kind='text')
+item.value['ENG'] = 'Started'
+item.value['FR'] = 'Début'
+item.value['ES'] = 'Inicio'
+item.arguments = 'None'
+item.comment = 'Onboarding step tree column'
+langlist.add(item)
+
+item = langlist.create('40-530-00289', kind='text')
+item.value['ENG'] = 'Duration'
+item.value['FR'] = 'Durée'
+item.value['ES'] = 'Duración'
+item.arguments = 'None'
+item.comment = 'Onboarding step tree column'
+langlist.add(item)
+
+item = langlist.create('40-530-00290', kind='text')
+item.value['ENG'] = 'Status'
+item.value['FR'] = 'État'
+item.value['ES'] = 'Estado'
+item.arguments = 'None'
+item.comment = 'Onboarding step tree column'
+langlist.add(item)
+
+item = langlist.create('40-530-00291', kind='text')
+item.value['ENG'] = 'Progress'
+item.value['FR'] = 'Avancement'
+item.value['ES'] = 'Progreso'
+item.arguments = 'None'
+item.comment = 'Onboarding step tree column'
+langlist.add(item)
+
+item = langlist.create('40-530-00292', kind='text')
+item.value['ENG'] = 'Pending'
+item.value['FR'] = 'En attente'
+item.value['ES'] = 'Pendiente'
+item.arguments = 'None'
+item.comment = 'Onboarding step status'
+langlist.add(item)
+
+item = langlist.create('40-530-00293', kind='text')
+item.value['ENG'] = 'Running'
+item.value['FR'] = 'En cours'
+item.value['ES'] = 'En ejecución'
+item.arguments = 'None'
+item.comment = 'Onboarding step status'
+langlist.add(item)
+
+item = langlist.create('40-530-00294', kind='text')
+item.value['ENG'] = 'Complete'
+item.value['FR'] = 'Terminé'
+item.value['ES'] = 'Completado'
+item.arguments = 'None'
+item.comment = 'Onboarding step status'
+langlist.add(item)
+
+item = langlist.create('40-530-00295', kind='text')
+item.value['ENG'] = 'Failed'
+item.value['FR'] = 'Échec'
+item.value['ES'] = 'Fallido'
+item.arguments = 'None'
+item.comment = 'Onboarding step status'
+langlist.add(item)
+
+item = langlist.create('40-530-00296', kind='text')
+item.value['ENG'] = 'Restored'
+item.value['FR'] = 'Restauré'
+item.value['ES'] = 'Restaurado'
+item.arguments = 'None'
+item.comment = 'Onboarding step status: results loaded from a checkpoint'
+langlist.add(item)
+
+item = langlist.create('40-530-00297', kind='text')
+item.value['ENG'] = 'Not run'
+item.value['FR'] = 'Non exécuté'
+item.value['ES'] = 'No ejecutado'
+item.arguments = 'None'
+item.comment = 'Onboarding step status'
+langlist.add(item)
+
+item = langlist.create('40-530-00298', kind='text')
+item.value['ENG'] = 'Unknown'
+item.value['FR'] = 'Inconnu'
+item.value['ES'] = 'Desconocido'
+item.arguments = 'None'
+item.comment = 'Onboarding step status'
+langlist.add(item)
+
+item = langlist.create('40-530-00299', kind='text')
+item.value['ENG'] = 'Resume after'
+item.value['FR'] = 'Reprendre après'
+item.value['ES'] = 'Reanudar después de'
+item.arguments = 'None'
+item.comment = 'Onboarding step tree action selecting a checkpoint'
+langlist.add(item)
+
+item = langlist.create('40-530-00300', kind='text')
+item.value['ENG'] = 'No saved checkpoint for this step yet'
+item.value['FR'] = 'Aucun point de contrôle enregistré pour cette étape'
+item.value['ES'] = 'Aún no hay punto de control guardado para este paso'
+item.arguments = 'None'
+item.comment = 'Onboarding step tree action unavailable'
+langlist.add(item)
+
+item = langlist.create('40-530-00301', kind='text')
+item.value['ENG'] = ('The selected checkpoint is unavailable, or the stop step'
+                     ' does not follow it.')
+item.value['FR'] = ('Le point de contrôle choisi est indisponible, ou l’étape '
+                    'd’arrêt ne le suit pas.')
+item.value['ES'] = ('El punto de control elegido no está disponible, o el paso'
+                    ' de detención no lo sigue.')
+item.arguments = 'None'
+item.comment = 'Onboarding checkpoint control validation error'
+langlist.add(item)
+
+item = langlist.create('40-530-00302', kind='text')
+item.value['ENG'] = ('Stop after a step to review it, change settings, then '
+                     'start again from a saved step. A setting used by an '
+                     'earlier step needs an earlier start point.')
+item.value['FR'] = ('Arrêtez après une étape pour la vérifier, modifiez les '
+                    'réglages, puis repartez d’une étape enregistrée. Un '
+                    'réglage utilisé par une étape antérieure exige un point '
+                    'de départ antérieur.')
+item.value['ES'] = ('Deténgase después de un paso para revisarlo, cambie los '
+                    'ajustes y vuelva a empezar desde un paso guardado. Un '
+                    'ajuste usado por un paso anterior requiere un punto de '
+                    'inicio anterior.')
+item.arguments = 'None'
+item.comment = 'Onboarding checkpoint controls help'
+langlist.add(item)
+
+item = langlist.create('40-530-00303', kind='text')
+item.value['ENG'] = ('This run stopped after a chosen step. Run the remaining '
+                     'steps before approving the stage.')
+item.value['FR'] = ('Cette exécution s’est arrêtée après une étape choisie. '
+                    'Exécutez les étapes restantes avant d’approuver '
+                    'l’étape.')
+item.value['ES'] = ('Esta ejecución se detuvo después de un paso elegido. '
+                    'Ejecute los pasos restantes antes de aprobar la etapa.')
+item.arguments = 'None'
+item.comment = 'Onboarding approval refused for a partial checkpoint run'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00304
+# =============================================================================
+item = langlist.create('40-530-00304', kind='all-code')
+item.value['ENG'] = ('Static wavelength needs one HC and one FP exposure '
+                     'extracted by the Extract lamps step. Run Extract lamps '
+                     'first, or choose another HC and FP pair.')
+item.value['FR'] = ('La longueur d’onde statique demande une pose HC et une '
+                    'pose FP extraites par l’étape Extraction des lampes. '
+                    'Lancez d’abord cette étape, ou choisissez une autre '
+                    'paire HC et FP.')
+item.value['ES'] = ('La longitud de onda estática necesita una exposición HC '
+                    'y una FP extraídas por el paso Extracción de lámparas. '
+                    'Ejecute primero ese paso, o elija otro par HC y FP.')
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00305
+# =============================================================================
+item = langlist.create('40-530-00305', kind='all-code')
+item.value['ENG'] = ('After a run, look at the plots, then fix a fiber if '
+                     'needed: leave orders out, set the integer M of an order'
+                     ' (as shown, with the offset of that run) or set the '
+                     'cavity length. Start again from the saved cavity search'
+                     ' so it is not repeated.')
+item.value['FR'] = ('Après une exécution, regardez les graphiques puis '
+                    'corrigez une fibre si besoin : écartez des ordres, fixez'
+                    ' l’entier M d’un ordre (tel qu’affiché, avec le décalage'
+                    ' de cette exécution) ou fixez la longueur de la cavité. '
+                    'Repartez de la recherche de cavité enregistrée pour ne '
+                    'pas la refaire.')
+item.value['ES'] = ('Después de una ejecución, mire los gráficos y corrija '
+                    'una fibra si hace falta: excluya órdenes, fije el entero'
+                    ' M de un orden (como se muestra, con el desfase de esa '
+                    'ejecución) o fije la longitud de la cavidad. Reanude '
+                    'desde la búsqueda de cavidad guardada para no repetirla.')
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00306
+# =============================================================================
+item = langlist.create('40-530-00306', kind='all-code')
+item.value['ENG'] = 'Solver settings'
+item.value['FR'] = 'Réglages du solveur'
+item.value['ES'] = 'Ajustes del solucionador'
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00307
+# =============================================================================
+item = langlist.create('40-530-00307', kind='all-code')
+item.value['ENG'] = 'Fixes per fiber'
+item.value['FR'] = 'Corrections par fibre'
+item.value['ES'] = 'Correcciones por fibra'
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00308
+# =============================================================================
+item = langlist.create('40-530-00308', kind='all-code')
+item.value['ENG'] = 'Orders left out (e.g. 0, 5)'
+item.value['FR'] = 'Ordres écartés (ex. 0, 5)'
+item.value['ES'] = 'Órdenes excluidos (p. ej. 0, 5)'
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00309
+# =============================================================================
+item = langlist.create('40-530-00309', kind='all-code')
+item.value['ENG'] = 'Integer M of an order (e.g. 12:3456, 13:3420)'
+item.value['FR'] = 'Entier M d’un ordre (ex. 12:3456, 13:3420)'
+item.value['ES'] = 'Entero M de un orden (p. ej. 12:3456, 13:3420)'
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00310
+# =============================================================================
+item = langlist.create('40-530-00310', kind='all-code')
+item.value['ENG'] = 'Offset of that run'
+item.value['FR'] = 'Décalage de cette exécution'
+item.value['ES'] = 'Desfase de esa ejecución'
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00311
+# =============================================================================
+item = langlist.create('40-530-00311', kind='all-code')
+item.value['ENG'] = 'Cavity length (nm, empty: from the search)'
+item.value['FR'] = 'Longueur de la cavité (nm, vide : selon la recherche)'
+item.value['ES'] = 'Longitud de la cavidad (nm, vacío: de la búsqueda)'
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00312
+# =============================================================================
+item = langlist.create('40-530-00312', kind='all-code')
+item.value['ENG'] = 'Solve every fiber on its own'
+item.value['FR'] = 'Résoudre chaque fibre séparément'
+item.value['ES'] = 'Resolver cada fibra por separado'
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00313
+# =============================================================================
+item = langlist.create('40-530-00313', kind='all-code')
+item.value['ENG'] = 'Reference fiber'
+item.value['FR'] = 'Fibre de référence'
+item.value['ES'] = 'Fibra de referencia'
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00314
+# =============================================================================
+item = langlist.create('40-530-00314', kind='all-code')
+item.value['ENG'] = 'Fibers to solve'
+item.value['FR'] = 'Fibres à résoudre'
+item.value['ES'] = 'Fibras a resolver'
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00315
+# =============================================================================
+item = langlist.create('40-530-00315', kind='all-code')
+item.value['ENG'] = ('APERO could not prepare the static wavelength command. '
+                     'Check the settings and fixes; no APERO source assets '
+                     'were changed.')
+item.value['FR'] = ('APERO n’a pas pu préparer la commande de longueur d’onde'
+                    ' statique. Vérifiez les réglages et les corrections ; '
+                    'aucun fichier source d’APERO n’a été modifié.')
+item.value['ES'] = ('APERO no pudo preparar la orden de longitud de onda '
+                    'estática. Revise los ajustes y las correcciones; no se '
+                    'modificó ningún archivo fuente de APERO.')
+item.comment = 'Onboarding static wavelength stage'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00316
+# =============================================================================
+item = langlist.create('40-530-00316', kind='all-code')
+item.value['ENG'] = 'No description'
+item.value['FR'] = 'Aucune description'
+item.value['ES'] = 'Sin descripción'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00317
+# =============================================================================
+item = langlist.create('40-530-00317', kind='all-code')
+item.value['ENG'] = 'Input DPRTYPE(S)'
+item.value['FR'] = 'DPRTYPE(S) d’entrée'
+item.value['ES'] = 'DPRTYPE(S) de entrada'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00318
+# =============================================================================
+item = langlist.create('40-530-00318', kind='all-code')
+item.value['ENG'] = 'Sequence (run order)'
+item.value['FR'] = 'Séquence (ordre d’exécution)'
+item.value['ES'] = 'Secuencia (orden de ejecución)'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00319
+# =============================================================================
+item = langlist.create('40-530-00319', kind='all-code')
+item.value['ENG'] = 'Available recipes'
+item.value['FR'] = 'Recettes disponibles'
+item.value['ES'] = 'Recetas disponibles'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00320
+# =============================================================================
+item = langlist.create('40-530-00320', kind='all-code')
+item.value['ENG'] = ('Click a recipe to add it at the end of the sequence; '
+                     'click a recipe in the sequence to remove it.')
+item.value['FR'] = ('Cliquez sur une recette pour l’ajouter à la fin de la '
+                    'séquence ; cliquez sur une recette de la séquence pour '
+                    'la retirer.')
+item.value['ES'] = ('Haga clic en una receta para añadirla al final de la '
+                    'secuencia; haga clic en una receta de la secuencia para '
+                    'quitarla.')
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00321
+# =============================================================================
+item = langlist.create('40-530-00321', kind='all-code')
+item.value['ENG'] = 'Group'
+item.value['FR'] = 'Groupe'
+item.value['ES'] = 'Grupo'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00322
+# =============================================================================
+item = langlist.create('40-530-00322', kind='all-code')
+item.value['ENG'] = 'Type'
+item.value['FR'] = 'Type'
+item.value['ES'] = 'Tipo'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00323
+# =============================================================================
+item = langlist.create('40-530-00323', kind='all-code')
+item.value['ENG'] = 'Element type'
+item.value['FR'] = 'Type des éléments'
+item.value['ES'] = 'Tipo de los elementos'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00324
+# =============================================================================
+item = langlist.create('40-530-00324', kind='all-code')
+item.value['ENG'] = 'Minimum'
+item.value['FR'] = 'Minimum'
+item.value['ES'] = 'Mínimo'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00325
+# =============================================================================
+item = langlist.create('40-530-00325', kind='all-code')
+item.value['ENG'] = 'Maximum'
+item.value['FR'] = 'Maximum'
+item.value['ES'] = 'Máximo'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00326
+# =============================================================================
+item = langlist.create('40-530-00326', kind='all-code')
+item.value['ENG'] = 'Length'
+item.value['FR'] = 'Longueur'
+item.value['ES'] = 'Longitud'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00327
+# =============================================================================
+item = langlist.create('40-530-00327', kind='all-code')
+item.value['ENG'] = 'Allowed values'
+item.value['FR'] = 'Valeurs permises'
+item.value['ES'] = 'Valores permitidos'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00328
+# =============================================================================
+item = langlist.create('40-530-00328', kind='all-code')
+item.value['ENG'] = 'Header comment'
+item.value['FR'] = 'Commentaire d’en-tête'
+item.value['ES'] = 'Comentario de cabecera'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00329
+# =============================================================================
+item = langlist.create('40-530-00329', kind='all-code')
+item.value['ENG'] = 'Header rules'
+item.value['FR'] = 'Règles d’en-tête'
+item.value['ES'] = 'Reglas de cabecera'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00330
+# =============================================================================
+item = langlist.create('40-530-00330', kind='all-code')
+item.value['ENG'] = 'Recipes'
+item.value['FR'] = 'Recettes'
+item.value['ES'] = 'Recetas'
+item.comment = 'Onboarding configuration review'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00331
+# =============================================================================
+item = langlist.create('40-530-00331', kind='all-code')
+item.value['ENG'] = 'Add constant'
+item.value['FR'] = 'Ajouter une constante'
+item.value['ES'] = 'Añadir una constante'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00332
+# =============================================================================
+item = langlist.create('40-530-00332', kind='all-code')
+item.value['ENG'] = 'Add keyword'
+item.value['FR'] = 'Ajouter un mot-clé'
+item.value['ES'] = 'Añadir una palabra clave'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00333
+# =============================================================================
+item = langlist.create('40-530-00333', kind='all-code')
+item.value['ENG'] = 'Add raw file definition'
+item.value['FR'] = 'Ajouter une définition de fichier brut'
+item.value['ES'] = 'Añadir una definición de archivo bruto'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00334
+# =============================================================================
+item = langlist.create('40-530-00334', kind='all-code')
+item.value['ENG'] = 'Add recipe'
+item.value['FR'] = 'Ajouter une recette'
+item.value['ES'] = 'Añadir una receta'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00335
+# =============================================================================
+item = langlist.create('40-530-00335', kind='all-code')
+item.value['ENG'] = 'Add sequence'
+item.value['FR'] = 'Ajouter une séquence'
+item.value['ES'] = 'Añadir una secuencia'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00336
+# =============================================================================
+item = langlist.create('40-530-00336', kind='all-code')
+item.value['ENG'] = 'Edit constant'
+item.value['FR'] = 'Modifier la constante'
+item.value['ES'] = 'Editar la constante'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00337
+# =============================================================================
+item = langlist.create('40-530-00337', kind='all-code')
+item.value['ENG'] = 'Edit keyword'
+item.value['FR'] = 'Modifier le mot-clé'
+item.value['ES'] = 'Editar la palabra clave'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00338
+# =============================================================================
+item = langlist.create('40-530-00338', kind='all-code')
+item.value['ENG'] = 'Edit raw file definition'
+item.value['FR'] = 'Modifier la définition de fichier brut'
+item.value['ES'] = 'Editar la definición de archivo bruto'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00339
+# =============================================================================
+item = langlist.create('40-530-00339', kind='all-code')
+item.value['ENG'] = 'Edit recipe'
+item.value['FR'] = 'Modifier la recette'
+item.value['ES'] = 'Editar la receta'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00340
+# =============================================================================
+item = langlist.create('40-530-00340', kind='all-code')
+item.value['ENG'] = 'Edit sequence'
+item.value['FR'] = 'Modifier la séquence'
+item.value['ES'] = 'Editar la secuencia'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00341
+# =============================================================================
+item = langlist.create('40-530-00341', kind='all-code')
+item.value['ENG'] = 'Setup'
+item.value['FR'] = 'Configuration'
+item.value['ES'] = 'Configuración'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00342
+# =============================================================================
+item = langlist.create('40-530-00342', kind='all-code')
+item.value['ENG'] = 'Run step: {0}'
+item.value['FR'] = 'Lancer l’étape : {0}'
+item.value['ES'] = 'Ejecutar el paso: {0}'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00343
+# =============================================================================
+item = langlist.create('40-530-00343', kind='all-code')
+item.value['ENG'] = 'Run all remaining steps'
+item.value['FR'] = 'Lancer toutes les étapes restantes'
+item.value['ES'] = 'Ejecutar todos los pasos restantes'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00344
+# =============================================================================
+item = langlist.create('40-530-00344', kind='all-code')
+item.value['ENG'] = 'Start again from the first step'
+item.value['FR'] = 'Recommencer à la première étape'
+item.value['ES'] = 'Empezar de nuevo desde el primer paso'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00345
+# =============================================================================
+item = langlist.create('40-530-00345', kind='all-code')
+item.value['ENG'] = ('Next: {0}. Each step saves its result, so review its '
+                     'plots before running the next one.')
+item.value['FR'] = ('Suivante : {0}. Chaque étape enregistre son résultat ; '
+                    'regardez ses graphiques avant de lancer la suivante.')
+item.value['ES'] = ('Siguiente: {0}. Cada paso guarda su resultado; revise '
+                    'sus gráficos antes de ejecutar el siguiente.')
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00346
+# =============================================================================
+item = langlist.create('40-530-00346', kind='all-code')
+item.value['ENG'] = ('All steps have run. Review the plots, then approve the '
+                     'result.')
+item.value['FR'] = ('Toutes les étapes ont été exécutées. Regardez les '
+                    'graphiques puis approuvez le résultat.')
+item.value['ES'] = ('Se ejecutaron todos los pasos. Revise los gráficos y '
+                    'apruebe el resultado.')
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00347
+# =============================================================================
+item = langlist.create('40-530-00347', kind='all-code')
+item.value['ENG'] = 'Step finished. Review its plots, then run the next step.'
+item.value['FR'] = ('Étape terminée. Regardez ses graphiques puis lancez '
+                    'l’étape suivante.')
+item.value['ES'] = ('Paso terminado. Revise sus gráficos y ejecute el '
+                    'siguiente paso.')
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00348
+# =============================================================================
+item = langlist.create('40-530-00348', kind='all-code')
+item.value['ENG'] = 'Plots'
+item.value['FR'] = 'Graphiques'
+item.value['ES'] = 'Gráficos'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00349
+# =============================================================================
+item = langlist.create('40-530-00349', kind='all-code')
+item.value['ENG'] = 'Plots ({0})'
+item.value['FR'] = 'Graphiques ({0})'
+item.value['ES'] = 'Gráficos ({0})'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00350
+# =============================================================================
+item = langlist.create('40-530-00350', kind='all-code')
+item.value['ENG'] = 'Choose where to start and stop'
+item.value['FR'] = 'Choisir où commencer et s’arrêter'
+item.value['ES'] = 'Elegir dónde empezar y detenerse'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00351
+# =============================================================================
+item = langlist.create('40-530-00351', kind='all-code')
+item.value['ENG'] = 'Back to the list'
+item.value['FR'] = 'Retour à la liste'
+item.value['ES'] = 'Volver a la lista'
+item.comment = 'Onboarding configuration and stage pages'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00352
+# =============================================================================
+item = langlist.create('40-530-00352', kind='all-code')
+item.value['ENG'] = 'Saving…'
+item.value['FR'] = 'Enregistrement…'
+item.value['ES'] = 'Guardando…'
+item.comment = 'Onboarding draft autosave status'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00353
+# =============================================================================
+item = langlist.create('40-530-00353', kind='all-code')
+item.value['ENG'] = 'Saved {0}'
+item.value['FR'] = 'Enregistré {0}'
+item.value['ES'] = 'Guardado {0}'
+item.comment = 'Onboarding draft autosave status'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00354
+# =============================================================================
+item = langlist.create('40-530-00354', kind='all-code')
+item.value['ENG'] = 'Not saved'
+item.value['FR'] = 'Non enregistré'
+item.value['ES'] = 'No guardado'
+item.comment = 'Onboarding draft autosave status'
+langlist.add(item)
+
+# =============================================================================
+# 40-530-00355
+# =============================================================================
+item = langlist.create('40-530-00355', kind='all-code')
+item.value['ENG'] = ('The workspace changed while this step was being started. '
+                     'Refresh the page, then run the step again.')
+item.value['FR'] = ("L'espace de travail a changé pendant le lancement de "
+                    "cette étape. Actualisez la page, puis relancez l'étape.")
+item.value['ES'] = ('El espacio de trabajo cambió mientras se iniciaba este '
+                    'paso. Actualice la página y vuelva a ejecutar el paso.')
+item.comment = 'Onboarding run-stage refused for a stale workspace revision'
+langlist.add(item)
+
+item = langlist.create('40-530-00356', kind='all-code')
+item.value['ENG'] = ('The run failed. The failed step is marked in the step '
+                     'list, and the activity log shows the error.')
+item.value['FR'] = ("L'exécution a échoué. L'étape en échec est signalée dans "
+                    "la liste des étapes, et le journal d'activité montre "
+                    "l'erreur.")
+item.value['ES'] = ('La ejecución falló. El paso fallido está marcado en la '
+                    'lista de pasos, y el registro de actividad muestra el '
+                    'error.')
+item.comment = 'Onboarding stage run that exited 0 but recorded a failure'
+langlist.add(item)
+
+item = langlist.create('40-530-00357', kind='all-code')
+item.value['ENG'] = 'Parameters'
+item.value['FR'] = 'Paramètres'
+item.value['ES'] = 'Parámetros'
+item.comment = 'Onboarding stage parameters panel title'
+langlist.add(item)
+
+item = langlist.create('40-530-00358', kind='all-code')
+item.value['ENG'] = 'Constants read by the steps of this stage, grouped as in constants.py. Defaults are the {0} values; a changed value is used from the next run and kept for the new instrument.'
+item.value['FR'] = 'Constantes lues par les étapes de cette phase, regroupées comme dans constants.py. Les valeurs par défaut sont celles de {0} ; une valeur modifiée est utilisée dès la prochaine exécution et conservée pour le nouvel instrument.'
+item.value['ES'] = 'Constantes leídas por los pasos de esta etapa, agrupadas como en constants.py. Los valores por defecto son los de {0}; un valor cambiado se usa desde la siguiente ejecución y se conserva para el nuevo instrumento.'
+item.comment = 'Onboarding stage parameters help ({0}=base instrument)'
+langlist.add(item)
+
+item = langlist.create('40-530-00359', kind='all-code')
+item.value['ENG'] = 'Filter parameters'
+item.value['FR'] = 'Filtrer les paramètres'
+item.value['ES'] = 'Filtrar parámetros'
+item.comment = 'Onboarding stage parameters filter placeholder'
+langlist.add(item)
+
+item = langlist.create('40-530-00360', kind='all-code')
+item.value['ENG'] = 'Changed only'
+item.value['FR'] = 'Modifiés seulement'
+item.value['ES'] = 'Solo modificados'
+item.comment = 'Onboarding stage parameters filter toggle'
+langlist.add(item)
+
+item = langlist.create('40-530-00361', kind='all-code')
+item.value['ENG'] = 'Default: {0}'
+item.value['FR'] = 'Défaut : {0}'
+item.value['ES'] = 'Por defecto: {0}'
+item.comment = 'Onboarding stage parameter default value'
+langlist.add(item)
+
+item = langlist.create('40-530-00362', kind='all-code')
+item.value['ENG'] = 'Reset'
+item.value['FR'] = 'Réinitialiser'
+item.value['ES'] = 'Restablecer'
+item.comment = 'Onboarding stage parameter reset button'
+langlist.add(item)
+
+item = langlist.create('40-530-00363', kind='all-code')
+item.value['ENG'] = 'Used by: {0}'
+item.value['FR'] = 'Utilisé par : {0}'
+item.value['ES'] = 'Usado por: {0}'
+item.comment = 'Onboarding stage parameter group steps'
+langlist.add(item)
+
+item = langlist.create('40-530-00364', kind='all-code')
+item.value['ENG'] = '{0} changed'
+item.value['FR'] = '{0} modifié(s)'
+item.value['ES'] = '{0} modificado(s)'
+item.comment = 'Onboarding stage parameters changed count'
+langlist.add(item)
+
+item = langlist.create('40-530-00365', kind='all-code')
+item.value['ENG'] = 'Steps'
+item.value['FR'] = 'Étapes'
+item.value['ES'] = 'Pasos'
+item.comment = 'Onboarding processing steps panel title'
+langlist.add(item)
+
+item = langlist.create('40-530-00366', kind='all-code')
+item.value['ENG'] = 'Run this step'
+item.value['FR'] = 'Exécuter cette étape'
+item.value['ES'] = 'Ejecutar este paso'
+item.comment = 'Onboarding processing step button'
+langlist.add(item)
+
+item = langlist.create('40-530-00367', kind='all-code')
+item.value['ENG'] = 'Run from here'
+item.value['FR'] = "Exécuter à partir d'ici"
+item.value['ES'] = 'Ejecutar desde aquí'
+item.comment = 'Onboarding processing step button'
+langlist.add(item)
+
+item = langlist.create('40-530-00368', kind='all-code')
+item.value['ENG'] = 'Run all steps'
+item.value['FR'] = 'Exécuter toutes les étapes'
+item.value['ES'] = 'Ejecutar todos los pasos'
+item.comment = 'Onboarding processing steps button'
+langlist.add(item)
+
+item = langlist.create('40-530-00369', kind='all-code')
+item.value['ENG'] = 'Include'
+item.value['FR'] = 'Inclure'
+item.value['ES'] = 'Incluir'
+item.comment = 'Onboarding optional processing step checkbox'
+langlist.add(item)
+
+item = langlist.create('40-530-00370', kind='all-code')
+item.value['ENG'] = 'Parameters changed since this step ran'
+item.value['FR'] = "Paramètres modifiés depuis l'exécution de cette étape"
+item.value['ES'] = 'Parámetros cambiados desde que se ejecutó este paso'
+item.comment = 'Onboarding processing step status (stale)'
+langlist.add(item)
+
+item = langlist.create('40-530-00371', kind='all-code')
+item.value['ENG'] = 'A parameter value is not valid for its constant (type, range or options). Check the highlighted parameters.'
+item.value['FR'] = "Une valeur de paramètre n'est pas valide pour sa constante (type, plage ou options). Vérifiez les paramètres signalés."
+item.value['ES'] = 'Un valor de parámetro no es válido para su constante (tipo, rango u opciones). Revise los parámetros señalados.'
+item.comment = 'Onboarding run refused: invalid stage parameter'
+langlist.add(item)
+
+item = langlist.create('40-530-00372', kind='all-code')
+item.value['ENG'] = 'Optional'
+item.value['FR'] = 'Facultatif'
+item.value['ES'] = 'Opcional'
+item.comment = 'Onboarding optional processing step label'
+langlist.add(item)
+
+item = langlist.create('40-530-00373', kind='all-code')
+item.value['ENG'] = 'Run this file'
+item.value['FR'] = 'Traiter ce fichier'
+item.value['ES'] = 'Procesar este archivo'
+item.comment = 'Onboarding preprocessing file button'
+langlist.add(item)
+
+item = langlist.create('40-530-00374', kind='all-code')
+item.value['ENG'] = 'Run remaining files'
+item.value['FR'] = 'Traiter les fichiers restants'
+item.value['ES'] = 'Procesar los archivos restantes'
+item.comment = 'Onboarding preprocessing button: files not processed yet'
+langlist.add(item)
+
+item = langlist.create('40-530-00375', kind='all-code')
+item.value['ENG'] = 'Run all files'
+item.value['FR'] = 'Traiter tous les fichiers'
+item.value['ES'] = 'Procesar todos los archivos'
+item.comment = 'Onboarding preprocessing button: every file again'
+langlist.add(item)
+
+item = langlist.create('40-530-00376', kind='all-code')
+item.value['ENG'] = 'Queued'
+item.value['FR'] = 'En attente'
+item.value['ES'] = 'En cola'
+item.comment = 'Onboarding preprocessing file status (in the running run, not made yet)'
+langlist.add(item)
+
+item = langlist.create('40-530-00377', kind='all-code')
+item.value['ENG'] = 'Raw files'
+item.value['FR'] = 'Fichiers bruts'
+item.value['ES'] = 'Archivos brutos'
+item.comment = 'Onboarding preprocessing file list title'
+langlist.add(item)
+
+item = langlist.create('40-530-00378', kind='all-code')
+item.value['ENG'] = '{0} of {1} files preprocessed'
+item.value['FR'] = '{0} fichiers prétraités sur {1}'
+item.value['ES'] = '{0} de {1} archivos preprocesados'
+item.comment = 'Onboarding preprocessing file count'
+langlist.add(item)
+
+item = langlist.create('40-530-00379', kind='all-code')
+item.value['ENG'] = 'Stop run'
+item.value['FR'] = "Arrêter l'exécution"
+item.value['ES'] = 'Detener la ejecución'
+item.comment = 'Onboarding stop running stage button'
+langlist.add(item)
+
+item = langlist.create('40-530-00380', kind='all-code')
+item.value['ENG'] = 'Run stopped. Change parameters or files and run again.'
+item.value['FR'] = 'Exécution arrêtée. Modifiez les paramètres ou les fichiers puis relancez.'
+item.value['ES'] = 'Ejecución detenida. Cambie los parámetros o los archivos y vuelva a ejecutar.'
+item.comment = 'Onboarding stage run stopped by the user'
+langlist.add(item)
+
+item = langlist.create('40-530-00381', kind='all-code')
+item.value['ENG'] = 'This run cannot be stopped from this page (it was started by another server session, or has already ended).'
+item.value['FR'] = 'Cette exécution ne peut pas être arrêtée depuis cette page (elle a été lancée par une autre session du serveur, ou est déjà terminée).'
+item.value['ES'] = 'Esta ejecución no se puede detener desde esta página (la inició otra sesión del servidor o ya terminó).'
+item.comment = 'Onboarding stop refused'
+langlist.add(item)
+
+item = langlist.create('40-530-00382', kind='all-code')
+item.value['ENG'] = 'Log'
+item.value['FR'] = 'Journal'
+item.value['ES'] = 'Registro'
+item.comment = 'Onboarding preprocessing file button: the recipe log of the file'
+langlist.add(item)
+
+item = langlist.create('40-530-00383', kind='all-code')
+item.value['ENG'] = 'No log names this file yet (it has not been run).'
+item.value['FR'] = "Aucun journal ne mentionne encore ce fichier (il n'a pas été traité)."
+item.value['ES'] = 'Ningún registro menciona aún este archivo (no se ha procesado).'
+item.comment = 'Onboarding preprocessing file log missing'
+langlist.add(item)
+
+item = langlist.create('40-530-00384', kind='all-code')
+item.value['ENG'] = 'Log of {0}'
+item.value['FR'] = 'Journal de {0}'
+item.value['ES'] = 'Registro de {0}'
+item.comment = 'Onboarding preprocessing file log dialog title'
+langlist.add(item)
+
+item = langlist.create('40-530-00385', kind='all-code')
+item.value['ENG'] = 'Click the name for the full description.'
+item.value['FR'] = 'Cliquez sur le nom pour la description complète.'
+item.value['ES'] = 'Haga clic en el nombre para ver la descripción completa.'
+item.comment = 'Onboarding tooltip hint: the full constant description is in the Docs tab'
+langlist.add(item)
+
+item = langlist.create('40-530-00386', kind='all-code')
+item.value['ENG'] = 'Docs for this step'
+item.value['FR'] = 'Documentation de cette étape'
+item.value['ES'] = 'Documentación de este paso'
+item.comment = 'Onboarding stage panel button: open the documentation of the current step'
+langlist.add(item)
+
+item = langlist.create('40-530-00387', kind='all-code')
+item.value['ENG'] = 'Open this step'
+item.value['FR'] = 'Ouvrir cette étape'
+item.value['ES'] = 'Abrir este paso'
+item.comment = 'Onboarding Docs tab button: open the step this section documents'
+langlist.add(item)
+
+item = langlist.create('40-530-00388', kind='all-code')
+item.value['ENG'] = 'Contents'
+item.value['FR'] = 'Sommaire'
+item.value['ES'] = 'Contenido'
+item.comment = 'Onboarding Docs tab: heading of the documentation contents list'
 langlist.add(item)
 
 item = langlist.create('ARI_DIAGNOSTICS_ERROR', kind='text')
@@ -12481,6 +13490,54 @@ item.arguments = 'None'
 item.comment = 'Used in: instrument CCF recipes'
 langlist.add(item)
 
+item = langlist.create('40-000-00933', kind='all-code')
+item.value['ENG'] = 'Check object database'
+item.value['FR'] = 'Vérification de la base de données des objets'
+item.value['ES'] = 'Comprobación de la base de datos de objetos'
+item.arguments = 'None'
+item.comment = 'Used in: apero_processing.py'
+langlist.add(item)
+
+item = langlist.create('40-000-00934', kind='all-code')
+item.value['ENG'] = 'Check reject database'
+item.value['FR'] = 'Vérification de la base de données de rejet'
+item.value['ES'] = 'Comprobación de la base de datos de rechazo'
+item.arguments = 'None'
+item.comment = 'Used in: apero_processing.py'
+langlist.add(item)
+
+item = langlist.create('40-000-00935', kind='all-code')
+item.value['ENG'] = 'Update file index database'
+item.value['FR'] = 'Mise à jour de la base de données d\'index des fichiers'
+item.value['ES'] = 'Actualización de la base de datos de índice de archivos'
+item.arguments = 'None'
+item.comment = 'Used in: apero_processing.py'
+langlist.add(item)
+
+item = langlist.create('40-000-00936', kind='all-code')
+item.value['ENG'] = 'Fix raw file headers'
+item.value['FR'] = 'Correction des en-têtes des fichiers bruts'
+item.value['ES'] = 'Corrección de las cabeceras de los archivos brutos'
+item.arguments = 'None'
+item.comment = 'Used in: apero_processing.py'
+langlist.add(item)
+
+item = langlist.create('40-000-00937', kind='all-code')
+item.value['ENG'] = 'Generate run list'
+item.value['FR'] = 'Génération de la liste d\'exécution'
+item.value['ES'] = 'Generación de la lista de ejecución'
+item.arguments = 'None'
+item.comment = 'Used in: apero_processing.py'
+langlist.add(item)
+
+item = langlist.create('40-000-00938', kind='all-code')
+item.value['ENG'] = 'Process run list'
+item.value['FR'] = 'Traitement de la liste d\'exécution'
+item.value['ES'] = 'Procesamiento de la lista de ejecución'
+item.arguments = 'None'
+item.comment = 'Used in: apero_processing.py'
+langlist.add(item)
+
 # =============================================================================
 # APERO localisation progress sections
 # =============================================================================
@@ -13468,28 +14525,6 @@ item.comment = 'Used in: tools/module/static/static_detector.py'
 langlist.add(item)
 
 # =============================================================================
-# 09-518-00009
-# =============================================================================
-item = langlist.create('09-518-00009', kind='error-code')
-item.value['ENG'] = ('Less than 5 wave solutions built (found {0} '
-                     'successfully built) - cannot build final wave '
-                     'solution. \n\t Please update the yaml file parameters '
-                     'to better match this instrument.\n\t Yamlfile = {1}')
-item.value['FR'] = ("Moins de 5 solutions en longueur d'onde construites ({0} "
-                    'construites avec succès) - impossible de construire la '
-                    'solution finale. \n\t Veuillez ajuster les paramètres du '
-                    'fichier yaml pour mieux correspondre à cet '
-                    'instrument.\n\t Fichier yaml = {1}')
-item.value['ES'] = ('Se construyeron menos de 5 soluciones de longitud de '
-                    'onda ({0} construidas con éxito) - no se puede construir '
-                    'la solución final. \n\t Por favor actualice los '
-                    'parámetros del archivo yaml para ajustarse mejor a este '
-                    'instrumento.\n\t Archivo yaml = {1}')
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
 # 09-518-00010
 # =============================================================================
 item = langlist.create('09-518-00010', kind='error-code')
@@ -13499,17 +14534,6 @@ item.value['FR'] = ('Aucune raie restante dans le modèle HC après la coupe\n\t
                     'Espèce : {0}\n\tWavemin : {1} nm\n\tWavemax : {2} nm')
 item.value['ES'] = ('No quedan líneas en el modelo HC tras el corte\n\t'
                     'Especie: {0}\n\tWavemin: {1} nm\n\tWavemax: {2} nm')
-item.arguments = 'eargs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 09-518-00011
-# =============================================================================
-item = langlist.create('09-518-00011', kind='error-code')
-item.value['ENG'] = 'Pickle file not found: {0}'
-item.value['FR'] = 'Fichier pickle introuvable : {0}'
-item.value['ES'] = 'Archivo pickle no encontrado: {0}'
 item.arguments = 'eargs'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
@@ -13566,14 +14590,84 @@ item.arguments = 'eargs'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
+item = langlist.create('09-518-00017', kind='error-code')
+item.value['ENG'] = 'Checkpoint cannot be used ({0}): {1}'
+item.value['FR'] = 'Le point de contrôle ne peut pas être utilisé ({0}) : {1}'
+item.value['ES'] = 'El punto de control no se puede usar ({0}): {1}'
+item.arguments = '{0}=reason, {1}=details'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+item = langlist.create('09-518-00018', kind='error-code')
+item.value['ENG'] = ('Checkpoint after step {0} is out of date. Inputs of '
+                     'completed steps changed: {1}. Resume from an earlier '
+                     'step instead.')
+item.value['FR'] = ('Le point de contrôle après l’étape {0} est périmé. '
+                    'Entrées d’étapes terminées modifiées : {1}. Reprenez '
+                    'depuis une étape antérieure.')
+item.value['ES'] = ('El punto de control después del paso {0} está '
+                    'desactualizado. Entradas de pasos completados '
+                    'cambiadas: {1}. Reanude desde un paso anterior.')
+item.arguments = '{0}=step key, {1}=changed inputs'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
 # =============================================================================
-# 09-518-00016
+# 09-518-00101
 # =============================================================================
-item = langlist.create('09-518-00016', kind='error-code')
-item.value['ENG'] = 'peak_kind={0} not recognised. Function = {1}'
-item.value['FR'] = 'peak_kind={0} non reconnu. Fonction = {1}'
-item.value['ES'] = 'peak_kind={0} no reconocido. Función = {1}'
-item.arguments = 'eargs'
+item = langlist.create('09-518-00101', kind='error-code')
+item.value['ENG'] = '[{0}] no order usable for the cavity search'
+item.value['FR'] = '[{0}] aucun ordre utilisable pour la recherche de cavité'
+item.value['ES'] = '[{0}] ningún orden utilizable para la búsqueda de cavidad'
+item.arguments = '{0}=fiber'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 09-518-00102
+# =============================================================================
+item = langlist.create('09-518-00102', kind='error-code')
+item.value['ENG'] = '[{0}] no order could be pinned'
+item.value['FR'] = '[{0}] aucun ordre n’a pu être fixé'
+item.value['ES'] = '[{0}] no se pudo fijar ningún orden'
+item.arguments = '{0}=fiber'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 09-518-00103
+# =============================================================================
+item = langlist.create('09-518-00103', kind='error-code')
+item.value['ENG'] = '[{0}] no order solved'
+item.value['FR'] = '[{0}] aucun ordre résolu'
+item.value['ES'] = '[{0}] ningún orden resuelto'
+item.arguments = '{0}=fiber'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 09-518-00104
+# =============================================================================
+item = langlist.create('09-518-00104', kind='error-code')
+item.value['ENG'] = 'Invalid static wavelength fixes for fiber {0}: {1}'
+item.value['FR'] = ('Corrections statiques de longueur d’onde invalides pour '
+                    'la fibre {0} : {1}')
+item.value['ES'] = ('Correcciones estáticas de longitud de onda no válidas '
+                    'para la fibra {0}: {1}')
+item.arguments = '{0}=fiber, {1}=reason'
+item.comment = 'Used in: tools/module/static/static_wavelength.py'
+langlist.add(item)
+
+# =============================================================================
+# 09-518-00105
+# =============================================================================
+item = langlist.create('09-518-00105', kind='error-code')
+item.value['ENG'] = 'Reference fiber {0} is not in the fibers to solve: {1}'
+item.value['FR'] = ('La fibre de référence {0} n’est pas parmi les fibres à '
+                    'résoudre : {1}')
+item.value['ES'] = ('La fibra de referencia {0} no está entre las fibras a '
+                    'resolver: {1}')
+item.arguments = '{0}=reference fiber, {1}=fibers'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
@@ -16873,17 +17967,6 @@ item.comment = 'Used in: tools/module/static/static_detector.py'
 langlist.add(item)
 
 # =============================================================================
-# 10-518-00002
-# =============================================================================
-item = langlist.create('10-518-00002', kind='warning-code')
-item.value['ENG'] = 'Intensity values have changed for order {0}'
-item.value['FR'] = "Les valeurs d'intensité ont changé pour l'ordre {0}"
-item.value['ES'] = 'Los valores de intensidad han cambiado para el orden {0}'
-item.arguments = 'wargs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
 # 10-518-00003
 # =============================================================================
 item = langlist.create('10-518-00003', kind='warning-code')
@@ -16908,93 +17991,6 @@ item.comment = 'Used in: tools/module/static/static_detector.py'
 langlist.add(item)
 
 # =============================================================================
-# 10-518-00005
-# =============================================================================
-item = langlist.create('10-518-00005', kind='warning-code')
-item.value['ENG'] = ('No final_wave_sol file provided - to force please '
-                     'update wavelength.from_file.final_wave_sol')
-item.value['FR'] = ('Aucun fichier final_wave_sol fourni - pour forcer, '
-                    'mettez à jour wavelength.from_file.final_wave_sol')
-item.value['ES'] = ('No se dio archivo final_wave_sol - para forzar actualice '
-                    'wavelength.from_file.final_wave_sol')
-item.arguments = 'None'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 10-518-00006
-# =============================================================================
-item = langlist.create('10-518-00006', kind='warning-code')
-item.value['ENG'] = ('No final_fit_cavity file provided - to force please '
-                     'update wavelength.from_file.final_fit_cavity')
-item.value['FR'] = ('Aucun fichier final_fit_cavity fourni - pour forcer, '
-                    'mettez à jour wavelength.from_file.final_fit_cavity')
-item.value['ES'] = ('No se dio archivo final_fit_cavity - para forzar '
-                    'actualice wavelength.from_file.final_fit_cavity')
-item.arguments = 'None'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 10-518-00007
-# =============================================================================
-item = langlist.create('10-518-00007', kind='warning-code')
-item.value['ENG'] = ('final_wave_sol file provided does not exist: {0} - to '
-                     'force please update wavelength.from_file.final_wave_sol')
-item.value['FR'] = ("Le fichier final_wave_sol fourni n'existe pas : {0} - "
-                    'pour forcer, mettez à jour '
-                    'wavelength.from_file.final_wave_sol')
-item.value['ES'] = ('El archivo final_wave_sol dado no existe: {0} - para '
-                    'forzar actualice wavelength.from_file.final_wave_sol')
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 10-518-00008
-# =============================================================================
-item = langlist.create('10-518-00008', kind='warning-code')
-item.value['ENG'] = ('final_fit_cavity file provided does not exist: {0} - to '
-                     'force please update '
-                     'wavelength.from_file.final_fit_cavity')
-item.value['FR'] = ("Le fichier final_fit_cavity fourni n'existe pas : {0} - "
-                    'pour forcer, mettez à jour '
-                    'wavelength.from_file.final_fit_cavity')
-item.value['ES'] = ('El archivo final_fit_cavity dado no existe: {0} - para '
-                    'forzar actualice wavelength.from_file.final_fit_cavity')
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 10-518-00009
-# =============================================================================
-item = langlist.create('10-518-00009', kind='warning-code')
-item.value['ENG'] = ('Order {0}: No valid FP solution found (iter=0 and '
-                     'Max(Nvalid)<{1}) - skipping order')
-item.value['FR'] = ('Ordre {0} : aucune solution FP valide trouvée (iter=0 et '
-                    'Max(Nvalid)<{1}) - ordre ignoré')
-item.value['ES'] = ('Orden {0}: no se encontró solución FP válida (iter=0 y '
-                    'Max(Nvalid)<{1}) - omitiendo orden')
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 10-518-00010
-# =============================================================================
-item = langlist.create('10-518-00010', kind='warning-code')
-item.value['ENG'] = ('Order {0}: No valid FP solution found (no best wave '
-                     'found) - skipping order')
-item.value['FR'] = ('Ordre {0} : aucune solution FP valide trouvée (aucune '
-                    "meilleure longueur d'onde trouvée) - ordre ignoré")
-item.value['ES'] = ('Orden {0}: no se encontró solución FP válida (no se '
-                    'encontró mejor longitud de onda) - omitiendo orden')
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
 # 10-518-00011
 # =============================================================================
 item = langlist.create('10-518-00011', kind='warning-code')
@@ -17005,6 +18001,250 @@ item.value['ES'] = ('Archivo LED de entrada no válido: {0}, por favor corrija '
                     'en el archivo yaml: {1}')
 item.arguments = "{0}=led_file, {1}=params['INPUTS']['yamlfile']"
 item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+item = langlist.create('10-518-00012', kind='warning-code')
+item.value['ENG'] = 'Checkpoint {0}: {1} changed since it was saved ({2})'
+item.value['FR'] = ('Point de contrôle {0} : {1} modifié depuis son '
+                    'enregistrement ({2})')
+item.value['ES'] = 'Punto de control {0}: {1} cambió desde que se guardó ({2})'
+item.arguments = '{0}=step key, {1}=kind, {2}=name'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00013
+# =============================================================================
+item = langlist.create('10-518-00013', kind='warning-code')
+item.value['ENG'] = 'Fiber {0} was not solved: using the solution of fiber {1}'
+item.value['FR'] = ('La fibre {0} n’a pas été résolue : utilisation de la '
+                    'solution de la fibre {1}')
+item.value['ES'] = ('La fibra {0} no se resolvió: se usa la solución de la '
+                    'fibra {1}')
+item.arguments = '{0}=fiber, {1}=reference fiber'
+item.comment = 'Used in: tools/module/static/static_wavelength.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00014
+# =============================================================================
+item = langlist.create('10-518-00014', kind='warning-code')
+item.value['ENG'] = ('Fiber {0}: orders {1} have no solution; filled from the'
+                     ' coefficients of the other orders')
+item.value['FR'] = ('Fibre {0} : les ordres {1} n’ont pas de solution ; '
+                    'complétés d’après les coefficients des autres ordres')
+item.value['ES'] = ('Fibra {0}: los órdenes {1} no tienen solución; '
+                    'completados a partir de los coeficientes de los otros '
+                    'órdenes')
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_wavelength.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00015
+# =============================================================================
+item = langlist.create('10-518-00015', kind='warning-code')
+item.value['ENG'] = ('Cavity file not written: CAL.WAVE.GEN.CAVITY_LL_FILE is'
+                     ' not set')
+item.value['FR'] = ('Fichier de cavité non écrit : '
+                    'CAL.WAVE.GEN.CAVITY_LL_FILE n’est pas défini')
+item.value['ES'] = ('Archivo de cavidad no escrito: '
+                    'CAL.WAVE.GEN.CAVITY_LL_FILE no está definido')
+item.comment = 'Used in: tools/module/static/static_wavelength.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00016
+# =============================================================================
+item = langlist.create('10-518-00016', kind='warning-code')
+item.value['ENG'] = 'Fiber {0}: too few solved orders to fill orders {1}'
+item.value['FR'] = ('Fibre {0} : trop peu d’ordres résolus pour compléter les'
+                    ' ordres {1}')
+item.value['ES'] = ('Fibra {0}: muy pocos órdenes resueltos para completar '
+                    'los órdenes {1}')
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_wavelength.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00101
+# =============================================================================
+item = langlist.create('10-518-00101', kind='warning-code')
+item.value['ENG'] = ('[{0}] order overlaps: {1}/{2} adjacent pairs linked by '
+                     'shared HC lines')
+item.value['FR'] = ('[{0}] recouvrements d’ordres : {1}/{2} paires adjacentes'
+                    ' liées par des raies HC communes')
+item.value['ES'] = ('[{0}] solapamientos de órdenes: {1}/{2} pares adyacentes'
+                    ' enlazados por líneas HC comunes')
+item.arguments = '{0}=fiber, {1}=linked pairs, {2}=adjacent pairs'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00102
+# =============================================================================
+item = langlist.create('10-518-00102', kind='warning-code')
+item.value['ENG'] = '[{0}] parallel probes failed ({1}); running them in turn'
+item.value['FR'] = ('[{0}] échec des sondages parallèles ({1}) ; exécution '
+                    'l’un après l’autre')
+item.value['ES'] = ('[{0}] fallaron los sondeos en paralelo ({1}); se '
+                    'ejecutan uno tras otro')
+item.arguments = '{0}=fiber, {1}=error'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00103
+# =============================================================================
+item = langlist.create('10-518-00103', kind='warning-code')
+item.value['ENG'] = ('[{0}] the cavity peak is not clearly above the next '
+                     'one; check the cavity search plot')
+item.value['FR'] = ('[{0}] le pic de cavité n’est pas nettement au-dessus du '
+                    'suivant ; vérifiez le graphique de recherche de cavité')
+item.value['ES'] = ('[{0}] el pico de cavidad no está claramente por encima '
+                    'del siguiente; revise el gráfico de búsqueda de cavidad')
+item.arguments = '{0}=fiber'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00104
+# =============================================================================
+item = langlist.create('10-518-00104', kind='warning-code')
+item.value['ENG'] = ('[{0}] best order {1} has z = {2:.1f} only; the solution'
+                     ' may be wrong')
+item.value['FR'] = ('[{0}] le meilleur ordre {1} n’a que z = {2:.1f} ; la '
+                    'solution peut être fausse')
+item.value['ES'] = ('[{0}] el mejor orden {1} solo tiene z = {2:.1f}; la '
+                    'solución puede ser errónea')
+item.arguments = '{0}=fiber, {1}=order, {2}=z'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00105
+# =============================================================================
+item = langlist.create('10-518-00105', kind='warning-code')
+item.value['ENG'] = ('[{0}] candidates disagreed in orders {1} (kept the '
+                     'clearest spike)')
+item.value['FR'] = ('[{0}] candidats en désaccord dans les ordres {1} (pic le'
+                    ' plus net retenu)')
+item.value['ES'] = ('[{0}] candidatos en desacuerdo en los órdenes {1} (se '
+                    'mantuvo el pico más claro)')
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00106
+# =============================================================================
+item = langlist.create('10-518-00106', kind='warning-code')
+item.value['ENG'] = ('[{0}] orders {1} filled from the trend of the integers '
+                     '(no HC confirmation)')
+item.value['FR'] = ('[{0}] ordres {1} complétés d’après la tendance des '
+                    'entiers (sans confirmation HC)')
+item.value['ES'] = ('[{0}] órdenes {1} completados a partir de la tendencia '
+                    'de los enteros (sin confirmación HC)')
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00107
+# =============================================================================
+item = langlist.create('10-518-00107', kind='warning-code')
+item.value['ENG'] = ('[{0}] orders {1} moved to the integer that fits the '
+                     'cavity curve')
+item.value['FR'] = ('[{0}] ordres {1} déplacés vers l’entier qui suit la '
+                    'courbe de cavité')
+item.value['ES'] = ('[{0}] órdenes {1} movidos al entero que se ajusta a la '
+                    'curva de cavidad')
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00108
+# =============================================================================
+item = langlist.create('10-518-00108', kind='warning-code')
+item.value['ENG'] = ('[{0}] the FP orders of neighbouring orders do not '
+                     'follow a smooth curve (scatter {1:.3f} FP order): no '
+                     'continuity check')
+item.value['FR'] = ('[{0}] les ordres FP des ordres voisins ne suivent pas '
+                    'une courbe lisse (dispersion {1:.3f} ordre FP) : pas de '
+                    'contrôle de continuité')
+item.value['ES'] = ('[{0}] los órdenes FP de órdenes vecinos no siguen una '
+                    'curva suave (dispersión {1:.3f} orden FP): sin control '
+                    'de continuidad')
+item.arguments = '{0}=fiber, {1}=scatter'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00109
+# =============================================================================
+item = langlist.create('10-518-00109', kind='warning-code')
+item.value['ENG'] = ('[{0}] orders {1}: integer corrected by continuity with '
+                     'the neighbouring orders')
+item.value['FR'] = ('[{0}] ordres {1} : entier corrigé par continuité avec '
+                    'les ordres voisins')
+item.value['ES'] = ('[{0}] órdenes {1}: entero corregido por continuidad con '
+                    'los órdenes vecinos')
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00110
+# =============================================================================
+item = langlist.create('10-518-00110', kind='warning-code')
+item.value['ENG'] = '[{0}] orders {1}: FP comb does not follow the neighbours'
+item.value['FR'] = '[{0}] ordres {1} : le peigne FP ne suit pas les voisins'
+item.value['ES'] = '[{0}] órdenes {1}: el peine FP no sigue a los vecinos'
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00111
+# =============================================================================
+item = langlist.create('10-518-00111', kind='warning-code')
+item.value['ENG'] = ('[{0}] orders {1}: more than 300 m/s from what their '
+                     'neighbours predict')
+item.value['FR'] = ('[{0}] ordres {1} : à plus de 300 m/s de la prédiction de'
+                    ' leurs voisins')
+item.value['ES'] = ('[{0}] órdenes {1}: a más de 300 m/s de lo que predicen '
+                    'sus vecinos')
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00112
+# =============================================================================
+item = langlist.create('10-518-00112', kind='warning-code')
+item.value['ENG'] = ('[{0}] the FP period does not give the sign clearly '
+                     '({1:.0f}% of orders agree): probing both')
+item.value['FR'] = ('[{0}] la période FP ne donne pas clairement le signe '
+                    '({1:.0f}% des ordres d’accord) : sondage des deux')
+item.value['ES'] = ('[{0}] el periodo FP no da claramente el signo ({1:.0f}% '
+                    'de órdenes de acuerdo): se sondean ambos')
+item.arguments = '{0}=fiber, {1}=percentage'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-518-00113
+# =============================================================================
+item = langlist.create('10-518-00113', kind='warning-code')
+item.value['ENG'] = ('[{0}] order {1} fits better with the other sign '
+                     '({2:.1f} vs {3:.1f}): probing both')
+item.value['FR'] = ('[{0}] l’ordre {1} s’ajuste mieux avec l’autre signe '
+                    '({2:.1f} contre {3:.1f}) : sondage des deux')
+item.value['ES'] = ('[{0}] el orden {1} se ajusta mejor con el otro signo '
+                    '({2:.1f} frente a {3:.1f}): se sondean ambos')
+item.arguments = '{0}=fiber, {1}=order, {2}=other sign, {3}=this sign'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
 langlist.add(item)
 
 # =============================================================================
@@ -32397,42 +33637,6 @@ item.comment = 'Used in: tools/module/static/static_detector.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00010
-# =============================================================================
-item = langlist.create('40-518-00010', kind='all-code')
-item.value['ENG'] = 'Found {0} previous wavelength solution pickles (path={1})'
-item.value['FR'] = ("{0} pickles de solutions en longueur d'onde précédentes "
-                    'trouvés (chemin={1})')
-item.value['ES'] = ('Se encontraron {0} pickles de soluciones de longitud de '
-                    'onda previas (ruta={1})')
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 40-518-00011
-# =============================================================================
-item = langlist.create('40-518-00011', kind='all-code')
-item.value['ENG'] = '\tGetting peak0 guess for order {0}'
-item.value['FR'] = "\tObtention de l'estimation peak0 pour l'ordre {0}"
-item.value['ES'] = '\tObteniendo estimación peak0 para el orden {0}'
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 40-518-00012
-# =============================================================================
-item = langlist.create('40-518-00012', kind='all-code')
-item.value['ENG'] = 'Saved wavelength solution pickle to: {0}'
-item.value['FR'] = ("Pickle de la solution en longueur d'onde enregistré dans "
-                    ': {0}')
-item.value['ES'] = 'Pickle de la solución de longitud de onda guardado en: {0}'
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
 # 40-518-00013
 # =============================================================================
 item = langlist.create('40-518-00013', kind='all-code')
@@ -32524,219 +33728,762 @@ item.arguments = 'margs'
 item.comment = 'Used in: tools/module/static/static_detector.py'
 langlist.add(item)
 
-# =============================================================================
-# 40-518-00021
-# =============================================================================
-item = langlist.create('40-518-00021', kind='all-code')
-item.value['ENG'] = 'Generating wavelength guess from HC and FP extracted files'
-item.value['FR'] = ("Génération de l'estimation de longueur d'onde depuis les "
-                    'fichiers extraits HC et FP')
-item.value['ES'] = ('Generando la estimación de longitud de onda a partir de '
-                    'los archivos extraídos HC y FP')
+item = langlist.create('40-518-00901', kind='all-code')
+item.value['ENG'] = 'Create median dark'
+item.value['FR'] = 'Création du dark médian'
+item.value['ES'] = 'Creación del dark mediano'
 item.arguments = 'None'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
+item.comment = 'Used in: tools/module/static/static_detector.py'
 langlist.add(item)
 
-# =============================================================================
-# 40-518-00022
-# =============================================================================
-item = langlist.create('40-518-00022', kind='all-code')
-item.value['ENG'] = '\tDetecting {0} spectral lines in spectrum'
-item.value['FR'] = '\tDétection de {0} raies spectrales dans le spectre'
-item.value['ES'] = '\tDetectando {0} líneas espectrales en el espectro'
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 40-518-00023
-# =============================================================================
-item = langlist.create('40-518-00023', kind='all-code')
-item.value['ENG'] = '\t\tFound {0} {1} peaks'
-item.value['FR'] = '\t\t{0} pics {1} trouvés'
-item.value['ES'] = '\t\tSe encontraron {0} picos {1}'
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 40-518-00024
-# =============================================================================
-item = langlist.create('40-518-00024', kind='all-code')
-item.value['ENG'] = ('Force-loading final wave solution from file: {0} and '
-                     'final fit to cavity from file: {1}. \n\nWe will not '
-                     'generate a new wave solution.')
-item.value['FR'] = ("Chargement forcé de la solution en longueur d'onde "
-                    "finale depuis le fichier : {0} et de l'ajustement final "
-                    'de la cavité depuis le fichier : {1}. \n\nAucune '
-                    "nouvelle solution en longueur d'onde ne sera générée.")
-item.value['ES'] = ('Carga forzada de la solución de longitud de onda final '
-                    'desde el archivo: {0} y del ajuste final de la cavidad '
-                    'desde el archivo: {1}. \n\nNo se generará una nueva '
-                    'solución de longitud de onda.')
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 40-518-00025
-# =============================================================================
-item = langlist.create('40-518-00025', kind='all-code')
-item.value['ENG'] = 'Static wavelength generation (iteration {0}/{1})'
-item.value['FR'] = ("Génération statique de la longueur d'onde (itération "
-                    '{0}/{1})')
-item.value['ES'] = ('Generación estática de la longitud de onda (iteración '
-                    '{0}/{1})')
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 40-518-00026
-# =============================================================================
-item = langlist.create('40-518-00026', kind='all-code')
-item.value['ENG'] = 'Cavity fit accepted with coefficients: {0}'
-item.value['FR'] = 'Ajustement de cavité accepté avec les coefficients : {0}'
-item.value['ES'] = 'Ajuste de cavidad aceptado con los coeficientes: {0}'
-item.arguments = 'margs'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
-langlist.add(item)
-
-# =============================================================================
-# 40-518-00027
-# =============================================================================
-item = langlist.create('40-518-00027', kind='all-code')
-item.value['ENG'] = 'Cavity fit rejected - keeping previous fit'
-item.value['FR'] = ('Ajustement de cavité rejeté - conservation de '
-                    "l'ajustement précédent")
-item.value['ES'] = ('Ajuste de cavidad rechazado - se conserva el ajuste '
-                    'anterior')
+item = langlist.create('40-518-00902', kind='all-code')
+item.value['ENG'] = 'Create median LED'
+item.value['FR'] = 'Création de la LED médiane'
+item.value['ES'] = 'Creación del LED mediano'
 item.arguments = 'None'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+item = langlist.create('40-518-00903', kind='all-code')
+item.value['ENG'] = 'Create high-pass flat'
+item.value['FR'] = 'Création du flat passe-haut'
+item.value['ES'] = 'Creación del flat de paso alto'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+item = langlist.create('40-518-00904', kind='all-code')
+item.value['ENG'] = 'Create amplifier dark current model'
+item.value['FR'] = ("Création du modèle de courant d'obscurité "
+                    "des amplificateurs")
+item.value['ES'] = ('Creación del modelo de corriente oscura de '
+                    'los amplificadores')
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+item = langlist.create('40-518-00905', kind='all-code')
+item.value['ENG'] = 'Create hot pixel map'
+item.value['FR'] = 'Création de la carte des pixels chauds'
+item.value['ES'] = 'Creación del mapa de píxeles calientes'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+item = langlist.create('40-518-00906', kind='all-code')
+item.value['ENG'] = 'Plot detector statics'
+item.value['FR'] = 'Graphiques des statiques du détecteur'
+item.value['ES'] = 'Gráficos de los estáticos del detector'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+item = langlist.create('40-518-00907', kind='all-code')
+item.value['ENG'] = 'Update static repository'
+item.value['FR'] = 'Mise à jour du dépôt statique'
+item.value['ES'] = 'Actualización del repositorio estático'
+item.arguments = 'None'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+item = langlist.create('40-518-00908', kind='all-code')
+item.value['ENG'] = 'Resumed from checkpoint: {0} (after step {1})'
+item.value['FR'] = ('Reprise depuis le point de contrôle : {0} (après '
+                    'l’étape {1})')
+item.value['ES'] = ('Reanudado desde el punto de control: {0} (después '
+                    'del paso {1})')
+item.arguments = '{0}=checkpoint path, {1}=step key'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+item = langlist.create('40-518-00909', kind='all-code')
+item.value['ENG'] = 'Stopped after step {0}; checkpoints saved in: {1}'
+item.value['FR'] = ('Arrêt après l’étape {0} ; points de contrôle '
+                    'enregistrés dans : {1}')
+item.value['ES'] = ('Detenido después del paso {0}; puntos de control '
+                    'guardados en: {1}')
+item.arguments = '{0}=step key, {1}=checkpoint directory'
+item.comment = 'Used in: tools/module/static/static_detector.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-00910
+# =============================================================================
+item = langlist.create('40-518-00910', kind='all-code')
+item.value['ENG'] = 'Build HC line catalogue'
+item.value['FR'] = 'Construire le catalogue de raies HC'
+item.value['ES'] = 'Construir el catálogo de líneas HC'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00028
+# 40-518-00911
 # =============================================================================
-item = langlist.create('40-518-00028', kind='all-code')
-item.value['ENG'] = 'Order {0}: Middle FP peak offset by {1} peaks'
-item.value['FR'] = 'Ordre {0} : pic FP central décalé de {1} pics'
-item.value['ES'] = 'Orden {0}: pico FP central desplazado {1} picos'
-item.arguments = 'margs'
+item = langlist.create('40-518-00911', kind='all-code')
+item.value['ENG'] = 'Get extracted HC and FP'
+item.value['FR'] = 'Obtenir les HC et FP extraits'
+item.value['ES'] = 'Obtener los HC y FP extraídos'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00029
+# 40-518-00912
 # =============================================================================
-item = langlist.create('40-518-00029', kind='all-code')
-item.value['ENG'] = 'Skipping order {0} - no pickle file found'
-item.value['FR'] = 'Ordre {0} ignoré - aucun fichier pickle trouvé'
-item.value['ES'] = 'Omitiendo orden {0} - no se encontró archivo pickle'
-item.arguments = 'margs'
+item = langlist.create('40-518-00912', kind='all-code')
+item.value['ENG'] = 'Search FP cavity (reference fiber)'
+item.value['FR'] = 'Rechercher la cavité FP (fibre de référence)'
+item.value['ES'] = 'Buscar la cavidad FP (fibra de referencia)'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00030
+# 40-518-00913
 # =============================================================================
-item = langlist.create('40-518-00030', kind='all-code')
-item.value['ENG'] = 'Skipping order {0} - csv file already exists'
-item.value['FR'] = 'Ordre {0} ignoré - le fichier csv existe déjà'
-item.value['ES'] = 'Omitiendo orden {0} - el archivo csv ya existe'
-item.arguments = 'margs'
+item = langlist.create('40-518-00913', kind='all-code')
+item.value['ENG'] = 'Solve reference fiber'
+item.value['FR'] = 'Résoudre la fibre de référence'
+item.value['ES'] = 'Resolver la fibra de referencia'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00031
+# 40-518-00914
 # =============================================================================
-item = langlist.create('40-518-00031', kind='all-code')
-item.value['ENG'] = ('We have {0} previous wave pickles - refining cavity fit '
-                     '(Iteration {1}/{2})')
-item.value['FR'] = ("Nous avons {0} pickles de longueur d'onde précédents - "
-                    "affinage de l'ajustement de cavité (itération {1}/{2})")
-item.value['ES'] = ('Tenemos {0} pickles de longitud de onda previos - '
-                    'refinando el ajuste de cavidad (iteración {1}/{2})')
-item.arguments = 'margs'
+item = langlist.create('40-518-00914', kind='all-code')
+item.value['ENG'] = 'Solve other fibers'
+item.value['FR'] = 'Résoudre les autres fibres'
+item.value['ES'] = 'Resolver las otras fibras'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00032
+# 40-518-00915
 # =============================================================================
-item = langlist.create('40-518-00032', kind='all-code')
-item.value['ENG'] = '\nBuilding wavelength solution for order {0}'
-item.value['FR'] = ("\nConstruction de la solution en longueur d'onde pour "
-                    "l'ordre {0}")
-item.value['ES'] = ('\nConstruyendo la solución de longitud de onda para el '
-                    'orden {0}')
-item.arguments = 'margs'
+item = langlist.create('40-518-00915', kind='all-code')
+item.value['ENG'] = 'Plot wavelength solutions'
+item.value['FR'] = 'Tracer les solutions en longueur d’onde'
+item.value['ES'] = 'Graficar las soluciones de longitud de onda'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00033
+# 40-518-00916
 # =============================================================================
-item = langlist.create('40-518-00033', kind='all-code')
-item.value['ENG'] = 'Building final wave solution for iteration {0}/{1}'
-item.value['FR'] = ("Construction de la solution en longueur d'onde finale "
-                    "pour l'itération {0}/{1}")
-item.value['ES'] = ('Construyendo la solución de longitud de onda final para '
-                    'la iteración {0}/{1}')
-item.arguments = 'margs'
+item = langlist.create('40-518-00916', kind='all-code')
+item.value['ENG'] = 'Write static wavelength files'
+item.value['FR'] = 'Écrire les fichiers statiques de longueur d’onde'
+item.value['ES'] = 'Escribir los archivos estáticos de longitud de onda'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00034
+# 40-518-00918
 # =============================================================================
-item = langlist.create('40-518-00034', kind='all-code')
-item.value['ENG'] = 'Packaging the wave solution for iteration {0}/{1}'
-item.value['FR'] = ("Empaquetage de la solution en longueur d'onde pour "
-                    "l'itération {0}/{1}")
-item.value['ES'] = ('Empaquetando la solución de longitud de onda para la '
-                    'iteración {0}/{1}')
-item.arguments = 'margs'
+item = langlist.create('40-518-00918', kind='all-code')
+item.value['ENG'] = 'Solving fiber {0} with the cavity of fiber {1}'
+item.value['FR'] = 'Résolution de la fibre {0} avec la cavité de la fibre {1}'
+item.value['ES'] = 'Resolviendo la fibra {0} con la cavidad de la fibra {1}'
+item.arguments = '{0}=fiber, {1}=reference fiber'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00035
+# 40-518-00919
 # =============================================================================
-item = langlist.create('40-518-00035', kind='all-code')
-item.value['ENG'] = ('Trying {0} FP cavity order guesses (to find best '
-                     'alignment)')
-item.value['FR'] = ("Essai de {0} estimations d'ordre de cavité FP (pour "
-                    'trouver le meilleur alignement)')
-item.value['ES'] = ('Probando {0} estimaciones de orden de cavidad FP (para '
-                    'encontrar la mejor alineación)')
-item.arguments = 'margs'
+item = langlist.create('40-518-00919', kind='all-code')
+item.value['ENG'] = 'Solving fiber {0} (cavity unknown)'
+item.value['FR'] = 'Résolution de la fibre {0} (cavité inconnue)'
+item.value['ES'] = 'Resolviendo la fibra {0} (cavidad desconocida)'
+item.arguments = '{0}=fiber'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00036
+# 40-518-00920
 # =============================================================================
-item = langlist.create('40-518-00036', kind='all-code')
-item.value['ENG'] = 'Order {0}: Nvalid[{1}]={2}'
-item.value['FR'] = 'Ordre {0} : Nvalid[{1}]={2}'
-item.value['ES'] = 'Orden {0}: Nvalid[{1}]={2}'
-item.arguments = 'margs'
+item = langlist.create('40-518-00920', kind='all-code')
+item.value['ENG'] = 'Writing cavity file: {0}'
+item.value['FR'] = 'Écriture du fichier de cavité : {0}'
+item.value['ES'] = 'Escribiendo el archivo de cavidad: {0}'
+item.arguments = '{0}=file path'
 item.comment = 'Used in: tools/module/static/static_wavelength.py'
 langlist.add(item)
 
 # =============================================================================
-# 40-518-00037
+# 40-518-01001
 # =============================================================================
-item = langlist.create('40-518-00037', kind='all-code')
-item.value['ENG'] = 'Building wave solution (iteration {0}/{1}: step {2}/{3})'
-item.value['FR'] = ("Construction de la solution en longueur d'onde "
-                    '(itération {0}/{1} : étape {2}/{3})')
-item.value['ES'] = ('Construyendo la solución de longitud de onda (iteración '
-                    '{0}/{1}: paso {2}/{3})')
-item.arguments = '{0}=iteration + 1, {1}=tot_iterations, {2}=bw_itr + 1, {3}=2'
-item.comment = 'Used in: tools/module/static/static_wavelength.py'
+item = langlist.create('40-518-01001', kind='all-code')
+item.value['ENG'] = 'no comb period found'
+item.value['FR'] = 'aucune période de peigne trouvée'
+item.value['ES'] = 'no se encontró periodo del peine'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01002
+# =============================================================================
+item = langlist.create('40-518-01002', kind='all-code')
+item.value['ENG'] = 'fewer than 10 FP peaks'
+item.value['FR'] = 'moins de 10 pics FP'
+item.value['ES'] = 'menos de 10 picos FP'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01003
+# =============================================================================
+item = langlist.create('40-518-01003', kind='all-code')
+item.value['ENG'] = 'fewer than 10 FP peaks after cleaning'
+item.value['FR'] = 'moins de 10 pics FP après nettoyage'
+item.value['ES'] = 'menos de 10 picos FP tras la limpieza'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01004
+# =============================================================================
+item = langlist.create('40-518-01004', kind='all-code')
+item.value['ENG'] = 'comb spacing irregular'
+item.value['FR'] = 'espacement du peigne irrégulier'
+item.value['ES'] = 'espaciado del peine irregular'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01005
+# =============================================================================
+item = langlist.create('40-518-01005', kind='all-code')
+item.value['ENG'] = 'fewer than 10 FP peaks in runs'
+item.value['FR'] = 'moins de 10 pics FP dans les séries'
+item.value['ES'] = 'menos de 10 picos FP en las series'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01006
+# =============================================================================
+item = langlist.create('40-518-01006', kind='all-code')
+item.value['ENG'] = 'comb count inconsistent'
+item.value['FR'] = 'comptage du peigne incohérent'
+item.value['ES'] = 'conteo del peine inconsistente'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01007
+# =============================================================================
+item = langlist.create('40-518-01007', kind='all-code')
+item.value['ENG'] = '{0} peaks, period {1:.2f} px'
+item.value['FR'] = '{0} pics, période {1:.2f} px'
+item.value['ES'] = '{0} picos, periodo {1:.2f} px'
+item.arguments = '{0}=number of peaks, {1}=comb period in pixels'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01008
+# =============================================================================
+item = langlist.create('40-518-01008', kind='all-code')
+item.value['ENG'] = 'no valid pixels'
+item.value['FR'] = 'aucun pixel valide'
+item.value['ES'] = 'ningún píxel válido'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01009
+# =============================================================================
+item = langlist.create('40-518-01009', kind='all-code')
+item.value['ENG'] = 'no line above threshold'
+item.value['FR'] = 'aucune raie au-dessus du seuil'
+item.value['ES'] = 'ninguna línea por encima del umbral'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01010
+# =============================================================================
+item = langlist.create('40-518-01010', kind='all-code')
+item.value['ENG'] = '{0} lines'
+item.value['FR'] = '{0} raies'
+item.value['ES'] = '{0} líneas'
+item.arguments = '{0}=number of lines'
+item.comment = 'Used in: tools/module/static/static_coarse_features.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01011
+# =============================================================================
+item = langlist.create('40-518-01011', kind='all-code')
+item.value['ENG'] = ('[{0}] features: {1}/{2} orders with an FP comb and HC '
+                     'lines')
+item.value['FR'] = ('[{0}] caractéristiques : {1}/{2} ordres avec un peigne '
+                    'FP et des raies HC')
+item.value['ES'] = ('[{0}] características: {1}/{2} órdenes con un peine FP y'
+                    ' líneas HC')
+item.arguments = '{0}=fiber, {1}=usable orders, {2}=number of orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01012
+# =============================================================================
+item = langlist.create('40-518-01012', kind='all-code')
+item.value['ENG'] = ('[{0}] median per order: {1:.0f} FP peaks, {2:.0f} HC '
+                     'lines, HC FWHM {3:.3f} FP periods')
+item.value['FR'] = ('[{0}] médiane par ordre : {1:.0f} pics FP, {2:.0f} raies'
+                    ' HC, FWHM HC {3:.3f} périodes FP')
+item.value['ES'] = ('[{0}] mediana por orden: {1:.0f} picos FP, {2:.0f} '
+                    'líneas HC, FWHM HC {3:.3f} periodos FP')
+item.arguments = ('{0}=fiber, {1}=FP peaks, {2}=HC lines, {3}=HC FWHM in FP '
+                  'periods')
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01013
+# =============================================================================
+item = langlist.create('40-518-01013', kind='all-code')
+item.value['ENG'] = '[{0}] sign set by the user: s = {1:+d}'
+item.value['FR'] = '[{0}] signe fixé par l’utilisateur : s = {1:+d}'
+item.value['ES'] = '[{0}] signo fijado por el usuario: s = {1:+d}'
+item.arguments = '{0}=fiber, {1}=sign'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01014
+# =============================================================================
+item = langlist.create('40-518-01014', kind='all-code')
+item.value['ENG'] = ('[{0}] FP period grows with pixel in {1}/{2} orders: '
+                     'wavelength increases along x (s = {3:+d})')
+item.value['FR'] = ('[{0}] la période FP croît avec le pixel dans {1}/{2} '
+                    'ordres : la longueur d’onde croît le long de x (s = '
+                    '{3:+d})')
+item.value['ES'] = ('[{0}] el periodo FP crece con el píxel en {1}/{2} '
+                    'órdenes: la longitud de onda aumenta a lo largo de x (s '
+                    '= {3:+d})')
+item.arguments = '{0}=fiber, {1}=orders voting up, {2}=orders voting, {3}=sign'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01015
+# =============================================================================
+item = langlist.create('40-518-01015', kind='all-code')
+item.value['ENG'] = ('[{0}] FP period grows with pixel in {1}/{2} orders: '
+                     'wavelength decreases along x (s = {3:+d})')
+item.value['FR'] = ('[{0}] la période FP croît avec le pixel dans {1}/{2} '
+                    'ordres : la longueur d’onde décroît le long de x (s = '
+                    '{3:+d})')
+item.value['ES'] = ('[{0}] el periodo FP crece con el píxel en {1}/{2} '
+                    'órdenes: la longitud de onda disminuye a lo largo de x '
+                    '(s = {3:+d})')
+item.arguments = '{0}=fiber, {1}=orders voting up, {2}=orders voting, {3}=sign'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01016
+# =============================================================================
+item = langlist.create('40-518-01016', kind='all-code')
+item.value['ENG'] = ('[{0}] order overlaps: {1}/{2} adjacent pairs linked by '
+                     'shared HC lines')
+item.value['FR'] = ('[{0}] recouvrements d’ordres : {1}/{2} paires adjacentes'
+                    ' liées par des raies HC communes')
+item.value['ES'] = ('[{0}] solapamientos de órdenes: {1}/{2} pares adyacentes'
+                    ' enlazados por líneas HC comunes')
+item.arguments = '{0}=fiber, {1}=linked pairs, {2}=adjacent pairs'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01017
+# =============================================================================
+item = langlist.create('40-518-01017', kind='all-code')
+item.value['ENG'] = '[{0}] cavity set by the user: D = {1:.5f} mm'
+item.value['FR'] = '[{0}] cavité fixée par l’utilisateur : D = {1:.5f} mm'
+item.value['ES'] = '[{0}] cavidad fijada por el usuario: D = {1:.5f} mm'
+item.arguments = '{0}=fiber, {1}=cavity in mm'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01018
+# =============================================================================
+item = langlist.create('40-518-01018', kind='all-code')
+item.value['ENG'] = ('[{0}] probe order {1}: {2} trial M, best {3:.0f} '
+                     'coincidences (z = {4:.1f}) at D = {5:.4f} mm')
+item.value['FR'] = ('[{0}] ordre sondé {1} : {2} essais de M, meilleur '
+                    '{3:.0f} coïncidences (z = {4:.1f}) à D = {5:.4f} mm')
+item.value['ES'] = ('[{0}] orden sondeado {1}: {2} pruebas de M, mejor '
+                    '{3:.0f} coincidencias (z = {4:.1f}) en D = {5:.4f} mm')
+item.arguments = ('{0}=fiber, {1}=order, {2}=trials, {3}=coincidences, {4}=z,'
+                  ' {5}=cavity in mm')
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01019
+# =============================================================================
+item = langlist.create('40-518-01019', kind='all-code')
+item.value['ENG'] = '[{0}] {1} probes in {2:.1f} s ({3} processes)'
+item.value['FR'] = '[{0}] {1} sondages en {2:.1f} s ({3} processus)'
+item.value['ES'] = '[{0}] {1} sondeos en {2:.1f} s ({3} procesos)'
+item.arguments = '{0}=fiber, {1}=probes, {2}=seconds, {3}=processes'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01020
+# =============================================================================
+item = langlist.create('40-518-01020', kind='all-code')
+item.value['ENG'] = ('[{0}] cavity from {1} probes: D = {2:.4f} mm (summed z '
+                     '{3:.0f}, next peak {4:.0f}, noise {5:.1f})')
+item.value['FR'] = ('[{0}] cavité d’après {1} sondages : D = {2:.4f} mm (z '
+                    'cumulé {3:.0f}, pic suivant {4:.0f}, bruit {5:.1f})')
+item.value['ES'] = ('[{0}] cavidad a partir de {1} sondeos: D = {2:.4f} mm (z'
+                    ' sumado {3:.0f}, pico siguiente {4:.0f}, ruido {5:.1f})')
+item.arguments = ('{0}=fiber, {1}=probes, {2}=cavity in mm, {3}=peak, '
+                  '{4}=next peak, {5}=noise')
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01021
+# =============================================================================
+item = langlist.create('40-518-01021', kind='all-code')
+item.value['ENG'] = ('[{0}] narrow pass 1: {1} orders pinned, cavity {2:.5f} '
+                     'mm (order to order spread {3:.1e})')
+item.value['FR'] = ('[{0}] passe fine 1 : {1} ordres fixés, cavité {2:.5f} mm'
+                    ' (dispersion entre ordres {3:.1e})')
+item.value['ES'] = ('[{0}] pasada fina 1: {1} órdenes fijados, cavidad '
+                    '{2:.5f} mm (dispersión entre órdenes {3:.1e})')
+item.arguments = '{0}=fiber, {1}=orders, {2}=cavity in mm, {3}=relative spread'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01022
+# =============================================================================
+item = langlist.create('40-518-01022', kind='all-code')
+item.value['ENG'] = ('[{0}] narrow search: {1} orders pinned on their own (z '
+                     '>= {2:.0f})')
+item.value['FR'] = ('[{0}] recherche fine : {1} ordres fixés seuls (z >= '
+                    '{2:.0f})')
+item.value['ES'] = ('[{0}] búsqueda fina: {1} órdenes fijados por sí solos (z'
+                    ' >= {2:.0f})')
+item.arguments = '{0}=fiber, {1}=orders, {2}=z threshold'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01023
+# =============================================================================
+item = langlist.create('40-518-01023', kind='all-code')
+item.value['ENG'] = ('[{0}] seed order {1}: M = {2}, {3} lines matched, D = '
+                     '{4:.6f} mm')
+item.value['FR'] = ('[{0}] ordre de départ {1} : M = {2}, {3} raies '
+                    'associées, D = {4:.6f} mm')
+item.value['ES'] = ('[{0}] orden inicial {1}: M = {2}, {3} líneas '
+                    'emparejadas, D = {4:.6f} mm')
+item.arguments = '{0}=fiber, {1}=order, {2}=M, {3}=lines, {4}=cavity in mm'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01024
+# =============================================================================
+item = langlist.create('40-518-01024', kind='all-code')
+item.value['ENG'] = '[{0}] integers assigned for {1} orders'
+item.value['FR'] = '[{0}] entiers attribués pour {1} ordres'
+item.value['ES'] = '[{0}] enteros asignados para {1} órdenes'
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01025
+# =============================================================================
+item = langlist.create('40-518-01025', kind='all-code')
+item.value['ENG'] = ('[{0}] cavity D(lambda): degree {1}, {2} HC lines, D = '
+                     '{3:.6f} mm at {4:.0f} nm, scatter {5:.0f} m/s')
+item.value['FR'] = ('[{0}] cavité D(lambda) : degré {1}, {2} raies HC, D = '
+                    '{3:.6f} mm à {4:.0f} nm, dispersion {5:.0f} m/s')
+item.value['ES'] = ('[{0}] cavidad D(lambda): grado {1}, {2} líneas HC, D = '
+                    '{3:.6f} mm en {4:.0f} nm, dispersión {5:.0f} m/s')
+item.arguments = ('{0}=fiber, {1}=degree, {2}=lines, {3}=cavity in mm, '
+                  '{4}=wavelength in nm, {5}=scatter in m/s')
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01026
+# =============================================================================
+item = langlist.create('40-518-01026', kind='all-code')
+item.value['ENG'] = '[{0}] orders {1} solved with the global cavity'
+item.value['FR'] = '[{0}] ordres {1} résolus avec la cavité globale'
+item.value['ES'] = '[{0}] órdenes {1} resueltos con la cavidad global'
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01027
+# =============================================================================
+item = langlist.create('40-518-01027', kind='all-code')
+item.value['ENG'] = ('[{0}] solution: {1}/{2} orders, {3} HC lines, residual '
+                     '{4:.0f} m/s (robust rms), median {5:+.0f} m/s')
+item.value['FR'] = ('[{0}] solution : {1}/{2} ordres, {3} raies HC, résidu '
+                    '{4:.0f} m/s (rms robuste), médiane {5:+.0f} m/s')
+item.value['ES'] = ('[{0}] solución: {1}/{2} órdenes, {3} líneas HC, residuo '
+                    '{4:.0f} m/s (rms robusto), mediana {5:+.0f} m/s')
+item.arguments = ('{0}=fiber, {1}=solved orders, {2}=orders, {3}=lines, '
+                  '{4}=rms in m/s, {5}=median in m/s')
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01028
+# =============================================================================
+item = langlist.create('40-518-01028', kind='all-code')
+item.value['ENG'] = ("[{0}] continuity: an order's FP order is predicted by "
+                     'its neighbours to {1:.4f} (median; a wrong integer is '
+                     'off by 1)')
+item.value['FR'] = ('[{0}] continuité : l’ordre FP d’un ordre est prédit par '
+                    'ses voisins à {1:.4f} près (médiane ; un entier faux est'
+                    ' décalé de 1)')
+item.value['ES'] = ('[{0}] continuidad: el orden FP de un orden se predice '
+                    'desde sus vecinos con {1:.4f} (mediana; un entero '
+                    'erróneo difiere en 1)')
+item.arguments = '{0}=fiber, {1}=scatter in FP orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01029
+# =============================================================================
+item = langlist.create('40-518-01029', kind='all-code')
+item.value['ENG'] = ("[{0}] orders {1}: integer from the neighbours' FP "
+                     'orders (no HC confirmation)')
+item.value['FR'] = ('[{0}] ordres {1} : entier d’après les ordres FP voisins '
+                    '(sans confirmation HC)')
+item.value['ES'] = ('[{0}] órdenes {1}: entero a partir de los órdenes FP '
+                    'vecinos (sin confirmación HC)')
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01030
+# =============================================================================
+item = langlist.create('40-518-01030', kind='all-code')
+item.value['ENG'] = ('[{0}] orders {1}: FP comb extended from the neighbours '
+                     'where it is too faint')
+item.value['FR'] = ('[{0}] ordres {1} : peigne FP prolongé d’après les '
+                    'voisins là où il est trop faible')
+item.value['ES'] = ('[{0}] órdenes {1}: peine FP extendido desde los vecinos '
+                    'donde es demasiado débil')
+item.arguments = '{0}=fiber, {1}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01031
+# =============================================================================
+item = langlist.create('40-518-01031', kind='all-code')
+item.value['ENG'] = ('[{0}] grating equation: echelle orders {1} to {2}; an '
+                     "order's wavelengths against its neighbours' prediction:"
+                     ' median {3:.0f} m/s')
+item.value['FR'] = ('[{0}] équation du réseau : ordres échelle {1} à {2} ; '
+                    'longueurs d’onde d’un ordre contre la prédiction des '
+                    'voisins : médiane {3:.0f} m/s')
+item.value['ES'] = ('[{0}] ecuación de la red: órdenes echelle {1} a {2}; '
+                    'longitudes de onda de un orden frente a la predicción de'
+                    ' sus vecinos: mediana {3:.0f} m/s')
+item.arguments = ('{0}=fiber, {1}=first echelle order, {2}=last echelle '
+                  'order, {3}=median offset in m/s')
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01032
+# =============================================================================
+item = langlist.create('40-518-01032', kind='all-code')
+item.value['ENG'] = '[{0}] sign {1:+d}: cavity peak {2:.1f} x noise'
+item.value['FR'] = '[{0}] signe {1:+d} : pic de cavité {2:.1f} x bruit'
+item.value['ES'] = '[{0}] signo {1:+d}: pico de cavidad {2:.1f} x ruido'
+item.arguments = '{0}=fiber, {1}=sign, {2}=peak over noise'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01033
+# =============================================================================
+item = langlist.create('40-518-01033', kind='all-code')
+item.value['ENG'] = '[{0}] sign kept: s = {1:+d}'
+item.value['FR'] = '[{0}] signe retenu : s = {1:+d}'
+item.value['ES'] = '[{0}] signo elegido: s = {1:+d}'
+item.arguments = '{0}=fiber, {1}=sign'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01034
+# =============================================================================
+item = langlist.create('40-518-01034', kind='all-code')
+item.value['ENG'] = '[{0}] done in {1:.1f} s'
+item.value['FR'] = '[{0}] terminé en {1:.1f} s'
+item.value['ES'] = '[{0}] terminado en {1:.1f} s'
+item.arguments = '{0}=fiber, {1}=seconds'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01035
+# =============================================================================
+item = langlist.create('40-518-01035', kind='all-code')
+item.value['ENG'] = '[{0}] sign from {1}: s = {2:+d}'
+item.value['FR'] = '[{0}] signe d’après {1} : s = {2:+d}'
+item.value['ES'] = '[{0}] signo a partir de {1}: s = {2:+d}'
+item.arguments = '{0}=fiber, {1}=reference fiber, {2}=sign'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01036
+# =============================================================================
+item = langlist.create('40-518-01036', kind='all-code')
+item.value['ENG'] = '[{0}] integers from the cavity of fiber {1}: {2} orders'
+item.value['FR'] = ('[{0}] entiers d’après la cavité de la fibre {1} : {2} '
+                    'ordres')
+item.value['ES'] = ('[{0}] enteros a partir de la cavidad de la fibra {1}: '
+                    '{2} órdenes')
+item.arguments = '{0}=fiber, {1}=reference fiber, {2}=orders'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01037
+# =============================================================================
+item = langlist.create('40-518-01037', kind='all-code')
+item.value['ENG'] = ('cavity of fiber {0} vs {1}: {2:+.0f} m/s (range {3:.0f}'
+                     ' m/s over {4:.0f}-{5:.0f} nm)')
+item.value['FR'] = ('cavité de la fibre {0} contre {1} : {2:+.0f} m/s '
+                    '(étendue {3:.0f} m/s sur {4:.0f}-{5:.0f} nm)')
+item.value['ES'] = ('cavidad de la fibra {0} frente a {1}: {2:+.0f} m/s '
+                    '(rango {3:.0f} m/s en {4:.0f}-{5:.0f} nm)')
+item.arguments = ('{0}=fiber, {1}=reference fiber, {2}=median in m/s, '
+                  '{3}=range in m/s, {4}=first wavelength, {5}=last '
+                  'wavelength')
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01040
+# =============================================================================
+item = langlist.create('40-518-01040', kind='all-code')
+item.value['ENG'] = 'too few HC lines'
+item.value['FR'] = 'trop peu de raies HC'
+item.value['ES'] = 'demasiado pocas líneas HC'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01041
+# =============================================================================
+item = langlist.create('40-518-01041', kind='all-code')
+item.value['ENG'] = 'no pin'
+item.value['FR'] = 'aucun ancrage'
+item.value['ES'] = 'ningún anclaje'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01042
+# =============================================================================
+item = langlist.create('40-518-01042', kind='all-code')
+item.value['ENG'] = 'no candidate'
+item.value['FR'] = 'aucun candidat'
+item.value['ES'] = 'ningún candidato'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01043
+# =============================================================================
+item = langlist.create('40-518-01043', kind='all-code')
+item.value['ENG'] = ('no clear integer: best {0} ({1:.0f} lines, neighbours '
+                     '{2:.0f}, pin z {3:.1f})')
+item.value['FR'] = ('aucun entier net : meilleur {0} ({1:.0f} raies, voisins '
+                    '{2:.0f}, z d’ancrage {3:.1f})')
+item.value['ES'] = ('ningún entero claro: mejor {0} ({1:.0f} líneas, vecinos '
+                    '{2:.0f}, z de anclaje {3:.1f})')
+item.arguments = ("{0}=best M, {1}=lines, {2}=neighbours' lines, {3}=pin z")
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01044
+# =============================================================================
+item = langlist.create('40-518-01044', kind='all-code')
+item.value['ENG'] = 'candidates: {0}'
+item.value['FR'] = 'candidats : {0}'
+item.value['ES'] = 'candidatos: {0}'
+item.arguments = '{0}=candidates'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01045
+# =============================================================================
+item = langlist.create('40-518-01045', kind='all-code')
+item.value['ENG'] = ('FP comb does not follow the neighbours (off by '
+                     '{0:+.2f}, spread {1:.2f} FP order)')
+item.value['FR'] = ('le peigne FP ne suit pas les voisins (écart {0:+.2f}, '
+                    'dispersion {1:.2f} ordre FP)')
+item.value['ES'] = ('el peine FP no sigue a los vecinos (desfase {0:+.2f}, '
+                    'dispersión {1:.2f} orden FP)')
+item.arguments = '{0}=offset, {1}=spread'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01046
+# =============================================================================
+item = langlist.create('40-518-01046', kind='all-code')
+item.value['ENG'] = ("the neighbours' FP orders give M = {0}")
+item.value['FR'] = 'les ordres FP voisins donnent M = {0}'
+item.value['ES'] = 'los órdenes FP vecinos dan M = {0}'
+item.arguments = '{0}=M'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01047
+# =============================================================================
+item = langlist.create('40-518-01047', kind='all-code')
+item.value['ENG'] = ('moved from M = {0} by continuity with the neighbours '
+                     '({1} -> {2} HC lines)')
+item.value['FR'] = ('déplacé depuis M = {0} par continuité avec les voisins '
+                    '({1} -> {2} raies HC)')
+item.value['ES'] = ('movido desde M = {0} por continuidad con los vecinos '
+                    '({1} -> {2} líneas HC)')
+item.arguments = '{0}=old M, {1}=old lines, {2}=new lines'
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-518-01048
+# =============================================================================
+item = langlist.create('40-518-01048', kind='all-code')
+item.value['ENG'] = ("no HC confirmation: integer from the neighbours' FP "
+                     'orders')
+item.value['FR'] = ('sans confirmation HC : entier d’après les ordres FP '
+                    'voisins')
+item.value['ES'] = ('sin confirmación HC: entero a partir de los órdenes FP '
+                    'vecinos')
+item.comment = 'Used in: tools/module/static/static_coarse_solver.py'
 langlist.add(item)
 
 # =============================================================================

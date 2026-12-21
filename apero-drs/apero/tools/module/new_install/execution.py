@@ -18,7 +18,7 @@ SEQUENCE_STAGES = {
     'night_post_wave': ('calib_seq', 'post_wave'),
 }
 EXECUTION_STAGES = frozenset(SEQUENCE_STAGES) | {
-    'detector_static', 'preprocess', 'extract_lamps'}
+    'detector_static', 'preprocess', 'extract_lamps', 'static_wave'}
 
 # =============================================================================
 # Define functions
@@ -101,6 +101,15 @@ def plan(manifest: dict, stage: str) -> dict:
                                                         'night_pre_wave'])]
         dprtypes = ['HC_HC', 'FP_FP', 'HC_FP', 'FP_HC']
         evidence = ['HC extraction products', 'FP extraction products']
+    elif stage == 'static_wave':
+        recipes = [dict(recipe='apero_static_' + instrument,
+                        sequence='static', ordinal=0,
+                        phase='static_wave', optional=False,
+                        keywords=dict(mode='wavelength'),
+                        prerequisites=['extract_lamps'])]
+        dprtypes = ['HCONE_HCONE', 'HC_HC', 'FP_FP']
+        evidence = ['static YAML', 'per-fiber wavelength solution',
+                    'cavity file']
     else:
         recipes = _sequence_plan(discovery, stage)
         dprtypes = []

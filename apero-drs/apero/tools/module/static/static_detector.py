@@ -17,6 +17,7 @@ import numpy as np
 from astropy.table import Table
 from scipy.ndimage import zoom as scizoom
 
+from aperocore import checkpoint
 from aperocore import math as mp
 from aperocore.constants import param_functions
 from aperocore.core import drs_log
@@ -24,6 +25,7 @@ from aperocore.core import drs_log
 from apero.base import base as apero_base
 from apero.io import drs_fits
 from apero.tools.module.static import drs_static
+from apero.tools.module.static import static_steps
 from aperocore import drs_lang
 
 
@@ -66,9 +68,129 @@ def get_shortest_long_dark_exptime(params: ParamDict,
     return float(shortest_long)
 
 
+def static_detector_plan(parent_path: Optional[List[str]] = None
+                         ) -> List[dict]:
+    """Declare the detector static steps for progress views.
+
+    :param parent_path: Names of the enclosing progress steps (e.g. the
+                        Recipe step opened by drs_startup), or None.
+    :return: JSON-friendly plan matching the progress step paths.
+    """
+    return drs_static.step_plan(static_steps.detector_step_info(),
+                                parent_path)
+
+
+def detector_steps(params: ParamDict, recipe: Any, sparams: Dict[str, Any],
+                   in_path: str, det_path: str
+                   ) -> List[checkpoint.Step]:
+    """Build the checkpointable detector static steps.
+
+    Each step reads the values of the earlier steps from the state and
+    returns the values it creates. The explicit yaml inputs of each step
+    are declared as its settings, so a checkpoint made before a setting
+    changed is detected on resume.
+
+    :param params: APERO parameter dictionary.
+    :param recipe: Recipe providing output files and plotting hooks.
+    :param sparams: Static detector setup parameters.
+    :param in_path: Directory holding the raw input files.
+    :param det_path: Directory the static files are written to.
+    :return: Ordered steps (see static_steps.detector_step_info).
+    """
+    # get input file definitions
+    files = sparams['files']
+    detector = sparams['detector']
+    shortest_long = get_shortest_long_dark_exptime(params, sparams)
+    info = {key: (label, work) for key, label, work in
+            static_steps.detector_step_info()}
+
+    def _median_dark(state: Dict[str, Any]) -> Dict[str, Any]:
+        """Step 1: create the median dark."""
+        static_dark = create_median_dark(params, recipe, in_path, det_path,
+                                         files['raw_dark_files'])
+        recipe.plot('SUM_STATIC_DARK', image=static_dark,
+                    title='Median dark', units='flux')
+        return dict(static_dark=static_dark)
+
+    def _median_led(state: Dict[str, Any]) -> Dict[str, Any]:
+        """Step 2: create the median LED frame."""
+        led_args = [params, recipe, in_path, det_path, state['static_dark'],
+                    files['raw_led_files'], files['engineering_flat']]
+        static_led = create_median_led(*led_args)
+        recipe.plot('SUM_STATIC_LED', image=static_led,
+                    title='Median LED flat', units='flux')
+        return dict(static_led=static_led)
+
+    def _high_pass_flat(state: Dict[str, Any]) -> Dict[str, Any]:
+        """Step 3: create the detector high-passed flat field."""
+        flat_args = [params, recipe, det_path, state['static_led'],
+                     detector['flat_bin_size'], detector['led_threshold'],
+                     detector['frac_flat_bad']]
+        static_flat = create_high_pass_flat(*flat_args)
+        recipe.plot('SUM_STATIC_FLAT', image=static_flat,
+                    title='High-pass flat', units='relative flux')
+        return dict(static_flat=static_flat)
+
+    def _dark_current(state: Dict[str, Any]) -> Dict[str, Any]:
+        """Step 4: create the amplifier dark current model."""
+        dark_args = [params, recipe, in_path, det_path,
+                     files['raw_dark_files'], shortest_long]
+        recon_amp, dark0 = create_dark_curr(*dark_args)
+        plot_kwargs = dict(dark0=dark0, n_amp=params['PP.TOTAL_AMP_NUM'],
+                           recon_amp=recon_amp)
+        recipe.plot('STATIC_DET', **plot_kwargs)
+        recipe.plot('SUM_STATIC_DET', amp=0, **plot_kwargs)
+        return dict(recon_amp=recon_amp, dark0=dark0)
+
+    def _hotpix_map(state: Dict[str, Any]) -> None:
+        """Step 5: create the hot pixel reference file."""
+        hotpix = create_hotpix_map(params, recipe, det_path, state['dark0'],
+                                   state['static_flat'],
+                                   detector['dark_threshold'])
+        recipe.plot('SUM_STATIC_HOTPIX', image=state['dark0'],
+                    title='Hot pixels ({0})'.format(len(hotpix['xpix'])),
+                    units='dark current', **hotpix)
+
+    def _update_repo(state: Dict[str, Any]) -> None:
+        """Step 6: copy the static files into the APERO assets."""
+        if not drs_static.has_custom_output_path(sparams):
+            drs_static.update_repo(params, recipe, save_path=det_path,
+                                   outdir='engineering')
+
+    # the step functions, their code and their explicit yaml inputs
+    definitions = [
+        ('median_dark', _median_dark, [create_median_dark],
+         dict(inpath=in_path, raw_dark_files=files['raw_dark_files'])),
+        ('median_led', _median_led, [create_median_led],
+         dict(inpath=in_path, raw_led_files=files['raw_led_files'],
+              engineering_flat=files['engineering_flat'])),
+        ('high_pass_flat', _high_pass_flat, [create_high_pass_flat],
+         dict(flat_bin_size=detector['flat_bin_size'],
+              led_threshold=detector['led_threshold'],
+              frac_flat_bad=detector['frac_flat_bad'])),
+        ('dark_current', _dark_current, [create_dark_curr],
+         dict(inpath=in_path, raw_dark_files=files['raw_dark_files'],
+              shortest_long_dark_exptime=shortest_long)),
+        ('hotpix_map', _hotpix_map, [create_hotpix_map],
+         dict(dark_threshold=detector['dark_threshold'])),
+        ('update_repo', _update_repo, [drs_static.update_repo],
+         dict(custom_output=drs_static.has_custom_output_path(sparams)))]
+    steps = []
+    for key, func, code, settings in definitions:
+        label, work = info[key]
+        steps.append(checkpoint.Step(key, label, func, work=work,
+                                     settings=settings, code=code))
+    return steps
+
+
 def main(params: ParamDict, recipe: Any,
          sparams: Dict[str, Any]) -> None:
     """Generate and save the static detector calibration products.
+
+    The steps can be checkpointed: with APERO_CHECKPOINT_DIR set the state
+    is saved after every step, APERO_CHECKPOINT_RESUME continues from a
+    saved checkpoint (with the current parameters) and
+    APERO_CHECKPOINT_STOP stops after a step (see aperocore.checkpoint).
 
     :param params: APERO parameter dictionary.
     :param recipe: Recipe providing output files and plotting hooks.
@@ -77,14 +199,6 @@ def main(params: ParamDict, recipe: Any,
     """
     # get input file definitions
     in_path = sparams['inpath']
-    dark_files = sparams['files']['raw_dark_files']
-    led_files = sparams['files']['raw_led_files']
-    engineering_flat_file = sparams['files']['engineering_flat']
-    flat_bin_size = sparams['detector']['flat_bin_size']
-    frac_flat_bad = sparams['detector']['frac_flat_bad']
-    dark_threshold = sparams['detector']['dark_threshold']
-    led_thres = sparams['detector']['led_threshold']
-    shortest_long = get_shortest_long_dark_exptime(params, sparams)
     # -------------------------------------------------------------------------
     # check that in path exists
     if not os.path.exists(in_path):
@@ -97,43 +211,15 @@ def main(params: ParamDict, recipe: Any,
     if not os.path.exists(det_path):
         os.makedirs(det_path)
     # -------------------------------------------------------------------------
-    # Step 1: Create median dark
-    static_dark = create_median_dark(params, recipe, in_path, det_path, 
-                                     dark_files)
+    # build the steps
+    steps = detector_steps(params, recipe, sparams, in_path, det_path)
+    # provenance stored with (and compared against) every checkpoint
+    context = dict(instrument=params['OBS.INSTRUMENT'], version=__version__,
+                   det_path=det_path)
     # -------------------------------------------------------------------------
-    # Step 2: Create median LED frame
-    static_led = create_median_led(params, recipe, in_path, det_path, 
-                                   static_dark, led_files, 
-                                   engineering_flat_file)
-    # -------------------------------------------------------------------------
-    # Step 3: Create detector high-passed flat field
-    static_flat = create_high_pass_flat(params, recipe, det_path,
-                                        static_led, flat_bin_size,
-                                        led_thres, frac_flat_bad)
-    # -------------------------------------------------------------------------
-    # Step 4: Create amplifier bias model
-    # -------------------------------------------------------------------------
-    recon_amp, dark0 = create_dark_curr(params, recipe, in_path, det_path,
-                                        dark_files, shortest_long)
-    # -------------------------------------------------------------------------
-    # Step 5: Create hot pixel reference file
-    # -------------------------------------------------------------------------
-    create_hotpix_map(params, recipe, det_path, dark0, static_flat,
-                      dark_threshold)
-    # -------------------------------------------------------------------------
-    # Plots
-    # -------------------------------------------------------------------------
-    recipe.plot('STATIC_DET', dark0=dark0,
-                n_amp=params['PP.TOTAL_AMP_NUM'], recon_amp=recon_amp)
-    recipe.plot('SUM_STATIC_DET', dark0=dark0,
-                n_amp=params['PP.TOTAL_AMP_NUM'], recon_amp=recon_amp,
-                amp=0)
-    # -------------------------------------------------------------------------
-    # Update repo
-    # -------------------------------------------------------------------------
-    if not drs_static.has_custom_output_path(sparams):
-        drs_static.update_repo(params, recipe, save_path=det_path,
-                               outdir='engineering')
+    # run the steps (median dark, median LED, flat, dark current,
+    #    hot pixels, plots, update repo)
+    drs_static.run_static_steps(params, steps, static_detector_plan, context)
 
 
 # =============================================================================
@@ -650,7 +736,7 @@ def create_dark_curr(params: ParamDict, recipe: Any, in_path: str,
 
 def create_hotpix_map(params: ParamDict, recipe: Any, det_path: str,
                       dark0: np.ndarray, flat: np.ndarray,
-                      dark_threshold: float) -> None:
+                      dark_threshold: float) -> Dict[str, np.ndarray]:
     """
     Create hotpix map
 
@@ -662,7 +748,8 @@ def create_hotpix_map(params: ParamDict, recipe: Any, det_path: str,
     :param dark_threshold: float, threshold to consider too dark to be
                            hot pixel
 
-    :return: None. Writes the hot-pixel table to the static calibration file.
+    :return: dict of the hot pixel xpix, ypix and nsig (also written to the
+             static hot-pixel file)
     """
     # find nearest neighbours for each pixel
     cube = []
@@ -709,6 +796,8 @@ def create_hotpix_map(params: ParamDict, recipe: Any, det_path: str,
     # -------------------------------------------------------------------------
     drs_static.save_static_file(params, recipe, static_file,
                                 desc='hotpix', data_list=[hotpix])
+    # return the hot pixel positions and significances (for plotting)
+    return dict(xpix=xpix, ypix=ypix, nsig=nsig)
 
 
 # =============================================================================

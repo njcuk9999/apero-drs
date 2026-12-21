@@ -151,7 +151,7 @@ def test_extraction_writes_error_extension(
     monkeypatch.setattr(gen_ext, 'create_order_table',
                         lambda *args: order_table)
     keys = ['EFF_RON', 'START_ORDER', 'END_ORDER', 'CAL.EXT.RANGE1',
-            'CAL.EXT.RANGE2', 'COSMIC', 'COSMIC_SIGCUT', 'COSMIC_THRESHOLD',
+            'CAL.EXT.RANGE2', 'COSMIC',
             'SAT_LEVEL', 'LEAK_CORRECTED', 'LEAKREF_FILE', 'LEAKREF_TIME',
             'LEAKREF_REFFILE', 'LEAKREF_REFTIME', 'LEAK_BCKGRD_PERCENTILE_USED',
             'LEAK_NORM_PERCENTILE_USED', 'LEAK_LOW_PERCENTILE_USED',

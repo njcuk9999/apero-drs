@@ -24,7 +24,11 @@ Interactive figures: next to the png the figure itself is pickled
 ({name}.mplfig) so the gui can redraw it with other axis limits (zoom /
 pan, see aperocore.gui.mpl_view) - also after the program ended. Figures
 that cannot be pickled, or whose pickle is bigger than
-APEROCORE_PLOT_STREAM_MAX_MB (default 50, 0 = never pickle), are png only.
+APEROCORE_PLOT_STREAM_MAX_MB (default 50, 0 = never pickle), are pickled
+again smaller: large images binned (at most PICKLE_IMAGE_PIX per side, pixel
+coordinates kept) and line drawing caches dropped, then line points far from
+each view removed. They are png only if still too big. The figure itself is
+always restored.
 
 Every entry records where the program was when the figure was shown
 (step = aperocore.progress.context(): its tags and the step path) so a
@@ -36,14 +40,17 @@ Created on 2026-11-26
 
 @author: cook
 """
+import gc
 import json
 import os
 import re
 import threading
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import pickle
+
+import numpy as np
 
 from matplotlib import _pylab_helpers
 from matplotlib.backend_bases import FigureManagerBase
@@ -67,6 +74,9 @@ MAX_TOTAL_MB_ENV = 'APEROCORE_PLOT_STREAM_MAX_TOTAL_MB'
 FIGURE_EXT = '.mplfig'
 # resolution of the streamed pngs
 STREAM_DPI = 100
+# longest side (pixels) of images kept in a figure pickle that would
+#    otherwise be too large (the png keeps the full resolution)
+PICKLE_IMAGE_PIX = 1024
 # characters allowed in figure file names
 SAFE_RE = re.compile(r'[^A-Za-z0-9_.+-]+')
 # counter of streamed figures (file name prefix) and its lock
@@ -169,6 +179,179 @@ def stream_limits_reached(directory: str, after_write: bool = False) -> bool:
     return bool(file_limit or size_limit)
 
 
+def _bin_image(array: Any) -> np.ndarray:
+    """
+    Bin a 2D image to at most PICKLE_IMAGE_PIX pixels per side
+
+    Masks and integer maps keep their largest value per block (flagged
+    pixels stay visible), other images their mean (non-finite ignored).
+
+    :param array: 2D array (masked arrays: masked values become NaN)
+
+    :return: np.ndarray, the binned float32 image
+    """
+    keep_max = np.array(array).dtype.kind in 'biu'
+    image = np.ma.filled(np.ma.array(array, dtype=float), np.nan)
+    nbin = int(np.ceil(max(image.shape) / PICKLE_IMAGE_PIX))
+    ny = int(np.ceil(image.shape[0] / nbin)) * nbin
+    nx = int(np.ceil(image.shape[1] / nbin)) * nbin
+    padded = np.full((ny, nx), np.nan)
+    padded[:image.shape[0], :image.shape[1]] = image
+    blocks = padded.reshape(ny // nbin, nbin, nx // nbin, nbin)
+    finite = np.isfinite(blocks)
+    if keep_max:
+        binned = np.max(np.where(finite, blocks, -np.inf), axis=(1, 3))
+    else:
+        total = np.sum(np.where(finite, blocks, 0.0), axis=(1, 3))
+        count = np.sum(finite, axis=(1, 3))
+        binned = total / np.maximum(count, 1)
+    binned[np.sum(finite, axis=(1, 3)) == 0] = np.nan
+    return binned.astype(np.float32)
+
+
+def _bin_large_images(figure: Any) -> List[tuple]:
+    """
+    Replace the large 2D images of a figure by binned copies
+
+    The image keeps its extent, so axes still show original pixel
+    coordinates. Restore the figure with _restore_images.
+
+    :param figure: matplotlib Figure, the figure
+
+    :return: list of (image, original array, original extent setting)
+    """
+    swapped = []
+    for axis in figure.get_axes():
+        for image in axis.get_images():
+            array = image.get_array()
+            if array is None or np.ndim(array) != 2:
+                continue
+            if max(np.shape(array)) <= PICKLE_IMAGE_PIX:
+                continue
+            extent = image.get_extent()
+            original = getattr(image, '_extent', None)
+            image.set_data(_bin_image(array))
+            image.set_extent(extent)
+            swapped.append((image, array, original))
+    return swapped
+
+
+def _restore_images(swapped: List[tuple]) -> None:
+    """
+    Put back the images replaced by _bin_large_images
+
+    :param swapped: list of (image, original array, original extent setting)
+
+    :return: None
+    """
+    for image, array, original in swapped:
+        image.set_data(array)
+        image._extent = original
+        image.stale = True
+
+
+# line attributes matplotlib rebuilds from the original data when drawing
+LINE_CACHES = ('_x', '_y', '_xy', '_x_filled', '_path', '_transformed_path')
+
+
+def _slim_lines(figure: Any, clip: bool) -> List[tuple]:
+    """
+    Drop the drawing caches of every line and optionally keep only the
+    points near the visible area of each axis
+
+    The caches are rebuilt from the original data on the next draw (they
+    are not restored: kept alive, the transforms would pickle them).
+    Clipping keeps the points within one view width / height of the axis
+    limits (the trace is broken where points were removed), so zooming and
+    panning around the view still show the data.
+
+    :param figure: matplotlib Figure, the figure
+    :param clip: bool, if True also remove points far from the view
+
+    :return: list of (line, original x data, original y data) of the
+             clipped lines (for _restore_lines)
+    """
+    saved = []
+    for axis in figure.get_axes():
+        x0, x1 = sorted(axis.get_xlim())
+        y0, y1 = sorted(axis.get_ylim())
+        dx, dy = x1 - x0, y1 - y0
+        for line in axis.get_lines():
+            for key in LINE_CACHES:
+                if hasattr(line, key):
+                    setattr(line, key, None)
+            line._invalidx = True
+            line._invalidy = True
+            if not clip:
+                continue
+            try:
+                xdata = np.array(line.get_xdata(orig=True), dtype=float)
+                ydata = np.array(line.get_ydata(orig=True), dtype=float)
+            except (TypeError, ValueError):
+                continue
+            if xdata.shape != ydata.shape or xdata.ndim != 1:
+                continue
+            near = ((xdata >= x0 - dx) & (xdata <= x1 + dx) &
+                    (ydata >= y0 - dy) & (ydata <= y1 + dy))
+            if np.all(near):
+                continue
+            saved.append((line, line._xorig, line._yorig))
+            # keep near points and one NaN per removed run (breaks the trace)
+            starts = ~near & np.concatenate([[True], near[:-1]])
+            keep = near | starts
+            line._xorig = np.where(near, xdata, np.nan)[keep]
+            line._yorig = np.where(near, ydata, np.nan)[keep]
+    # free the dropped caches now (the transforms only hold weak references)
+    gc.collect()
+    return saved
+
+
+def _restore_lines(saved: List[tuple]) -> None:
+    """
+    Put back the line data clipped by _slim_lines
+
+    :param saved: list of (line, original x data, original y data)
+
+    :return: None
+    """
+    for line, xorig, yorig in saved:
+        line._xorig = xorig
+        line._yorig = yorig
+        line._invalidx = True
+        line._invalidy = True
+        line.stale = True
+
+
+def _shrunk_pickle(figure: Any, limit: int, data: bytes) -> bytes:
+    """
+    Pickle a figure again in smaller forms until it fits the limit
+
+    Steps: bin the large images and drop line drawing caches, then also
+    remove line points far from each view. The figure itself is restored
+    (the png and later saves are unchanged).
+
+    :param figure: matplotlib Figure, the figure
+    :param limit: int, the largest pickle kept (bytes)
+    :param data: bytes, the full pickle
+
+    :return: bytes, the smallest pickle made (may still exceed the limit)
+    """
+    swapped = _bin_large_images(figure)
+    try:
+        for clip in (False, True):
+            saved = _slim_lines(figure, clip)
+            try:
+                data = pickle.dumps(figure,
+                                    protocol=pickle.HIGHEST_PROTOCOL)
+            finally:
+                _restore_lines(saved)
+            if len(data) <= limit:
+                break
+    finally:
+        _restore_images(swapped)
+    return data
+
+
 def pickle_figure(figure: Any, path: str) -> Optional[str]:
     """
     Pickle a figure (detached from pyplot so loading it never creates a
@@ -188,6 +371,10 @@ def pickle_figure(figure: Any, path: str) -> Optional[str]:
         # without its manager the figure does not restore itself to pyplot
         canvas.manager = None
         data = pickle.dumps(figure, protocol=pickle.HIGHEST_PROTOCOL)
+        # full-resolution detector images and thousands of long traces make
+        #    huge pickles: shrink step by step (the figure is restored after)
+        if len(data) > limit:
+            data = _shrunk_pickle(figure, limit, data)
     except Exception as error:
         return 'cannot pickle the figure ({0})'.format(
             type(error).__name__)

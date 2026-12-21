@@ -200,6 +200,12 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         # Plots
         # ------------------------------------------------------------------
         recipe.plot('BADPIX_MAP', badmap=bad_pixel_map)
+        # the fraction flagged by each criterion and the flat deviation cut
+        recipe.plot('SUM_BADPIX_STATS', stats_dark_flat=bstats_a,
+                    stats_full=bstats_b, total=btotal, flat_image=flat_image,
+                    flat_med=flat_med,
+                    cut_ratio=params['CAL.BPIX.FLAT_CUT_RATIO'],
+                    illum_cut=params['CAL.BPIX.ILLUM_CUT'])
 
         # ------------------------------------------------------------------
         # Flip images

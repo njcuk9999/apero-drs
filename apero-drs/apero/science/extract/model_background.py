@@ -473,8 +473,6 @@ def spectra_to_eprops(params: ParamDict, model_props: ParamDict,
     props['EFF_RON'] = ron
     props['EFF_GAIN'] = params['IMAGE.EFFGAIN']
     props['COSMIC'] = False
-    props['COSMIC_SIGCUT'] = np.nan
-    props['COSMIC_THRESHOLD'] = np.nan
     props['SAT_QC'] = params['CAL.EXT.QC_FLUX_MAX']
     props['SAT_LEVEL'] = params['CAL.EXT.QC_FLUX_MAX'] * nframes
     props['FLAT'] = flat

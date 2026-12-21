@@ -915,23 +915,6 @@ KDict.add('KW_LOC_DEG_W', key='NULL', dtype=int, source=__NAME__,
 # Maximum flux in order
 KDict.add('KW_LOC_MAXFLX', key='NULL', dtype=float, source=__NAME__,
           description='Maximum flux in order')
-# Maximum number of removed points allowed for location fit
-KDict.add('KW_LOC_SMAXPTS_CTR', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('Maximum number of removed points '
-                       'allowed for location fit'))
-# Maximum number of removed points allowed for width fit
-KDict.add('KW_LOC_SMAXPTS_WID', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('Maximum number of removed points '
-                       'allowed for width fit'))
-# Maximum rms allowed for location fit
-KDict.add('KW_LOC_RMS_CTR', key='NULL', dtype=float, source=__NAME__,
-          description='Maximum rms allowed for location fit')
-# Maximum rms allowed for width fit (formally KW_LOC_rms_fwhm)
-KDict.add('KW_LOC_RMS_WID', key='NULL', dtype=float, source=__NAME__,
-          description=('Maximum rms allowed for width fit '
-                       '(formally KW_LOC_rms_fwhm)'))
 # Coeff center order
 KDict.add('KW_LOC_CTR_COEFF', key='NULL', dtype=int,
           source=__NAME__,
@@ -1013,15 +996,6 @@ KDict.add('KW_EXT_RANGE2', key='NULL', dtype=int, source=__NAME__,
 KDict.add('KW_COSMIC', key='NULL', dtype=int, source=__NAME__,
           description='whether cosmics where rejected')
 
-# the cosmic cut criteria
-KDict.add('KW_COSMIC_CUT', key='NULL', dtype=float, source=__NAME__,
-          description='the cosmic cut criteria')
-
-# the cosmic threshold used
-KDict.add('KW_COSMIC_THRES', key='NULL', dtype=float,
-          source=__NAME__,
-          description='the cosmic threshold used')
-
 # the blaze with used
 KDict.add('KW_BLAZE_WID', key='NULL', dtype=float, source=__NAME__,
           description='the blaze with used')
@@ -1034,21 +1008,11 @@ KDict.add('KW_BLAZE_CUT', key='NULL', dtype=float, source=__NAME__,
 KDict.add('KW_BLAZE_DEG', key='NULL', dtype=int, source=__NAME__,
           description='the blaze degree used (to fit)')
 
-# The blaze sinc cut threshold used
-KDict.add('KW_BLAZE_SCUT', key='NULL', dtype=float, source=__NAME__,
-          description='The blaze sinc cut threshold used')
-
 # The blaze sinc sigma clip (rejection threshold) used
 KDict.add('KW_BLAZE_SIGFIG', key='NULL', dtype=float,
           source=__NAME__,
           description=('The blaze sinc sigma clip (rejection '
                        'threshold) used'))
-
-# The blaze sinc bad percentile value used
-KDict.add('KW_BLAZE_BPRCNTL', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('The blaze sinc bad percentile '
-                       'value used'))
 
 # The number of iterations used in the blaze sinc fit
 KDict.add('KW_BLAZE_NITER', key='NULL', dtype=int, source=__NAME__,
@@ -1316,20 +1280,6 @@ KDict.add('KW_WAVE_EMEANHC', key='NULL', dtype=float,
                       'calculated')
 
 # -----------------------------------------------------------------------------
-# the fit degree for wave solution used
-KDict.add('KW_WAVE_FITDEG', key='NULL', dtype=int, source=__NAME__,
-          description='the fit degree for wave solution used')
-
-# the mode used to calculate the hc wave solution
-KDict.add('KW_WAVE_MODE_HC', key='NULL', dtype=str, source=__NAME__,
-          description=('the mode used to calculate the hc '
-                       'wave solution'))
-
-# the mode used to calculate the fp wave solution
-KDict.add('KW_WAVE_MODE_FP', key='NULL', dtype=str, source=__NAME__,
-          description=('the mode used to calculate the fp '
-                       'wave solution'))
-
 # the echelle number of the first order used
 KDict.add('KW_WAVE_ECHELLE_START', key='NULL', dtype=int,
           source=__NAME__,
@@ -1342,320 +1292,16 @@ KDict.add('KW_WAVE_HCG_WSIZE', key='NULL', dtype=int,
           description=('the width of the box for fitting hc '
                        'lines used'))
 
-# the sigma above local rms for fitting hc lines used
-KDict.add('KW_WAVE_HCG_SIGPEAK', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the sigma above local rms for '
-                       'fitting hc lines used'))
-
-# the fit degree for the gaussian peak fitting used
-KDict.add('KW_WAVE_HCG_GFITMODE', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the fit degree for the gaussian '
-                       'peak fitting used'))
-
-# the min rms for gaussian peak fitting used
-KDict.add('KW_WAVE_HCG_FB_RMSMIN', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the min rms for gaussian peak '
-                       'fitting used'))
-
-# the max rms for gaussian peak fitting used
-KDict.add('KW_WAVE_HCG_FB_RMSMAX', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the max rms for gaussian peak '
-                       'fitting used'))
-
-# the min e-width of the line for gaussian peak fitting used
-KDict.add('KW_WAVE_HCG_EWMIN', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the min e-width of the line for '
-                       'gaussian peak fitting used'))
-
-# the min e-width of the line for gaussian peak fitting used
-KDict.add('KW_WAVE_HCG_EWMAX', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the min e-width of the line for '
-                       'gaussian peak fitting used'))
-
 # the filename for the HC line list generated
 KDict.add('KW_WAVE_HCLL_FILE', key='NULL', dtype=str,
           source=__NAME__,
           description=('the filename for the HC line list '
                        'generated'))
 
-# the number of bright lines to used in triplet fit
-KDict.add('KW_WAVE_TRP_NBRIGHT', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the number of bright lines to used '
-                       'in triplet fit'))
-
-# the number of iterations done in triplet fit
-KDict.add('KW_WAVE_TRP_NITER', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the number of iterations done in '
-                       'triplet fit'))
-
-# the max distance between catalog line and initial guess line in triplet fit
-KDict.add('KW_WAVE_TRP_CATGDIST', key='NULL', dtype=float,
-          source=__NAME__,
-          description=(
-              'the max distance between catalog line and '
-              'initial guess line in triplet fit'))
-
-# the fit degree for triplet fit
-KDict.add('KW_WAVE_TRP_FITDEG', key='NULL', dtype=int,
-          source=__NAME__,
-          description='the fit degree for triplet fit')
-
-# the minimum number of lines required per order in triplet fit
-KDict.add('KW_WAVE_TRP_MIN_NLINES', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the minimum number of lines '
-                       'required per order in triplet fit'))
-
-# the total number of lines required in triplet fit
-KDict.add('KW_WAVE_TRP_TOT_NLINES', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the total number of lines '
-                       'required in triplet fit'))
-
-# the degree(s) of fit to ensure continuity in triplet fit
-KDict.add('KW_WAVE_TRP_ORDER_FITCONT', key='NULL',
-          dtype=float, source=__NAME__,
-          description=('the degree(s) of fit to '
-                       'ensure continuity in '
-                       'triplet fit'))
-
-# the iteration number for sigma clip in triplet fit
-KDict.add('KW_WAVE_TRP_SCLIPNUM', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the iteration number for sigma '
-                       'clip in triplet fit'))
-
-# the sigma clip threshold in triplet fit
-KDict.add('KW_WAVE_TRP_SCLIPTHRES', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the sigma clip threshold in '
-                       'triplet fit'))
-
-# the distance away in dv to reject order triplet in triplet fit
-KDict.add('KW_WAVE_TRP_DVCUTORD', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the distance away in dv to reject '
-                       'order triplet in triplet fit'))
-
-# the distance away in dv to reject all triplet in triplet fit
-KDict.add('KW_WAVE_TRP_DVCUTALL', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the distance away in dv to reject '
-                       'all triplet in triplet fit'))
-
-# the wave resolution map dimensions
-KDict.add('KW_WAVE_RES_MAPSIZE', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the wave resolution map '
-                       'dimensions'))
-
-# the width of the box for wave resolution map
-KDict.add('KW_WAVE_RES_WSIZE', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the width of the box for wave '
-                       'resolution map'))
-
-# the max deviation in rms allowed in wave resolution map
-KDict.add('KW_WAVE_RES_MAXDEVTHRES', key='NULL',
-          dtype=float, source=__NAME__,
-          description=('the max deviation in rms '
-                       'allowed in wave resolution map'))
-
-# the littrow start order used for HC
-KDict.add('KW_WAVE_LIT_START_1', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the littrow start order used '
-                       'for HC'))
-
-# the littrow end order used for HC
-KDict.add('KW_WAVE_LIT_END_1', key='NULL', dtype=float,
-          source=__NAME__,
-          description='the littrow end order used for HC')
-
-# the orders removed from the littrow test
-KDict.add('KW_WAVE_LIT_RORDERS', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the orders removed from the '
-                       'littrow test'))
-
-# the littrow order initial value used for HC
-KDict.add('KW_WAVE_LIT_ORDER_INIT_1', key='NULL',
-          dtype=int, source=__NAME__,
-          description=('the littrow order initial '
-                       'value used for HC'))
-
-# the littrow order start value used for HC
-KDict.add('KW_WAVE_LIT_ORDER_START_1', key='NULL',
-          dtype=int, source=__NAME__,
-          description=('the littrow order start '
-                       'value used for HC'))
-
-# the littrow order end value used for HC
-KDict.add('KW_WAVE_LIT_ORDER_END_1', key='NULL',
-          dtype=int, source=__NAME__,
-          description=('the littrow order end value '
-                       'used for HC'))
-
-# the littrow x cut step value used for HC
-KDict.add('KW_WAVE_LITT_XCUTSTEP_1', key='NULL',
-          dtype=int, source=__NAME__,
-          description=('the littrow x cut step value '
-                       'used for HC'))
-
-# the littrow fit degree value used for HC
-KDict.add('KW_WAVE_LITT_FITDEG_1', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the littrow fit degree value '
-                       'used for HC'))
-
-# the littrow extrapolation fit degree value used for HC
-KDict.add('KW_WAVE_LITT_EXT_FITDEG_1', key='NULL',
-          dtype=int, source=__NAME__,
-          description=('the littrow extrapolation '
-                       'fit degree value used for HC'))
-
-# the littrow extrapolation start order value used for HC
-KDict.add('KW_WAVE_LITT_EXT_ORD_START_1', key='NULL',
-          dtype=int, source=__NAME__,
-          description=('the littrow extrapolation '
-                       'start order value used '
-                       'for HC'))
-
-# the first order used for FP wave sol improvement
-KDict.add('KW_WFP_ORD_START', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the first order used for FP wave sol '
-                       'improvement'))
-
-# the last order used for FP wave sol improvement
-KDict.add('KW_WFP_ORD_FINAL', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the last order used for FP wave sol '
-                       'improvement'))
-
-# the blaze threshold used for FP wave sol improvement
-KDict.add('KW_WFP_BLZ_THRES', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the blaze threshold used for FP wave '
-                       'sol improvement'))
-
-# the minimum fp peak pixel sep used for FP wave sol improvement
-KDict.add('KW_WFP_XDIFF_MIN', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the minimum fp peak pixel sep used '
-                       'for FP wave sol improvement'))
-
-# the maximum fp peak pixel sep used for FP wave sol improvement
-KDict.add('KW_WFP_XDIFF_MAX', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the maximum fp peak pixel sep used '
-                       'for FP wave sol improvement'))
-
-# the initial value of the FP effective cavity width used
-KDict.add('KW_WFP_DOPD0', key='NULL', dtype=float, source=__NAME__,
-          description=('the initial value of the FP effective '
-                       'cavity width used'))
-
-# the  maximum fraction wavelength offset btwn xmatch fp peaks used
-KDict.add('KW_WFP_LL_OFFSET', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the maximum fraction wavelength '
-                       'offset btwn xmatch fp peaks used'))
-
-# the max dv to keep hc lines used
-KDict.add('KW_WFP_DVMAX', key='NULL', dtype=float, source=__NAME__,
-          description='the max dv to keep hc lines used')
-
-# the used polynomial fit degree (to fit wave solution)
-KDict.add('KW_WFP_LLFITDEG', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the used polynomial fit degree (to '
-                       'fit wave solution)'))
-
-# whether the cavity file was updated
-KDict.add('KW_WFP_UPDATECAV', key='NULL', dtype=int,
-          source=__NAME__,
-          description='whether the cavity file was updated')
-
-# the mode used to fit the FP cavity
-KDict.add('KW_WFP_FPCAV_MODE', key='NULL', dtype=int,
-          source=__NAME__,
-          description='the mode used to fit the FP cavity')
-
-# the mode used to fit the wavelength
-KDict.add('KW_WFP_LLFIT_MODE', key='NULL', dtype=int,
-          source=__NAME__,
-          description='the mode used to fit the wavelength')
-
-# the minimum instrumental error used
-KDict.add('KW_WFP_ERRX_MIN', key='NULL', dtype=float,
-          source=__NAME__,
-          description='the minimum instrumental error used')
-
-# the max rms for the wave sol sig clip
-KDict.add('KW_WFP_MAXLL_FIT_RMS', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the max rms for the wave sol '
-                       'sig clip'))
-
-# the echelle number used for the first order
-KDict.add('KW_WFP_T_ORD_START', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the echelle number used for the '
-                       'first order'))
-
-# the weight below which fp lines are rejected
-KDict.add('KW_WFP_WEI_THRES', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the weight below which fp lines are '
-                       'rejected'))
-
-# the polynomial degree fit order used for fitting the fp cavity
-KDict.add('KW_WFP_CAVFIT_DEG', key='NULL', dtype=int,
-          source=__NAME__,
-          description=('the polynomial degree fit order '
-                       'used for fitting the fp cavity'))
-
-# the largest jump in fp that was allowed
-KDict.add('KW_WFP_LARGE_JUMP', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the largest jump in fp that was '
-                       'allowed'))
-
-# the index to start crossmatching fps at
-KDict.add('KW_WFP_CM_INDX', key='NULL', dtype=float, source=__NAME__,
-          description=('the index to start crossmatching '
-                       'fps at'))
-
 # the FP widths used for each order (1D list)
 KDict.add('KW_WFP_WIDUSED', key='NULL', dtype=float, source=__NAME__,
           description=('the FP widths used for each order '
                        '(1D list)'))
-
-# the percentile to normalise the FP flux per order used
-KDict.add('KW_WFP_NPERCENT', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the percentile to normalise the FP '
-                       'flux per order used'))
-
-# the normalised limited used to detect FP peaks
-KDict.add('KW_WFP_LIMIT', key='NULL', dtype=float, source=__NAME__,
-          description=('the normalised limited used to detect '
-                       'FP peaks'))
-
-# the normalised cut width for large peaks used
-KDict.add('KW_WFP_CUTWIDTH', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('the normalised cut width for large '
-                       'peaks used'))
 
 # Wavelength solution for fiber C that is source of the WFP keys
 KDict.add('KW_WFP_FILE', key='NULL', dtype=str, source=__NAME__,
@@ -1701,82 +1347,14 @@ KDict.add('KW_SLINKY_EW', key='NULL', dtype=float, source=__NAME__,
           description=('Size of the slinky e-width used '
                        '(calculated in wave_ref)'))
 
-# The sigdet used for FP file CCF
-KDict.add('KW_WFP_SIGDET', key='NULL', dtype=float, source=__NAME__,
-          description='The sigdet used for FP file CCF')
-
-# The boxsize used for FP file CCF
-KDict.add('KW_WFP_BOXSIZE', key='NULL', dtype=int, source=__NAME__,
-          description='The boxsize used for FP file CCF')
-
 # The max flux used for the FP file CCF
 KDict.add('KW_WFP_MAXFLUX', key='NULL', dtype=float, source=__NAME__,
           description='The max flux used for the FP file CCF')
-
-# The det noise used for the FP file CCF
-KDict.add('KW_WFP_DETNOISE', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('The det noise used for the '
-                       'FP file CCF'))
-
-# the highest order used for the FP file CCF
-KDict.add('KW_WFP_NMAX', key='NULL', dtype=int, source=__NAME__,
-          description=('the highest order used for the '
-                       'FP file CCF'))
-
-# The weight of the CCF mask (if 1 force all weights equal) used for FP CCF
-KDict.add('KW_WFP_MASKMIN', key='NULL', dtype=float, source=__NAME__,
-          description=('The weight of the CCF mask (if 1 '
-                       'force all weights equal) used for '
-                       'FP CCF'))
-
-# The width of the CCF mask template line (if 0 use natural) used for FP CCF
-KDict.add('KW_WFP_MASKWID', key='NULL', dtype=float, source=__NAME__,
-          description=('The width of the CCF mask template '
-                       'line (if 0 use natural) used for FP CCF'))
-
-# The units of the input CCF mask (converted to nm in code)
-KDict.add('KW_WFP_MASKUNITS', key='NULL', dtype=str,
-          source=__NAME__,
-          description=('The units of the input CCF mask '
-                       '(converted to nm in code)'))
-
-# number of iterations for convergence used in wave night (hc)
-KDict.add('KW_WNT_NITER1', key='NULL', dtype=int, source=__NAME__,
-          description=('number of iterations for convergence '
-                       'used in wave night (hc)'))
-
-# number of iterations for convergence used in wave night (fp)
-KDict.add('KW_WNT_NITER2', key='NULL', dtype=int, source=__NAME__,
-          description=('number of iterations for convergence '
-                       'used in wave night (fp)'))
-
-# starting point for the cavity corrections used in wave night
-KDict.add('KW_WNT_DCAVITY', key='NULL', dtype=int, source=__NAME__,
-          description=('starting point for the cavity '
-                       'corrections used in wave night'))
 
 # source fiber for the cavity correction
 KDict.add('KW_WNT_DCAVSRCE', key='NULL', dtype=str, source=__NAME__,
           description=('source fiber for the cavity '
                        'correction'))
-
-# define the sigma clip value to remove bad hc lines used
-KDict.add('KW_WNT_HCSIGCLIP', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('define the sigma clip value to remove '
-                       'bad hc lines used'))
-
-# median absolute deviation cut off used
-KDict.add('KW_WNT_MADLIMIT', key='NULL', dtype=float,
-          source=__NAME__,
-          description=('median absolute deviation cut off '
-                       'used'))
-
-# sigma clipping for the fit used in wave night
-KDict.add('KW_WNT_NSIG_FIT', key='NULL', dtype=int, source=__NAME__,
-          description=('sigma clipping for the fit used '
-                       'in wave night'))
 
 # -----------------------------------------------------------------------------
 # Define wave ref (new) variables

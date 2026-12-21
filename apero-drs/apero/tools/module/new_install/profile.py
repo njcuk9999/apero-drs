@@ -2,10 +2,11 @@
 # -*- coding: utf-8 -*-
 """Create a workspace-owned APERO profile without network activity."""
 
+import json
 import os
 import shutil
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List, Tuple
 
 import yaml
 
@@ -19,6 +20,8 @@ __NAME__ = 'apero.tools.module.new_install.profile'
 PROFILE_NAME = 'onboarding_profile'
 PROFILE_SUBDIR = 'profile'
 DATA_SUBDIR = 'profile_data'
+# the user configuration values replaced by tuned stage parameters
+STAGE_LEDGER = 'stage_parameters.json'
 
 # =============================================================================
 # Define functions
@@ -159,6 +162,59 @@ def _normalize_profile_raw(profile: dict, raw_root: str) -> dict:
     return profile
 
 
+def _get_nested(config: dict, name: str) -> Tuple[bool, Any]:
+    """Get one dotted constant from a nested user configuration.
+
+    :param config: Parsed user_config.yaml.
+    :param name: Dotted constant name (e.g. CAL.LOC.BINSIZE).
+    :return: (whether it is set, its value or None).
+    """
+    target: Any = config
+    for part in name.split('.'):
+        if type(target) is not dict or part not in target:
+            return False, None
+        target = target[part]
+    return True, target
+
+
+def _set_nested(config: dict, name: str, value: Any) -> None:
+    """Set one dotted constant in a nested user configuration.
+
+    :param config: Parsed user_config.yaml (changed in place).
+    :param name: Dotted constant name.
+    :param value: Value to set.
+    :return: None.
+    """
+    parts = name.split('.')
+    target = config
+    for part in parts[:-1]:
+        if type(target.get(part)) is not dict:
+            target[part] = dict()
+        target = target[part]
+    target[parts[-1]] = value
+
+
+def _pop_nested(config: dict, name: str) -> None:
+    """Remove one dotted constant (and the sections it leaves empty).
+
+    :param config: Parsed user_config.yaml (changed in place).
+    :param name: Dotted constant name.
+    :return: None.
+    """
+    parts = name.split('.')
+    chain = [config]
+    for part in parts[:-1]:
+        child = chain[-1].get(part)
+        if type(child) is not dict:
+            return
+        chain.append(child)
+    chain[-1].pop(parts[-1], None)
+    for depth in range(len(parts) - 1, 0, -1):
+        if chain[depth]:
+            break
+        chain[depth - 1].pop(parts[depth - 1], None)
+
+
 def ensure_profile(path: workspace.PathValue,
                    protected_roots: List[workspace.PathValue]) -> dict:
     """Return the existing isolated profile or create it once.
@@ -189,17 +245,34 @@ def ensure_profile(path: workspace.PathValue,
         for item in discovered.get('default_constants', [])}
     config_file = config_root / 'user_config.yaml'
     config = yaml.safe_load(config_file.read_text(encoding='utf-8')) or {}
+    # put back what the stage parameters of the previous run replaced
+    ledger_file = config_root / STAGE_LEDGER
+    ledger = dict()
+    if ledger_file.is_file() and not ledger_file.is_symlink():
+        ledger = json.loads(ledger_file.read_text(encoding='utf-8'))
+    for name, original in ledger.items():
+        if original.get('present'):
+            _set_nested(config, name, original.get('value'))
+        else:
+            _pop_nested(config, name)
     for item in items.get('constants', []):
         if item.get('included') is False or item.get('value') is None:
             continue
         if item['name'] not in known_constants:
             continue
-        parts = item['name'].split('.')
-        target = config
-        for part in parts[:-1]:
-            target = target.setdefault(part, {})
-        target[parts[-1]] = item['value']
+        _set_nested(config, item['name'], item['value'])
+    # constants tuned on the stage pages (recorded so a reset restores them)
+    ledger = dict()
+    tuned = manifest['outputs'].get('stage_parameters') or dict()
+    for name, value in sorted(tuned.items()):
+        if name not in known_constants:
+            continue
+        present, original = _get_nested(config, name)
+        ledger[name] = dict(present=present, value=original)
+        _set_nested(config, name, value)
     config_file.write_text(yaml.safe_dump(config, sort_keys=False),
+                           encoding='utf-8')
+    ledger_file.write_text(json.dumps(ledger, indent=1, default=str),
                            encoding='utf-8')
     keyword_file = config_root / 'user_keywords.yaml'
     keywords = yaml.safe_load(keyword_file.read_text(encoding='utf-8')) or {}

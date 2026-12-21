@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """Tests for isolated profile creation and APERO stage execution plans."""
 
+import os
 from pathlib import Path
 import sys
 from typing import Any
@@ -10,6 +11,7 @@ import pytest
 import sqlalchemy
 import yaml
 
+from aperocore import checkpoint
 from aperocore.core import drs_db
 from apero.tools.module.new_install import controller
 from apero.tools.module.new_install import profile
@@ -281,6 +283,9 @@ def test_prepare_reference_run_uses_classified_recipe_keys(
                         'SHAPELREF', 'FLATREF', 'THERM_REFI', 'LEAKREF']
     assert document['IDS'] == ['ref_seq']
     assert document['QUEUE_MODE'] is False
+    # sibling directories of the night (e.g. an engineering flat) are
+    #    never treated as observation directories
+    assert document['INCLUDE_OBS_DIRS'] == [raw.name]
     assert prepared['environment']['DRS_UCONFIG'] == profile_result['config']
     assert prepared['environment']['APERO_QUEUE_PROGRESS'] == '1'
     assert all('/' not in value for value in prepared['plan']['recipes'][0]
@@ -311,6 +316,7 @@ def test_prepare_lamp_stage_uses_selected_observation(guided: tuple,
     document = yaml.safe_load(Path(prepared['runfile']).read_text())
     assert document['RUN_OBS_DIR'] == raw.name
     assert document['REF_OBS_DIR'] == raw.name
+    assert document['INCLUDE_OBS_DIRS'] == [raw.name]
     selected = [key for key, value in document['RUN_RECIPES'].items()
                 if value]
     assert selected == ['PP_HC1HC1', 'PP_FPFP', 'EXTQUICK_HC',
@@ -338,6 +344,128 @@ def test_prepare_static_stage_uses_reviewed_files(guided: tuple,
     assert prepared['stdin_text']
     assert Path(prepared['command'][1]).name == 'apero_static.py'
     assert prepared['environment']['APERO_ONBOARDING'] == '1'
+
+
+def test_prepare_static_stage_checkpoint_controls(guided: tuple,
+                                                  monkeypatch: Any) -> None:
+    """Detector statics save checkpoints per attempt and validate controls.
+
+    :param guided: Approved onboarding workspace.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    path, raw, roots = guided
+    profile_result = dict(name='profile', instrument='SPIROU',
+                          config=str(path / 'profile'), data=str(path / 'data'),
+                          raw=str(raw), files=[])
+    monkeypatch.setattr(profile, 'ensure_profile', lambda *args: profile_result)
+    keys = [step['key'] for step in runner.stage_steps('detector_static')]
+    assert keys[0] == 'median_dark' and keys[-1] == 'update_repo'
+    controls = dict(resume=None, stop='high_pass_flat')
+    prepared = runner.prepare(path, roots, 'detector_static',
+                              stage_options=dict(checkpoint=controls))
+    environment = prepared['environment']
+    base = Path(path).resolve() / 'checkpoints' / 'detector_static'
+    assert environment[checkpoint.ENV_DIR] == str(base / '1')
+    assert environment[checkpoint.ENV_STORE] == str(base / 'objects')
+    assert environment[checkpoint.ENV_STOP] == 'high_pass_flat'
+    assert checkpoint.ENV_RESUME not in environment
+    manifest = workspace.load_manifest(path, roots)
+    assert runner.attempt_is_partial(manifest, 'detector_static')
+    # save a checkpoint as the stopped run would have done
+    checkpoint.save(str(base / '1'), 'median_dark', dict(), [], keys, dict())
+    listed = runner.list_stage_checkpoints(Path(path).resolve(),
+                                           'detector_static')
+    assert [item['id'] for item in listed] == ['1/median_dark']
+    controls = dict(resume='1/median_dark', stop=None)
+    prepared = runner.prepare(path, roots, 'detector_static',
+                              stage_options=dict(checkpoint=controls))
+    environment = prepared['environment']
+    assert environment[checkpoint.ENV_RESUME] == str(base / '1' /
+                                                      'median_dark')
+    assert environment[checkpoint.ENV_DIR] == str(base / '2')
+    manifest = workspace.load_manifest(path, roots)
+    assert not runner.attempt_is_partial(manifest, 'detector_static')
+    invalid = [dict(stop='unknown'), dict(resume='1/high_pass_flat'),
+               dict(resume='../1/median_dark'),
+               dict(resume='1/median_dark', stop='median_dark'), 'resume']
+    for controls in invalid:
+        with pytest.raises(ValueError, match='(?i)checkpoint'):
+            runner.prepare(path, roots, 'detector_static',
+                           stage_options=dict(checkpoint=controls))
+
+
+def test_prepare_static_wave_uses_extracted_lamps(guided: tuple,
+                                                  monkeypatch: Any) -> None:
+    """Static wavelength reads the extracted lamps and validates settings.
+
+    :param guided: Approved onboarding workspace.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    path, raw, roots = guided
+    data = path / 'data'
+    profile_result = dict(name='profile', instrument='SPIROU',
+                          config=str(path / 'profile'), data=str(data),
+                          raw=str(raw), files=[])
+    monkeypatch.setattr(profile, 'ensure_profile', lambda *args: profile_result)
+    manifest = workspace.load_manifest(path, roots)
+    for stage in ('detector_static', 'preprocess', 'ref_pre_wave',
+                  'night_pre_wave', 'extract_lamps'):
+        manifest = controller.transition(
+            path, roots, manifest['revision'], stage, 'completed',
+            dict(evidence=stage))
+    # nothing extracted yet
+    with pytest.raises(ValueError, match='extracted HC and FP'):
+        runner.prepare(path, roots, 'static_wave')
+    night = data / 'red' / raw.name
+    night.mkdir(parents=True)
+    for fiber in ('AB', 'C'):
+        for name in ('raw_5', 'raw_4'):
+            (night / '{0}_pp_q2dsff_{1}.fits'.format(name, fiber)).touch()
+    # an HC without its FP is not a fiber
+    (night / 'raw_5_pp_q2dsff_A.fits').touch()
+    prepared = runner.prepare(path, roots, 'static_wave')
+    document = yaml.safe_load(Path(prepared['runfile']).read_text())
+    assert document['mode'] == 'wavelength'
+    assert document['files']['raw_hc_file'] == 'raw_5.fits'
+    assert document['files']['raw_fp_file'] == 'raw_4.fits'
+    wave = document['wavelength']
+    assert wave['night_dir'] == raw.name
+    assert wave['fibers'] == ['AB', 'C'] and wave['wave_fiber'] == 'AB'
+    assert not wave['run_generate_night']
+    assert not wave['run_generate_hc_catalogue']
+    assert (data / 'assets' / 'calib' / runner.HC_CATALOGUE).is_file()
+    assert prepared['command'][-3:] == ['wavelength', '--plot', '1']
+    config = prepared['static_config']
+    assert config['candidates']['fibers'] == ['AB', 'C']
+    assert 'resolution' in config['parameter_info']
+    keys = [step['key'] for step in runner.stage_steps('static_wave')]
+    assert keys[2] == 'ref_cavity'
+    # settings and fixes from the browser
+    options = dict(wavelength=dict(
+        fibers=['C'], coarse=dict(n_probes=4, cavity_mm=[24.0, 25.0]),
+        fixes=dict(C=dict(excluded=[3, 1], forced_m={'10': 4000},
+                          forced_offset=2, cavity_override=None))))
+    prepared = runner.prepare(path, roots, 'static_wave',
+                              stage_options=dict(static_config=options))
+    wave = yaml.safe_load(Path(prepared['runfile']).read_text())['wavelength']
+    assert wave['fibers'] == ['C'] and wave['wave_fiber'] == 'C'
+    assert wave['coarse']['n_probes'] == 4
+    assert wave['fixes']['C']['excluded'] == [1, 3]
+    invalid = [dict(files=dict(raw_hc_file='raw_0.fits')),
+               dict(wavelength=dict(fibers=['A'])),
+               dict(wavelength=dict(wave_fiber='C', fibers=['AB'])),
+               dict(wavelength=dict(coarse=dict(unknown=1))),
+               dict(wavelength=dict(coarse=dict(n_probes=2.5))),
+               dict(wavelength=dict(coarse=dict(cavity_mm=[25, 24]))),
+               dict(wavelength=dict(fixes=dict(AB=dict(forced_m={'x': 1})))),
+               dict(wavelength=dict(fixes=dict(A=dict()))),
+               dict(wavelength=dict(other=1))]
+    for options in invalid:
+        with pytest.raises(ValueError, match='Static wavelength'):
+            runner.prepare(path, roots, 'static_wave',
+                           stage_options=dict(static_config=options))
 
 
 def test_run_sync_uses_private_log_without_shell(tmp_path: Path,
@@ -403,3 +531,227 @@ if __name__ == '__main__':
 # =============================================================================
 # End of code
 # =============================================================================
+
+
+def test_launch_records_failure_from_progress(tmp_path: Path,
+                                              monkeypatch: Any) -> None:
+    """A run exiting 0 whose progress ended failed is recorded as failed.
+
+    apero_processing exits with 0 when it fails; only its progress says so.
+
+    :param tmp_path: Pytest temporary path.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    import json
+    import time
+    progress_file = tmp_path / 'stage.jsonl'
+    old = dict(event='run_end', time=time.time() - 100, status='failed')
+    progress_file.write_text(json.dumps(old) + '\n')
+    recorded = []
+    monkeypatch.setattr(runner, 'record_attempt',
+                        lambda path, roots, stage, status, returncode=None:
+                        recorded.append((status, returncode)))
+
+    class Jobs:
+        """Fake job manager writing progress before calling on_done."""
+
+        def __init__(self, status: str) -> None:
+            self.status = status
+
+        def start(self, *args: Any, on_done: Any = None, **kwargs: Any
+                  ) -> dict:
+            with progress_file.open('a') as handle:
+                handle.write(json.dumps(dict(event='run_end',
+                                             time=time.time(),
+                                             status=self.status)) + '\n')
+            on_done(0)
+            return dict(started=False)
+
+    prepared = dict(stage='preprocess', command=['x'],
+                    runfile=str(tmp_path / 'runs' / 'run.yaml'),
+                    environment={}, progress_file=str(progress_file))
+    runner.launch(Jobs('failed'), prepared, tmp_path, [tmp_path])
+    runner.launch(Jobs('complete'), prepared, tmp_path, [tmp_path])
+    assert recorded == [('failed', 0), ('finished', 0)]
+    # an older failed run does not count against a new one without progress
+    progress_file.write_text(json.dumps(old) + '\n')
+    assert not runner._progress_failed(str(progress_file), time.time())
+
+
+def test_stage_parameters_reach_profile_scaffold_and_runfile(
+        guided: tuple, monkeypatch: Any) -> None:
+    """Tuned constants are used by the next run and kept for the instrument.
+
+    Only the chosen recipe steps run; a reset puts the profile back; a step
+    that ran before its constants changed is reported stale.
+
+    :param guided: Approved isolated workspace.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    from apero.dev import core as dev_core
+    from apero.tools.module.new_install import stage_parameters
+
+    path, raw, roots = guided
+    monkeypatch.setattr(dev_core, '_copy_assets', lambda target: None)
+    manifest = workspace.load_manifest(path, roots)
+    for stage in ('detector_static', 'preprocess'):
+        manifest = controller.transition(
+            path, roots, manifest['revision'], stage, 'completed',
+            dict(evidence=stage))
+    steps = runner.processing_steps(manifest, 'ref_pre_wave')
+    keys = [step['key'] for step in steps]
+    assert keys[:3] == ['DARKREF', 'BADREF', 'LOCREF']
+    groups = stage_parameters.review(manifest, steps)['groups']
+    assert groups[0]['group'] == 'CAL.DARK'
+    loc = next(group for group in groups if group['group'] == 'CAL.LOC')
+    assert loc['steps'] == ['LOCREF'] and loc['title'].startswith(
+        'Calibration')
+    row = next(item for item in loc['rows'] if item['dtype'] == 'int'
+               and type(item['default']) is int)
+    name, default = row['name'], row['default']
+    # invalid values and names are refused
+    for values in ({name: 'text'}, {'CAL.LOC.NOT_A_CONSTANT': 1}):
+        with pytest.raises(ValueError):
+            runner.save_stage_parameters(path, roots, 'ref_pre_wave', values)
+    with pytest.raises(ValueError):
+        runner.prepare(path, roots, 'ref_pre_wave', [],
+                       dict(run_keys=['NOT_A_STEP']))
+    prepared = runner.prepare(path, roots, 'ref_pre_wave', [], dict(
+        parameters={name: default + 1}, run_keys=['LOCREF']))
+    document = yaml.safe_load(Path(prepared['runfile']).read_text())
+    assert [key for key, value in document['RUN_RECIPES'].items()
+            if value] == ['LOCREF']
+    assert prepared['run_keys'] == ['LOCREF']
+    assert prepared['parameters'] == {name: default + 1}
+    config_file = Path(prepared['profile']['config']) / 'user_config.yaml'
+    config = yaml.safe_load(config_file.read_text())
+    parts = name.split('.')
+    assert config[parts[0]][parts[1]][parts[2]] == default + 1
+    manifest = workspace.load_manifest(path, roots)
+    scaffold_file = (Path(manifest['outputs']['scaffold']['directory']) /
+                     'constants.py')
+
+    def scaffold_values() -> list:
+        """Values set for the tuned constant in the scaffold constants.py.
+
+        :return: Literal values of its CDict.set calls, in file order.
+        """
+        import ast
+        values = []
+        for node in ast.walk(ast.parse(scaffold_file.read_text())):
+            if (isinstance(node, ast.Call) and getattr(node.func, 'attr', '')
+                    == 'set' and node.args and
+                    isinstance(node.args[0], ast.Constant) and
+                    node.args[0].value == parts[-1]):
+                for keyword in node.keywords:
+                    if keyword.arg == 'value':
+                        values.append(ast.literal_eval(keyword.value))
+        return values
+
+    assert scaffold_values()[-1] == default + 1
+    # the run finished: the step is complete until its constants change
+    runner.record_attempt(path, roots, 'ref_pre_wave', 'running')
+    runner.record_attempt(path, roots, 'ref_pre_wave', 'finished', 0)
+    states = {step['key']: step['status'] for step in
+              runner.processing_step_states(
+                  workspace.load_manifest(path, roots), 'ref_pre_wave')}
+    assert states['LOCREF'] == 'complete' and states['DARKREF'] == 'pending'
+    runner.save_stage_parameters(path, roots, 'ref_pre_wave',
+                                 {name: default + 2})
+    states = {step['key']: step['status'] for step in
+              runner.processing_step_states(
+                  workspace.load_manifest(path, roots), 'ref_pre_wave')}
+    assert states['LOCREF'] == 'stale'
+    # back to the default: nothing saved, the profile value is restored
+    saved = runner.save_stage_parameters(path, roots, 'ref_pre_wave',
+                                         {name: default})
+    assert saved == {}
+    profile.ensure_profile(path, roots)
+    config = yaml.safe_load(config_file.read_text())
+    assert parts[-1] not in config.get(parts[0], {}).get(parts[1], {})
+    assert scaffold_values()[-1] == default
+
+
+def test_preprocess_runs_chosen_files(guided: tuple, monkeypatch: Any) -> None:
+    """Preprocessing runs one raw file, the files not done yet, or all.
+
+    One file uses apero_processing's --filename; several (not all) skip the
+    files a previous run made; a file made by the running attempt is
+    complete and the others are queued until it ends.
+
+    :param guided: Approved isolated workspace.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    from apero.dev import core as dev_core
+
+    path, raw, roots = guided
+    monkeypatch.setattr(dev_core, '_copy_assets', lambda target: None)
+    manifest = workspace.load_manifest(path, roots)
+    controller.transition(path, roots, manifest['revision'],
+                          'detector_static', 'completed',
+                          dict(evidence='detector'))
+    files = runner.preprocess_files(workspace.load_manifest(path, roots))
+    assert files == ['raw_{0}.fits'.format(index) for index in range(6)]
+
+    def runfile_skip(prepared: dict) -> bool:
+        document = yaml.safe_load(Path(prepared['runfile']).read_text())
+        return document['SKIP_RECIPES']['PP_EVERY']
+
+    for chosen in (['missing.fits'], [], 'raw_1.fits'):
+        with pytest.raises(ValueError):
+            runner.prepare(path, roots, 'preprocess', [],
+                           dict(files=chosen))
+    every = runner.prepare(path, roots, 'preprocess', [],
+                           dict(files=list(files)))
+    assert every['files'] is None and not runfile_skip(every)
+    assert not any(item.startswith('--filename') for item in every['command'])
+    several = runner.prepare(path, roots, 'preprocess', [],
+                             dict(files=['raw_3.fits', 'raw_2.fits']))
+    assert several['files'] == ['raw_2.fits', 'raw_3.fits']
+    assert runfile_skip(several)
+    one = runner.prepare(path, roots, 'preprocess', [],
+                         dict(files=['raw_1.fits']))
+    assert one['files'] == ['raw_1.fits'] and not runfile_skip(one)
+    assert one['command'][-1] == '--filename=raw_1'
+
+    data_root = Path(one['profile']['data'])
+    runner.record_attempt(path, roots, 'preprocess', 'running')
+    output = data_root / 'tmp' / raw.name / 'raw_1_pp.fits'
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(b'')
+    states = {step['file']: step for step in runner.preprocess_file_states(
+        workspace.load_manifest(path, roots), data_root)}
+    assert states['raw_1.fits']['status'] == 'complete'
+    assert states['raw_1.fits']['kind'] == 'DARK_FLAT'
+    # the other files are not in this attempt
+    assert states['raw_0.fits']['status'] == 'pending'
+    runner.record_attempt(path, roots, 'preprocess', 'finished', 0)
+    states = {step['file']: step['status'] for step in
+              runner.preprocess_file_states(
+                  workspace.load_manifest(path, roots), data_root)}
+    assert states['raw_1.fits'] == 'complete'
+    assert states['raw_2.fits'] == 'pending'
+
+
+def test_preprocess_file_log_finds_the_newest_run(tmp_path: Path) -> None:
+    """Find the newest recipe log whose arguments name the raw file.
+
+    :param tmp_path: Temporary profile data directory.
+    :return: None.
+    """
+    night = tmp_path / 'log' / 'processing' / 'group' / '2020-08-31'
+    night.mkdir(parents=True)
+    paths = []
+    for number, name in enumerate(('a.fits', 'a.fits', 'ab.fits')):
+        path = night / 'run{0}.log'.format(number)
+        path.write_text('header\n2026|**|PP[00001]|  --FILES[0]: '
+                        '[DRS_RAW] {0}\nbody\n'.format(name),
+                        encoding='utf-8')
+        os.utime(path, (100 + number, 100 + number))
+        paths.append(path)
+    assert runner.preprocess_file_log(tmp_path, 'a.fits') == paths[1]
+    assert runner.preprocess_file_log(tmp_path, 'ab.fits') == paths[2]
+    assert runner.preprocess_file_log(tmp_path, 'b.fits') is None

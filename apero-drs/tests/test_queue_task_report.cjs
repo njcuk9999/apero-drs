@@ -88,7 +88,12 @@ function setup() {
         view: [],
         renderEntries() {},
     };
+    context.GUI = {};
     vm.createContext(context);
+    // the shared step tree renderer (gui_files.js) used by the report
+    const sharedStart = sharedFiles.indexOf('GUI.bindNavigationCards =');
+    const sharedEnd = sharedFiles.indexOf('/* ---- file picker', sharedStart);
+    vm.runInContext(sharedFiles.slice(sharedStart, sharedEnd), context);
     const start = template.indexOf('function taskReportSelect(');
     const end = template.indexOf('\nfunction prevPage()', start);
     vm.runInContext(template.slice(start, end), context);

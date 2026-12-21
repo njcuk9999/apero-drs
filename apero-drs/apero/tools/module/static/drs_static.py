@@ -13,14 +13,17 @@ Created on 2025-05-26 at 09:40
 
 @author: cook
 """
+import json
 import os
 import shutil
 import time
-from typing import Any, Dict, List, Union
+from typing import Any, Callable, Dict, List, Optional, Union
 
 import numpy as np
 from astropy.table import Table
 
+from aperocore import checkpoint
+from aperocore import progress
 from aperocore.base import base
 from aperocore.constants import param_functions
 from aperocore.core import drs_log
@@ -57,6 +60,9 @@ WLOG = drs_log.wlog
 textentry = drs_lang.textentry
 # get exceptions
 AperoCodedException = drs_log.AperoCodedException
+# parameter sections whose values are step inputs for checkpoints
+CHECKPOINT_SECTIONS = ('CAL', 'OBJ', 'TOOLS', 'PP', 'IMAGE', 'DATA', 'REF',
+                       'OBS', 'GLOBAL')
 
 # =============================================================================
 # Define functions
@@ -200,6 +206,94 @@ def save_static_file(params: ParamDict, recipe: Any,
     recipe.add_output_file(static_file)
 
 
+def checkpoint_tracked(key: str) -> bool:
+    """Decide whether a parameter is a step input for checkpoints.
+
+    Only constants of the science sections count: logging, paths, debug,
+    plotting, database and run values (e.g. the process id) change from
+    run to run without changing any step result.
+
+    :param key: Parameter name.
+    :return: True when a change of the parameter makes results stale.
+    """
+    section = key.split('.', 1)[0].upper() if '.' in key else ''
+    return section in CHECKPOINT_SECTIONS
+
+
+def step_plan(step_info: List[Any],
+              parent_path: Optional[List[str]] = None) -> List[dict]:
+    """Declare static steps for progress views.
+
+    :param step_info: (key, step label, dotted path of the work function)
+                      per step, in run order.
+    :param parent_path: Names of the enclosing progress steps (e.g. the
+                        Recipe step opened by drs_startup), or None.
+    :return: JSON-friendly plan matching the progress step paths.
+    """
+    nodes = [progress.node(label, func=work) for _, label, work in step_info]
+    # nest the steps under the steps that are already open
+    for parent in reversed(parent_path or []):
+        nodes = [progress.node(parent, *nodes)]
+    return nodes
+
+
+def run_static_steps(params: ParamDict, steps: List[checkpoint.Step],
+                     plan: Callable[[Optional[List[str]]], List[dict]],
+                     context: Dict[str, Any]) -> Dict[str, Any]:
+    """Run checkpointable static steps.
+
+    With APERO_CHECKPOINT_DIR set the state is saved after every step,
+    APERO_CHECKPOINT_RESUME continues from a saved checkpoint (with the
+    current parameters) and APERO_CHECKPOINT_STOP stops after a step (see
+    aperocore.checkpoint).
+
+    :param params: APERO parameter dictionary.
+    :param steps: Ordered steps.
+    :param plan: Function returning the progress plan for a parent path.
+    :param context: Provenance stored with (and compared against) every
+                    checkpoint.
+    :return: checkpoint.run() result.
+    """
+    # show the steps as pending in progress views
+    if progress.active():
+        progress.publish_plan(plan(progress.current_path()))
+    controls = checkpoint.from_environment()
+
+    def _on_resume(meta: Dict[str, Any],
+                   warnings_list: List[Dict[str, Any]]) -> None:
+        """Log the accepted checkpoint and anything that changed."""
+        # log: Resumed from checkpoint: {0} (after step {1})
+        WLOG(params, 'info', textentry('40-518-00908',
+                                       args=[controls['resume'],
+                                             meta['step']]))
+        for warning in warnings_list:
+            wargs = [warning.get('step', meta['step']), warning['kind'],
+                     warning.get('name', '')]
+            # warning: Checkpoint {0}: {1} changed since it was saved ({2})
+            WLOG(params, 'warning', textentry('10-518-00012', args=wargs))
+
+    run_kwargs = dict(params=params, context=context,
+                      track=checkpoint_tracked, on_resume=_on_resume,
+                      **controls)
+    try:
+        result = checkpoint.run(steps, **run_kwargs)
+    except checkpoint.CheckpointError as error:
+        if error.reason == 'stale':
+            changes = ', '.join('{step}:{name}'.format(**change)
+                                for change in error.details['changes'])
+            eargs = [error.details['step'], changes]
+            # error: Checkpoint after step {0} is out of date ...
+            raise AperoCodedException(params, '09-518-00018', targs=eargs)
+        eargs = [error.reason, json.dumps(error.details, default=str)]
+        # error: Checkpoint cannot be used ({0}): {1}
+        raise AperoCodedException(params, '09-518-00017', targs=eargs)
+    if result['stopped_after'] is not None:
+        wargs = [result['stopped_after'], controls['save_dir']]
+        # log: Stopped after step {0}; checkpoints saved in: {1}
+        WLOG(params, 'info', textentry('40-518-00909', args=wargs))
+    return result
+
+
 def recipe_definition(instrument: str) -> Any:
     """Adapt the existing static recipe definition to a selected instrument.
 
@@ -221,7 +315,8 @@ def recipe_definition(instrument: str) -> Any:
 
 
 def update_repo(params: ParamDict, recipe: Any, save_path: str,
-                outdir: str = '') -> None:
+                outdir: str = '',
+                extra_files: Optional[List[str]] = None) -> None:
     """
     Update the local github repository for APERO with the new version of the
     files (up to now they have been saved to the installation path not the
@@ -230,6 +325,10 @@ def update_repo(params: ParamDict, recipe: Any, save_path: str,
     :param params: ParamDict, parameter dictionary of constants
     :param recipe: Recipe whose output files are copied into the assets tree.
     :param save_path: str, path the static files were saved to
+    :param outdir: str, sub-directory of the instrument assets
+    :param extra_files: absolute paths of other files below save_path to
+                        copy (files that are not recipe outputs, e.g. text
+                        files)
 
     :return: None. Copies confirmed files and removes them from recipe outputs.
     """
@@ -250,17 +349,19 @@ def update_repo(params: ParamDict, recipe: Any, save_path: str,
     # make sure abs_asset_path exists
     os.makedirs(abs_asset_path, exist_ok=True)
     # ------------------------------------------------------------------------
-    # get the keys of the output files
-    output_keys = list(recipe.output_files.keys())
+    # the files to copy: (recipe output key or None, path, basename)
+    entries = []
+    for key in list(recipe.output_files.keys()):
+        entries.append((key, recipe.output_files[key]['PATH'],
+                        recipe.output_files[key]['FILENAME']))
+    for filename in extra_files or []:
+        entries.append((None, os.path.dirname(filename),
+                        os.path.basename(filename)))
     # loop around files
-    for key in output_keys:
-        # get the basename
-        basename = recipe.output_files[key]['FILENAME']
-        # get the in path
-        in_path = recipe.output_files[key]['PATH']
+    for key, in_path, basename in entries:
         in_file = str(os.path.join(in_path, basename))
         # skip anything that does not exist (shouldn't happen, but just in case)
-        if not os.path.exists(in_path):
+        if not os.path.exists(in_file):
             continue
         # get the out path
         out_path = in_path.replace(save_path, abs_asset_path)
@@ -282,7 +383,8 @@ def update_repo(params: ParamDict, recipe: Any, save_path: str,
         # to avoid input issues on some systems
         time.sleep(0.25)
         # remove from recipe outputs (we don't want to index this file)
-        del recipe.output_files[key]
+        if key is not None:
+            del recipe.output_files[key]
 
 
 def update_assets(params: ParamDict) -> None:
@@ -313,7 +415,8 @@ def update_assets(params: ParamDict) -> None:
 # =============================================================================
 def proxy_processing(params: ParamDict, recipe: Any,
                      sparams: Dict[str, Any],
-                     cal_path: str, ofiles: Dict[str, Any]) -> Dict[str, Any]:
+                     cal_path: str, ofiles: Dict[str, Any],
+                     fibers: Optional[List[str]] = None) -> Dict[str, Any]:
     """
     Proxy preprocess function for static wavelength calibration.
 
@@ -322,6 +425,8 @@ def proxy_processing(params: ParamDict, recipe: Any,
     :param sparams: Static parameters loaded from the configuration YAML.
     :param cal_path: Destination directory for extracted static products.
     :param ofiles: Existing static output-file mapping to update.
+    :param fibers: Fibers whose extracted files are kept (see
+                   get_q2ds_files).
 
     :return: Updated output-file mapping containing the extracted HC and FP
         file instances.
@@ -377,93 +482,107 @@ def proxy_processing(params: ParamDict, recipe: Any,
     # ------------------------------------------------------------------------
     # copy out the data we require (for HC and FP)
     # ------------------------------------------------------------------------
-    ofiles = get_q2ds_files(params, recipe, sparams, cal_path, ofiles)
+    ofiles = get_q2ds_files(params, recipe, sparams, cal_path, ofiles,
+                            fibers=fibers, night_dir='STATIC')
     # return the output files
     return ofiles
 
 
 def get_q2ds_files(params: ParamDict, recipe: Any,
-                    sparams: Dict[str, Any], cal_path: str,
-                    ofiles: Dict[str, Any]) -> Dict[str, Any]:
+                   sparams: Dict[str, Any], cal_path: str,
+                   ofiles: Dict[str, Any],
+                   fibers: Optional[List[str]] = None,
+                   night_dir: Optional[str] = None) -> Dict[str, Any]:
     """Copy extracted HC/FP files and register them in the output mapping.
+
+    The extracted files are read from night_dir, else wavelength.night_dir,
+    else the STATIC directory written by proxy_processing.
 
     :param params: APERO parameter dictionary.
     :param recipe: Recipe providing extraction output definitions.
     :param sparams: Static wavelength setup parameters.
     :param cal_path: Destination directory for copied extraction files.
     :param ofiles: Existing static output-file mapping to update.
-    :return: Updated mapping including the HC and FP extracted files.
+    :param fibers: Fibers to copy (the wave fiber when None).
+    :param night_dir: Observation directory of the extracted files.
+    :return: Updated mapping: STATIC_HC_Q2DS and STATIC_FP_Q2DS (wave fiber)
+             and STATIC_Q2DS (fiber: (HC file, FP file)).
     """
     # print progress
     # log: Loading static night extracted HC and FP files
     WLOG(params, 'info', textentry('40-518-00002'))
+    wparams = sparams['wavelength']
+    # the wave (reference) fiber
+    wave_fiber = wparams['wave_fiber']
+    if fibers is None:
+        fibers = [wave_fiber]
     # get the raw files
     raw_files = dict()
-    raw_files['DARK'] = sparams['files']['raw_dark_files']
-    raw_files['DARK_FLAT'] = sparams['files']['raw_dark_flat_files']
-    raw_files['FLAT_DARK'] = sparams['files']['raw_flat_dark_files']
-    raw_files['FLAT_FLAT'] = sparams['files']['raw_flat_files']
-    raw_files['HCONE_HCONE'] = [sparams['files']['raw_hc_file']]
-    raw_files['FP_FP'] = [sparams['files']['raw_fp_file']]
-        # get the instrument name
+    raw_files['HCONE_HCONE'] = sparams['files']['raw_hc_file']
+    raw_files['FP_FP'] = sparams['files']['raw_fp_file']
+    # get the instrument name
     instrument = params['OBS.INSTRUMENT'].lower()
     # ------------------------------------------------------------------------
-    # create fake night directory
-    raw_night_dir = os.path.join(params['PATH.RAW'], 'STATIC')
-    red_night_dir = os.path.join(params['PATH.RED'], 'STATIC')
-    # ------------------------------------------------------------------------
-    # copy out the data we require (for HC and FP)
-    # ------------------------------------------------------------------------
-    q2ds_files = dict()
-    # we require the HCONE_HCONE and FP_FP files
-    # we rename the .fits to _e2dsff_{sci_fiber}.fits
-    for key in ['HCONE_HCONE', 'FP_FP']:
-        # get the raw file
-        raw_file = raw_files[key][0]
-        # replace .fits with _e2dsff_{sci_fiber}.fits
-        sci_fiber = sparams['wavelength']['wave_fiber']
-        # get basename e2dsff file (including fiber)
-        sci_basename = raw_file.replace('.fits',
-                                        '_pp_q2dsff_{0}.fits'.format(sci_fiber))
-        # get the in file
-        in_file = os.path.join(red_night_dir, sci_basename)
-        # deal with file not found
-        if not os.path.exists(in_file):
-            eargs = [key, in_file]
-            # error: {0} file not found: {1}. Please make sure that
-            #     apero_processing (via wavelength.run_generate_night) has been
-            #     run successfully
-            raise AperoCodedException(params, '09-518-00002', targs=eargs)
-        # get the out file
-        out_file = os.path.join(cal_path, sci_basename)
-        # print that we are copying
-        margs = [key, in_file, out_file]
-        # log: Copying {0} file: {1} to {2}
-        WLOG(params, '', textentry('40-518-00007', args=margs))
-        # copy file
-        shutil.copy(in_file, out_file)
-        # add to storage
-        q2ds_files[key] = out_file
+    # the night directory holding the extracted files
+    if night_dir is None:
+        night_dir = wparams.get('night_dir') or 'STATIC'
+    raw_night_dir = os.path.join(params['PATH.RAW'], night_dir)
+    red_night_dir = os.path.join(params['PATH.RED'], night_dir)
     # ------------------------------------------------------------------------
     # get the recipe defintion for apero_extract
     ext_recipe, _ = find_recipe(f'apero_extract_{instrument}.py', instrument,
                                 recipe.recipemod)
     q2dsff_fileinst = getattr(ext_recipe, 'outputs')['Q2DSFF_FILE']
     # ------------------------------------------------------------------------
-    # construct the DrsFitsFile instances for HC and FP
-    hc_q2ds = q2dsff_fileinst.newcopy(filename=q2ds_files['HCONE_HCONE'],
-                                      params=params, fiber=sci_fiber)
-    fp_q2ds = q2dsff_fileinst.newcopy(filename=q2ds_files['FP_FP'],
-                                      params=params, fiber=sci_fiber)
+    # copy out the data we require (for HC and FP) for every fiber
+    # ------------------------------------------------------------------------
+    q2ds_files = dict()
+    for fiber in fibers:
+        instances = []
+        # we rename the .fits to _pp_q2dsff_{fiber}.fits
+        for key in ['HCONE_HCONE', 'FP_FP']:
+            # get the raw file
+            raw_file = raw_files[key]
+            if isinstance(raw_file, list):
+                raw_file = raw_file[0]
+            # get basename e2dsff file (including fiber)
+            basename = raw_file.replace('.fits',
+                                        '_pp_q2dsff_{0}.fits'.format(fiber))
+            # get the in file
+            in_file = os.path.join(red_night_dir, basename)
+            # deal with file not found
+            if not os.path.exists(in_file):
+                eargs = [key, in_file]
+                # error: {0} file not found: {1}. Please make sure that
+                #     apero_processing (via wavelength.run_generate_night)
+                #     has been run successfully
+                raise AperoCodedException(params, '09-518-00002',
+                                          targs=eargs)
+            # get the out file
+            out_file = os.path.join(cal_path, basename)
+            # print that we are copying
+            margs = [key, in_file, out_file]
+            # log: Copying {0} file: {1} to {2}
+            WLOG(params, '', textentry('40-518-00007', args=margs))
+            # copy file
+            shutil.copy(in_file, out_file)
+            # construct the DrsFitsFile instance
+            instances.append(q2dsff_fileinst.newcopy(filename=out_file,
+                                                     params=params,
+                                                     fiber=fiber))
+        q2ds_files[fiber] = tuple(instances)
     # ------------------------------------------------------------------------
     # store the HCONE_HCONE and FP_FP files in recipe output files
-    ofiles['STATIC_HC_Q2DS'] = hc_q2ds
-    ofiles['STATIC_FP_Q2DS'] = fp_q2ds
+    ofiles['STATIC_Q2DS'] = q2ds_files
+    if wave_fiber in q2ds_files:
+        ofiles['STATIC_HC_Q2DS'] = q2ds_files[wave_fiber][0]
+        ofiles['STATIC_FP_Q2DS'] = q2ds_files[wave_fiber][1]
     # ------------------------------------------------------------------------
     # deal with user wanting to remove the processed static data
-    if sparams['wavelength']['remove_processed']:
-        # remove all mentions of the static night directory using apero remove
-        apero_remove.main(obsdir='STATIC', rawdb=True, nowarn=True)
+    if wparams['remove_processed']:
+        # remove all mentions of the static night directory using apero
+        #    remove
+        apero_remove.main(obsdir=night_dir, rawdb=True, nowarn=True)
         # remove the raw data too
         if os.path.exists(raw_night_dir):
             shutil.rmtree(raw_night_dir)

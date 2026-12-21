@@ -32,6 +32,7 @@ from aperocore.base import base
 from aperocore.constants import param_functions
 from aperocore.constants import load_functions
 from aperocore import drs_lang
+from aperocore import progress
 from aperocore.core.drs_base_classes import Printer
 from apero.core import drs_argument
 from apero.core import drs_database
@@ -1545,6 +1546,9 @@ def process_run_list(params: ParamDict, shortname: str, runlist: List[Run],
     if cores == 1 or params['TOOLS.REPROCESS.MP_TYPE'].lower() == 'linear':
         # log process: Running with 1 core
         WLOG(params, 'info', textentry('40-503-00016'))
+        # list every run in the progress tree before the first one starts
+        if progress.active() and not test_run:
+            progress.items([progress_label(run) for run in runlist])
         # run as linear process
         rdict = _linear_process(params, runlist, group=group,
                                 stop_at_exception=stop_at_exception,
@@ -2818,6 +2822,21 @@ def gen_global_condition(params: ParamDict, findexdbm: FileIndexDatabase,
 #      - a multiprocessing using "pool" function
 #      - a multiprocessing using "pathos" function
 # =============================================================================
+def progress_label(run_item: Run) -> str:
+    """Name one run of a run list in the progress tree (unique per run).
+
+    :param run_item: Run of a run list.
+    :return: 'ID00001 SHORTNAME file1.fits file2.fits' (at most three files
+        are named; the rest are counted).
+    """
+    names = [os.path.basename(arg) for arg in str(run_item.runstring).split()
+             if arg.endswith('.fits')]
+    if len(names) > 3:
+        names = names[:3] + ['+{0}'.format(len(names) - 3)]
+    return ' '.join(['ID{0:05d}'.format(run_item.priority),
+                     str(run_item.shortname)] + names)
+
+
 def _linear_process(params: ParamDict, runlist: List[Run],
                     number: int = 0, cores: int = 1, event: Any = None,
                     group: Any = None, return_dict: Any = None,
@@ -2941,6 +2960,13 @@ def _linear_process(params: ParamDict, runlist: List[Run],
                 if not run_item.reference:
                     continue
             # --------------------------------------------------------------
+            # record the run as one step of the progress tree (the recipe's
+            #    own steps go inside it)
+            item_depth = None
+            if progress.active():
+                item_depth = len(progress.current_path())
+                progress.start_child(progress_label(run_item))
+                drs_startup.PROGRESS_RUN_ITEM = True
             # start time
             starttime = time.time()
             # try to run the main function
@@ -3078,6 +3104,16 @@ def _linear_process(params: ParamDict, runlist: List[Run],
             endtime = time.time()
             # add timing to pp
             pp['TIMING'] = endtime - starttime
+            # close the run's progress step
+            if item_depth is not None:
+                drs_startup.PROGRESS_RUN_ITEM = False
+                error = None
+                if not finished and pp['ERROR']:
+                    error = ' '.join(str(item).strip()
+                                     for item in pp['ERROR'])
+                while len(progress.current_path()) > item_depth:
+                    progress.end(status='complete' if finished else 'failed',
+                                 error=error)
         # ------------------------------------------------------------------
         # set finished flag
         pp['FINISHED'] = finished

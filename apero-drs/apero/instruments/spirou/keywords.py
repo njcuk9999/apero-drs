@@ -719,22 +719,6 @@ KDict.set('KW_LOC_DEG_W', key=root_loc + 'DEGFWH', comment='degree fit width ord
 KDict.set('KW_LOC_MAXFLX', key=root_loc + 'FLXMAX', comment='max flux in order [ADU]',
           group='loc')
 
-# Maximum number of removed points allowed for location fit
-KDict.set('KW_LOC_SMAXPTS_CTR', key=root_loc + 'CTRMAX', comment='max rm pts ctr',
-          group='loc')
-
-# Maximum number of removed points allowed for width fit
-KDict.set('KW_LOC_SMAXPTS_WID', key=root_loc + 'WIDMAX', comment='max rm pts width',
-          group='loc')
-
-# Maximum rms allowed for location fit
-KDict.set('KW_LOC_RMS_CTR', key=root_loc + 'RMSCTR', comment='max rms ctr',
-          group='loc')
-
-# Maximum rms allowed for width fit (formally KW_LOC_rms_fwhm)
-KDict.set('KW_LOC_RMS_WID', key=root_loc + 'RMSWID', comment='max rms width',
-          group='loc')
-
 # Coeff center order
 KDict.set('KW_LOC_CTR_COEFF', key=root_loc + 'CE{0:04d}', comment='Coeff center',
           group='loc')
@@ -817,16 +801,9 @@ KDict.set('KW_BLAZE_CUT', key='BLAZECUT', comment='Extract: Blaze cut used')
 # the blaze degree used (to fit)
 KDict.set('KW_BLAZE_DEG', key='BLAZEDEG', comment='Extract: Blaze fit degree used')
 
-# The blaze sinc cut threshold used
-KDict.set('KW_BLAZE_SCUT', key='BLAZSCUT', comment='Extract: Blaze sinc cut thres used')
-
 # The blaze sinc sigma clip (rejection threshold) used
 KDict.set('KW_BLAZE_SIGFIG', key='BLAZSIGF',
           comment='Extract: Blaze sinc reject thres used')
-
-# The blaze sinc bad percentile value used
-KDict.set('KW_BLAZE_BPRCNTL', key='BLAZBPTL',
-          comment='Extract: Blaze sinc bad percentile used')
 
 # The number of iterations used in the blaze sinc fit
 KDict.set('KW_BLAZE_NITER', key='BLAZNITR', comment='Extract: Blaze sinc no. iters used')
@@ -854,12 +831,6 @@ KDict.set('KW_BLAZE_ASYM', key='BLAZASYM',
 # Physical blaze model fit residual RMS
 KDict.set('KW_BLAZE_FIT_RMS', key='BLAZRMS',
           comment='Flat: blaze model fit residual RMS')
-
-# the cosmic cut criteria
-KDict.set('KW_COSMIC_CUT', key='EXTCCUT', comment='Extract: cosmic cut criteria used')
-
-# the cosmic threshold used
-KDict.set('KW_COSMIC_THRES', key='EXTCTHRE', comment='Extract: cosmic cut thres used')
 
 # the saturation QC limit
 KDict.set('KW_SAT_QC', key='EXTSATQC', comment='Extract: saturation limit criteria')
@@ -1046,18 +1017,6 @@ KDict.set('KW_WAVE_EMEANHC', key='WAV_EVH{0:01d}',
           comment='Wave hc error intercept[0] slope[1]')
 
 # -----------------------------------------------------------------------------
-# the fit degree for wave solution used
-KDict.set('KW_WAVE_FITDEG', key='WAVE_DEG', comment='fit degree used for wave sol',
-          parent='CAL.WAVE.GEN.WAVESOL_FIT_DEG', group='wave')
-
-# the mode used to calculate the hc wave solution
-KDict.set('KW_WAVE_MODE_HC', key='WAVHCMOD', comment='mode used to calc hc wave sol',
-          parent='CAL.WAVE.HC.MODE', group='wave')
-
-# the mode used to calculate the fp wave solution
-KDict.set('KW_WAVE_MODE_FP', key='WAVFPMOD', comment='mode used to calc fp wave sol',
-          parent='CAL.WAVE.FP.MODE', group='wave')
-
 # the echelle number of the first order used
 KDict.set('KW_WAVE_ECHELLE_START', key='WAV_ECH0', comment='Echelle no. of first order',
           parent='WAVE_T_ORDER_START', group='wave')
@@ -1066,274 +1025,14 @@ KDict.set('KW_WAVE_ECHELLE_START', key='WAV_ECH0', comment='Echelle no. of first
 KDict.set('KW_WAVE_HCG_WSIZE', key='WAVHGSIZ', comment='HC Gauss peak fit box width',
           parent='WAVE_HC_FITBOX_SIZE', group='wave')
 
-# the sigma above local rms for fitting hc lines used
-KDict.set('KW_WAVE_HCG_SIGPEAK', key='WAVHGSPK',
-          comment='HC Gauss peak fit rms sig peak',
-          parent='CAL.WAVE.HC.FITBOX_SIGMA', group='wave')
-
-# the fit degree for the gaussian peak fitting used
-KDict.set('KW_WAVE_HCG_GFITMODE', key='WAVHGGFM',
-          comment='HC Gauss peak fit, fit degree',
-          parent='CAL.WAVE.HC.FITBOX_GFIT_DEG', group='wave')
-
-# the min rms for gaussian peak fitting used
-KDict.set('KW_WAVE_HCG_FB_RMSMIN', key='WAVHGRMN',
-          comment='HC Gauss peak fit, min rms for peak',
-          parent='CAL.WAVE.HC.FITBOX_RMS_DEVMIN', group='wave')
-
-# the max rms for gaussian peak fitting used
-KDict.set('KW_WAVE_HCG_FB_RMSMAX', key='WAVHGRMX',
-          comment='HC Gauss peak fit, max rms for peak',
-          parent='CAL.WAVE.HC.FITBOX_RMS_DEVMAX', group='wave')
-
-# the min e-width of the line for gaussian peak fitting used
-KDict.set('KW_WAVE_HCG_EWMIN', key='WAVHGEW0', comment='HC Gauss peak fit, e-width min',
-          parent='CAL.WAVE.HC.FITBOX_EWMIN', group='wave')
-
-# the min e-width of the line for gaussian peak fitting used
-KDict.set('KW_WAVE_HCG_EWMAX', key='WAVHGEW1', comment='HC Gauss peak fit, e-width max',
-          parent='CAL.WAVE.HC.FITBOX_EWMAX', group='wave')
-
 # the filename for the HC line list generated
 KDict.set('KW_WAVE_HCLL_FILE', key='WAVEHCLL', comment='HC line list file generated',
           parent=None, group='wave')
-
-# the number of bright lines to used in triplet fit
-KDict.set('KW_WAVE_TRP_NBRIGHT', key='WAVTNBRI',
-          comment='Triplet fit - no. bright lines used',
-          parent='CAL.WAVE.HC.NMAX_BRIGHT', group='wave')
-
-# the number of iterations done in triplet fit
-KDict.set('KW_WAVE_TRP_NITER', key='WAVTNITR',
-          comment='Triplet fit - no. iterations used',
-          parent='CAL.WAVE.HC.NITER_FIT_TRIPLET', group='wave')
-
-# the max distance between catalog line and initial guess line in triplet fit
-KDict.set('KW_WAVE_TRP_CATGDIST', key='WAVTCATD',
-          comment='Triplet fit - max dist btwn line cat & guess',
-          parent='CAL.WAVE.HC.MAX_DV_CATLL_GUESS', group='wave')
-
-# the fit degree for triplet fit
-KDict.set('KW_WAVE_TRP_FITDEG', key='WAVTFDEG', comment='Triplet fit - fit degree',
-          parent='CAL.WAVE.HC.TFIT_DEG', group='wave')
-
-# the minimum number of lines required per order in triplet fit
-KDict.set('KW_WAVE_TRP_MIN_NLINES', key='WAVTMINL',
-          comment='Triplet fit - min no. lines req. per order',
-          parent='CAL.WAVE.HC.TFIT_MIN_NLINES', group='wave')
-
-# the total number of lines required in triplet fit
-KDict.set('KW_WAVE_TRP_TOT_NLINES', key='WAVTTOTL',
-          comment='Triplet fit - total no. lines required',
-          parent='CAL.WAVE.HC.TFIT_MIN_TLINES', group='wave')
-
-# the degree(s) of fit to ensure continuity in triplet fit
-KDict.set('KW_WAVE_TRP_ORDER_FITCONT', key='WAVTO{0:03d}',
-          comment='Triplet fit - order continuity fit',
-          parent='CAL.WAVE.HC.TFIT_ORDER_FIT_CONT', group='wave')
-
-# the iteration number for sigma clip in triplet fit
-KDict.set('KW_WAVE_TRP_SCLIPNUM', key='WAVT_SCN',
-          comment='Triplet fit - iter no. for sig clip',
-          parent='CAL.WAVE.HC.TFIT_SIGCLIP_NUM', group='wave')
-
-# the sigma clip threshold in triplet fit
-KDict.set('KW_WAVE_TRP_SCLIPTHRES', key='WAVT_SCT',
-          comment='Triplet fit - sig clip threshold',
-          parent='CAL.WAVE.HC.TFIT_SIGCLIP_THRES', group='wave')
-
-# the distance away in dv to reject order triplet in triplet fit
-KDict.set('KW_WAVE_TRP_DVCUTORD', key='WAVT_DVO',
-          comment='Triplet fit - dist in dv per order to reject',
-          parent='CAL.WAVE.HC.TFIT_DVCUT_ORDER', group='wave')
-
-# the distance away in dv to reject all triplet in triplet fit
-KDict.set('KW_WAVE_TRP_DVCUTALL', key='WAVT_DVA',
-          comment='Triplet fit - dist in dv all to reject',
-          parent='CAL.WAVE.HC.TFIT_DVCUT_ALL', group='wave')
-
-# the wave resolution map dimensions
-KDict.set('KW_WAVE_RES_MAPSIZE', key='WAVRE{0:03d}',
-          comment='Wave res map - map dimensions',
-          parent='CAL.WAVE.HC.RESMAP_SIZE', group='wave')
-
-# the width of the box for wave resolution map
-KDict.set('KW_WAVE_RES_WSIZE', key='WAVRSIZE',
-          comment='Wave res map - width of box',
-          parent='CAL.WAVE.HC.HC_FITBOX_SIZE', group='wave')
-
-# the max deviation in rms allowed in wave resolution map
-KDict.set('KW_WAVE_RES_MAXDEVTHRES', key='WAVRDEV',
-          comment='Wave res map - max dev in rms allowed',
-          parent='CAL.WAVE.HC.RES_MAXDEV_THRES', group='wave')
-
-# the littrow start order used for HC
-KDict.set('KW_WAVE_LIT_START_1', key='WAVL1_ST', comment='Littrow HC - start value',
-          parent=['WAVE_LITTROW_ORDER_INIT_1',
-                  'CAL.WAVE.LIT.ORDER_INIT2'],
-          group='wave')
-
-# the littrow end order used for HC
-KDict.set('KW_WAVE_LIT_END_1', key='WAVL1_EN', comment='Littrow HC - end value',
-          parent=['CAL.WAVE.LIT.ORDER_FINAL1',
-                  'CAL.WAVE.LIT.ORDER_FINAL2'],
-          group='wave')
-
-# the orders removed from the littrow test
-KDict.set('KW_WAVE_LIT_RORDERS', key='WAVLR{0:03d}', comment='Littrow - removed orders',
-          parent='CAL.WAVE.LIT.REMOVE_ORDERS', group='wave')
-
-# the littrow order initial value used for HC
-KDict.set('KW_WAVE_LIT_ORDER_INIT_1', key='WAVL1OIN',
-          comment='Littrow HC - order init value',
-          parent='WAVE_LITTROW_ORDER_INIT_1', group='wave')
-
-# the littrow order start value used for HC
-KDict.set('KW_WAVE_LIT_ORDER_START_1', key='WAVL1OST',
-          comment='Littrow HC - order start value',
-          parent='WAVE_N_ORD_START', group='wave')
-
-# the littrow order end value used for HC
-KDict.set('KW_WAVE_LIT_ORDER_END_1', key='WAVL1OEN',
-          comment='Littrow HC - order end value',
-          parent='WAVE_N_ORD_FINAL', group='wave')
-
-# the littrow x cut step value used for HC
-KDict.set('KW_WAVE_LITT_XCUTSTEP_1', key='WAVL1XCT',
-          comment='Littrow HC - x cut step value',
-          parent='CAL.WAVE.LIT.CUT_STEP1', group='wave')
-
-# the littrow fit degree value used for HC
-KDict.set('KW_WAVE_LITT_FITDEG_1', key='WAVL1FDG',
-          comment='Littrow HC - littrow fit degree',
-          parent='CAL.WAVE.LIT.FIG_DEG1', group='wave')
-
-# the littrow extrapolation fit degree value used for HC
-KDict.set('KW_WAVE_LITT_EXT_FITDEG_1', key='WAVL1EDG',
-          comment='Littrow HC - extrapolation fit degree',
-          parent='CAL.WAVE.LIT.EXT_ORDER_FIT_DEG',
-          group='wave')
-
-# the littrow extrapolation start order value used for HC
-KDict.set('KW_WAVE_LITT_EXT_ORD_START_1', key='WAVL1EST',
-          comment='Littrow HC - extrap start order',
-          parent='CAL.WAVE.LIT.ORDER_INIT1',
-          group='wave')
-
-# the first order used for FP wave sol improvement
-KDict.set('KW_WFP_ORD_START', key='WFP_ORD0',
-          comment='First order used for FP wave sol.',
-          parent='CAL.WAVE.GEN.NORD_START', group='wave')
-
-# the last order used for FP wave sol improvement
-KDict.set('KW_WFP_ORD_FINAL', key='WFP_ORD1',
-          comment='Last order used for FP wave sol.',
-          parent='CAL.WAVE.GEN.NORD_FINAL', group='wave')
-
-# the blaze threshold used for FP wave sol improvement
-KDict.set('KW_WFP_BLZ_THRES', key='WFPBLZTH',
-          comment='Blaze threshold used for FP wave sol.',
-          parent='CAL.WAVE.FP.BLAZE_THRES', group='wave')
-
-# the minimum fp peak pixel sep used for FP wave sol improvement
-KDict.set('KW_WFP_XDIFF_MIN', key='WFPXDIF0',
-          comment='Min fp peak pixel sep for FP wave sol.',
-          parent='CAL.WAVE.FP.XDIF_MIN', group='wave')
-
-# the maximum fp peak pixel sep used for FP wave sol improvement
-KDict.set('KW_WFP_XDIFF_MAX', key='WFPXDIF1',
-          comment='Max fp peak pixel sep for FP wave sol.',
-          parent='CAL.WAVE.FP.XDIF_MAX', group='wave')
-
-# the initial value of the FP effective cavity width used
-KDict.set('KW_WFP_DOPD0', key='WFPDOPD0',
-          comment='initial value of Fp effective cavity width',
-          parent='CAL.WAVE.FP.DOPD0', group='wave')
-
-# the  maximum fraction wavelength offset btwn xmatch fp peaks used
-KDict.set('KW_WFP_LL_OFFSET', key='WFPLLOFF',
-          comment='max frac. wavelength offset btwn fp peaks',
-          parent='CAL.WAVE.FP.LL_OFFSET', group='wave')
-
-# the max dv to keep hc lines used
-KDict.set('KW_WFP_DVMAX', key='WFPDVMAX',
-          comment='max dv to kee[ hc lines for fp wave sol.',
-          parent='CAL.WAVE.FP.DV_MAX', group='wave')
-
-# the used polynomial fit degree (to fit wave solution)
-KDict.set('KW_WFP_LLFITDEG', key='WFPLLDEG',
-          comment='Used poly fit degree for fp wave sol.',
-          parent='CAL.WAVE.FP.LL_DEGR_FIT', group='wave')
-
-# whether the cavity file was updated
-KDict.set('KW_WFP_UPDATECAV', key='WFPUPCAV',
-          comment='Whether wave sol. was used to update cav file',
-          parent='CAL.WAVE.FP.UPDATE_CAVITY', group='wave')
-
-# the mode used to fit the FP cavity
-KDict.set('KW_WFP_FPCAV_MODE', key='WFPCAVMO',
-          comment='The mode used to fit the FP cavity',
-          parent='CAL.WAVE.FP.CAVFIT_MODE', group='wave')
-
-# the mode used to fit the wavelength
-KDict.set('KW_WFP_LLFIT_MODE', key='WFPLLFMO',
-          comment='The mode used to fit the wavelength sol.',
-          parent='CAL.WAVE.FP.LLFIT_MODE', group='wave')
-
-# the minimum instrumental error used
-KDict.set('KW_WFP_ERRX_MIN', key='WFPERRXM',
-          comment='The minimum instrumental error used for wave sol.',
-          parent='CAL.WAVE.FP.ERR_XMIN', group='wave')
-
-# the max rms for the wave sol sig clip
-KDict.set('KW_WFP_MAXLL_FIT_RMS', key='WFPMAXLL',
-          comment='The max rms for the FP wave sol sig cut',
-          parent='CAL.WAVE.FP.MAX_LLFIT_RMS', group='wave')
-
-# the echelle number used for the first order
-KDict.set('KW_WFP_T_ORD_START', key='WFPTORD',
-          comment='The echelle number of order 0 (fp wave sol.)',
-          parent='CAL.WAVE.GEN.TORDER_START', group='wave')
-
-# the weight below which fp lines are rejected
-KDict.set('KW_WFP_WEI_THRES', key='WFPWTHRE',
-          comment='The weight below which FP lines are rejected',
-          parent='CAL.WAVE.FP.WEIGHT_THRES', group='wave')
-
-# the polynomial degree fit order used for fitting the fp cavity
-KDict.set('KW_WFP_CAVFIT_DEG', key='WFPCVFIT',
-          comment='The fit degree used for fitting the fp cavity',
-          parent='CAL.WAVE.FP.CAVFIT_DEG', group='wave')
-
-# the largest jump in fp that was allowed
-KDict.set('KW_WFP_LARGE_JUMP', key='WFPLJUMP',
-          comment='The largest jump in fp that is allowed',
-          parent='CAL.WAVE.FP.LARGE_JUMP', group='wave')
-
-# the index to start crossmatching fps at
-KDict.set('KW_WFP_CM_INDX', key='WFPCMIND',
-          comment='The index to start crossmatch at',
-          parent='CAL.WAVE.FP.CROSSM_INDEX', group='wave')
 
 # the FP widths used for each order (1D list)
 KDict.set('KW_WFP_WIDUSED', key='WFPWD{0:03d}',
           comment='The FP width (peak to peak) used for each order',
           group='wave')
-
-# the percentile to normalise the FP flux per order used
-KDict.set('KW_WFP_NPERCENT', key='WFPNPRCT',
-          comment='WAVE FP percentile thres to norm FP flux used',
-          parent='CAL.WAVE.FP.NORM_PTILE', group='wave')
-
-# the normalised limited used to detect FP peaks
-KDict.set('KW_WFP_LIMIT', key='WFPNLIMT',
-          comment='WAVE FP norm limit to detect FP peaks used',
-          parent='CAL.WAVE.FP.PEAK_LIM', group='wave')
-
-# the normalised cut width for large peaks used
-KDict.set('KW_WFP_CUTWIDTH', key='WFPCUTWD',
-          comment='Normalised cut width used for large FP peaks',
-          parent='CAL.WAVE.FP.P2P_WID_CUT', group='wave')
 
 # Wavelength solution for fiber C that is is source of the WFP keys
 KDict.set('KW_WFP_FILE', key='WFP_FILE', comment='WFP source file',
@@ -1376,69 +1075,14 @@ KDict.set('KW_WFP_STEP', key='WFPSTEP', comment='wave sol FP CCF step [km/s]',
 KDict.set('KW_SLINKY_EW', key='WSLKY_EW', comment='slinky e-width used',
           parent=None, group='wave')
 
-# The sigdet used for FP file CCF
-KDict.set('KW_WFP_SIGDET', key='WFPCSDET', comment='wave sol FP CCF sigdet used',
-          parent='CAL.WAVE.CCF.NOISE_SIGDET', group='wave')
-
-# The boxsize used for FP file CCF
-KDict.set('KW_WFP_BOXSIZE', key='WFPCBSZ', comment='wave sol FP CCF boxsize used',
-          parent='CAL.WAVE.CCF.NOISE_BOXSIZE', group='wave')
-
 # The max flux used for the FP file CCF
 KDict.set('KW_WFP_MAXFLUX', key='WFPCMFLX', comment='wave sol FP CCF max flux used',
           parent='OBJ.CCF.N_ORD_MAX', group='wave')
-
-# The det noise used for the FP file CCF
-KDict.set('KW_WFP_DETNOISE', key='WFPCDETN', comment='wave sol FP CCF det noise used',
-          parent='CAL.WAVE.CCF.DETNOISE', group='wave')
-
-# the highest order used for the FP file CCF
-KDict.set('KW_WFP_NMAX', key='WFPCNMAX', comment='wave sol FP CCF highest order used',
-          parent='CAL.WAVE.CCF.NORD_MAX', group='wave')
-
-# The weight of the CCF mask (if 1 force all weights equal) used for FP CCF
-KDict.set('KW_WFP_MASKMIN', key='WFPCMMIN', comment='wave sol FP CCF mask weight used',
-          parent='CAL.WAVE.CCF.MASK_MIN_WEIGHT', group='wave')
-
-# The width of the CCF mask template line (if 0 use natural) used for FP CCF
-KDict.set('KW_WFP_MASKWID', key='WFPCMWID', comment='wave sol FP CCF mask width used',
-          parent='CAL.WAVE.CCF.MASK_WIDTH', group='wave')
-
-# The units of the input CCF mask (converted to nm in code)
-KDict.set('KW_WFP_MASKUNITS', key='WFPCMUNT', comment='wave sol FP CCF mask units used',
-          parent='CAL.WAVE.CCF.MASK_UNITS', group='wave')
-
-# number of iterations for convergence used in wave night (hc)
-KDict.set('KW_WNT_NITER1', key='WNTNITER', comment='wave night hc n iterations used',
-          parent='CAL.WAVE.NIGHT.NIGHT_NITER1', group='wave')
-
-# number of iterations for convergence used in wave night (fp)
-KDict.set('KW_WNT_NITER2', key='WNTNITER',
-          comment='wave night fp n iterations used',
-          parent='CAL.WAVE.NIGHT.NIGHT_NITER2', group='wave')
-
-# starting point for the cavity corrections used in wave night
-KDict.set('KW_WNT_DCAVITY', key='WNTDCVTY',
-          comment='wave night starting point for cavity corr used',
-          parent='CAL.WAVE.NIGHT.DCAVITY', group='wave')
 
 # source fiber for the cavity correction
 KDict.set('KW_WNT_DCAVSRCE', key='WNTDCVSR',
           comment='wave night source fiber used for cavity corr',
           group='wave')
-
-# define the sigma clip value to remove bad hc lines used
-KDict.set('KW_WNT_HCSIGCLIP', key='WNTHCSIG', comment='wave night hc sig clip used',
-          group='wave', parent='CAL.WAVE.NIGHT.HC_SIGCLIP')
-
-# median absolute deviation cut off used
-KDict.set('KW_WNT_MADLIMIT', key='WNT_MADL',
-          comment='wave night med abs dev cut off used',
-          group='wave', parent='CAL.WAVE.NIGHT.MED_ABSDEV')
-
-# sigma clipping for the fit used in wave night
-KDict.set('KW_WNT_NSIG_FIT', key='WNTNSIGF', comment='wave night sig clip fit cut used',
-          parent='CAL.WAVE.NIGHT.NSIG_FIT_CUT', group='wave')
 
 # -----------------------------------------------------------------------------
 # Define wave res (new) variables

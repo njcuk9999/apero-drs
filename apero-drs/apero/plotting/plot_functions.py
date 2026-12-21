@@ -1053,9 +1053,180 @@ def plot_dark_histogram(plotter: Plotter, graph: Graph,
     plotter.plotend(graph)
 
 
+def plot_dark_ref_files(plotter: Plotter, graph: Graph,
+                        kwargs: Dict[str, Any]) -> None:
+    """
+    Graph: the dark files used for the reference dark (time, exposure time
+    and the time group each file was combined in)
+
+    :param plotter: core.plotting.Plotter instance
+    :param graph: Graph instance
+    :param kwargs: keyword arguments to get plotting parameters from
+
+    :return: None, plots this plot
+    """
+    # ------------------------------------------------------------------
+    # start the plotting process
+    if not plotter.plotstart(graph):
+        return
+    # ------------------------------------------------------------------
+    # get the arguments from kwargs
+    table = kwargs['dark_table']
+    mjd = np.array(table['MJDATE'], dtype=float)
+    exptime = np.array(table['EXPTIME'], dtype=float)
+    groups = np.array(table['GROUP'])
+    # ------------------------------------------------------------------
+    # set up plot
+    fig, frame = graph.set_figure(plotter)
+    # hours from the first file
+    hours = (mjd - np.min(mjd)) * 24.0
+    # one colour per time group (each group is median combined first)
+    for group in np.unique(groups):
+        mask = groups == group
+        frame.plot(hours[mask], exptime[mask], marker='o', ls='None',
+                   label='group {0} ({1} files)'.format(group,
+                                                        np.sum(mask)))
+    frame.set_xlabel('Hours since the first dark (MJD {0:.4f})'.format(
+        np.min(mjd)))
+    frame.set_ylabel('Exposure time [s]')
+    frame.set_title('{0} dark files in {1} time groups'.format(
+        len(mjd), len(np.unique(groups))))
+    if len(np.unique(groups)) <= 12:
+        frame.legend(loc=0, fontsize='small')
+    # ------------------------------------------------------------------
+    # wrap up using plotter
+    plotter.plotend(graph)
+
+
+def plot_dark_ref_image(plotter: Plotter, graph: Graph,
+                        kwargs: Dict[str, Any]) -> None:
+    """
+    Graph: the reference dark (large-scale structure removed) and the
+    distribution of its pixel values
+
+    :param plotter: core.plotting.Plotter instance
+    :param graph: Graph instance
+    :param kwargs: keyword arguments to get plotting parameters from
+
+    :return: None, plots this plot
+    """
+    # ------------------------------------------------------------------
+    # start the plotting process
+    if not plotter.plotstart(graph):
+        return
+    # get plt
+    plt = plotter.plt
+    # ------------------------------------------------------------------
+    # get the arguments from kwargs (single precision keeps the streamed
+    #   figure small)
+    image = np.array(kwargs['image'], dtype=np.float32)
+    # ------------------------------------------------------------------
+    # robust colour scale (the median is ~0 once the low-frequency
+    #    structure is removed)
+    finite = image[np.isfinite(image)]
+    if finite.size:
+        low, med, high = np.percentile(finite, [1, 50, 99])
+    else:
+        low, med, high = -1.0, 0.0, 1.0
+    # ------------------------------------------------------------------
+    # set up plot
+    fig, frames = graph.set_figure(plotter, nrows=1, ncols=2)
+    im = frames[0].imshow(image, origin='lower', cmap='magma', vmin=low,
+                          vmax=high, interpolation='nearest')
+    plt.colorbar(im, ax=frames[0], fraction=0.046, pad=0.04)
+    frames[0].set_title('Reference dark (1st-99th percentile scale)')
+    frames[0].set_xlabel('x [pix]')
+    frames[0].set_ylabel('y [pix]')
+    # histogram of the pixel values (log counts shows the hot-pixel tail)
+    if finite.size:
+        span = max(high - low, 1e-6)
+        bins = np.linspace(low - 2 * span, high + 4 * span, 200)
+        frames[1].hist(np.clip(finite, bins[0], bins[-1]), bins=bins,
+                       histtype='step', color='k')
+    frames[1].set_yscale('log')
+    frames[1].axvline(med, color='b', ls='--',
+                      label='median {0:.4g}'.format(med))
+    frames[1].axvline(high, color='r', ls=':',
+                      label='99th percentile {0:.4g}'.format(high))
+    frames[1].set_xlabel('Pixel value (as in the reference dark)')
+    frames[1].set_ylabel('Number of pixels')
+    frames[1].set_title('{0} non-finite pixels'.format(
+        int(image.size - finite.size)))
+    frames[1].legend(loc=0, fontsize='small')
+    # ------------------------------------------------------------------
+    # wrap up using plotter
+    plotter.plotend(graph)
+
+
 # =============================================================================
 # Define badpix plotting functions
 # =============================================================================
+def plot_badpix_stats(plotter: Plotter, graph: Graph,
+                      kwargs: Dict[str, Any]) -> None:
+    """
+    Graph: the fraction of pixels flagged by each bad-pixel criterion and
+    the distribution of the flat-to-smoothed-flat ratio with its cut
+
+    :param plotter: core.plotting.Plotter instance
+    :param graph: Graph instance
+    :param kwargs: keyword arguments to get plotting parameters from
+
+    :return: None, plots this plot
+    """
+    # ------------------------------------------------------------------
+    # start the plotting process
+    if not plotter.plotstart(graph):
+        return
+    # ------------------------------------------------------------------
+    # get the arguments from kwargs
+    stats_a = list(kwargs['stats_dark_flat'])
+    stats_b = list(kwargs['stats_full'])
+    total = float(kwargs['total'])
+    flat = np.array(kwargs['flat_image'], dtype=float)
+    flat_med = np.array(kwargs['flat_med'], dtype=float)
+    cut_ratio = kwargs['cut_ratio']
+    illum_cut = kwargs['illum_cut']
+    # ------------------------------------------------------------------
+    # the criteria (same order as badpix_core.locate_bad_pixels stats)
+    labels = ['Hot in dark', 'Flat deviation', 'Non-finite dark',
+              'Non-finite flat', 'Dark + flat (any)', 'Full-detector mask',
+              'Total']
+    values = stats_a + stats_b + [total]
+    # ------------------------------------------------------------------
+    # set up plot
+    fig, frames = graph.set_figure(plotter, nrows=1, ncols=2)
+    ypos = np.arange(len(values))[::-1]
+    frames[0].barh(ypos, values, color='C0')
+    for y_it, value in zip(ypos, values):
+        frames[0].text(value, y_it, ' {0:.4f} %'.format(value),
+                       va='center', fontsize='small')
+    frames[0].set_yticks(ypos)
+    frames[0].set_yticklabels(labels)
+    frames[0].set_xlabel('Fraction of detector pixels [%]')
+    frames[0].set_title('Bad pixels by criterion')
+    frames[0].set_xlim(0, max(max(values) * 1.35, 1e-3))
+    # flat / median-filtered flat for the illuminated pixels (the flat
+    #    deviation criterion: |ratio - 1| > cut)
+    with warnings.catch_warnings(record=True) as _:
+        illum = np.isfinite(flat) & np.isfinite(flat_med) & \
+                (flat_med >= illum_cut) & (flat_med != 0)
+        ratio = flat[illum] / flat_med[illum]
+    if ratio.size:
+        bins = np.linspace(1 - 4 * cut_ratio, 1 + 4 * cut_ratio, 200)
+        frames[1].hist(np.clip(ratio, bins[0], bins[-1]), bins=bins,
+                       histtype='step', color='k')
+    frames[1].set_yscale('log')
+    for edge in (1 - cut_ratio, 1 + cut_ratio):
+        frames[1].axvline(edge, color='r', ls='--')
+    frames[1].set_xlabel('Flat / median-filtered flat (illuminated pixels)')
+    frames[1].set_ylabel('Number of pixels')
+    frames[1].set_title('Flat deviation cut: |ratio - 1| > {0}'.format(
+        cut_ratio))
+    # ------------------------------------------------------------------
+    # wrap up using plotter
+    plotter.plotend(graph)
+
+
 def plot_badpix_map(plotter: Plotter, graph: Graph,
                     kwargs: Dict[str, Any]) -> None:
     """
@@ -1079,14 +1250,14 @@ def plot_badpix_map(plotter: Plotter, graph: Graph,
     # ------------------------------------------------------------------
     # set up plot
     fig, frame = graph.set_figure(plotter)
-    # plot the map
-    im = frame.imshow(badmap.astype(int), origin='lower', cmap='viridis')
-    # add title
-    frame.set_title('Bad pixel map')
+    # plot the map (one byte per pixel keeps the streamed figure small)
+    im = frame.imshow(np.array(badmap).astype(np.uint8), origin='lower',
+                      cmap='gray_r', vmin=0, vmax=1, interpolation='nearest')
     # add colorbar
-    plt.colorbar(im, ax=frame)
+    plt.colorbar(im, ax=frame, ticks=[0, 1])
     # set title
-    frame.set_title('Dark image with red and blue regions')
+    frame.set_title('Bad pixel map (1 = bad, {0:.3f} % of pixels)'.format(
+        100 * np.mean(np.array(badmap).astype(bool))))
     # ------------------------------------------------------------------
     # wrap up using plotter
     plotter.plotend(graph)
@@ -1361,6 +1532,7 @@ def plot_loc_im_corner(plotter: Plotter, graph: Graph,
     image = kwargs['image']
     coeffs = kwargs['coeffs']
     width_coeffs = kwargs.get('width_coeffs', None)
+    fiber = kwargs.get('kind', None)
     # get xpix
     xpix = np.arange(image.shape[1])
     # get zoom values
@@ -1422,8 +1594,13 @@ def plot_loc_im_corner(plotter: Plotter, graph: Graph,
         cax = divider.append_axes("top", size="5%", pad=0.05)
         cb = plt.colorbar(im, cax=cax, orientation='horizontal')
         cb.ax.xaxis.set_ticks_position('top')
+    # title (names the fibers, so each fiber group is its own figure)
+    title = 'Localisation corners'
+    if fiber is not None:
+        title += ' for fibers={0}'.format(fiber)
+    plt.suptitle(title)
     # adjust plot
-    plt.subplots_adjust(top=0.95, bottom=0.05, left=0.075, right=0.925)
+    plt.subplots_adjust(top=0.90, bottom=0.05, left=0.075, right=0.925)
     # ------------------------------------------------------------------
     # wrap up using plotter
     plotter.plotend(graph)
@@ -6651,136 +6828,22 @@ def plot_static_det_plot(plotter: Plotter, graph: Graph,
     plotter.plotend(graph)
 
 
-def plot_static_cav_check_plot(
-    plotter: Plotter, **kwargs: Any) -> bool:
+# largest number of pixels shown along each axis of a detector image
+STATIC_DET_DISPLAY_PIX = 1024
+
+
+def plot_static_det_image(plotter: Plotter, graph: Graph,
+                          kwargs: Dict[str, Any]) -> None:
+    """Plot one static detector product: the image and its histogram.
+
+    :param plotter: core.plotting.Plotter instance
+    :param graph: Graph instance
+    :param kwargs: image (2D), title, units (histogram axis label),
+                   vrange (display percentiles, default 1 and 99) and
+                   optionally xpix, ypix, nsig (marked pixels, e.g. the hot
+                   pixels, coloured by significance)
+    :return: None, plots this plot
     """
-    Ask the user (interactively to check the cavity fit)
-
-    Interactive graph: does not use Graph as inline online and requires
-    return
-
-    :param plotter: Plotter controlling the interactive graph.
-    :param kwargs: Fit and calibration arrays used to draw the cavity check.
-    :return: Whether the user accepted the cavity fit.
-    """
-    # force interactive mode if this graph is being used
-    plotter.plotoption = 3
-    plotter._get_matplotlib(force=True)
-    # get plt from plotter (for matplotlib set up)
-    plt = plotter.plt
-    # get values from kwargs
-    fit_cavity_tmp = kwargs['fit_cavity_tmp']
-    all_fp_wave = kwargs['all_fp_wave']
-    all_fp_int = kwargs['all_fp_int']
-    all_fp_order = kwargs['all_fp_order']
-    # sort the all fp waves
-    sort = np.argsort(all_fp_wave)
-    # fit the all fp waves using the cavity fit polynomial
-    cavity_fit = np.polyval(fit_cavity_tmp, all_fp_wave[sort])
-    # get the cavity measure from 
-    all_fp_cav = all_fp_wave * all_fp_int
-
-    # -------------------------------------------------------------------------
-    # set up plot
-    fig, frame = plt.subplots(ncols=1, nrows=1, figsize=(20, 20))
-    # plot the orders
-    unique_orders = np.unique(all_fp_order)
-    # loop order unique orders
-    for order_num in unique_orders:
-        # mask the order
-        order_mask = (all_fp_order == order_num)
-        # plot this order
-        frame.plot(all_fp_wave[order_mask], all_fp_cav[order_mask],
-                   marker='.', ls='None', alpha=0.3)
-        # Add the order number at the median wave/cavity position
-        med_wave = mp.nanmedian(all_fp_wave[order_mask])
-        med_cav = mp.nanmedian(all_fp_cav[order_mask])
-        frame.text(med_wave, med_cav, '\n\n\n' + str(order_num), fontsize=8)
-    # -------------------------------------------------------------------------
-    # plot the cavity fit on top of the orders
-    frame.plot(all_fp_wave[sort], cavity_fit, 'k-', label='cavity fit')
-    # make this an interactive graph (with a question button)
-    yninst = YesNoButtonGraph(fig, plotter.matplotlib)
-    yninst.add('Is this cavity valid and to be used as input?')
-    # show the graph
-    plt.show(block=True)
-    # -------------------------------------------------------------------------
-    # return the users response
-    if 'y' in yninst.response:
-        return True
-    else:
-        return False
-
-
-def plot_static_wave_check_plot(
-    plotter: Plotter, **kwargs: Any) -> bool:
-    """
-    Ask the user (interactively to check the wave solution fit)
-
-    Interactive graph: does not use Graph as inline online and requires
-    return
-
-    :param plotter: Plotter controlling the interactive graph.
-    :param kwargs: Wave arrays and fit parameters used for the wave check.
-    :return: Whether the user accepted the wave solution.
-    """
-    # force interactive mode if this graph is being used
-    plotter.plotoption = 3
-    plotter._get_matplotlib(force=True)
-    # get plt from plotter (for matplotlib set up)
-    plt = plotter.plt
-    # get values from kwargs
-    order_num = kwargs['order_num']
-    peak0_guesses = kwargs['peak0_guesses']
-    nvalid2 = kwargs['nvalid2']
-    best_wave = kwargs['best_wave']
-    hc_spectrum = kwargs['hc_spectrum']
-    wave_ref = kwargs['wave_ref']
-    # work out which regions to keep
-    keep = (wave_ref > np.min(best_wave))
-    keep &= (wave_ref < np.max(best_wave))
-    wave_ref2 = wave_ref[keep] 
-    # -------------------------------------------------------------------------
-    # set up plot
-    fig, frames = plt.subplots(ncols=1, nrows=2, figsize=(20, 20))
-    # plot the orders
-    frames[0].plot(peak0_guesses, nvalid2, color='g', marker='+', ls='None')
-    frames[0].set(xlabel='Peak0 guess', 
-                  ylabel='Number of valid lines',
-                  title=('Number of valid lines as a function of peak0 '
-                         'guess for order {0}'.format(order_num)))
-    # plot the spectrum and mark reference wavelengths
-    frames[1].plot(best_wave, hc_spectrum, color='b')
-    # plot reference lines
-    for line_it in range(len(wave_ref2)):
-        frames[1].axvline(wave_ref2[line_it], color='0.5', ls='--', alpha=0.5)
-    
-    frames[1].set_yscale('log')
-    frames[1].set(xlabel='Wavelength [nm]',
-                  ylabel='Extracted Hollow cathode spectrum',
-                  title='Extracted spectrum for order {0}'.format(order_num))
-    # -------------------------------------------------------------------------
-    # make this an interactive graph (with a question button)
-    yninst = YesNoButtonGraph(fig, plotter.matplotlib)
-    message = ('Is this wavelength solution valid and to be used as input? '
-               '\nA good solution should have:'
-               '\n - Top plot: having a clear peak > 10'
-               '\n - Bottom plot: should have most catalogue lines lining up '
-               'with spectral features.')
-    yninst.add(message, adjust=dict(bottom=0.2))
-    # show the graph
-    plt.show(block=True)
-    # -------------------------------------------------------------------------
-    # return the users response
-    if 'y' in yninst.response:
-        return True
-    else:
-        return False
-
-
-def plot_static_wave_middle_plot(plotter: Plotter, graph: Graph,
-                                 kwargs: Dict[str, Any]) -> None:
-    """Plot the middle-order static wavelength diagnostic."""
     # -------------------------------------------------------------------------
     # start the plotting process
     if not plotter.plotstart(graph):
@@ -6789,30 +6852,79 @@ def plot_static_wave_middle_plot(plotter: Plotter, graph: Graph,
     plt = plotter.plt
     # -------------------------------------------------------------------------
     # get values from kwargs
-    orders = kwargs['orders']
-    middle_pixel_fp_peak = kwargs['middle_pixel_fp_peak']
-    middle_res = kwargs['middle_res']
-    keep = kwargs['keep']
-    # ------------------------------------------------------------------
-    # set up plot
-    fig, frames = graph.set_figure(plotter, nrows=2, ncols=1)
-    # plot the middle peak position as a function or order
-    frames[0].plot(orders, middle_pixel_fp_peak, color='k', marker='.', 
-                   ls='None')
-    frames[0].set(xlabel='Order', ylabel='Cavity length')
-    # plot the residuals
-    frames[1].plot(orders, middle_res[~keep], color='r', marker='.', ls='None')
-    frames[1].plot(orders, middle_res[keep], color='g', marker='.', ls='None')
-    frames[1].set(xlabel='Order', ylabel='Cavity length - fit')
-    frames[1].grid()
+    image = np.array(kwargs['image'], dtype=float)
+    title = kwargs['title']
+    units = kwargs.get('units', 'value')
+    vrange = kwargs.get('vrange', [1, 99])
+    xpix = kwargs.get('xpix')
+    # display range and histogram from the finite pixels (subsampled: a
+    #    detector has millions of pixels)
+    finite = image[np.isfinite(image)]
+    if finite.size > 1_000_000:
+        finite = finite[::finite.size // 1_000_000]
+    if finite.size:
+        vmin, vmax = mp.nanpercentile(finite, vrange)
+    else:
+        vmin, vmax = 0.0, 1.0
+    # bin the image to screen resolution (median of each block): the full
+    #    detector would make the figure too large to stay interactive
+    nbin = int(np.ceil(max(image.shape) / STATIC_DET_DISPLAY_PIX))
+    ny, nx = image.shape[0] // nbin, image.shape[1] // nbin
+    shown = image[:ny * nbin, :nx * nbin].reshape(ny, nbin, nx, nbin)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        shown = np.nanmedian(shown, axis=(1, 3)).astype(np.float32)
+    # -------------------------------------------------------------------------
+    fig, frames = graph.set_figure(plotter, nrows=1, ncols=2,
+                                   gridspec_kw=dict(width_ratios=[1.4, 1]))
+    frames[0].imshow(shown, origin='lower', cmap='gray', vmin=vmin,
+                     vmax=vmax, aspect='auto', interpolation='nearest',
+                     extent=(-0.5, nx * nbin - 0.5, -0.5, ny * nbin - 0.5))
+    if xpix is not None and len(xpix):
+        points = frames[0].scatter(xpix, kwargs['ypix'], c=kwargs['nsig'],
+                                   s=4, cmap='plasma')
+        plt.colorbar(points, ax=frames[0], label='significance')
+    frames[0].set(title=title, xlabel='x [pix]', ylabel='y [pix]')
+    if finite.size:
+        bins = np.linspace(vmin, vmax, 200)
+        frames[1].hist(finite, bins=bins, color='k', histtype='step')
+        frames[1].set_yscale('log')
+    nbad = int(np.sum(~np.isfinite(image)))
+    frames[1].set(xlabel=units, ylabel='pixels',
+                  title='{0:.3f}% not finite'.format(
+                      100 * nbad / max(1, image.size)))
+    plt.tight_layout()
     # -------------------------------------------------------------------------
     # wrap up using plotter
     plotter.plotend(graph)
 
 
-def plot_static_wave_final_plot(plotter: Plotter, graph: Graph,
-                                kwargs: Dict[str, Any]) -> None:
-    """Plot the final static wavelength diagnostic."""
+def _static_wave_velocity(ratio: np.ndarray) -> np.ndarray:
+    """Relativistic velocity (m/s) of a wavelength ratio.
+
+    :param ratio: Wavelength ratio(s).
+    :return: Velocity (m/s).
+    """
+    ratio2 = np.array(ratio, float) ** 2
+    return speed_of_light_ms * (ratio2 - 1) / (ratio2 + 1)
+
+
+def plot_static_wave_plot(plotter: Plotter, graph: Graph,
+                          kwargs: Dict[str, Any]) -> None:
+    """Plot the static wavelength solution of each fiber.
+
+    Four panels per fiber: the cavity search (summed significance against
+    the cavity D = 2nd), the residuals of the cavity curve D(lambda), the
+    residuals of the matched HC lines and the HC rms of each order.
+
+    :param plotter: core.plotting.Plotter instance
+    :param graph: Graph instance
+    :param kwargs: solutions (fiber -> solution values of
+                   static_coarse_solver.solution_values, with the cavity
+                   search values under 'search' for the reference fiber)
+                   and optionally fiber (plot only this one)
+    :return: None, plots this plot
+    """
     # -------------------------------------------------------------------------
     # start the plotting process
     if not plotter.plotstart(graph):
@@ -6821,43 +6933,82 @@ def plot_static_wave_final_plot(plotter: Plotter, graph: Graph,
     plt = plotter.plt
     # -------------------------------------------------------------------------
     # get values from kwargs
-    final_wave_sol = kwargs['final_wave_sol']
-    hc_image = kwargs['hc_image']
-    fp_image = kwargs['fp_image']
-    # -------------------------------------------------------------------------
-    # set up plot
-    fig, frames = graph.set_figure(plotter, nrows=2, ncols=1)
-    # loop around each order
-    for order_num in range(final_wave_sol.shape[0]):
-        # get the mean wavelength for this order
-        mean_wave = np.mean(final_wave_sol[order_num])
-        # get the mean log flux for HC and FP
-        hc_ord = hc_image[order_num]
-        hc_mean_log_flux = np.log10(mp.nanmedian(hc_ord[hc_ord > 0]))
-        fp_ord = fp_image[order_num]
-        fp_mean_log_flux = np.log10(mp.nanmedian(fp_ord[fp_ord > 0]))
-        # colour based on odd/even
-        if order_num % 2 == 0:
-            color = 'orange'
+    solutions = kwargs['solutions']
+    fiber = kwargs.get('fiber', None)
+    # get the plot generator
+    if fiber is None:
+        generator = plotter.plotloop(list(solutions.keys()))
+        # prompt to start looper
+        plotter.close_plots(loop=True)
+    else:
+        # just plot this one
+        generator = [fiber]
+    # loop around the fibers
+    for fiber in generator:
+        values = solutions[fiber]
+        fig, frames = graph.set_figure(plotter, nrows=2, ncols=2)
+        # ---------------------------------------------------------------------
+        # cavity search
+        search = values.get('search')
+        if search is not None and search.get('has_profile'):
+            dmm = np.exp(np.array(search['lnD'])) / 1e6
+            for zprof in search['per']:
+                frames[0, 0].plot(dmm, zprof, lw=0.5, alpha=0.4)
+            frames[0, 0].plot(dmm, search['total'], color='k', lw=1)
+            frames[0, 0].axvline(search['peak'] / 1e6, color='r', lw=0.8)
+            frames[0, 0].set_xscale('log')
+            frames[0, 0].set(xlabel='cavity D = 2nd [mm]',
+                             ylabel='summed significance',
+                             title='cavity search')
         else:
-            color = 'purple'
-        # plot the HC spectrum
-        frames[0].plot(final_wave_sol[order_num, :], hc_image[order_num, :],
-                       alpha=0.3, color=color)
-        frames[0].text(mean_wave, 0, str(order_num), fontsize=8, color=color)
-        # plot the FP spectrum
-        frames[1].plot(final_wave_sol[order_num, :], fp_image[order_num, :],
-                       alpha=0.3, color=color)
-        frames[1].text(mean_wave, 0, str(order_num), fontsize=8, color=color)
-        # log scale both axis
-        frames[0].set_yscale('log')
-        frames[1].set_yscale('log')
-        # add the order number at the median wave/log flux position
-        frames[0].text(mean_wave, hc_mean_log_flux, str(order_num), 
-                       fontsize=8, color=color)
-        frames[1].text(mean_wave, fp_mean_log_flux, str(order_num), 
-                       fontsize=8, color=color)
-
+            text = 'cavity from fiber {0}'.format(values['ref_label'])
+            frames[0, 0].text(0.5, 0.5, text, ha='center',
+                              transform=frames[0, 0].transAxes)
+        # ---------------------------------------------------------------------
+        # cavity curve residuals
+        keep = np.array(values['cav_keep'], bool)
+        if keep.any():
+            lam = np.array(values['cav_lam'])[keep]
+            cav_l0, cav_ls = values['cav_scale']
+            cav_fit = np.polyval(values['cav_fit'], (lam - cav_l0) / cav_ls)
+            res = _static_wave_velocity(np.array(values['cav_d'])[keep]
+                                        / cav_fit)
+            cav_order = np.array(values['cav_order'])[keep]
+            points = frames[0, 1].scatter(lam, res, s=3, cmap='viridis',
+                                          c=cav_order)
+            frames[0, 1].set_ylim(np.nanpercentile(res, [1, 99]) * 1.5)
+            fig.colorbar(points, ax=frames[0, 1], label='order')
+        frames[0, 1].set(xlabel='wavelength [nm]',
+                         ylabel='cavity residual [m/s]',
+                         title='D(lambda), degree {0}'.format(
+                             values['cav_degree']))
+        # ---------------------------------------------------------------------
+        # HC residuals
+        frames[1, 0].scatter(values['hc_cat'], values['hc_res'], s=2,
+                             c=values['hc_order'], cmap='viridis')
+        frames[1, 0].set(xlabel='wavelength [nm]',
+                         ylabel='HC residual [m/s]')
+        # ---------------------------------------------------------------------
+        # rms per order (solved in black, filled in orange)
+        orders = np.arange(values['norders'])
+        colors = ['k' if status == 'solved' else 'orange'
+                  for status in values['status']]
+        frames[1, 1].bar(orders, np.nan_to_num(values['rms']), color=colors)
+        frames[1, 1].set(xlabel='order', ylabel='HC rms [m/s]')
+        # ---------------------------------------------------------------------
+        summary = values['summary']
+        title = 'fiber {0}: {1}/{2} orders, {3} HC lines, rms {4:.0f} m/s'
+        plt.suptitle(title.format(fiber, summary.get('n_orders', 0),
+                                  values['norders'],
+                                  summary.get('n_lines', 0),
+                                  summary.get('rms', np.nan)))
+        # force a tight layout
+        plt.tight_layout()
+        # update filename (adding the fiber to the end)
+        graph.set_filename(plotter.params, plotter.location, suffix=fiber)
+        # ---------------------------------------------------------------------
+        # wrap up using plotter
+        plotter.plotend(graph)
     # -------------------------------------------------------------------------
     # wrap up using plotter
     plotter.plotend(graph)

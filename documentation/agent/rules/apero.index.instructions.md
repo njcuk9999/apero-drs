@@ -10,6 +10,7 @@ the canonical agent instructions; entry points elsewhere only reference them.
 | Creating or changing FITS keywords or instrument constants | [Constants and keywords](apero.configuration.instructions.md) |
 | Creating a commit | [Git commits](apero.git.instructions.md) |
 | Adding or changing user-facing text in APERO or ARI | [User-facing text](apero.language.instructions.md) |
+| Working on a local web GUI (onboarding, queue, shared `aperocore.gui` components), its hover help or its documentation | [GUIs](apero.gui.instructions.md) |
 | Working with NumPy arrays or mathematical statistics | [NumPy and math](apero.numpy.instructions.md) |
 | Working on instrument onboarding | [Instrument onboarding](apero.onboarding.instructions.md) |
 | Writing or reviewing Python | [Python](apero.python.instructions.md) and [Python grammar](apero.python-grammar.instructions.md) |

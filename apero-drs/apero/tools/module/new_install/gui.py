@@ -7,6 +7,7 @@ import base64
 import html
 import json
 import os
+import re
 import secrets
 import socket
 import stat
@@ -15,19 +16,22 @@ import time
 import webbrowser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Optional, cast
+from typing import Any, Dict, List, Optional, cast
 from urllib.parse import urlsplit
 
 import apero as base
 import psutil
+from aperocore.gui import progress_tree
 from aperocore.gui import webapp
 from aperocore import drs_lang
 from apero.tools.module.new_install import cli
 from apero.tools.module.new_install import controller
 from apero.tools.module.new_install import diagnostics
+from apero.tools.module.new_install import docs
 from apero.tools.module.new_install import execution
 from apero.tools.module.new_install import raw
 from apero.tools.module.new_install import runner
+from apero.tools.module.new_install import stage_parameters
 from apero.tools.module.new_install import workflow
 from apero.tools.module.new_install import workspace
 
@@ -39,8 +43,18 @@ __version__ = base.__version__
 __authors__ = base.__authors__
 __date__ = base.__date__
 STATIC = Path(__file__).parent / 'static'
-MAX_BODY = 65536
+MAX_BODY = 1024 * 1024
+MAX_DRAFT = 512 * 1024
+# the most progress file bytes read for a stage step tree
+PROGRESS_READ_LIMIT = 4 * 1024 * 1024
+# newest part of a stage plot stream index that is read (one plot set per
+#    preprocessed file)
+PLOT_INDEX_BYTES = 8 * 1024 * 1024
+# newest part of one recipe log shown on the page
+RUN_LOG_BYTES = 512 * 1024
 BASES = ('SPIROU', 'NIRPS_HA', 'NIRPS_HE')
+# a run of a run list in the progress tree: 'ID00001 SHORTNAME file ...'
+RUN_ITEM_KEY = re.compile(r'^ID\d+\s+(\S+)')
 
 # =============================================================================
 # Define classes
@@ -58,6 +72,8 @@ class OnboardingApp(webapp.GuiApp):
         self.token = secrets.token_urlsafe(32)
         self.server: Optional[ThreadingHTTPServer] = None
         self._active_job_dir: Optional[str] = None
+        # when each stage's process was first seen ended but not yet recorded
+        self.finishing: Dict[str, float] = dict()
         super().__init__()
 
     def _add_core_routes(self) -> None:
@@ -92,7 +108,12 @@ class OnboardingApp(webapp.GuiApp):
         self.add_post('/api/revalidate', self.revalidate)
         self.add_post('/api/transition', self.transition)
         self.add_post('/api/run-stage', self.run_stage)
+        self.add_post('/api/stage-parameters', self.stage_parameters)
+        self.add_post('/api/docs', self.documentation)
         self.add_post('/api/stage-log', self.stage_log)
+        self.add_post('/api/stop-stage', self.stop_stage)
+        self.add_post('/api/file-run', self.file_run)
+        self.add_post('/api/step-run', self.step_run)
         self.add_post('/api/stage-plot', self.stage_plot)
         self.add_post('/api/stage-figure', self.stage_figure)
         self.add_post('/api/figure/send', self.api_figure_send)
@@ -106,13 +127,15 @@ class OnboardingApp(webapp.GuiApp):
         """
         page = (STATIC / 'index.html').read_text(encoding='utf-8')
         page = page.replace('XX_CSRF_XX', html.escape(self.token, quote=True))
-        for number in range(44, 280):
+        for number in range(44, 389):
             label = html.escape(cli._text(number), quote=True)
             page = page.replace(f'XX_T{number}_XX', label)
         page = page.replace(
             '</head>',
             '<script src="/static/core/gui_core.js"></script>'
             '<script src="/static/core/gui_files.js"></script></head>')
+        # the shared plot viewer (apero_queue's interactive lightbox)
+        page = page.replace('</body>', webapp.lightbox_html() + '</body>')
         return page
 
     def handle(self, request: webapp.Request) -> webapp.Response:
@@ -341,8 +364,10 @@ class OnboardingApp(webapp.GuiApp):
         if (type(revision) is not int or revision != progress['revision'] or
                 expected_id != progress['workspace_id']):
             return webapp.Response.error(cli._text(206), 409)
-        if type(state) is not dict or len(json.dumps(state)) > 32768:
+        if type(state) is not dict:
             return webapp.Response.error(cli._text(174), 400)
+        if len(json.dumps(state)) > MAX_DRAFT:
+            return webapp.Response.error(cli._text(280), 413)
         selected_headers = state.get('selected_headers', [])
         classifications = state.get('classifications', {})
         if (type(selected_headers) is not list or len(selected_headers) > 64 or
@@ -592,8 +617,11 @@ class OnboardingApp(webapp.GuiApp):
         revision = request.body.get('revision')
         stage = request.body.get('stage')
         stage_options = request.body.get('options', dict())
-        if type(revision) is not int or revision != progress['revision']:
+        if type(revision) is not int:
             raise ValueError
+        if revision != progress['revision']:
+            # the page refreshes its revision and asks again
+            return webapp.Response.error(cli._text(355), 409)
         if type(stage) is not str or type(stage_options) is not dict:
             raise ValueError
         raw_root, roots, manifest = cli._verified_manifest(options)
@@ -612,6 +640,14 @@ class OnboardingApp(webapp.GuiApp):
                 return webapp.Response.error(str(message), 400)
             if 'Detector setup requires' in str(error):
                 return webapp.Response.error(cli._text(241), 400)
+            if 'checkpoint' in str(error).lower():
+                return webapp.Response.error(cli._text(301), 400)
+            if 'Wavelength setup requires' in str(error):
+                return webapp.Response.error(cli._text(304), 400)
+            if 'stage parameter' in str(error).lower():
+                return webapp.Response.error(cli._text(371), 400)
+            if stage == 'static_wave':
+                return webapp.Response.error(cli._text(315), 400)
             if stage != 'detector_static':
                 raise
             reason = str(error)
@@ -629,6 +665,98 @@ class OnboardingApp(webapp.GuiApp):
             result['command'] = prepared['display']
             result['stage'] = stage
         return webapp.Response.json(result)
+
+    def stop_stage(self, request: webapp.Request) -> webapp.Response:
+        """Stop the running job of one execution stage (to run it again).
+
+        The attempt is recorded failed when the process ends; the stage is
+        not approved.
+
+        :param request: Validated workspace identity and stage.
+        :return: dict(success, message) from the shared JobManager.
+        """
+        options = _options(request.body)
+        _progress(options)
+        stage = request.body.get('stage')
+        if stage not in execution.EXECUTION_STAGES:
+            raise ValueError
+        cli._verified_manifest(options)
+        result = self.jobs.stop(stage)
+        if not result.get('success'):
+            return webapp.Response.error(cli._text(381), 400)
+        return webapp.Response.json(result)
+
+    def file_run(self, request: webapp.Request) -> webapp.Response:
+        """The latest plots and recipe log of one preprocessed file.
+
+        :param request: Validated workspace identity, stage and file.
+        :return: dict(file, plots, log): plots are the newest streamed
+            figures of the file's latest run; log is dict(path, lines,
+            truncated) of the newest recipe log naming the file, or None.
+        """
+        options = _options(request.body)
+        progress = _progress(options)
+        stage = request.body.get('stage')
+        name = request.body.get('file')
+        if stage != 'preprocess' or type(name) is not str:
+            raise ValueError
+        raw_root, roots, manifest = cli._verified_manifest(options)
+        if name not in runner.preprocess_files(manifest):
+            raise ValueError
+        workspace = Path(options.workspace).resolve(strict=True)
+        plots = [entry for entry in
+                 _stage_plot_entries(workspace / 'plots' / stage)
+                 if name in _plot_entry_files(entry)]
+        log = None
+        path = runner.preprocess_file_log(workspace / 'profile_data', name)
+        if path is not None:
+            read = webapp.read_log(webapp.empty_log(), str(path), -1, True,
+                                   max_bytes=RUN_LOG_BYTES)
+            log = dict(path=str(path), truncated=read['truncated'],
+                       lines=read['text'].splitlines())
+        return webapp.Response.json(dict(revision=progress['revision'],
+                                         file=name, plots=plots, log=log))
+
+    def step_run(self, request: webapp.Request) -> webapp.Response:
+        """The plots and recipe logs of the latest run of one recipe step.
+
+        :param request: Validated workspace identity, stage, step key and
+            optional log index (0 = newest).
+        :return: dict(key, plots, logs, log): plots are the streamed
+            figures of the step's latest run; logs the paths of its recipe
+            logs (newest first); log is dict(path, lines, truncated) of the
+            chosen one, or None.
+        """
+        options = _options(request.body)
+        progress = _progress(options)
+        stage = request.body.get('stage')
+        key = request.body.get('key')
+        index = request.body.get('log_index', 0)
+        if (stage not in execution.EXECUTION_STAGES or stage == 'preprocess'
+                or type(key) is not str or type(index) is not int
+                or index < 0):
+            raise ValueError
+        raw_root, roots, manifest = cli._verified_manifest(options)
+        steps = {step['key']: step for step in
+                 runner.processing_step_states(manifest, stage)}
+        if key not in steps:
+            raise ValueError
+        step = steps[key]
+        instrument = manifest['base_instrument']
+        workspace = Path(options.workspace).resolve(strict=True)
+        plots = [entry for entry in
+                 _stage_plot_entries(workspace / 'plots' / stage)
+                 if _plot_entry_step(entry, step, instrument)]
+        logs = runner.step_logs(workspace / 'profile_data', instrument, step)
+        log = None
+        if index < len(logs):
+            read = webapp.read_log(webapp.empty_log(), str(logs[index]), -1,
+                                   True, max_bytes=RUN_LOG_BYTES)
+            log = dict(path=str(logs[index]), truncated=read['truncated'],
+                       lines=read['text'].splitlines())
+        return webapp.Response.json(dict(
+            revision=progress['revision'], key=key, plots=plots,
+            logs=[path.name for path in logs], log_index=index, log=log))
 
     def stage_log(self, request: webapp.Request) -> webapp.Response:
         """Return the tail and status of one onboarding stage job.
@@ -650,15 +778,20 @@ class OnboardingApp(webapp.GuiApp):
             for path in sorted(plot_root.glob('*.png'))[-20:]:
                 plots.append(path.name)
         result['plots'] = plots
+        plot_entries = _stage_plot_entries(plot_root)
+        result['plot_entries'] = plot_entries[-200:]
         data_root = workspace / 'profile_data'
         patterns = {
-            'detector_static': data_root / 'assets' / 'engineering',
-            'preprocess': data_root / 'tmp',
+            'detector_static': (data_root / 'assets' / 'engineering',
+                                '*.fits'),
+            'preprocess': (data_root / 'tmp', '*.fits'),
+            'static_wave': (data_root / 'assets' / 'calib',
+                            'static_*wave_ref_*.fits'),
         }
-        source = patterns.get(stage, data_root / 'red')
+        source, pattern = patterns.get(stage, (data_root / 'red', '*.fits'))
         outputs = []
         if source.is_dir():
-            for path in sorted(source.rglob('*.fits'))[-200:]:
+            for path in sorted(source.rglob(pattern))[-200:]:
                 outputs.append(str(path))
         result['outputs'] = outputs
         raw_root, roots, manifest = cli._verified_manifest(options)
@@ -666,7 +799,101 @@ class OnboardingApp(webapp.GuiApp):
             stage, {}).get('prepared', {})
         result['runfiles'] = ([prepared['runfile']]
                              if prepared.get('runfile') else [])
+        # the job manager reports the process ended before its completion
+        #    is recorded (a new revision): keep the page polling until then,
+        #    and report the revision of this same manifest read
+        recorded = manifest['outputs'].get('attempts', {}).get(
+            stage, {}).get('status')
+        finishing = (result.get('returncode') is not None
+                     and not result.get('running') and recorded == 'running')
+        if not finishing:
+            self.finishing.pop(stage, None)
+        elif time.time() - self.finishing.setdefault(stage, time.time()) < 30:
+            # (bounded: a completion that failed to save must not keep the
+            #    page polling for ever)
+            result['running'] = True
+        # the job manager only knows the jobs of this server: after a
+        #    restart, report the latest recorded attempt instead
+        if not result.get('running') and 'returncode' not in result:
+            result.update(_recorded_job(manifest, stage))
+        result['revision'] = manifest['revision']
+        result['failed'] = recorded == 'failed'
+        # stages without checkpoints never resume an earlier attempt: show
+        #    only the figures of the latest attempt (not those of older runs)
+        history = manifest['outputs'].get('attempts', {}).get(
+            stage, {}).get('history', [])
+        started = history[-1].get('started') if history else None
+        if (type(started) in (int, float) and stage in
+                execution.EXECUTION_STAGES and not runner.stage_steps(stage)):
+            result['plots'] = [name for name in result['plots']
+                               if (plot_root / name).stat().st_mtime
+                               >= started]
+            result['plot_entries'] = [
+                entry for entry in result['plot_entries']
+                if type(entry.get('time')) in (int, float)
+                and entry['time'] >= started]
+        # the step tree of the latest run and the saved checkpoints
+        result['tree'] = []
+        result['steps'] = []
+        result['checkpoints'] = []
+        if stage in execution.EXECUTION_STAGES:
+            events = _latest_run_events(workspace / 'progress' /
+                                        (stage + '.jsonl'))
+            result['tree'] = progress_tree.from_events([], events)
+            result['steps'] = runner.stage_steps(stage)
+            result['checkpoints'] = runner.list_stage_checkpoints(workspace,
+                                                                  stage)
+            result['partial'] = runner.attempt_is_partial(manifest, stage)
+            result['recipe_steps'] = _recipe_step_plots(
+                runner.processing_step_states(manifest, stage),
+                plot_entries, manifest['base_instrument'])
+            # preprocessing runs file by file
+            if stage == 'preprocess':
+                result['file_steps'] = _file_step_states(
+                    runner.preprocess_file_states(manifest, data_root),
+                    result['tree'], plot_entries)
         return webapp.Response.json(result)
+
+    def documentation(self, request: webapp.Request) -> webapp.Response:
+        """Return the onboarding documentation rendered to html.
+
+        The sections come from the package Markdown (``docs/``) and the
+        default constants, the same source as the ARI apero_new_inst page.
+
+        :param request: Unused (the documentation needs no workspace).
+        :return: dict(sections=[dict(id, stage, title, html)]).
+        """
+        _ = request
+        sections = []
+        for section in docs.sections():
+            sections.append(dict(
+                id=section['id'], stage=section['stage'],
+                title=section['title'],
+                html=webapp.render_markdown(section['markdown'])))
+        return webapp.Response.json(dict(sections=sections))
+
+    def stage_parameters(self, request: webapp.Request) -> webapp.Response:
+        """Return the tunable constants and recipe steps of a stage.
+
+        :param request: Validated workspace identity and stage.
+        :return: dict(steps, groups, base_instrument) (empty lists for
+            stages without recipe steps).
+        """
+        options = _options(request.body)
+        progress = _progress(options)
+        stage = request.body.get('stage')
+        if stage not in execution.EXECUTION_STAGES:
+            raise ValueError
+        raw_root, roots, manifest = cli._verified_manifest(options)
+        steps = runner.processing_step_states(manifest, stage)
+        review = runner.stage_parameters.review(manifest, steps)
+        # the hover help of each constant (its rendered long description)
+        _review_documentation(dict(constants=[
+            row for group in review['groups'] for row in group['rows']]))
+        return webapp.Response.json(dict(
+            revision=progress['revision'], steps=steps,
+            groups=review['groups'],
+            base_instrument=manifest['base_instrument']))
 
     def stage_plot(self, request: webapp.Request) -> webapp.Response:
         """Return one bounded PNG from the validated stage plot directory.
@@ -711,17 +938,7 @@ class OnboardingApp(webapp.GuiApp):
         if type(filename) is not str or Path(filename).name != filename:
             raise ValueError('Invalid figure name')
         root = Path(options.workspace).resolve(strict=True) / 'plots' / stage
-        index = root / 'index.jsonl'
-        if not index.is_file() or index.is_symlink():
-            raise ValueError('Interactive figure index is unavailable')
-        if index.stat().st_size > 1024 * 1024:
-            raise ValueError('Interactive figure index exceeds limit')
-        entries = []
-        for line in index.read_text(encoding='utf-8').splitlines():
-            try:
-                entries.append(json.loads(line))
-            except ValueError:
-                continue
+        entries = _plot_index(root)
         entry = next((item for item in reversed(entries)
                       if item.get('file') == filename), {})
         figure = entry.get('figure')
@@ -794,6 +1011,9 @@ class OnboardingApp(webapp.GuiApp):
             except ValueError as error:
                 return webapp.Response.error(diagnostics.safe_error(error), 400)
         elif stage in execution.EXECUTION_STAGES and status == 'completed':
+            # a run stopped at a checkpoint has not made every output
+            if runner.attempt_is_partial(manifest, stage):
+                return webapp.Response.error(cli._text(303), 400)
             updated = execution.complete(options.workspace, roots, revision,
                                          stage, decision)
         else:
@@ -804,6 +1024,230 @@ class OnboardingApp(webapp.GuiApp):
 # =============================================================================
 # Define functions
 # =============================================================================
+def _recorded_job(manifest: dict, stage: str) -> dict:
+    """The end of the latest recorded attempt of a stage.
+
+    Used when the job manager has no job for the stage (the GUI server was
+    restarted after the run): the manifest keeps the return code and the
+    job log stays in the attempt's log directory.
+
+    :param manifest: Validated onboarding manifest.
+    :param stage: Guided execution stage.
+    :return: dict(returncode, lines) of the latest finished attempt, or an
+        empty dict when no attempt has finished.
+    """
+    attempt = manifest['outputs'].get('attempts', {}).get(stage, {})
+    history = attempt.get('history') or []
+    latest = history[-1] if history else {}
+    if (type(latest) is not dict
+            or latest.get('attempt_id') != attempt.get('attempt_id')
+            or type(latest.get('returncode')) is not int):
+        return dict()
+    out = dict(returncode=latest['returncode'], lines=[])
+    log_dir = (latest.get('prepared') or {}).get('log_dir')
+    started = latest.get('started')
+    if type(log_dir) is str and Path(log_dir).is_dir():
+        logs = [path for path in Path(log_dir).glob(
+            'onboarding-{0}-*.log'.format(stage))
+            if type(started) not in (int, float)
+            or path.stat().st_mtime >= started]
+        if logs:
+            newest = max(logs, key=lambda path: path.stat().st_mtime)
+            out['lines'] = webapp.job_tail(str(newest), 400, keep_ansi=True)
+    return out
+
+
+def _run_item_files(name: str) -> List[str]:
+    """The files of one run of a run list, from its progress step name.
+
+    :param name: Progress step name; a run of the run list is named
+        'ID00001 SHORTNAME file.fits ...'.
+    :return: The file names (empty for any other step).
+    """
+    words = str(name).split()
+    if len(words) < 3 or not words[0].startswith('ID'):
+        return []
+    return [word for word in words[2:] if not word.startswith('+')]
+
+
+def _file_step_states(steps: List[dict], tree: List[dict],
+                      plots: Optional[List[dict]] = None) -> List[dict]:
+    """Mark the files the latest run is running or failed on.
+
+    :param steps: Preprocessing file states (dict(key, file, status)).
+    :param tree: Progress tree of the latest run; each run of the run list
+        is a step named 'ID00001 SHORTNAME file.fits ...'.
+    :param plots: Streamed plot entries of the stage (any run).
+    :return: The same steps; a file whose run step is running or failed
+        takes that status, and plots counts the latest streamed figures
+        of the file.
+    """
+    found = dict()
+    pending = list(tree)
+    while pending:
+        node = pending.pop()
+        pending.extend(node.get('children') or [])
+        if node.get('status') not in ('running', 'failed'):
+            continue
+        for name in _run_item_files(node.get('name', '')):
+            found[name] = node['status']
+    counts: Dict[str, int] = dict()
+    for entry in plots or []:
+        for name in _plot_entry_files(entry):
+            counts[name] = counts.get(name, 0) + 1
+    return [dict(step, status=found.get(step['file'], step['status']),
+                 plots=counts.get(step['file'], 0)) for step in steps]
+
+
+def _plot_entry_step(entry: dict, step: dict, instrument: str) -> bool:
+    """Whether a streamed plot belongs to the latest run of a recipe step.
+
+    :param entry: Plot entry (see _stage_plot_entries).
+    :param step: Processing step state (key, recipe, started, finished).
+    :param instrument: Base instrument name.
+    :return: True if the plot was drawn during the step's latest run by
+        its recipe (a run-list item 'ID00000 KEY ...' or the first recipe
+        module of the plot's step path).
+    """
+    started, finished = step.get('started'), step.get('finished')
+    when = entry.get('time')
+    if type(started) not in (int, float) or type(when) not in (int, float):
+        return False
+    if when < started or (type(finished) in (int, float)
+                          and when > finished + 5):
+        return False
+    for part in entry.get('step', {}).get('path', []):
+        match = RUN_ITEM_KEY.match(part)
+        if match:
+            return match.group(1) == step['key']
+        if part.startswith('apero.recipes.'):
+            module = part.rsplit('.', 1)[-1]
+            return stage_parameters._recipe_name(
+                module, instrument) == step['recipe']
+    return False
+
+
+def _recipe_step_plots(steps: List[dict], plots: List[dict],
+                       instrument: str) -> List[dict]:
+    """Count the streamed plots of each recipe step's latest run.
+
+    :param steps: Processing step states (see processing_step_states).
+    :param plots: Streamed plot entries of the stage.
+    :param instrument: Base instrument name.
+    :return: The same steps with ``plots`` (a count).
+    """
+    return [dict(step, plots=sum(1 for entry in plots
+                                 if _plot_entry_step(entry, step,
+                                                     instrument)))
+            for step in steps]
+
+
+def _plot_entry_files(entry: dict) -> List[str]:
+    """The run-list files of the run that streamed one plot.
+
+    :param entry: Plot entry (see _stage_plot_entries).
+    :return: File names of its run (empty outside a run list).
+    """
+    for part in entry.get('step', {}).get('path', []):
+        names = _run_item_files(part)
+        if names:
+            return names
+    return []
+
+
+def _plot_index(plot_root: Path) -> List[dict]:
+    """Read the bounded tail of a stage plot stream index.
+
+    :param plot_root: Stage plot stream directory.
+    :return: The decoded index lines (dicts), oldest first.
+    """
+    index = plot_root / 'index.jsonl'
+    if not index.is_file() or index.is_symlink():
+        return []
+    # long runs (one plot set per file) outgrow a small bound: read only
+    #    the newest complete lines
+    text = webapp.read_log(webapp.empty_log(), str(index), -1, True,
+                           max_bytes=PLOT_INDEX_BYTES)['text']
+    entries = []
+    for line in text.splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if type(entry) is dict:
+            entries.append(entry)
+    return entries
+
+
+def _plot_step_context(path: List[str]) -> tuple:
+    """The steps inside a run a streamed plot was made in.
+
+    The parts naming the run itself (``Recipe``, ``Process run list``, the
+    run item and the top recipe module) are left out, so a re-run of the
+    same recipe (queued or not) gives the same context.
+
+    :param path: Step path of the plot.
+    :return: tuple of step names, e.g. ('Check quality for fiber group C',).
+    """
+    context = []
+    top_module = True
+    for part in path:
+        if part == 'Recipe':
+            continue
+        if part == 'Process run list' or RUN_ITEM_KEY.match(part):
+            top_module = False
+            continue
+        if top_module and part.startswith('apero.recipes.'):
+            top_module = False
+            continue
+        context.append(part)
+    return ('',) + tuple(context)
+
+
+def _stage_plot_entries(plot_root: Path) -> List[dict]:
+    """The latest streamed figure of each plot, with the step it belongs to.
+
+    Every run streams its figures again: only the newest copy of a plot
+    (same function and title, same files for a run of a run list and same
+    step inside the run) is listed.
+
+    :param plot_root: Stage plot stream directory.
+    :return: dict(file, title, name, func, description, interactive, step,
+             time), oldest first. ``interactive`` marks plots whose
+             pickled figure was kept (opened through /api/stage-figure).
+    """
+    latest: Dict[tuple, dict] = dict()
+    for entry in _plot_index(plot_root):
+        filename = entry.get('file')
+        if (type(filename) is not str or Path(filename).name != filename
+                or not (plot_root / filename).is_file()):
+            continue
+        step = entry.get('step')
+        path = step.get('path') if type(step) is dict else None
+        if type(path) is not list or any(type(part) is not str
+                                         for part in path):
+            path = []
+        key = (str(entry.get('func') or ''), str(entry.get('title') or ''),
+               str(entry.get('name') or ''))
+        # each run of a run list keeps its own copy (one per file), and so
+        # does each step of a run (e.g. one figure per fiber group)
+        run = tuple(_plot_entry_files(dict(step=dict(path=path))))
+        run += _plot_step_context(path)
+        latest.pop(key + run, None)
+        figure = entry.get('figure')
+        interactive = (figure == filename[:-4] + '.mplfig'
+                       and (plot_root / figure).is_file())
+        description = entry.get('description')
+        if type(description) is not str:
+            description = ''
+        latest[key + run] = dict(file=filename, title=key[1] or filename,
+                           name=key[2], func=key[0],
+                           description=description[:2048],
+                           interactive=interactive, step=dict(path=path),
+                           time=entry.get('time'))
+    return list(latest.values())
+
+
 def _review_documentation(review: dict) -> None:
     """Render source documentation with bounded hover previews.
 
@@ -844,6 +1288,43 @@ def _options(body: dict) -> argparse.Namespace:
         raise ValueError
     values['protect'] = protected
     return argparse.Namespace(**values)
+
+
+def _latest_run_events(path: Path) -> list:
+    """Read the progress events of the latest run of a stage.
+
+    The stage progress file collects every attempt; only the events after
+    the last run start belong to the latest run. Large files are read from
+    their end only.
+
+    :param path: Stage progress file (JSON lines).
+    :return: Event dictionaries of the latest run (empty when unavailable).
+    """
+    if not path.is_file() or path.is_symlink():
+        return []
+    try:
+        with path.open('rb') as handle:
+            size = handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, size - PROGRESS_READ_LIMIT))
+            data = handle.read().decode('utf-8', errors='replace')
+    except OSError:
+        return []
+    lines = data.splitlines()
+    # the first line may be cut when the file was read from its end
+    if size > PROGRESS_READ_LIMIT:
+        lines = lines[1:]
+    events = []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if type(event) is not dict:
+            continue
+        if event.get('event') == 'run_start':
+            events = []
+        events.append(event)
+    return events
 
 
 def _progress(options: argparse.Namespace) -> dict:
@@ -912,13 +1393,19 @@ def _handler(app: OnboardingApp) -> type:
                 return
             try:
                 parsed = urlsplit(self.path)
-                if parsed.query or parsed.fragment:
+                # only the figure poll takes a query (?id=&wait=, read by
+                #    the shared mpl.js transport)
+                polled = method == 'GET' and parsed.path == '/api/figure/poll'
+                if parsed.fragment or (parsed.query and not polled):
                     raise ValueError
                 body: Any = None
                 if method == 'POST':
                     length = int(self.headers.get('Content-Length', '0'))
                     content = self.headers.get('Content-Type', '')
-                    if not 0 < length <= MAX_BODY:
+                    if length > MAX_BODY:
+                        send(webapp.Response.error(cli._text(280), 413))
+                        return
+                    if length <= 0:
                         raise ValueError
                     if content.split(';', 1)[0].strip() != 'application/json':
                         raise ValueError
@@ -933,9 +1420,12 @@ def _handler(app: OnboardingApp) -> type:
             response.headers['Cache-Control'] = 'no-store'
             response.headers['X-Content-Type-Options'] = 'nosniff'
             response.headers['Referrer-Policy'] = 'no-referrer'
+            # matplotlib's mpl.js (interactive figures) lays out its
+            #    canvases with style attributes; inline scripts stay blocked
             response.headers['Content-Security-Policy'] = (
                 "default-src 'none'; script-src 'self'; style-src 'self'; "
-                "img-src 'self' data:; connect-src 'self'; base-uri 'none'; "
+                "style-src-attr 'unsafe-inline'; img-src 'self' data:; "
+                "connect-src 'self'; base-uri 'none'; "
                 "frame-ancestors 'none'")
             send(response)
 

@@ -488,7 +488,14 @@ def expand_includes(body: str) -> str:
                 match.group(1)))
         return path.read_text(encoding='utf-8').rstrip('\n')
 
-    return INCLUDE_PATTERN.sub(_replace, body)
+    body = INCLUDE_PATTERN.sub(_replace, body)
+    # the onboarding documentation (<!-- onboarding-docs -->) is generated
+    #    from its package Markdown and constants.py by the module the
+    #    onboarding GUI renders it with (imported only when used)
+    if '<!-- onboarding-' in body:
+        from apero.tools.module.new_install import docs as onboarding_docs
+        body = onboarding_docs.expand(body)
+    return body
 
 
 def split_front_matter(text: str) -> Tuple[dict, str]:
@@ -1235,6 +1242,8 @@ def build_unregistered_tool_pages(outdir: Path, kind: str, category: str,
             continue
         module_doc = ast.get_docstring(ast.parse(
             source.read_text(encoding='utf-8')))
+        # a hand-written description fragment (if any) gives the page body
+        _meta, body = read_description('default', kind, source.stem)
         description = UNREGISTERED_TOOL_SUMMARIES.get(source.stem)
         if not description and module_doc:
             description = module_doc.strip()
@@ -1248,6 +1257,8 @@ def build_unregistered_tool_pages(outdir: Path, kind: str, category: str,
                  'This script is catalogued from its source file because it '
                  'does not have a `DrsRecipe` entry. Add recipe metadata '
                  'when it needs generated usage, argument, or output tables.']
+        if body.strip():
+            lines += ['', body.strip()]
         write_page(outdir / '{0}.md'.format(source.stem), source.stem,
                    icon, lines)
         items.append((source.stem, source.stem))

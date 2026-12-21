@@ -235,7 +235,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         recipe.plot('LOC_IMAGE_FIT', image=image, coeffs=cent_coeffs,
                     kind=fibername, width_coeffs=wid_coeffs)
         recipe.plot('LOC_IM_CORNER', image=image, params=params,
-                    coeffs=cent_coeffs, width_coeffs=wid_coeffs)
+                    coeffs=cent_coeffs, width_coeffs=wid_coeffs,
+                    kind=fibername)
         # ------------------------------------------------------------------
         # Plot of RMS for positions and widths
         # ------------------------------------------------------------------
@@ -256,7 +257,8 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
         recipe.plot('SUM_LOC_IM_FIT', image=image, coeffs=cent_coeffs,
                     kind=fibername, width_coeffs=wid_coeffs)
         recipe.plot('SUM_LOC_IM_CORNER', image=image, params=params,
-                    coeffs=cent_coeffs, width_coeffs=wid_coeffs)
+                    coeffs=cent_coeffs, width_coeffs=wid_coeffs,
+                    kind=fibername)
         # ------------------------------------------------------------------
         # Construct summary document
         # ------------------------------------------------------------------

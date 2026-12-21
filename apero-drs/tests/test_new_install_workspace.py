@@ -466,7 +466,26 @@ def test_concurrent_revision_contention(workspace_paths: tuple) -> None:
     assert workspace.load_manifest(path, roots)['revision'] == 1
 
 
-@pytest.mark.parametrize('version', [0, 1, '2', True, None])
+def test_existing_version_one_workspace(workspace_paths: tuple) -> None:
+    """Preserve a compatible version-one workspace and its decisions.
+
+    :param workspace_paths: Workspace path and protected roots.
+    :return: None.
+    """
+    path, roots = workspace_paths
+    manifest = workspace.create_workspace(path, roots, 'A', 'A')
+    manifest['version'] = 1
+    manifest['decisions'] = dict(configuration='reviewed')
+    (path / workspace.MANIFEST).write_text(json.dumps(manifest),
+                                           encoding='utf-8')
+    loaded = workspace.load_manifest(path, roots)
+    assert loaded['decisions'] == manifest['decisions']
+    updated = workspace.update_manifest(path, roots, 0, dict(inputs=dict(x=1)))
+    assert updated['version'] == 1
+    assert updated['decisions'] == manifest['decisions']
+
+
+@pytest.mark.parametrize('version', [0, 3, '2', True, None])
 def test_invalid_manifest_version(workspace_paths: tuple,
                                   version: Any) -> None:
     """Reject unsupported and malformed versions on both access paths.

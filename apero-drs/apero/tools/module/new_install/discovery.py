@@ -183,7 +183,8 @@ def _resolved_registry_values(source: str, kind: str) -> dict:
 
 def _registry_review(default_records: list, base_records: list,
                      base_values: dict, identity_names: set,
-                     raw_only: bool = False) -> list:
+                     raw_only: bool = False,
+                     groups: Optional[set] = None) -> list:
     """Select actionable metadata rows with evaluated base values.
 
     :param default_records: Default CDict/KDict operations.
@@ -191,6 +192,8 @@ def _registry_review(default_records: list, base_records: list,
     :param base_values: Evaluated base override values.
     :param identity_names: Selected raw identity keyword names.
     :param raw_only: Limit to raw/onboarding/identity keyword relevance.
+    :param groups: Select every constant of these groups instead of the
+        constants marked for onboarding (stage parameters).
     :return: Stable per-name rows for the configuration UI.
     """
     definitions = _registry_fields(default_records)
@@ -223,11 +226,13 @@ def _registry_review(default_records: list, base_records: list,
                     any(isinstance(value, str) and value in identity_names
                         for value in candidate_values))
         explicit = onboarding not in (None, False, 'None')
-        if raw_only:
+        if groups is not None:
+            actionable = group in groups
+        elif raw_only:
             actionable = explicit or user or required or identity or raw_group
         else:
             actionable = explicit
-        if onboarding is False:
+        if onboarding is False and groups is None:
             actionable = False
         if not actionable:
             continue
@@ -288,6 +293,21 @@ def _description_fragment(root: Path, instrument: str, kind: str,
     return ''
 
 
+def _summary(long_description: str) -> str:
+    """The one-line summary of a hand-written description.
+
+    The first paragraph (usually a markdown heading), without heading marks.
+    Placeholder pages (an "Undocumented" admonition) have no summary.
+
+    :param long_description: Markdown description body.
+    :return: Plain summary text, or an empty string.
+    """
+    first = (long_description or '').strip().split('\n\n', 1)[0].strip()
+    if first.startswith('!!!'):
+        return ''
+    return re.sub(r'^\s*#+\s*', '', first).strip()
+
+
 def _recipe_rows(source: str, root: Path, instrument: str) -> list:
     """Inventory APERO recipe names and APERO RI descriptions.
 
@@ -330,11 +350,16 @@ def _recipe_rows(source: str, root: Path, instrument: str) -> list:
               value.func.id == 'textentry' and value.args and
               isinstance(value.args[0], ast.Constant)):
             row[target.attr] = str(drs_lang.textentry(value.args[0].value))
+            row['description_key'] = value.args[0].value
         elif isinstance(value, (ast.Constant, ast.Name, ast.Call, ast.List)):
             try:
                 row[target.attr] = _safe_value(value, bindings)
             except (TypeError, ValueError):
                 pass
+            else:
+                # a later written description replaces the help text entry
+                if target.attr == 'description':
+                    row.pop('description_key', None)
         elif (target.attr == 'description' and isinstance(value, ast.Call) and
               isinstance(value.func, ast.Name) and value.func.id == 'textentry'
               and value.args and isinstance(value.args[0], ast.Constant)):
@@ -364,10 +389,17 @@ def _recipe_rows(source: str, root: Path, instrument: str) -> list:
         shortname = row.get('shortname', row['variable'])
         long_description = row.get('long_description') or _description_fragment(
             root, instrument, 'recipes', Path(row['name']).stem)
+        # a written description (e.g. edited during onboarding) wins; a
+        #    help text entry needs the instrument tables (unresolved, it
+        #    returns its own key), so the description page comes first
         description = row.get('description', '')
-        if not description and long_description:
-            description = long_description.split('\n\n', 1)[0].strip()
-            description = re.sub(r'^\s*#+\s*', '', description)
+        if type(description) is not str:
+            description = ''
+        if 'description_key' in row or not description:
+            text_entry = description
+            description = _summary(long_description)
+            if not description and text_entry != row.get('description_key'):
+                description = text_entry
         output.append(dict(name=row['name'], variable=row['variable'],
                            shortname=shortname, description=description,
                            long_description=long_description,
@@ -449,8 +481,8 @@ def _sequence_rows(source: str, root: Path, instrument: str) -> list:
     for row in sequences.values():
         description = row.get('long_description') or _description_fragment(
             root, instrument, 'sequences', row['name'])
-        row.update(description=row.get('description') or
-                   description.split('\n\n', 1)[0],
+        row.update(description=_summary(row.get('description') or
+                                         description),
                    long_description=description, confirmed=False,
                    included=not row.get('disabled', False))
         output.append(row)
@@ -491,8 +523,10 @@ def _raw_file_rows(files: dict, source: str, reviewed_types: set,
         if dprtype in reviewed_types:
             continue
         try:
+            # parenthesised: implicit concatenation over several lines
             description = _safe_value(ast.parse(
-                fields.get('description', "''"), mode='eval').body, bindings)
+                '(' + fields.get('description', "''") + ')',
+                mode='eval').body, bindings)
         except (SyntaxError, TypeError, ValueError):
             description = _literal(fields.get('description', ''))
         output.append(dict(name=name, variable=variable, line=item.get('line'),
@@ -543,6 +577,23 @@ def _core_constant_review(result: dict, manifest: dict) -> list:
     base_records = result.get('constants', result.get('base_constants', []))
     values = result.get('evaluated_constants', {})
     rows = _registry_review(default_records, base_records, values, set())
+    return sorted(rows, key=lambda item: (item.get('group') or '',
+                                          item['name']))
+
+
+def group_constant_review(result: dict, groups: set) -> list:
+    """Every constant of the given groups with its base-instrument value.
+
+    :param result: Persisted source discovery result.
+    :param groups: Constant groups (e.g. {'CAL.LOC'}).
+    :return: Review rows (as for the configuration review), sorted by
+        group then name.
+    """
+    default_records = result.get('default_constants', [])
+    base_records = result.get('constants', result.get('base_constants', []))
+    values = result.get('evaluated_constants', {})
+    rows = _registry_review(default_records, base_records, values, set(),
+                            groups=set(groups))
     return sorted(rows, key=lambda item: (item.get('group') or '',
                                           item['name']))
 

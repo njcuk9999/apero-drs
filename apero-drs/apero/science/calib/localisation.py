@@ -942,7 +942,7 @@ def get_coefficients(params: ParamDict, recipe: DrsRecipe,
 
     fiberparams = pconst.FIBER_SETTINGS(params, fiber)
 
-    nset = fiberparams['CAl.FIBER.SET_NUM_FIBERS']
+    nset = fiberparams['CAL.FIBER.SET_NUM_FIBERS']
     # extract coefficients from header
     cent_coeffs = locofile.get_hkey_2d('KW_LOC_CTR_COEFF',
                                        dim1=nbo, dim2=deg_c + 1)
@@ -1773,14 +1773,6 @@ def loc_summary(recipe: DrsRecipe, it: int, params: ParamDict,
     recipe.plot.add_stat('KW_LOC_DEG_C', value=params['CAL.LOC.CENT_POLYDEG'])
     recipe.plot.add_stat('KW_LOC_DEG_W', value=params['CAL.LOC.WID_POLYDEG'])
     recipe.plot.add_stat('KW_LOC_MAXFLX', value=lprops['MAX_SIGNAL'])
-    recipe.plot.add_stat('KW_LOC_SMAXPTS_CTR',
-                         value=params['CAL.LOC.QL_MAXFIT_RM_CTR'])
-    recipe.plot.add_stat('KW_LOC_SMAXPTS_WID',
-                         value=params['CAL.LOC.QL_MAXFIT_RM_WID'])
-    recipe.plot.add_stat('KW_LOC_RMS_CTR',
-                         value=params['CAL.LOC.QC_RMSMAX_CTR'])
-    recipe.plot.add_stat('KW_LOC_RMS_WID',
-                         value=params['CAL.LOC.QC_RMSMAX_WID'])
     # construct summary
     recipe.plot.summary_document(it, qc_params)
 

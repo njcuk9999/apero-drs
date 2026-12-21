@@ -9,6 +9,7 @@ All instruction files in `documentation/agent/rules/`:
 - [Architecture and APIs](documentation/agent/rules/apero.architecture.instructions.md)
 - [Constants and keywords](documentation/agent/rules/apero.configuration.instructions.md)
 - [Git commits](documentation/agent/rules/apero.git.instructions.md)
+- [GUIs](documentation/agent/rules/apero.gui.instructions.md)
 - [User-facing text](documentation/agent/rules/apero.language.instructions.md)
 - [NumPy and math](documentation/agent/rules/apero.numpy.instructions.md)
 - [Instrument onboarding](documentation/agent/rules/apero.onboarding.instructions.md)

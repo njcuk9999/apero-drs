@@ -375,13 +375,19 @@ def _markdown_inline(text: str) -> str:
     text = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', text)
     text = re.sub(r'\[([^\]]+)\]\((https?://[^)\s]+)\)',
                   r'<a href="\2" target="_blank">\1</a>', text)
+    # links to a section of the same page ([text](#anchor))
+    text = re.sub(r'\[([^\]]+)\]\(#([A-Za-z0-9_.:-]+)\)',
+                  r'<a href="#\2">\1</a>', text)
     return text
 
 
 def render_markdown(text: str) -> str:
     """
     Render simple markdown (headings, bullet lists, paragraphs, fenced
-    code blocks, inline code, bold and links) to html
+    code blocks, inline code, bold and links) to html. A heading may end
+    with an explicit anchor (``## Title {#anchor}``, as Python-Markdown's
+    attr_list), links may point to such an anchor (``[text](#anchor)``)
+    and lines holding only an html comment (``<!-- ... -->``) are skipped
 
     :param text: str, the markdown text
 
@@ -394,6 +400,8 @@ def render_markdown(text: str) -> str:
     kind = 'p'
     in_list = False
     in_code = False
+    # the lines of the current fenced code block
+    code: List[str] = []
     # whether the previous line was blank (a non-indented line right after
     #   a list item continues it - as markdown "lazy" continuation lines)
     prev_blank = True
@@ -416,11 +424,18 @@ def render_markdown(text: str) -> str:
         # fenced code blocks are copied verbatim (escaped)
         if stripped.startswith('```'):
             _flush()
-            out.append('</code></pre>' if in_code else '<pre><code>')
+            # the code joins without a newline after <code> or before </code>
+            if in_code:
+                out.append('<pre><code>{0}</code></pre>'.format(
+                    '\n'.join(code)))
+                code.clear()
             in_code = not in_code
             continue
         if in_code:
-            out.append(html_mod.escape(line))
+            code.append(html_mod.escape(line))
+            continue
+        # a comment line (e.g. an unexpanded include directive) is not shown
+        if re.match(r'^<!--.*-->$', stripped):
             continue
         heading = re.match(r'^(#{1,4})\s+(.*)$', stripped)
         is_item = stripped.startswith('- ')
@@ -438,8 +453,14 @@ def render_markdown(text: str) -> str:
         prev_blank = not stripped
         if heading:
             level = len(heading.group(1)) + 1
-            out.append('<h{0}>{1}</h{0}>'.format(
-                level, _markdown_inline(heading.group(2))))
+            title = heading.group(2)
+            ident = re.search(r'\s*\{#([A-Za-z0-9_.:-]+)\}\s*$', title)
+            attrs = ''
+            if ident:
+                title = title[:ident.start()]
+                attrs = ' id="{0}"'.format(ident.group(1))
+            out.append('<h{0}{2}>{1}</h{0}>'.format(
+                level, _markdown_inline(title), attrs))
         elif is_item:
             if not in_list:
                 out.append('<ul>')
@@ -454,7 +475,7 @@ def render_markdown(text: str) -> str:
     if in_list:
         out.append('</ul>')
     if in_code:
-        out.append('</code></pre>')
+        out.append('<pre><code>{0}</code></pre>'.format('\n'.join(code)))
     return '\n'.join(out)
 
 
