@@ -680,7 +680,7 @@ class AriObject:
         self.aliases = ',   '.join(alias_list)
 
         # aliases can start with a * replace them with the html
-        self.aliases = self.aliases.replace('*', '\*')
+        self.aliases = self.aliases.replace('*', '\\*')
 
         # TODO: Add Keywords, vsini etc when available
 

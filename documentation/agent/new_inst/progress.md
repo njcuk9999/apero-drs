@@ -964,3 +964,18 @@
 - Full CLI flow checked on a scratch copy of test1 (/tmp): dry run 155 files,
   apply, verify 11/11, branch + commit (45 files), skips, undo refused after
   the commit, publish completed.
+
+## mini_run2.ini on spirou_xxs_08 (2026-12-23)
+
+- `.ini` run files processed nothing but the ARI task: `drs_processing` reads
+  `params['RUN_RECIPES']` / `['SKIP_RECIPES']` (the yaml format) and the ini
+  reader never built them. `drs_startup.read_runfile_ini` now collects the
+  `RUN_{short}` / `SKIP_{short}` lines into those dicts (general keys excluded
+  with `run_params.EXCLUDE_RUN_KEYS`).
+- The asset `.ini` run files predate the LOC de-duplication
+  (LOCREFCAL/LOCREFSCI, LOCCAL/LOCSCI): `run_params.LEGACY_RECIPE_NAMES` maps
+  them to LOCREF / LOC (run if any, skip only if all). Other asset `.ini` files
+  also lack newer recipes (PP_FPHC1..., LBL, EXT_FPHC1...) that the `.yaml`
+  files have; the `.yaml` files are the maintained format.
+- Tests: tests/test_drs_startup_runfile.py.
+- Also fixed two invalid escape sequences (ari_core.py, visu_info_plots.py).

@@ -1018,8 +1018,8 @@ def lbl_fits(params: ParamDict, filename: str,
     sd3v = np.array(fits_table['sd3v'])
     # calculate mask for points with sdv > 300 m/s
     mask = sdv < (300 / 1000.0)
-    mask_on = '$\sigma$ < 300 m/s'
-    mask_off = '$\sigma$ > 300 m/s'
+    mask_on = r'$\sigma$ < 300 m/s'
+    mask_off = r'$\sigma$ > 300 m/s'
     # plot three panels from lbl fits
     lbl_trumpet_plot(frames[1], wave, dv, sdv, mask, mask_on, mask_off,
                      on_color='#1f4e79', off_color='#6fa8dc',

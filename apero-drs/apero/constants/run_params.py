@@ -33,6 +33,10 @@ RUN_KEYS: Dict[str, 'RunParam'] = dict()
 POS = 0
 # define keys which should not be found as recipe RUN_ keys
 EXCLUDE_RUN_KEYS = ['RUN_NAME', 'RUN_OBS_DIR', 'RUN_RECIPES']
+# recipe short names of older run.ini files (the localisation of the
+#   calibration and science fibers is now one LOCREF / LOC step)
+LEGACY_RECIPE_NAMES = {'LOCREFCAL': 'LOCREF', 'LOCREFSCI': 'LOCREF',
+                       'LOCCAL': 'LOC', 'LOCSCI': 'LOC'}
 # Max width of comments
 MAX_WIDTH = 77
 # run yaml title text

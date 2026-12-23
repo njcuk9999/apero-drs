@@ -1310,8 +1310,8 @@ def read_runfile_yaml(params: ParamDict, recipe: Union[DrsRecipe, None],
         # push default values (in case we don't have values in run file)
         for key in run_keys:
             if key not in params:
-                # skip if value if None
-                if run_keys[key].value is None:
+                # skip if value is None or the key is only an example
+                if run_keys[key].value is None or run_keys[key].disabled:
                     continue
                 # print that we are using default settings (not a warning)
                 wargs = [key, run_keys[key].value]
@@ -1394,6 +1394,9 @@ def read_runfile_ini(params: ParamDict, recipe: Union[DrsRecipe, None],
         relock = False
     # copy params (for comparison)
     old_params = params.copy()
+    # the per-recipe RUN_{short} / SKIP_{short} keys (the yaml run files
+    #   give these as the RUN_RECIPES / SKIP_RECIPES dictionaries)
+    run_recipes, skip_recipes = OrderedDict(), OrderedDict()
     # ----------------------------------------------------------------------
     # sort out keys into id keys and values for params
     for it in range(len(keys)):
@@ -1432,6 +1435,25 @@ def read_runfile_ini(params: ParamDict, recipe: Union[DrsRecipe, None],
                 value = False
             elif value.upper() == 'NONE':
                 value = None
+            # collect the per-recipe run / skip switches (older short names
+            #   are merged: run if any of them runs, skip only if all skip)
+            if (key.startswith('RUN_') and
+                    key not in run_params.EXCLUDE_RUN_KEYS):
+                name = key[len('RUN_'):]
+                name = run_params.LEGACY_RECIPE_NAMES.get(name, name)
+                if name in run_recipes:
+                    value_in = run_recipes[name] is True or value is True
+                else:
+                    value_in = value
+                run_recipes[name] = value_in
+            elif key.startswith('SKIP_') and key != 'SKIP_RECIPES':
+                name = key[len('SKIP_'):]
+                name = run_params.LEGACY_RECIPE_NAMES.get(name, name)
+                if name in skip_recipes:
+                    value_in = skip_recipes[name] is True and value is True
+                else:
+                    value_in = value
+                skip_recipes[name] = value_in
             # log if we are overwriting value
             if key in params:
                 # store these
@@ -1462,14 +1484,21 @@ def read_runfile_ini(params: ParamDict, recipe: Union[DrsRecipe, None],
                 params[key] = value
                 params.set_source(key, func_name)
     # ----------------------------------------------------------------------
+    # the per-recipe switches as the yaml run files give them
+    for name, recipes in (('RUN_RECIPES', run_recipes),
+                          ('SKIP_RECIPES', skip_recipes)):
+        if len(recipes) > 0 and name not in params:
+            params[name] = recipes
+            params.set_source(name, func_name)
+    # ----------------------------------------------------------------------
     if rkind == 'run':
         # get run keys from run_params
         run_keys = run_params.RUN_KEYS
         # push default values (in case we don't have values in run file)
         for key in run_keys:
             if key not in params:
-                # skip if value if None
-                if run_keys[key].value is None:
+                # skip if value is None or the key is only an example
+                if run_keys[key].value is None or run_keys[key].disabled:
                     continue
                 # print that we are using default settings (not a warning)
                 wargs = [key, run_keys[key].value]

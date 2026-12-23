@@ -247,7 +247,8 @@ def _force_single_core(params: ParamDict) -> None:
     params['INPUTS']['PARALLEL'] = False
     params.set('CORES', 1, source=__NAME__)
     for key, run_param in run_params.RUN_KEYS.items():
-        if key in params or run_param.value is None:
+        if (key in params or run_param.value is None
+                or run_param.disabled):
             continue
         params.set(key, run_param.value, source=__NAME__)
 
