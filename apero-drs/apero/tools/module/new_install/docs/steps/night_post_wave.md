@@ -1,8 +1,8 @@
-## Night calibrations after wavelength {#step-night_post_wave}
+## Night calibrations after static wavelength {#step-night_post_wave}
 
 Run the night calibrations that need a wavelength solution: the wavelength
 solution of the night, measured relative to the reference solution made in
-[Reference calibrations after wavelength](#step-ref_post_wave).
+[Reference calibrations after static wavelength](#step-ref_post_wave).
 
 ### What runs
 

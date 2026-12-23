@@ -23,7 +23,9 @@ from apero.tools.module.new_install import execution
 from apero.tools.module.new_install import file_inventory
 from apero.tools.module.new_install import fibers
 from apero.tools.module.new_install import inventory
+from apero.tools.module.new_install import publish
 from apero.tools.module.new_install import raw
+from apero.tools.module.new_install import review
 from apero.tools.module.new_install import runner
 from apero.tools.module.new_install import workflow
 from apero.tools.module.new_install import workspace
@@ -38,6 +40,8 @@ __date__ = apero.__date__
 SCAN_MAX_FILES = 1000
 SCAN_MAX_DEPTH = 8
 SCAN_MAX_HEADER_BYTES = 115200
+PUBLISH_ACTIONS = ('state', 'dry-run', 'apply', 'undo', 'verify', 'git',
+                   'step', 'assets')
 
 # =============================================================================
 # Define classes
@@ -219,7 +223,18 @@ def _parser() -> Parser:
     transition.add_argument('--status', required=True,
                             choices=controller.STATUSES)
     transition.add_argument('--decision', default='{}', help=_text(101))
-    for selected in (init, status, scan):
+    review_cmd = commands.add_parser('review', help=_text(584),
+                                     description=_text(584))
+    review_cmd.add_argument('--report', action='store_true', help=_text(585))
+    publish_cmd = commands.add_parser('publish', help=_text(586),
+                                      description=_text(586))
+    publish_cmd.add_argument('action', choices=PUBLISH_ACTIONS,
+                             help=_text(587))
+    publish_cmd.add_argument('--plan', help=_text(588))
+    publish_cmd.add_argument('--step', choices=publish.STEPS, help=_text(589))
+    publish_cmd.add_argument('--status', choices=('done', 'skipped', 'pending'),
+                             help=_text(590))
+    for selected in (init, status, scan, review_cmd, publish_cmd):
         selected.add_argument('--workspace', required=True, help=_text(5))
         selected.add_argument('--raw', required=True, help=_text(8))
         selected.add_argument('--protect', action='append', default=[],
@@ -479,8 +494,25 @@ def _transition(options: argparse.Namespace) -> None:
     elif options.stage == 'configuration' and options.status == 'completed':
         result = workflow.complete_configuration(
             options.workspace, roots, options.revision, decision)
+    elif options.stage == 'review' and options.status == 'completed':
+        # the marks are checked against the review as it is now
+        from apero.tools.module.new_install import gui
+        result = review.complete(options.workspace, roots, options.revision,
+                                 gui._build_review(options.workspace,
+                                                   manifest), decision)
+    elif options.stage == 'publish' and options.status == 'completed':
+        # done once the instrument is published and every later step is
+        #    done or skipped
+        completed = publish.completion(Path(options.workspace).resolve(
+            strict=True))
+        result = controller.transition(options.workspace, roots,
+                                       options.revision, options.stage,
+                                       options.status, completed)
     elif (options.stage in execution.EXECUTION_STAGES
           and options.status == 'completed'):
+        # a run stopped at a checkpoint has not made every output
+        if runner.attempt_is_partial(manifest, options.stage):
+            raise ValueError(_text(303))
         result = execution.complete(options.workspace, roots,
                                     options.revision, options.stage, decision)
     else:
@@ -488,6 +520,85 @@ def _transition(options: argparse.Namespace) -> None:
                                        options.revision, options.stage,
                                        options.status, decision)
     print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+
+
+def _review(options: argparse.Namespace) -> None:
+    """Show the review of every calibration stage (and write its report).
+
+    :param options: Parsed workspace options and --report.
+    :return: None; JSON is printed to standard output.
+    """
+    from apero.tools.module.new_install import gui
+    from apero.tools.module.new_install import review_report
+    raw_root, roots, manifest = _verified_manifest(options)
+    data = gui._build_review(options.workspace, manifest)
+    stages = []
+    for stage in data['stages']:
+        stages.append(dict(stage=stage['stage'], status=stage['status'],
+                           flags=[dict(level=flag['level'],
+                                       code=flag['code'])
+                                  for flag in stage['flags']]))
+    decision, approved = gui._report_decision(manifest, None)
+    result = dict(revision=manifest['revision'], stages=stages,
+                  summary=data['summary'], approved=approved,
+                  marks=review.MARKS)
+    if options.report:
+        root = Path(options.workspace).resolve(strict=True)
+        pdf_path, _ = review_report.write(root, data, decision, approved)
+        result['report'] = str(pdf_path.relative_to(root))
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+
+
+def _publish(options: argparse.Namespace) -> None:
+    """Run one publication action (the same functions as the GUI page).
+
+    :param options: Parsed workspace options, action, plan, step, status.
+    :return: None; JSON is printed to standard output.
+    """
+    from apero.tools.module.new_install import gui
+    raw_root, roots, manifest = _verified_manifest(options)
+    publish.check_available(options.workspace, roots)
+    root = Path(options.workspace).resolve(strict=True)
+    checkout = Path(_checkout())
+    action = options.action
+    if action == 'state':
+        result = gui.publish_summary(options.workspace, manifest, checkout)
+    elif action == 'dry-run':
+        plan = publish.dry_run(root, manifest, checkout, apero.__version__)
+        result = gui._public_plan(plan)
+    elif action == 'apply':
+        if not options.plan:
+            raise ValueError('apply needs --plan (printed by the dry run)')
+        record = gui.publish_apply(options.workspace, manifest, checkout,
+                                   options.plan)
+        result = dict(files=len(record['files']))
+    elif action == 'undo':
+        result = publish.undo(root, checkout)
+    elif action == 'verify':
+        profile = Path(gui._profile_config(options.workspace, manifest))
+        result = publish.verify(root, checkout, profile)
+    elif action == 'git':
+        if options.step not in ('branch', 'commit', 'push', 'pr'):
+            raise ValueError('git needs --step branch, commit, push or pr')
+        result = publish.run_git_step(root, checkout, options.step)
+    elif action == 'step':
+        if options.step is None or options.status is None:
+            raise ValueError('step needs --step and --status')
+        if publish.load_record(root) is None:
+            raise ValueError('Publish the instrument first')
+        result = publish.set_step(root, options.step, options.status)
+    else:
+        profile = Path(gui._profile_config(options.workspace, manifest))
+        publish.start_assets(root, checkout, profile)
+        # the command line waits for the upload (its log is in publish/)
+        publish.UPLOADS[str(root)].wait()
+        result = publish.assets_state(root)
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+    if action in ('verify', 'git', 'assets'):
+        failed = (result.get('ok') is False
+                  or result.get('status') == 'failed')
+        if failed:
+            raise RuntimeError('Publication step failed')
 
 
 def _audit_fibers(options: argparse.Namespace) -> None:
@@ -538,6 +649,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             _revalidate_raw(options)
         elif options.command == 'transition':
             _transition(options)
+        elif options.command == 'review':
+            _review(options)
+        elif options.command == 'publish':
+            _publish(options)
         elif options.command == 'audit-fibers':
             _audit_fibers(options)
         else:

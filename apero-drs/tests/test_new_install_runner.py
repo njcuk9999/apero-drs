@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """Tests for isolated profile creation and APERO stage execution plans."""
 
+import json
 import os
 from pathlib import Path
 import sys
@@ -288,22 +289,33 @@ def test_prepare_reference_run_uses_classified_recipe_keys(
     assert document['INCLUDE_OBS_DIRS'] == [raw.name]
     assert prepared['environment']['DRS_UCONFIG'] == profile_result['config']
     assert prepared['environment']['APERO_QUEUE_PROGRESS'] == '1'
+    # every debug plot is streamed too (one order per looped plot)
+    assert prepared['environment']['APERO_PLOT_STREAM_DEBUG'] == '1'
     assert all('/' not in value for value in prepared['plan']['recipes'][0]
                ['keywords'])
+    # one optional step with its own run name, run on its own (Run this
+    #    step): THERM_REFI is not named by its recipe (apero_thermal)
+    for keys in (['THERM_REFI'], ['FLATREF', 'THERM_REFI', 'LEAKREF']):
+        prepared = runner.prepare(path, roots, 'ref_pre_wave', keys,
+                                  dict(run_keys=keys))
+        document = yaml.safe_load(Path(prepared['runfile']).read_text())
+        assert [key for key, enabled in document['RUN_RECIPES'].items()
+                if enabled] == keys
 
 
-def test_prepare_lamp_stage_uses_selected_observation(guided: tuple,
-                                                     monkeypatch: Any) -> None:
-    """Replace the static template night for independent lamp extraction.
+def test_prepare_lamp_stage_combines_each_lamp(guided: tuple,
+                                               monkeypatch: Any) -> None:
+    """Extract all the HC exposures combined, and all the FP exposures.
 
     :param guided: Approved onboarding workspace.
     :param monkeypatch: Pytest monkeypatch fixture.
     :return: None.
     """
     path, raw, roots = guided
+    data = path / 'data'
     profile_result = dict(name='profile', instrument='SPIROU',
                           config=str(path / 'profile'),
-                          data=str(path / 'data'), raw=str(raw), files=[])
+                          data=str(data), raw=str(raw), files=[])
     monkeypatch.setattr(profile, 'ensure_profile', lambda *args: profile_result)
     manifest = workspace.load_manifest(path, roots)
     completed = ('detector_static', 'preprocess', 'ref_pre_wave',
@@ -312,15 +324,36 @@ def test_prepare_lamp_stage_uses_selected_observation(guided: tuple,
         manifest = controller.transition(
             path, roots, manifest['revision'], stage, 'completed',
             dict(evidence=stage))
+    steps = runner.processing_steps(manifest, 'extract_lamps')
+    assert [(step['key'], step['recipe'], step['files']) for step in steps] \
+        == [('HC_COMBINED', 'apero_extract', 1),
+            ('FP_COMBINED', 'apero_extract', 1)]
+    # nothing preprocessed yet
+    with pytest.raises(ValueError, match='preprocessed'):
+        runner.prepare(path, roots, 'extract_lamps')
+    night = data / 'tmp' / raw.name
+    night.mkdir(parents=True)
+    for name in ('raw_4', 'raw_5'):
+        (night / (name + '_pp.fits')).touch()
     prepared = runner.prepare(path, roots, 'extract_lamps')
-    document = yaml.safe_load(Path(prepared['runfile']).read_text())
-    assert document['RUN_OBS_DIR'] == raw.name
-    assert document['REF_OBS_DIR'] == raw.name
-    assert document['INCLUDE_OBS_DIRS'] == [raw.name]
-    selected = [key for key, value in document['RUN_RECIPES'].items()
-                if value]
-    assert selected == ['PP_HC1HC1', 'PP_FPFP', 'EXTQUICK_HC',
-                        'EXTQUICK_FP']
+    spec = json.loads(Path(prepared['runfile']).read_text())
+    assert spec['obs_dir'] == raw.name
+    assert spec['red'] == str(data / 'red')
+    assert spec['instrument'] == 'SPIROU'
+    assert spec['arguments'] == dict(quicklook=True)
+    assert spec['steps'] == [dict(key='HC_COMBINED', files=['raw_5_pp.fits']),
+                             dict(key='FP_COMBINED', files=['raw_4_pp.fits'])]
+    assert prepared['command'][1:4] == [
+        '-P', '-m', 'apero.tools.module.new_install.lamp_extract']
+    assert prepared['run_keys'] == ['HC_COMBINED', 'FP_COMBINED']
+    assert prepared['environment']['APERO_PLOT_STREAM_DEBUG'] == '1'
+    # one step on its own
+    prepared = runner.prepare(path, roots, 'extract_lamps',
+                              stage_options=dict(run_keys=['FP_COMBINED']))
+    assert prepared['run_keys'] == ['FP_COMBINED']
+    with pytest.raises(ValueError, match='unavailable'):
+        runner.prepare(path, roots, 'extract_lamps',
+                       stage_options=dict(run_keys=['EXTQUICK_FP']))
 
 
 def test_prepare_static_stage_uses_reviewed_files(guided: tuple,
@@ -344,6 +377,8 @@ def test_prepare_static_stage_uses_reviewed_files(guided: tuple,
     assert prepared['stdin_text']
     assert Path(prepared['command'][1]).name == 'apero_static.py'
     assert prepared['environment']['APERO_ONBOARDING'] == '1'
+    # the static stages draw their own summary plots
+    assert 'APERO_PLOT_STREAM_DEBUG' not in prepared['environment']
 
 
 def test_prepare_static_stage_checkpoint_controls(guided: tuple,
@@ -439,7 +474,17 @@ def test_prepare_static_wave_uses_extracted_lamps(guided: tuple,
     assert prepared['command'][-3:] == ['wavelength', '--plot', '1']
     config = prepared['static_config']
     assert config['candidates']['fibers'] == ['AB', 'C']
-    assert 'resolution' in config['parameter_info']
+    # the settings: TOOLS.STATIC.WAVE constants with the yaml values
+    rows = {row['key']: row for group in config['groups']
+            for row in group['rows']}
+    assert [group['group'] for group in config['groups']] == [
+        'fibers', 'range', 'solver']
+    assert rows['resolution']['name'] == 'TOOLS.STATIC.WAVE.RESOLUTION'
+    assert rows['resolution']['description']
+    assert rows['wave_fiber']['options'] == ['AB', 'C']
+    assert rows['fibers']['value'] == ['AB', 'C']
+    assert rows['wave_domain']['value'] == rows['wave_domain']['default']
+    assert rows['sign']['options'] == [-1, 0, 1]
     keys = [step['key'] for step in runner.stage_steps('static_wave')]
     assert keys[2] == 'ref_cavity'
     # settings and fixes from the browser
@@ -452,7 +497,34 @@ def test_prepare_static_wave_uses_extracted_lamps(guided: tuple,
     wave = yaml.safe_load(Path(prepared['runfile']).read_text())['wavelength']
     assert wave['fibers'] == ['C'] and wave['wave_fiber'] == 'C'
     assert wave['coarse']['n_probes'] == 4
+    # the wavelength domain (checked: two increasing wavelengths)
+    options['wavelength']['wave_domain'] = [960.0, 2400.0]
+    prepared = runner.prepare(path, roots, 'static_wave',
+                              stage_options=dict(static_config=options))
+    wave = yaml.safe_load(Path(prepared['runfile']).read_text())['wavelength']
+    assert wave['wave_domain'] == [960.0, 2400.0]
+    options['wavelength']['wave_domain'] = [2400.0, 960.0]
+    with pytest.raises(ValueError, match='domain'):
+        runner.prepare(path, roots, 'static_wave',
+                       stage_options=dict(static_config=options))
+    del options['wavelength']['wave_domain']
     assert wave['fixes']['C']['excluded'] == [1, 3]
+    # the combined extractions of extract_lamps are the default pair
+    for fiber in ('AB', 'C'):
+        for stem in ('abcdec', 'fghija'):
+            (night / '{0}_pp_q2dsff_{1}.fits'.format(stem, fiber)).touch()
+    runner.lamp_outputs_file(path).write_text(json.dumps(dict(steps=[
+        dict(key='HC_COMBINED', files=['raw_5_pp.fits'], success=True,
+             outputs=[str(night / 'abcdec_pp_q2dsff_AB.fits')]),
+        dict(key='FP_COMBINED', files=['raw_4_pp.fits'], success=True,
+             outputs=[str(night / 'fghija_pp_q2dsff_AB.fits')])])))
+    prepared = runner.prepare(path, roots, 'static_wave')
+    document = yaml.safe_load(Path(prepared['runfile']).read_text())
+    assert document['files']['raw_hc_file'] == 'abcdec.fits'
+    assert document['files']['raw_fp_file'] == 'fghija.fits'
+    candidates = prepared['static_config']['candidates']
+    assert candidates['raw_hc_file'][0] == 'abcdec.fits'
+    assert candidates['combined'] == {'abcdec.fits': 1, 'fghija.fits': 1}
     invalid = [dict(files=dict(raw_hc_file='raw_0.fits')),
                dict(wavelength=dict(fibers=['A'])),
                dict(wavelength=dict(wave_fiber='C', fibers=['AB'])),

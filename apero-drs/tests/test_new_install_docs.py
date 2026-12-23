@@ -60,7 +60,7 @@ def test_constants_section_is_generated() -> None:
     assert '{#' + anchor + '}' in markdown
     # each stage group and the detector settings are listed
     groups = {group for groups in stage_parameters.RECIPE_GROUPS.values()
-              for group in groups} | {'TOOLS.STATIC'}
+              for group in groups} | {'TOOLS.STATIC', 'TOOLS.STATIC.WAVE'}
     for group in groups:
         assert '{#' + docs.anchor('group', group) + '}' in markdown, group
     # names are not repeated with their group
@@ -77,6 +77,37 @@ def test_constants_directive_links_groups() -> None:
     assert '`apero_loc`' in text and '(#const-group-CAL.LOC)' in text
     assert '(#const-group-TOOLS.STATIC)' in text
     assert 'unknown_recipe' not in text
+
+
+def test_constants_directive_lists_a_group() -> None:
+    """A group name in the directive links the group and each constant."""
+    text = docs.expand('<!-- onboarding-constants: TOOLS.STATIC.WAVE -->')
+    assert '(#const-group-TOOLS.STATIC.WAVE)' in text
+    assert '[`WAVE_FIBER`](#const-TOOLS.STATIC.WAVE.WAVE_FIBER)' in text
+
+
+def test_constants_named_in_the_text_link_to_their_section() -> None:
+    """Inline-code constant and group names link to the constants section
+    (full names, unique short names and groups; not headings, fenced code,
+    existing links or other names)."""
+    links = docs.constant_links()
+    text = docs.link_constants(
+        '## `WAVE_FIBER` heading\n'
+        'Use `WAVE_FIBER`, `CAL.EXT`, `CAL.WAVE.CCF.RV_THRES_QC` and '
+        '`DARK_DARK`; [`FIBERS`](#x) stays.\n'
+        '```\n`WAVE_TOL`\n```\n', links)
+    lines = text.split('\n')
+    assert lines[0] == '## `WAVE_FIBER` heading'
+    assert '[`WAVE_FIBER`](#const-TOOLS.STATIC.WAVE.WAVE_FIBER)' in lines[1]
+    assert '[`CAL.EXT`](#const-group-CAL.EXT)' in lines[1]
+    assert ('[`CAL.WAVE.CCF.RV_THRES_QC`]'
+            '(#const-CAL.WAVE.CCF.RV_THRES_QC)') in lines[1]
+    assert '`DARK_DARK`;' in lines[1] and '[`FIBERS`](#x)' in lines[1]
+    assert lines[3] == '`WAVE_TOL`'
+    # the static wavelength step links its settings
+    section = [item for item in docs.sections()
+               if item['id'] == docs.anchor('step', 'static_wave')][0]
+    assert '(#const-TOOLS.STATIC.WAVE.INDEPENDENT)' in section['markdown']
 
 
 def test_ari_description_expands_the_same_docs() -> None:

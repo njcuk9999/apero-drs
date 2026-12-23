@@ -585,6 +585,8 @@ def scaffold_instrument(path: workspace.PathValue,
         raise ValueError('Invalid instrument name')
     if instrument in ('.', '..') or Path(instrument).name != instrument:
         raise ValueError('Invalid instrument name')
+    # never an existing APERO instrument (or an invalid module name)
+    workspace.check_new_instrument(instrument)
     if base_instrument not in ('SPIROU', 'NIRPS_HA', 'NIRPS_HE'):
         raise ValueError('Unsupported base instrument')
     manifest = workspace.load_manifest(path, protected_roots)

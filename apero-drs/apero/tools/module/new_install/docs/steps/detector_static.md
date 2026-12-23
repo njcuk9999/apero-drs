@@ -21,7 +21,7 @@ and stored in the engineering assets of the onboarding profile.
   detector with no focal-plane mask). Each setting is documented with its
   constant:
 
-<!-- onboarding-constants: apero_static -->
+<!-- onboarding-constants: TOOLS.STATIC -->
 
 ### The internal steps
 

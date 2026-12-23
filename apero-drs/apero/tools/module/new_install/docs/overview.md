@@ -24,8 +24,8 @@ same machine; the server only listens on the local loopback interface. Use an
 SSH tunnel to reach it from another computer. `--headless` starts the server
 without opening a browser, and `--kill` stops a server still holding the
 port. The same stages can be scripted with the `init`, `scan-raw`,
-`prepare`, `run-stage` and `transition` sub-commands (see
-`apero_new_inst.py --help`); the GUI calls the same code.
+`prepare`, `run-stage`, `transition`, `review` and `publish` sub-commands
+(see `apero_new_inst.py --help`); the GUI calls the same code.
 
 ### The steps
 
@@ -41,20 +41,26 @@ when the steps it depends on are complete.
 - [Detector static calibration](#step-detector_static): build the detector
   products (median dark, flat response, dark current model, hot pixels).
 - [Preprocessing](#step-preprocess): preprocess every raw file.
-- [Reference calibrations before wavelength](#step-ref_pre_wave): reference
-  dark, bad pixels, localisation, shape, flat (and optional thermal/leak).
-- [Night calibrations before wavelength](#step-night_pre_wave): the same
-  calibrations for the night.
-- [Extract lamps](#step-extract_lamps): extract one HC and one FP exposure.
+- [Reference calibrations before static wavelength](#step-ref_pre_wave):
+  reference dark, bad pixels, localisation, shape, flat (and optional thermal/leak).
+- [Night calibrations before static wavelength](#step-night_pre_wave): the
+  same calibrations for the night.
+- [Extract lamps](#step-extract_lamps): extract all the HC exposures
+  combined, and all the FP exposures combined.
 - [Static wavelength calibration](#step-static_wave): a first wavelength
-  solution per fiber from the extracted lamps.
-- [Reference calibrations after wavelength](#step-ref_post_wave): the
-  reference wavelength solution (and optional telescope thermal).
-- [Night calibrations after wavelength](#step-night_post_wave): the nightly
-  wavelength solution (and optional telescope thermal).
-- [Review](#step-review): review the decisions and products.
-- [Publish](#step-publish): copy the reviewed instrument out of the
-  workspace.
+  solution per fiber from the extracted lamps, in guided parts (reference
+  fiber, then the other fibers, each plot confirmed, then the files).
+- [Reference calibrations after static wavelength](#step-ref_post_wave):
+  the reference wavelength solution (and optional telescope thermal).
+- [Night calibrations after static wavelength](#step-night_post_wave):
+  the nightly wavelength solution (and optional telescope thermal).
+- [Review](#step-review): check each calibration stage (quality control,
+  key values, chosen plots, parameters changed from the base instrument),
+  mark every stage and approve; **Download report** writes a PDF for the
+  APERO developers.
+- [Publish](#step-publish): a dry run of the new instrument (file tree,
+  text editor, FITS viewer), then copy it into the APERO checkout, check it,
+  commit, push, open a pull request and upload the assets.
 
 The full list of tunable constants is in [Constants](#constants).
 
@@ -92,15 +98,29 @@ on) share the same controls:
   *Parameters changed since this step ran*.
 - **Steps**: the recipes (or internal steps) of the stage in run order.
   Run one step, run from a step to the end, or run all steps. Optional steps
-  (for example thermal or leak correction) are only run when **Include** is
-  ticked. Next to each step, **Plots (N)** opens the figures of its latest
-  run and **Log** its recipe log (a step that ran a recipe several times,
-  for example once per fiber, has a list to pick the log).
-- **Start from / Stop after** (detector static and static wavelength): each
+  (for example thermal or leak correction) are only run once added (click
+  *Optional step: click to add*). They never block the next stage: once
+  every required step is complete, **Review results and continue** shows,
+  even if an optional step was not run or failed. Click a step name to
+  show its recipe steps (from its latest run) in the step tree below; click
+  it again to go back to the latest run of the stage. Next to each step,
+  **Plots (N)** opens the figures of its latest run and **Log** its recipe
+  log (a step that ran a recipe several times, for example once per fiber,
+  has a list to pick the log).
+- **Plots**: the calibration stages draw the debug plots of each recipe as
+  well as its summary plots. The viewer shows *Plot N of M* (previous /
+  next cycle round). A plot that loops over orders shows one order (the
+  middle one); pick another with **Order** (or Previous / Next) and it is
+  drawn from the inputs the run saved. Very large inputs (over
+  `APERO_PLOT_LOOP_MAX_MB`, 160 MB by default) are not saved, so those plots
+  show only the drawn order.
+- **Start from / Stop after** (detector static): each
   internal step saves a checkpoint, so you can stop after a step, inspect
   its plots, change a setting and resume from a saved checkpoint instead of
   starting again. A setting used by an earlier step needs an earlier start
-  point.
+  point. Static wavelength uses the same checkpoints but runs in guided
+  parts instead (each fiber plot confirmed before the next part; see
+  [Static wavelength calibration](#step-static_wave)).
 - **Stop run**: stops the running command (and the recipes it started). You
   can then change parameters or files and run again.
 - **Plots**: the summary figures of the recipes (those also kept for the

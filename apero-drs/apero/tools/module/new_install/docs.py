@@ -15,7 +15,10 @@ expands ``<!-- onboarding-docs -->`` in the apero_new_inst description.
 Markdown directives understood inside the files:
 
 - ``<!-- onboarding-constants: RECIPE [RECIPE ...] -->`` lists the constant
-  groups the recipes read, with links into the constants section.
+  groups the recipes read, with links into the constants section (a
+  constant group name instead of a recipe lists every constant of it).
+- A constant or group named as inline code in the overview or a step (e.g.
+  ``WAVE_FIBER`` or ``CAL.EXT``) links to its constants section.
 
 Anchors are stable: ``step-<stage>``, ``constants``, ``const-group-<GROUP>``
 and ``const-<GROUP>.<NAME>``. This module is profile-free.
@@ -49,10 +52,16 @@ CONSTANTS_DIRECTIVE = re.compile(
 DOCS_DIRECTIVE = re.compile(r'^[ \t]*<!--\s*onboarding-docs\s*-->[ \t]*$',
                             re.M)
 # the first heading of a file and its explicit anchor ("## Title {#id}")
+# a constant or group name written as inline code (not already a link):
+#    `WAVE_FIBER`, `CAL.EXT`, `CAL.WAVE.CCF.RV_THRES_QC`
+CODE_NAME_RE = re.compile(r'(?<!\[)`([A-Z][A-Z0-9_]*(?:\.[A-Z0-9_]+)*)`(?!\]\()')
+# fenced code blocks (left as they are)
+FENCE_RE = re.compile(r'^```.*?^```[ \t]*$', re.M | re.S)
 HEADING_RE = re.compile(r'^#{1,4}\s+(.*?)\s*(?:\{#([^\s}]+)\})?\s*$', re.M)
 # constant groups read by onboarding tools that are not stage recipes (the
-# detector static tool), documented with the recipe groups
-TOOL_GROUPS = {'apero_static': ('TOOLS.STATIC',)}
+# static tool: detector and wavelength settings), documented with the recipe
+# groups
+TOOL_GROUPS = {'apero_static': ('TOOLS.STATIC', 'TOOLS.STATIC.WAVE')}
 
 
 # =============================================================================
@@ -216,7 +225,8 @@ def constants_markdown(groups: Optional[List[str]] = None) -> str:
     lines = ['## Constants {{#{0}}}'.format(anchor('constants')), '',
              'These are the constants a processing step can tune from its '
              '**Parameters** panel (the detector static step: its detector '
-             'settings). Each one is declared once in '
+             'settings; the static wavelength step: its settings). A '
+             'constant named in the steps above links here. Each one is declared once in '
              '`apero/instruments/default/constants.py`; the text below is '
              'read from there (the same text as the hover help in the GUI). '
              'Values are per instrument: the panel shows the value of the '
@@ -243,12 +253,24 @@ def constants_markdown(groups: Optional[List[str]] = None) -> str:
 def recipes_markdown(recipes: List[str]) -> str:
     """The constant groups read by the recipes of one step (with links).
 
-    :param recipes: Recipe names without the instrument suffix.
+    :param recipes: Recipe names without the instrument suffix, or constant
+        group names (the group and every constant of it).
     :return: Markdown list (empty when no recipe reads stage constants).
     """
     titles = stage_parameters.group_titles(_recipe_order())
+    documented = {group['group']: group for group in constant_groups()}
     lines = []
     for recipe in recipes:
+        # a constant group (not a recipe): the group and each of its
+        #    constants
+        if recipe in documented:
+            group = documented[recipe]
+            links = ['[`{0}`](#{1})'.format(row['name'].rsplit('.', 1)[-1],
+                                            anchor('const', row['name']))
+                     for row in group['rows']]
+            lines.append('- [{0}](#{1}): {2}'.format(
+                group['title'], anchor('group', recipe), ', '.join(links)))
+            continue
         groups = _all_groups().get(recipe, ())
         singles = stage_parameters.RECIPE_CONSTANTS.get(recipe, ())
         if not groups and not singles:
@@ -261,6 +283,61 @@ def recipes_markdown(recipes: List[str]) -> str:
                   for name in singles]
         lines.append('- `{0}`: {1}'.format(recipe, ', '.join(links)))
     return '\n'.join(lines)
+
+
+def constant_links() -> Dict[str, str]:
+    """The anchors of every documented constant and group, by name.
+
+    A constant is found by its full name, and by its short name when no
+    other documented constant has the same one.
+
+    :return: {name: anchor}.
+    """
+    links: Dict[str, str] = dict()
+    shorts: Dict[str, List[str]] = dict()
+    for group in constant_groups():
+        links[group['group']] = anchor('group', group['group'])
+        for row in group['rows']:
+            links[row['name']] = anchor('const', row['name'])
+            shorts.setdefault(row['name'].rsplit('.', 1)[-1], []).append(
+                row['name'])
+    for short, names in shorts.items():
+        if len(names) == 1 and short not in links:
+            links[short] = anchor('const', names[0])
+    return links
+
+
+def link_constants(text: str, links: Optional[Dict[str, str]] = None
+                   ) -> str:
+    """Link the constants and groups named as inline code to their section.
+
+    Headings, fenced code and names already in a link are left as they are.
+
+    :param text: Markdown text.
+    :param links: Output of constant_links (read when None).
+    :return: Markdown text.
+    """
+    if links is None:
+        links = constant_links()
+
+    def _line(line: str) -> str:
+        if line.lstrip().startswith('#'):
+            return line
+        return CODE_NAME_RE.sub(
+            lambda match: '[`{0}`](#{1})'.format(
+                match.group(1), links[match.group(1)])
+            if match.group(1) in links else match.group(0), line)
+
+    out = []
+    position = 0
+    for fence in FENCE_RE.finditer(text):
+        out.append('\n'.join(_line(line) for line in
+                              text[position:fence.start()].split('\n')))
+        out.append(fence.group(0))
+        position = fence.end()
+    out.append('\n'.join(_line(line) for line in
+                          text[position:].split('\n')))
+    return ''.join(out)
 
 
 def expand(text: str) -> str:
@@ -291,13 +368,16 @@ def sections() -> List[dict]:
         per guided stage (stage set) and the constants section.
     """
     out = []
+    # the constants named in the text link to the constants section
+    links = constant_links()
     overview = OVERVIEW_FILE.read_text(encoding='utf-8')
     out.append(dict(id='overview', stage=None, title=_title(overview),
-                    markdown=expand(overview)))
+                    markdown=expand(link_constants(overview, links))))
     for stage in controller.STAGES:
         text = step_path(stage).read_text(encoding='utf-8')
         out.append(dict(id=anchor('step', stage), stage=stage,
-                        title=_title(text), markdown=expand(text)))
+                        title=_title(text),
+                        markdown=expand(link_constants(text, links))))
     constants = constants_markdown()
     out.append(dict(id=anchor('constants'), stage=None,
                     title=_title(constants), markdown=constants))

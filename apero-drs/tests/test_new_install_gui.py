@@ -32,6 +32,7 @@ from apero.tools.module.new_install import controller
 from apero.tools.module.new_install import discovery
 from apero.tools.module.new_install import gui
 from apero.tools.module.new_install import raw
+from apero.tools.module.new_install import review
 from apero.tools.module.new_install import runner
 from apero.tools.module.new_install import workspace
 
@@ -153,6 +154,11 @@ def test_core_routes_are_not_registered() -> None:
         '/api/stage-parameters', '/api/stop-stage', '/api/file-run',
         '/api/docs', '/api/step-run',
         '/api/add-definition', '/api/input-files', '/api/stage-figure',
+        '/api/stage-plot-loop', '/api/review', '/api/review-report',
+        '/api/publish', '/api/publish-dry-run', '/api/publish-file',
+        '/api/publish-edit', '/api/publish-apply', '/api/publish-undo',
+        '/api/publish-verify', '/api/publish-messages', '/api/publish-git',
+        '/api/publish-step', '/api/publish-assets', '/api/fits/plot',
         '/api/figure/send', '/api/figure/close'}
 
 
@@ -715,6 +721,41 @@ def test_stage_plot_entries_keep_the_latest_copy(tmp_path: Path) -> None:
     assert listed[0]['interactive'] is True
 
 
+def test_stage_plot_entries_list_loops_and_twins_once(tmp_path: Path) -> None:
+    """A looped plot lists its loops; an identical summary twin is dropped.
+
+    :param tmp_path: Temporary stage plot directory.
+    :return: None.
+    """
+    (tmp_path / 'loops').mkdir()
+    (tmp_path / 'loops' / '12-0001.pkl').write_bytes(b'inputs')
+    loop = dict(loops=[dict(labels=['0', '1', '2'], index=1)],
+                replay='loops/12-0001.pkl')
+    entries = [dict(file='0001-a.png', title='Order 1', func='mod.plot',
+                    name='X', time=1, loop=loop),
+               # the summary twin drew the same figure (no loop)
+               dict(file='0002-a.png', title='Order 1', func='mod.plot',
+                    name='SUM_X', time=2),
+               # inputs that escape the stage folder cannot be redrawn
+               dict(file='0003-b.png', title='Order 1', func='mod.other',
+                    name='Y', time=3,
+                    loop=dict(loops=loop['loops'], replay='../x.pkl'))]
+    for entry in entries:
+        (tmp_path / entry['file']).write_bytes(b'png')
+    (tmp_path / 'index.jsonl').write_text(
+        ''.join(json.dumps(entry) + '\n' for entry in entries),
+        encoding='utf-8')
+    listed = gui._stage_plot_entries(tmp_path)
+    assert [item['file'] for item in listed] == ['0001-a.png', '0003-b.png']
+    assert listed[0]['loop'] == dict(loops=loop['loops'], replayable=True,
+                                     reason='')
+    assert listed[1]['loop']['replayable'] is False
+    # a redrawn figure name never leaves the redraw folder
+    for name in ('../x/a.png', 'a.png', 'k/../a.png', 'k/a.txt'):
+        with pytest.raises(ValueError):
+            gui._loop_output_file(tmp_path, name)
+
+
 def test_stage_plot_entries_keep_each_step(tmp_path: Path) -> None:
     """Keep the same untitled plot once per step of a run (per fiber).
 
@@ -742,6 +783,58 @@ def test_stage_plot_entries_keep_each_step(tmp_path: Path) -> None:
          'Write output products']) == (
         '', 'Process input file 1',
         'apero.recipes.spirou.apero_extract_spirou', 'Write output products')
+
+
+def test_required_steps_done_ignores_optional_steps() -> None:
+    """Optional steps (pending or failed) never block the next stage."""
+    steps = [dict(key='FLATREF', optional=False, status='complete'),
+             dict(key='THERM_REFI', optional=True, status='failed'),
+             dict(key='LEAKREF', optional=True, status='pending')]
+    assert gui._required_steps_done('ref_pre_wave', steps) is True
+    steps[0]['status'] = 'stale'
+    assert gui._required_steps_done('ref_pre_wave', steps) is False
+    # preprocessing (file by file) and stages without steps: not decided here
+    assert gui._required_steps_done('preprocess', steps) is None
+    assert gui._required_steps_done('ref_pre_wave', steps[1:]) is None
+
+
+def test_step_run_events_show_one_recipe_step(tmp_path: Path) -> None:
+    """The step tree of one recipe step comes from its latest run only."""
+    def run(items: list, inner: str) -> list:
+        events = [dict(event='run_start'),
+                  dict(event='step_start', path=['Recipe']),
+                  dict(event='step_start', path=['Recipe', 'Process run list']),
+                  dict(event='step_items', path=['Recipe', 'Process run list'],
+                       items=items)]
+        for item in items:
+            events.append(dict(event='step_start',
+                               path=['Recipe', 'Process run list', item]))
+            events.append(dict(event='step_start', path=[
+                'Recipe', 'Process run list', item, inner]))
+        return events + [dict(event='run_end', status='complete')]
+    lines = (run(['ID00000 DARKREF', 'ID00001 BADREF a.fits'], 'Old')
+             + run(['ID00000 BADREF a.fits'], 'New')
+             + run(['ID00000 LOCREF b.fits'], 'Loc'))
+    progress_file = tmp_path / 'stage.jsonl'
+    progress_file.write_text(''.join(json.dumps(line) + '\n'
+                                     for line in lines), encoding='utf-8')
+    paths = [event.get('path') for event in
+             gui._step_run_events(progress_file, 'BADREF')]
+    # the latest BADREF run (not the later LOCREF run), without the other
+    #    run-list items
+    assert ['Recipe', 'Process run list', 'ID00000 BADREF a.fits',
+            'New'] in paths
+    assert not any(path and 'Old' in path for path in paths)
+    assert not any(path and 'ID00000 LOCREF b.fits' in path for path in paths)
+    assert gui._step_run_events(progress_file, 'DARKREF')[1:-1] == [
+        dict(event='step_start', path=['Recipe']),
+        dict(event='step_start', path=['Recipe', 'Process run list']),
+        dict(event='step_start', path=['Recipe', 'Process run list',
+                                       'ID00000 DARKREF']),
+        dict(event='step_start', path=['Recipe', 'Process run list',
+                                       'ID00000 DARKREF', 'Old'])]
+    assert gui._step_run_events(progress_file, 'FLATREF') == []
+    assert len(gui._progress_runs(progress_file)) == 3
 
 
 def test_recorded_job_after_restart(tmp_path: Path) -> None:
@@ -947,6 +1040,38 @@ def test_raw_review_rejects_duplicate_dprtype_groups(
         status='completed', decision=decision))
     assert rejected[0] == 400
     assert rejected[2]['error'] == str(drs_lang.textentry('40-530-00215'))
+
+
+def test_review_lists_every_stage_and_blocks_early_approval(
+        running_server: tuple, inputs: dict) -> None:
+    """List the reviewed stages of a new workspace and refuse its approval.
+
+    :param running_server: Running loopback onboarding server.
+    :param inputs: Explicit workspace and raw inputs.
+    :return: None.
+    """
+    assert _post(running_server, '/api/create', inputs)[0] == 200
+    status, _, data = _post(running_server, '/api/review', inputs)
+    assert status == 200, data
+    assert [stage['stage'] for stage in data['stages']] == list(
+        review.REVIEW_STAGES)
+    assert data['summary']['blocking']['hard'] == list(review.REVIEW_STAGES)
+    assert data['decision'] == {}
+    assert str(Path(inputs['workspace'])) not in json.dumps(data)
+    marks = {stage: 'ok' for stage in review.REVIEW_STAGES}
+    rejected = _post(running_server, '/api/transition', dict(
+        inputs, revision=data['revision'], stage='review',
+        status='completed', decision=dict(marks=marks)))
+    assert rejected[0] == 400
+    # the draft report (nothing approved yet)
+    status, _, report = _post(running_server, '/api/review-report', dict(
+        inputs, decision=dict(marks=marks)))
+    assert status == 200
+    assert report['data'].startswith('data:application/pdf;base64,')
+    folder = Path(inputs['workspace']) / 'review'
+    assert (folder / report['filename']).is_file()
+    saved = json.loads((folder / 'review.json').read_text(encoding='utf-8'))
+    assert saved['approved'] is False and saved['decision']['marks'] == marks
 
 
 def test_identical_raw_approval_is_idempotent(running_server: tuple,

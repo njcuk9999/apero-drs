@@ -79,13 +79,19 @@ NON_NULL_OBJ_COLS = ['OBJNAME', 'RA_DEG', 'DEC_DEG', 'PMRA', 'PMDE', 'EPOCH']
 # =============================================================================
 # Define preprocessing diagnostic functions
 # =============================================================================
-def preprocessing_plan(instrument: str, count: int = 1) -> List[dict]:
+def preprocessing_plan(instrument: str, count: int = 1,
+                       base: Optional[str] = None) -> List[dict]:
     """Declare preprocessing stages before their execution.
 
     :param instrument: instrument identifier
     :param count: number of input files in this recipe call
+    :param base: the instrument an onboarded instrument is based on
+                 (OBS.INSTRUMENT_BASE; None: the instrument itself)
     :return: JSON-friendly recipe plan matching the runtime progress paths
     """
+    # an onboarded instrument preprocesses as its base instrument
+    if not drs_text.null_text(base, ['None', '']):
+        instrument = str(base)
     detector_module = 'apero.science.preprocessing.detector.'
     generic_module = 'apero.science.preprocessing.gen_pp.'
     functions = dict()

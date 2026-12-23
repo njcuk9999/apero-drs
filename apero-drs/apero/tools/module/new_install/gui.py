@@ -11,6 +11,8 @@ import re
 import secrets
 import socket
 import stat
+import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -29,7 +31,10 @@ from apero.tools.module.new_install import controller
 from apero.tools.module.new_install import diagnostics
 from apero.tools.module.new_install import docs
 from apero.tools.module.new_install import execution
+from apero.tools.module.new_install import publish
 from apero.tools.module.new_install import raw
+from apero.tools.module.new_install import review
+from apero.tools.module.new_install import review_report
 from apero.tools.module.new_install import runner
 from apero.tools.module.new_install import stage_parameters
 from apero.tools.module.new_install import workflow
@@ -50,6 +55,14 @@ PROGRESS_READ_LIMIT = 4 * 1024 * 1024
 # newest part of a stage plot stream index that is read (one plot set per
 #    preprocessed file)
 PLOT_INDEX_BYTES = 8 * 1024 * 1024
+# redrawing another order of a looped plot (apero.plotting.loop_replay)
+LOOP_REPLAY_TIMEOUT = 300
+LOOP_SAFE = re.compile(r'^[A-Za-z0-9_.+-]+$')
+LOOP_LOCK = threading.Lock()
+# one review report written at a time (the same files)
+REPORT_LOCK = threading.Lock()
+# one publication change at a time
+PUBLISH_LOCK = threading.Lock()
 # newest part of one recipe log shown on the page
 RUN_LOG_BYTES = 512 * 1024
 BASES = ('SPIROU', 'NIRPS_HA', 'NIRPS_HE')
@@ -72,6 +85,8 @@ class OnboardingApp(webapp.GuiApp):
         self.token = secrets.token_urlsafe(32)
         self.server: Optional[ThreadingHTTPServer] = None
         self._active_job_dir: Optional[str] = None
+        # the workspace whose publication files the FITS viewer may show
+        self._publish_root: Optional[Path] = None
         # when each stage's process was first seen ended but not yet recorded
         self.finishing: Dict[str, float] = dict()
         super().__init__()
@@ -116,6 +131,22 @@ class OnboardingApp(webapp.GuiApp):
         self.add_post('/api/step-run', self.step_run)
         self.add_post('/api/stage-plot', self.stage_plot)
         self.add_post('/api/stage-figure', self.stage_figure)
+        self.add_post('/api/stage-plot-loop', self.stage_plot_loop)
+        self.add_post('/api/review', self.review)
+        self.add_post('/api/review-report', self.review_report)
+        self.add_post('/api/publish', self.publish_state)
+        self.add_post('/api/publish-dry-run', self.publish_dry_run)
+        self.add_post('/api/publish-file', self.publish_file)
+        self.add_post('/api/publish-edit', self.publish_edit)
+        self.add_post('/api/publish-apply', self.publish_apply)
+        self.add_post('/api/publish-undo', self.publish_undo)
+        self.add_post('/api/publish-verify', self.publish_verify)
+        self.add_post('/api/publish-messages', self.publish_messages)
+        self.add_post('/api/publish-git', self.publish_git)
+        self.add_post('/api/publish-step', self.publish_step)
+        self.add_post('/api/publish-assets', self.publish_assets)
+        # the shared FITS viewer, limited to the files of the publication
+        self.add_post('/api/fits/plot', self.publish_fits_plot)
         self.add_post('/api/figure/send', self.api_figure_send)
         self.add_post('/api/figure/close', self.api_figure_close)
         self.add_post('/api/shutdown', self.shutdown)
@@ -127,7 +158,7 @@ class OnboardingApp(webapp.GuiApp):
         """
         page = (STATIC / 'index.html').read_text(encoding='utf-8')
         page = page.replace('XX_CSRF_XX', html.escape(self.token, quote=True))
-        for number in range(44, 389):
+        for number in range(44, 599):
             label = html.escape(cli._text(number), quote=True)
             page = page.replace(f'XX_T{number}_XX', label)
         page = page.replace(
@@ -161,6 +192,9 @@ class OnboardingApp(webapp.GuiApp):
                     return self.api_figure_asset(request)
                 if request.route == '/api/figure/poll':
                     return self.api_figure_poll(request)
+                if request.route in ('/api/fits/info', '/api/fits/image',
+                                     '/api/fits/table'):
+                    return self.publish_fits(request)
                 if request.route.startswith('/_images/'):
                     return super().handle(request)
                 if request.route in ('/', '/index.html'):
@@ -305,6 +339,10 @@ class OnboardingApp(webapp.GuiApp):
             reason = str(error)
             if 'overlaps a protected root' in reason:
                 return webapp.Response.error(cli._text(171), 400)
+            if 'existing APERO instrument' in reason:
+                return webapp.Response.error(cli._text(496), 400)
+            if 'Invalid instrument name' in reason:
+                return webapp.Response.error(cli._text(497), 400)
             if 'must be empty' in reason:
                 try:
                     existing = workspace.load_manifest(options.workspace, roots)
@@ -347,7 +385,13 @@ class OnboardingApp(webapp.GuiApp):
             job_dir.mkdir(mode=0o700, exist_ok=True)
             self._active_job_dir = str(job_dir)
             return webapp.Response.json(_progress(options))
-        except (OSError, ValueError):
+        except ValueError as error:
+            if 'existing APERO instrument' in str(error):
+                return webapp.Response.error(cli._text(496), 400)
+            if 'Invalid instrument name' in str(error):
+                return webapp.Response.error(cli._text(497), 400)
+            return webapp.Response.error(cli._text(191), 400)
+        except OSError:
             return webapp.Response.error(cli._text(191), 400)
 
     def draft(self, request: webapp.Request) -> webapp.Response:
@@ -837,16 +881,27 @@ class OnboardingApp(webapp.GuiApp):
         result['steps'] = []
         result['checkpoints'] = []
         if stage in execution.EXECUTION_STAGES:
-            events = _latest_run_events(workspace / 'progress' /
-                                        (stage + '.jsonl'))
+            progress_file = workspace / 'progress' / (stage + '.jsonl')
+            # one recipe step chosen on the page: the recipe steps of its
+            #    latest run (not those of the latest run of the stage)
+            step_key = request.body.get('step')
+            step_states = runner.processing_step_states(manifest, stage)
+            if type(step_key) is str and step_key in {
+                    step['key'] for step in step_states}:
+                events = _step_run_events(progress_file, step_key)
+                result['tree_step'] = step_key
+            else:
+                events = _latest_run_events(progress_file)
             result['tree'] = progress_tree.from_events([], events)
             result['steps'] = runner.stage_steps(stage)
             result['checkpoints'] = runner.list_stage_checkpoints(workspace,
                                                                   stage)
             result['partial'] = runner.attempt_is_partial(manifest, stage)
             result['recipe_steps'] = _recipe_step_plots(
-                runner.processing_step_states(manifest, stage),
-                plot_entries, manifest['base_instrument'])
+                step_states, plot_entries, manifest['base_instrument'])
+            done = _required_steps_done(stage, result['recipe_steps'])
+            if done is not None:
+                result['steps_done'] = done
             # preprocessing runs file by file
             if stage == 'preprocess':
                 result['file_steps'] = _file_step_states(
@@ -938,6 +993,15 @@ class OnboardingApp(webapp.GuiApp):
         if type(filename) is not str or Path(filename).name != filename:
             raise ValueError('Invalid figure name')
         root = Path(options.workspace).resolve(strict=True) / 'plots' / stage
+        loop_file = request.body.get('loop_file')
+        if loop_file is not None:
+            # another order of a looped plot (see stage_plot_loop)
+            output = _loop_output_file(root, loop_file)
+            target = output.with_suffix('.mplfig')
+            if target.is_symlink() or not target.is_file():
+                raise ValueError('Interactive figure is unavailable')
+            return webapp.Response.json(mpl_view.open_figure(
+                str(target), [str(root / 'loops' / 'out')]))
         entries = _plot_index(root)
         entry = next((item for item in reversed(entries)
                       if item.get('file') == filename), {})
@@ -949,6 +1013,317 @@ class OnboardingApp(webapp.GuiApp):
             raise ValueError('Interactive figure is unavailable')
         return webapp.Response.json(mpl_view.open_figure(str(target),
                                                         [str(root)]))
+
+    def stage_plot_loop(self, request: webapp.Request) -> webapp.Response:
+        """Redraw a looped stage plot for other loop elements (orders).
+
+        The run drew one element of each loop and saved the plot's inputs
+        (apero.plotting.loop_replay); this draws the requested elements
+        from them, once (later requests reuse the figure).
+
+        :param request: Validated workspace, stage, streamed PNG basename
+                        and the element of each loop (indices).
+        :return: Base64 PNG payload, the loops and the redrawn file.
+        """
+        options = _options(request.body)
+        progress = _progress(options)
+        _, _, manifest = cli._verified_manifest(options)
+        stage = request.body.get('stage')
+        filename = request.body.get('filename')
+        indices = request.body.get('indices')
+        if stage not in execution.EXECUTION_STAGES or type(filename) is not str:
+            raise ValueError('Invalid plot')
+        if Path(filename).name != filename or not filename.endswith('.png'):
+            raise ValueError('Invalid plot')
+        root = Path(options.workspace).resolve(strict=True) / 'plots' / stage
+        entry = next((item for item in reversed(_plot_index(root))
+                      if item.get('file') == filename), {})
+        loop = _plot_loop(entry, root)
+        if loop is None or not loop['replayable']:
+            raise ValueError('This plot cannot be redrawn')
+        loops = loop['loops']
+        if (type(indices) is not list or not 1 <= len(indices) <= len(loops)
+                or any(type(index) is not int for index in indices)
+                or any(not 0 <= index < len(loops[number]['labels'])
+                       for number, index in enumerate(indices))):
+            raise ValueError('Invalid loop element')
+        replay = _loop_replay_path(root, entry['loop'].get('replay'))
+        key = '{0}-{1}'.format(replay.stem, '_'.join(map(str, indices)))
+        outdir = root / 'loops' / 'out' / key
+        with LOOP_LOCK:
+            found = _loop_output(outdir)
+            if found is None:
+                config = _profile_config(options.workspace, manifest)
+                environment = dict(os.environ, DRS_UCONFIG=config)
+                outdir.mkdir(mode=0o700, parents=True, exist_ok=True)
+                command = [sys.executable, '-P', '-m',
+                           'apero.plotting.loop_replay', str(replay),
+                           json.dumps(indices), str(outdir)]
+                try:
+                    done = subprocess.run(
+                        command, env=environment, cwd=str(outdir),
+                        stdin=subprocess.DEVNULL, capture_output=True,
+                        text=True, timeout=LOOP_REPLAY_TIMEOUT)
+                except subprocess.TimeoutExpired:
+                    raise ValueError('Redrawing the plot took too long')
+                found = _loop_output(outdir)
+                if found is None:
+                    lines = (done.stderr or done.stdout or '').strip()
+                    reason = lines.splitlines()[-1] if lines else ''
+                    raise ValueError('The plot could not be redrawn: '
+                                     + reason[:300])
+        path, drawn = found
+        data = path.read_bytes()
+        if len(data) > 8 * 1024 * 1024:
+            raise ValueError('The redrawn plot is too large')
+        redrawn = _plot_loop(drawn, root) or dict(loops=loops)
+        return webapp.Response.json(dict(
+            revision=progress['revision'], loop_file=key + '/' + path.name,
+            title=str(drawn.get('title') or path.name),
+            loops=redrawn['loops'],
+            interactive=path.with_suffix('.mplfig').is_file(),
+            image='data:image/png;base64,' +
+            base64.b64encode(data).decode('ascii')))
+
+    def review(self, request: webapp.Request) -> webapp.Response:
+        """The review of every calibration stage (see review.build).
+
+        :param request: Validated workspace inputs.
+        :return: Review data (no absolute paths) and the revision.
+        """
+        options = _options(request.body)
+        progress = _progress(options)
+        _, _, manifest = cli._verified_manifest(options)
+        data = _build_review(options.workspace, manifest)
+        data['revision'] = progress['revision']
+        return webapp.Response.json(data)
+
+    def review_report(self, request: webapp.Request) -> webapp.Response:
+        """Write the review report (PDF and review.json) and return the PDF.
+
+        The approved review is reported when there is one; otherwise the
+        page's draft marks (``decision``) are, marked as a draft.
+
+        :param request: Validated workspace inputs (and the draft marks).
+        :return: dict(filename, image=base64 PDF data URL, revision).
+        """
+        options = _options(request.body)
+        progress = _progress(options)
+        _, _, manifest = cli._verified_manifest(options)
+        data = _build_review(options.workspace, manifest)
+        decision, approved = _report_decision(
+            manifest, request.body.get('decision'))
+        with REPORT_LOCK:
+            pdf_path, _ = review_report.write(
+                Path(options.workspace).resolve(strict=True), data, decision,
+                approved)
+            payload = pdf_path.read_bytes()
+        return webapp.Response.json(dict(
+            revision=progress['revision'], filename=pdf_path.name,
+            data='data:application/pdf;base64,' +
+            base64.b64encode(payload).decode('ascii')))
+
+    # ------------------------------------------------------------------
+    # publish (see publish.py)
+    # ------------------------------------------------------------------
+    def _publish_context(self, request: webapp.Request) -> tuple:
+        """The workspace, checkout and manifest of a publish request.
+
+        :param request: Validated workspace inputs.
+        :return: (options, root, checkout, manifest, progress).
+        """
+        options = _options(request.body)
+        progress = _progress(options)
+        _, roots, manifest = cli._verified_manifest(options)
+        publish.check_available(options.workspace, roots)
+        root = Path(options.workspace).resolve(strict=True)
+        checkout = Path(cli._checkout())
+        self._publish_root = root
+        return options, root, checkout, manifest, progress
+
+    def publish_state(self, request: webapp.Request) -> webapp.Response:
+        """Everything the publish page shows (no change).
+
+        :param request: Validated workspace inputs.
+        :return: dict(plan, published, verify, steps, git, messages, assets).
+        """
+        options, root, checkout, manifest, progress = \
+            self._publish_context(request)
+        result = publish_summary(options.workspace, manifest, checkout)
+        result['revision'] = progress['revision']
+        return webapp.Response.json(result)
+
+    def publish_dry_run(self, request: webapp.Request) -> webapp.Response:
+        """Build the publication in the workspace (nothing in the checkout).
+
+        :param request: Validated workspace inputs.
+        :return: The plan.
+        """
+        _, root, checkout, manifest, _ = self._publish_context(request)
+        with PUBLISH_LOCK:
+            plan = publish.dry_run(root, manifest, checkout, base.__version__)
+        return webapp.Response.json(dict(plan=_public_plan(plan)))
+
+    def publish_file(self, request: webapp.Request) -> webapp.Response:
+        """One file of the publication (text, changes) for the viewer.
+
+        :param request: Validated workspace inputs and the file path.
+        :return: See publish.read_file.
+        """
+        _, root, _, _, _ = self._publish_context(request)
+        return webapp.Response.json(publish.read_file(
+            root, request.body.get('path')))
+
+    def publish_edit(self, request: webapp.Request) -> webapp.Response:
+        """Keep (text) or drop (text=None) an edit of a staged file, then
+        build the dry run again.
+
+        :param request: Validated workspace inputs, path and text.
+        :return: dict(file, plan).
+        """
+        _, root, checkout, manifest, _ = self._publish_context(request)
+        with PUBLISH_LOCK:
+            saved = publish.save_edit(root, request.body.get('path'),
+                                      request.body.get('text'))
+            plan = publish.dry_run(root, manifest, checkout, base.__version__)
+        return webapp.Response.json(dict(file=saved,
+                                         plan=_public_plan(plan)))
+
+    def publish_apply(self, request: webapp.Request) -> webapp.Response:
+        """Copy the checked dry run into the checkout (the user's explicit
+        action).
+
+        :param request: Validated workspace inputs and the plan id.
+        :return: dict(record).
+        """
+        options, root, checkout, manifest, _ = self._publish_context(request)
+        with PUBLISH_LOCK:
+            record = publish_apply(options.workspace, manifest, checkout,
+                                   request.body.get('plan'))
+        return webapp.Response.json(dict(files=len(record['files'])))
+
+    def publish_undo(self, request: webapp.Request) -> webapp.Response:
+        """Take the publication out of the checkout (before the commit).
+
+        :param request: Validated workspace inputs.
+        :return: dict(removed, failed).
+        """
+        _, root, checkout, _, _ = self._publish_context(request)
+        with PUBLISH_LOCK:
+            return webapp.Response.json(publish.undo(root, checkout))
+
+    def publish_verify(self, request: webapp.Request) -> webapp.Response:
+        """Check the published instrument in a new Python process.
+
+        :param request: Validated workspace inputs.
+        :return: The report.
+        """
+        options, root, checkout, manifest, _ = self._publish_context(request)
+        profile = Path(_profile_config(options.workspace, manifest))
+        return webapp.Response.json(publish.verify(root, checkout, profile))
+
+    def publish_messages(self, request: webapp.Request) -> webapp.Response:
+        """Keep the edited commit message and pull request text.
+
+        :param request: Validated workspace inputs, commit and pr.
+        :return: dict(success).
+        """
+        _, root, _, _, _ = self._publish_context(request)
+        publish.write_messages(root, dict(commit=request.body.get('commit'),
+                                          pr=request.body.get('pr')))
+        return webapp.Response.json(dict(success=True))
+
+    def publish_git(self, request: webapp.Request) -> webapp.Response:
+        """Run one git step (the user's explicit action).
+
+        :param request: Validated workspace inputs and the step.
+        :return: dict(step, ok, output, command).
+        """
+        _, root, checkout, _, _ = self._publish_context(request)
+        with PUBLISH_LOCK:
+            return webapp.Response.json(publish.run_git_step(
+                root, checkout, str(request.body.get('step'))))
+
+    def publish_step(self, request: webapp.Request) -> webapp.Response:
+        """Skip a step, or mark one done that the user ran themselves.
+
+        :param request: Validated workspace inputs, step and status.
+        :return: All steps.
+        """
+        _, root, _, _, _ = self._publish_context(request)
+        status = request.body.get('status')
+        if status not in ('done', 'skipped', 'pending'):
+            raise ValueError('Invalid publication step')
+        if publish.load_record(root) is None:
+            raise ValueError('Publish the instrument first')
+        return webapp.Response.json(publish.set_step(
+            root, str(request.body.get('step')), status))
+
+    def publish_assets(self, request: webapp.Request) -> webapp.Response:
+        """Start the asset upload (the user's explicit action: network).
+
+        :param request: Validated workspace inputs.
+        :return: The assets step.
+        """
+        options, root, checkout, manifest, _ = self._publish_context(request)
+        profile = Path(_profile_config(options.workspace, manifest))
+        return webapp.Response.json(publish.start_assets(root, checkout,
+                                                         profile))
+
+    def _publish_fits_path(self, request: webapp.Request) -> str:
+        """The real file of a publication path (the FITS viewer).
+
+        :param request: The request (path = checkout-relative path).
+        :return: The file path.
+        """
+        if self._publish_root is None:
+            raise ValueError('Open the publish page first')
+        return str(publish.view_path(self._publish_root,
+                                     str(request.arg('path', ''))))
+
+    def publish_fits(self, request: webapp.Request) -> webapp.Response:
+        """GET /api/fits/info|image|table for the publication's files.
+
+        :param request: The request.
+        :return: As the shared viewer routes.
+        """
+        from aperocore.gui import fits_view
+        # unavailable until the publish page names its workspace
+        if self._publish_root is None:
+            return webapp.Response.error(cli._text(59), 404)
+        try:
+            real = self._publish_fits_path(request)
+            if request.route == '/api/fits/info':
+                return webapp.Response.json(fits_view.fits_info(real))
+            if request.route == '/api/fits/image':
+                return webapp.Response(fits_view.image_png(
+                    real, hdu=request.int_arg('hdu', 0),
+                    plane=request.int_arg('plane', 0),
+                    scale=str(request.arg('scale', 'zscale')),
+                    cmap=str(request.arg('cmap', 'gray'))), 'image/png')
+            return webapp.Response.json(fits_view.table_rows(
+                real, hdu=request.int_arg('hdu', 1),
+                start=request.int_arg('start', 0),
+                nrows=request.int_arg('rows', 100)))
+        except (ValueError, fits_view.FitsViewError) as error:
+            return webapp.Response.error(str(error), 400)
+
+    def publish_fits_plot(self, request: webapp.Request) -> webapp.Response:
+        """POST /api/fits/plot for the publication's files.
+
+        :param request: The request.
+        :return: The figure session (see webapp.api_fits_plot).
+        """
+        from aperocore.gui import fits_view, mpl_view
+        real = self._publish_fits_path(request)
+        figure = fits_view.plot_figure(
+            real, hdu=request.int_arg('hdu', 0),
+            mode=str(request.arg('mode', 'table')), xname=request.arg('x'),
+            yname=request.arg('y'), axis=str(request.arg('axis', 'x')),
+            index=request.int_arg('index', 0),
+            plane=request.int_arg('plane', 0),
+            style=str(request.arg('style', 'points')))
+        return webapp.Response.json(mpl_view.open_figure_object(figure))
 
     def shutdown(self, request: webapp.Request) -> webapp.Response:
         """Stop the local onboarding HTTP server after authentication.
@@ -1010,6 +1385,24 @@ class OnboardingApp(webapp.GuiApp):
                     options.workspace, roots, revision, decision)
             except ValueError as error:
                 return webapp.Response.error(diagnostics.safe_error(error), 400)
+        elif stage == 'review' and status == 'completed':
+            # the marks are checked against the review as it is now
+            try:
+                updated = review.complete(
+                    options.workspace, roots, revision,
+                    _build_review(options.workspace, manifest), decision)
+            except ValueError as error:
+                return webapp.Response.error(diagnostics.safe_error(error), 400)
+        elif stage == 'publish' and status == 'completed':
+            # done once the instrument is published and every later step
+            #    (check, git, assets) is done or skipped
+            try:
+                decision = publish.completion(
+                    Path(options.workspace).resolve(strict=True))
+            except ValueError as error:
+                return webapp.Response.error(diagnostics.safe_error(error), 400)
+            updated = controller.transition(options.workspace, roots, revision,
+                                            stage, status, decision)
         elif stage in execution.EXECUTION_STAGES and status == 'completed':
             # a run stopped at a checkpoint has not made every output
             if runner.attempt_is_partial(manifest, stage):
@@ -1179,6 +1572,237 @@ def _plot_index(plot_root: Path) -> List[dict]:
     return entries
 
 
+def publish_summary(path: str, manifest: dict, checkout: Path) -> dict:
+    """Everything the publish page (or the CLI) shows (no change).
+
+    :param path: Workspace path.
+    :param manifest: Verified workspace manifest.
+    :param checkout: Checkout root.
+    :return: dict(plan, published, verify, steps, checkout, git, messages,
+             assets).
+    """
+    root = Path(path).resolve(strict=True)
+    plan = publish.load_plan(root)
+    record = publish.load_record(root)
+    result = dict(plan=_public_plan(plan), published=record is not None,
+                  verify=publish.load_verify(root),
+                  steps=publish.load_steps(root),
+                  checkout=str(checkout), git=None, messages=None,
+                  assets=None)
+    result['steps']['assets'] = publish.assets_state(root)
+    if plan is not None:
+        folder = publish.publish_root(root)
+        texts = publish.messages(plan, _publish_review(path, manifest))
+        for key, filename in (('commit', 'commit_message.txt'),
+                              ('pr', 'pull_request.md')):
+            saved = folder / filename
+            if saved.is_file():
+                texts[key] = saved.read_text(encoding='utf-8')
+        result['messages'] = texts
+        result['git'] = dict(publish.git_state(checkout, plan),
+                             steps=publish.git_steps(root, checkout, plan))
+        for step in result['git']['steps']:
+            step.pop('argv', None)
+        profile = Path(_profile_config(path, manifest))
+        result['assets'] = publish.assets_command(checkout, profile)
+        result['assets'].pop('argv', None)
+    return result
+
+
+def publish_apply(path: str, manifest: dict, checkout: Path,
+                  plan_id: Any) -> dict:
+    """Copy the checked dry run into the checkout, then write the approved
+    review report and the commit and pull request texts beside it.
+
+    :param path: Workspace path.
+    :param manifest: Verified workspace manifest.
+    :param checkout: Checkout root.
+    :param plan_id: The id of the dry run the user checked.
+    :return: The publication record.
+    """
+    root = Path(path).resolve(strict=True)
+    record = publish.apply(root, checkout, plan_id)
+    # the approved review report goes with the publication
+    decision, approved = _report_decision(manifest, None)
+    if approved:
+        with REPORT_LOCK:
+            review_report.write(root, _build_review(path, manifest),
+                                decision, True)
+    plan = publish.load_plan(root)
+    publish.write_messages(root, publish.messages(
+        plan, _publish_review(path, manifest)))
+    return record
+
+
+def _public_plan(plan: Optional[dict]) -> Optional[dict]:
+    """A dry run for the page (without the asset source paths).
+
+    :param plan: The plan, or None.
+    :return: The page's copy.
+    """
+    if plan is None:
+        return None
+    files = [{key: value for key, value in item.items() if key != 'source'}
+             for item in plan['files']]
+    return dict(plan, files=files)
+
+
+def _publish_review(path: str, manifest: dict) -> Optional[dict]:
+    """The approved review with its decision (for the pull request text).
+
+    :param path: Workspace path.
+    :param manifest: Verified workspace manifest.
+    :return: Review data with ``decision``, or None.
+    """
+    decision, approved = _report_decision(manifest, None)
+    if not approved:
+        return None
+    return dict(_build_review(path, manifest), decision=decision)
+
+
+def _report_decision(manifest: dict, draft: Any) -> tuple:
+    """The marks a review report shows.
+
+    :param manifest: Validated onboarding manifest.
+    :param draft: The page's draft marks (used when not approved).
+    :return: (decision, approved).
+    """
+    record = manifest['steps'].get('review') or dict()
+    decision = record.get('decision') or dict()
+    if record.get('status') == 'completed' and decision.get('approved'):
+        return decision, True
+    return review.draft(draft), False
+
+
+def _build_review(path: str, manifest: dict) -> dict:
+    """The review of a workspace with the streamed plots of each stage.
+
+    :param path: Workspace path.
+    :param manifest: Verified workspace manifest.
+    :return: Review data (see review.build).
+    """
+    root = Path(path).resolve(strict=True)
+    return review.build(root, manifest, lambda stage: _stage_plot_entries(
+        root / 'plots' / stage))
+
+
+def _plot_loop(entry: dict, plot_root: Path) -> Optional[dict]:
+    """The loops of a looped plot entry (see apero.plotting.loop_replay).
+
+    :param entry: Plot index entry.
+    :param plot_root: Stage plot stream directory.
+    :return: dict(loops=[dict(labels, index)], replayable, reason) or None
+             when the plot has no loop.
+    """
+    loop = entry.get('loop')
+    if type(loop) is not dict or type(loop.get('loops')) is not list:
+        return None
+    loops = []
+    for item in loop['loops'][:4]:
+        if type(item) is not dict:
+            return None
+        labels = item.get('labels')
+        index = item.get('index')
+        if (type(labels) is not list or not labels or type(index) is not int
+                or not 0 <= index < len(labels)):
+            return None
+        loops.append(dict(labels=[str(label)[:80] for label in labels[:2000]],
+                          index=index))
+    if not loops:
+        return None
+    replayable = _loop_replay_path(plot_root, loop.get('replay')) is not None
+    return dict(loops=loops, replayable=replayable,
+                reason=str(loop.get('reason') or '')[:200])
+
+
+def _loop_replay_path(plot_root: Path, replay: Any) -> Optional[Path]:
+    """The saved inputs of a looped plot, inside the stage plot directory.
+
+    :param plot_root: Stage plot stream directory.
+    :param replay: Relative path recorded by the run (loops/<name>.pkl).
+    :return: The file, or None when it is invalid or missing.
+    """
+    if type(replay) is not str:
+        return None
+    parts = Path(replay).parts
+    if (len(parts) != 2 or parts[0] != 'loops' or not parts[1].endswith('.pkl')
+            or not LOOP_SAFE.match(parts[1])):
+        return None
+    path = plot_root / 'loops' / parts[1]
+    if path.is_symlink() or not path.is_file():
+        return None
+    return path
+
+
+def _loop_output(outdir: Path) -> Optional[tuple]:
+    """The figure a loop replay drew (its stream index).
+
+    :param outdir: Replay output directory.
+    :return: (png path, index entry) or None when nothing was drawn.
+    """
+    for entry in reversed(_plot_index(outdir)):
+        filename = entry.get('file')
+        if (type(filename) is str and Path(filename).name == filename
+                and filename.endswith('.png')):
+            path = outdir / filename
+            if path.is_file() and not path.is_symlink():
+                return path, entry
+    return None
+
+
+def _loop_output_file(plot_root: Path, loop_file: Any) -> Path:
+    """Validate a redrawn figure name (<replay key>/<png name>).
+
+    :param plot_root: Stage plot stream directory.
+    :param loop_file: Name returned by stage_plot_loop.
+    :return: The png file.
+    """
+    if type(loop_file) is not str:
+        raise ValueError('Invalid figure name')
+    parts = Path(loop_file).parts
+    if (len(parts) != 2 or not all(LOOP_SAFE.match(part) for part in parts)
+            or not parts[1].endswith('.png')):
+        raise ValueError('Invalid figure name')
+    path = plot_root / 'loops' / 'out' / parts[0] / parts[1]
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('Invalid figure name')
+    return path
+
+
+def _profile_config(path: str, manifest: dict) -> str:
+    """The isolated profile configuration of a workspace (read only).
+
+    :param path: Workspace path.
+    :param manifest: Verified workspace manifest.
+    :return: The profile configuration directory (DRS_UCONFIG).
+    """
+    profile = manifest.get('outputs', {}).get('profile')
+    if type(profile) is not dict or type(profile.get('config')) is not str:
+        raise ValueError('The workspace has no profile yet')
+    root = Path(path).resolve(strict=True)
+    config = Path(profile['config']).resolve(strict=True)
+    if root not in config.parents:
+        raise ValueError('Profile target is outside the workspace')
+    return str(config)
+
+
+def _required_steps_done(stage: str, steps: List[dict]) -> Optional[bool]:
+    """Whether every required recipe step of a stage is complete.
+
+    The stage can be approved then, whatever the latest run was (e.g. a
+    failed or never run optional step).
+
+    :param stage: Guided execution stage.
+    :param steps: Recipe step states (runner.processing_step_states).
+    :return: True/False, or None for a stage without recipe steps (and
+             preprocessing, which runs file by file).
+    """
+    required = [step for step in steps if not step.get('optional')]
+    if stage == 'preprocess' or not required:
+        return None
+    return all(step.get('status') == 'complete' for step in required)
+
+
 def _plot_step_context(path: List[str]) -> tuple:
     """The steps inside a run a streamed plot was made in.
 
@@ -1227,13 +1851,22 @@ def _stage_plot_entries(plot_root: Path) -> List[dict]:
         if type(path) is not list or any(type(part) is not str
                                          for part in path):
             path = []
+        name = str(entry.get('name') or '')
+        # a debug plot and its summary twin drawing the same figure (same
+        #    function and title) are listed once
         key = (str(entry.get('func') or ''), str(entry.get('title') or ''),
-               str(entry.get('name') or ''))
+               name[len('SUM_'):] if name.startswith('SUM_') else name)
         # each run of a run list keeps its own copy (one per file), and so
         # does each step of a run (e.g. one figure per fiber group)
         run = tuple(_plot_entry_files(dict(step=dict(path=path))))
         run += _plot_step_context(path)
-        latest.pop(key + run, None)
+        previous = latest.pop(key + run, None)
+        loop = _plot_loop(entry, plot_root)
+        # (the twin that can show other orders stays)
+        if (previous is not None and previous['loop'] is not None
+                and loop is None and previous['name'] != name):
+            latest[key + run] = previous
+            continue
         figure = entry.get('figure')
         interactive = (figure == filename[:-4] + '.mplfig'
                        and (plot_root / figure).is_file())
@@ -1241,10 +1874,10 @@ def _stage_plot_entries(plot_root: Path) -> List[dict]:
         if type(description) is not str:
             description = ''
         latest[key + run] = dict(file=filename, title=key[1] or filename,
-                           name=key[2], func=key[0],
+                           name=name, func=key[0],
                            description=description[:2048],
                            interactive=interactive, step=dict(path=path),
-                           time=entry.get('time'))
+                           time=entry.get('time'), loop=loop)
     return list(latest.values())
 
 
@@ -1290,15 +1923,15 @@ def _options(body: dict) -> argparse.Namespace:
     return argparse.Namespace(**values)
 
 
-def _latest_run_events(path: Path) -> list:
-    """Read the progress events of the latest run of a stage.
+def _progress_runs(path: Path) -> List[list]:
+    """Read the progress events of a stage, one list per run.
 
-    The stage progress file collects every attempt; only the events after
-    the last run start belong to the latest run. Large files are read from
-    their end only.
+    The stage progress file collects every attempt; a run starts at each
+    run start event. Large files are read from their end only.
 
     :param path: Stage progress file (JSON lines).
-    :return: Event dictionaries of the latest run (empty when unavailable).
+    :return: Event dictionaries of each run, oldest run first (empty when
+             unavailable).
     """
     if not path.is_file() or path.is_symlink():
         return []
@@ -1313,7 +1946,7 @@ def _latest_run_events(path: Path) -> list:
     # the first line may be cut when the file was read from its end
     if size > PROGRESS_READ_LIMIT:
         lines = lines[1:]
-    events = []
+    runs: List[list] = [[]]
     for line in lines:
         try:
             event = json.loads(line)
@@ -1322,9 +1955,62 @@ def _latest_run_events(path: Path) -> list:
         if type(event) is not dict:
             continue
         if event.get('event') == 'run_start':
-            events = []
-        events.append(event)
-    return events
+            runs.append([])
+        runs[-1].append(event)
+    return [run for run in runs if run]
+
+
+def _latest_run_events(path: Path) -> list:
+    """Read the progress events of the latest run of a stage.
+
+    :param path: Stage progress file (JSON lines).
+    :return: Event dictionaries of the latest run (empty when unavailable).
+    """
+    runs = _progress_runs(path)
+    return runs[-1] if runs else []
+
+
+def _step_run_events(path: Path, key: str) -> list:
+    """Read the progress events of one recipe step in its latest run.
+
+    A processing run lists each recipe call as a run-list item
+    (``ID00001 BADREF file1 ...``) under ``Recipe / Process run list``. Only
+    that item (and the two parents) is kept, so the tree shows the recipe
+    steps of that one step.
+
+    :param path: Stage progress file (JSON lines).
+    :param key: Run key of the step (e.g. BADREF).
+    :return: Event dictionaries (empty when the step has not run).
+    """
+    def item_of(event: dict) -> Optional[str]:
+        event_path = event.get('path')
+        if (type(event_path) is not list or len(event_path) < 3
+                or event_path[1] != 'Process run list'
+                or type(event_path[2]) is not str):
+            return None
+        match = RUN_ITEM_KEY.match(event_path[2])
+        return event_path[2] if match and match.group(1) == key else None
+
+    for run in reversed(_progress_runs(path)):
+        items = {item_of(event) for event in run} - {None}
+        if not items:
+            continue
+        # a run list holds one item per call (the latest call shown)
+        item = [item_of(event) for event in run
+                if item_of(event) is not None][-1]
+        parents = (['Recipe'], ['Recipe', 'Process run list'])
+        events = []
+        for event in run:
+            if event.get('event') in ('run_start', 'run_end'):
+                events.append(event)
+            elif item_of(event) == item:
+                events.append(event)
+            # (not the run list's item list: the other steps are not shown)
+            elif (event.get('path') in parents
+                  and event.get('event') != 'step_items'):
+                events.append(event)
+        return events
+    return []
 
 
 def _progress(options: argparse.Namespace) -> dict:
@@ -1393,9 +2079,12 @@ def _handler(app: OnboardingApp) -> type:
                 return
             try:
                 parsed = urlsplit(self.path)
-                # only the figure poll takes a query (?id=&wait=, read by
-                #    the shared mpl.js transport)
-                polled = method == 'GET' and parsed.path == '/api/figure/poll'
+                # only the figure poll (?id=&wait=, read by the shared
+                #    mpl.js transport) and the FITS viewer of the publication
+                #    (?path=&hdu=..., limited to its files) take a query
+                polled = method == 'GET' and parsed.path in (
+                    '/api/figure/poll', '/api/fits/info', '/api/fits/image',
+                    '/api/fits/table')
                 if parsed.fragment or (parsed.query and not polled):
                     raise ValueError
                 body: Any = None

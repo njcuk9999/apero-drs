@@ -42,6 +42,36 @@ def workspace_paths(tmp_path: Path, spirou_params: Any) -> tuple:
     return tmp_path / 'workspace', [protected]
 
 
+@pytest.mark.parametrize('name', ['SPIROU', 'spirou', 'Nirps_He', 'NIRPS_HA',
+                                  'none', 'default'])
+def test_existing_instruments_cannot_be_onboarded(workspace_paths: tuple,
+                                                  name: str) -> None:
+    """A new instrument never takes the name of an existing one.
+
+    :param workspace_paths: Workspace path and protected roots.
+    :param name: An existing (or reserved) instrument name.
+    :return: None.
+    """
+    path, roots = workspace_paths
+    with pytest.raises(ValueError, match='existing APERO instrument'):
+        workspace.create_workspace(path, roots, name, 'SPIROU')
+    assert not path.exists()
+
+
+@pytest.mark.parametrize('name', ['', '1st', 'new inst', 'a/b', 'x' * 40])
+def test_invalid_instrument_names_are_refused(workspace_paths: tuple,
+                                              name: str) -> None:
+    """A new instrument name must be a module name.
+
+    :param workspace_paths: Workspace path and protected roots.
+    :param name: An invalid name.
+    :return: None.
+    """
+    path, roots = workspace_paths
+    with pytest.raises(ValueError, match='Invalid instrument name'):
+        workspace.create_workspace(path, roots, name, 'SPIROU')
+
+
 def test_create_load_and_update(workspace_paths: tuple) -> None:
     """Round-trip plain data and advance exactly one revision per change.
 
@@ -49,10 +79,10 @@ def test_create_load_and_update(workspace_paths: tuple) -> None:
     :return: None.
     """
     path, roots = workspace_paths
-    initial = workspace.create_workspace(path, roots, 'NIRPS_HE', 'NIRPS')
+    initial = workspace.create_workspace(path, roots, 'NEW_INST', 'NIRPS')
     assert initial['revision'] == 0
     assert initial['version'] == workspace.CURRENT_VERSION
-    assert initial['instrument'] == 'NIRPS_HE'
+    assert initial['instrument'] == 'NEW_INST'
     assert initial['base_instrument'] == 'NIRPS'
     assert all(initial[key] == {} for key in workspace.DATA_KEYS)
     assert workspace.load_manifest(path, roots) == initial

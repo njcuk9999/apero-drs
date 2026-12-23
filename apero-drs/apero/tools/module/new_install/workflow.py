@@ -119,24 +119,34 @@ def stage_plan(manifest: dict, stage: str) -> dict:
                             ['detector static products']),
         'preprocess': ('Run preprocessing with plot and parameter review.',
                        ['approved preprocessing products']),
-        'ref_pre_wave': (
-            'Run applicable pre-wavelength reference calibrations.',
-            ['reference calibration products']),
-        'night_pre_wave': ('Run applicable pre-wavelength night calibrations.',
+        'ref_pre_wave': ('Run the reference calibrations needed before '
+                         'the static wavelength.',
+                         ['reference calibration products']),
+        'night_pre_wave': ('Run the night calibrations needed before the '
+                           'static wavelength.',
                            ['night calibration products']),
-        'extract_lamps': ('Extract independent HC and FP lamp products.',
+        'extract_lamps': ('Extract all the HC exposures combined, and all '
+                          'the FP exposures combined, in quick-look mode (no '
+                          'wavelength solution exists before the static '
+                          'wavelength stage).',
                           ['HC and FP extraction products']),
         'static_wave': ('Solve a first wavelength solution per fiber from '
-                        'the extracted HC and FP.',
+                        'the extracted HC and FP, in guided parts: the '
+                        'reference fiber, then the other fibers (each plot '
+                        'confirmed), then the files.',
                         ['per-fiber wavelength solution']),
-        'ref_post_wave': ('Review and rerun post-wavelength reference steps.',
-                          ['post-wavelength reference products']),
-        'night_post_wave': ('Review and rerun post-wavelength night steps.',
-                            ['post-wavelength night products']),
+        'ref_post_wave': ('Run the reference calibrations that use the '
+                          'static wavelength.',
+                          ['reference products after static wavelength']),
+        'night_post_wave': ('Run the night calibrations that use the '
+                            'static wavelength.',
+                            ['night products after static wavelength']),
         'review': ('Review decisions, provenance and dependent outputs.',
                    ['review decision']),
-        'publish': ('Publish only after every prerequisite is completed.',
-                    ['explicit publication decision']),
+        'publish': ('Copy the instrument into the APERO checkout (after a '
+                    'dry run), check it, then commit, push, open a pull '
+                    'request and upload the assets.',
+                    ['published instrument']),
     }
     description, evidence = descriptions[stage]
     result = dict(stage=stage, description=description, evidence=list(evidence),
@@ -478,13 +488,12 @@ def prepare_stage(path: workspace.PathValue,
         return dict(plan=plan, result=prepared,
                     revision=manifest['revision'])
 
-    if stage == 'review':
-        reviewed = dict(options)
-        updated = controller.transition(path, protected_roots,
-                                        manifest['revision'], stage,
-                                        'completed', dict(review=reviewed))
-        return dict(plan=plan, result=reviewed,
-                    revision=updated['revision'])
+    if stage in ('review', 'publish'):
+        # the review and the publication have their own pages (gui
+        #    /api/review and /api/publish*, see review.py and publish.py):
+        #    nothing to prepare
+        return dict(plan=plan, result=dict(),
+                    revision=manifest['revision'])
 
     evidence = options.get('evidence')
     if type(evidence) is not dict or not evidence:

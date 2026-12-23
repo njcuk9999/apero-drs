@@ -64,7 +64,12 @@ ARI rules instead.
   `onboarding.js`): `overview`, `step-<stage>`, `constants`,
   `const-group-<GROUP>`, `const-<GROUP.NAME>`. Link between steps and to
   constants with `[text](#anchor)`; list a step's constant groups with
-  `<!-- onboarding-constants: recipe [recipe ...] -->`.
+  `<!-- onboarding-constants: recipe [recipe ...] -->` (a group name
+  instead of a recipe lists every constant of that group). Write constant
+  and group names as inline code (`WAVE_FIBER`, `CAL.EXT`, full names):
+  `docs.link_constants` links them to the constants section (short names
+  only when unique); every constant the GUI shows must be in a documented
+  group, so its name click lands on an entry.
 - The GUI shows **Docs for this step** in the stage panel and **Open this
   step** under each step section; keep both working when stages change.
 - When adding or renaming a stage, a recipe of a stage, or a stage constant

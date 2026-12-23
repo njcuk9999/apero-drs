@@ -33,6 +33,7 @@ RECIPE_GROUPS = {
     'apero_shape_ref': ('CAL.SHAPE',),
     'apero_shape': ('CAL.SHAPE',),
     'apero_flat': ('CAL.FLAT', 'CAL.EXT'),
+    'apero_extract': ('CAL.EXT',),
     'apero_thermal': ('CAL.THERM',),
     'apero_leak_ref': ('CAL.LEAK',),
     'apero_leak': ('CAL.LEAK',),

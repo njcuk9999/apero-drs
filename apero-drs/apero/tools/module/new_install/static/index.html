@@ -217,6 +217,81 @@
       <section id="stage-actions" hidden aria-labelledby="stage-actions-title">
         <h2 id="stage-actions-title"></h2>
         <p id="stage-purpose" class="section-purpose"></p>
+        <section id="review-panel" class="review-panel" hidden>
+          <p id="review-intro" class="section-purpose"></p>
+          <p id="review-loading" class="section-purpose" role="status" hidden></p>
+          <dl id="review-header" class="review-header"></dl>
+          <section id="review-parameters" class="review-parameters"></section>
+    <section id="review-used" class="review-parameters review-used"></section>
+          <p id="review-marked" class="review-marked" aria-live="polite"></p>
+          <ol id="review-stages" class="review-stages"></ol>
+          <div id="review-override" class="review-override" hidden>
+            <p id="review-override-warning" class="review-warning"></p>
+            <label class="review-override-check"><input type="checkbox" id="review-override-check">
+              <span id="review-override-label"></span></label>
+            <label for="review-override-note" class="review-note-label"></label>
+            <textarea id="review-override-note" rows="3" maxlength="4000"></textarea>
+          </div>
+          <div class="actions">
+            <button type="button" id="review-report" hidden></button>
+            <button type="button" id="review-approve" class="primary"></button>
+          </div>
+          <p id="review-message" role="alert"></p>
+        </section>
+        <section id="publish-panel" class="publish-panel" hidden>
+          <p class="section-purpose">XX_T528_XX</p>
+          <div class="actions">
+            <button type="button" id="publish-dry-run" class="primary">XX_T529_XX</button>
+          </div>
+          <p id="publish-loading" class="section-purpose" role="status" hidden></p>
+          <section id="publish-plan" class="publish-plan" hidden>
+            <h3>XX_T531_XX</h3>
+            <p id="publish-totals" class="section-purpose" hidden></p>
+            <div id="publish-notices"></div>
+            <div id="publish-tree" class="publish-browser"></div>
+            <div class="actions">
+              <button type="button" id="publish-apply" class="primary">XX_T544_XX</button>
+              <button type="button" id="publish-undo" hidden>XX_T546_XX</button>
+            </div>
+            <p id="publish-done" class="section-purpose"></p>
+          </section>
+          <section id="publish-after" class="publish-after" hidden>
+            <h3>XX_T548_XX</h3>
+            <p class="section-purpose">XX_T549_XX</p>
+            <div class="publish-step" data-publish-step="verify">
+              <span class="publish-status"></span>
+              <button type="button" id="publish-verify">XX_T550_XX</button>
+              <button type="button" class="publish-skip">XX_T558_XX</button>
+            </div>
+            <ul id="publish-checks" class="publish-checks"></ul>
+            <h3>XX_T552_XX</h3>
+            <textarea id="publish-commit-text" rows="6" spellcheck="false"></textarea>
+            <h3>XX_T553_XX</h3>
+            <textarea id="publish-pr-text" rows="10" spellcheck="false"></textarea>
+            <div class="actions">
+              <button type="button" id="publish-save-texts">XX_T555_XX</button>
+              <button type="button" data-copy="publish-commit-text">XX_T554_XX: XX_T552_XX</button>
+              <button type="button" data-copy="publish-pr-text">XX_T554_XX: XX_T553_XX</button>
+            </div>
+            <h3>XX_T556_XX</h3>
+            <ol id="publish-git" class="publish-git"></ol>
+            <h3>XX_T565_XX</h3>
+            <p class="section-purpose">XX_T566_XX</p>
+            <div class="publish-step" data-publish-step="assets">
+              <span class="publish-status"></span>
+              <code id="publish-assets-command" class="publish-command"></code>
+              <button type="button" data-copy-code="publish-assets-command">XX_T554_XX</button>
+              <button type="button" id="publish-assets">XX_T557_XX</button>
+              <button type="button" class="publish-mark">XX_T559_XX</button>
+              <button type="button" class="publish-skip">XX_T558_XX</button>
+            </div>
+            <pre id="publish-assets-log" class="publish-output" hidden></pre>
+            <div class="actions">
+              <button type="button" id="publish-finish" class="primary">XX_T572_XX</button>
+            </div>
+          </section>
+          <p id="publish-message" role="alert"></p>
+        </section>
         <div id="stage-loading" class="stage-loading" role="status" hidden>
           <label for="stage-progress">XX_T275_XX</label>
           <progress id="stage-progress"></progress>
@@ -246,6 +321,7 @@
             <button type="button" id="run-remaining-files" hidden>XX_T374_XX</button>
             <button type="button" id="run-all-recipes">XX_T368_XX</button>
           </div>
+          <p id="processing-steps-message" class="processing-steps-message" role="alert"></p>
           <ol id="processing-step-list" class="processing-step-list"></ol>
         </section>
         <div id="stage-walkthrough" class="stage-walkthrough" hidden>
@@ -256,6 +332,11 @@
             <button type="button" id="restart-steps">XX_T344_XX</button>
           </div>
         </div>
+        <section id="wave-walkthrough" class="wave-walkthrough" hidden>
+          <p id="wave-walkthrough-intro" class="section-purpose"></p>
+          <div id="wave-tabs" class="wave-tabs" role="tablist"></div>
+          <ol id="wave-parts" class="wave-parts"></ol>
+        </section>
         <details id="checkpoint-details" class="checkpoint-details" hidden>
           <summary>XX_T350_XX</summary>
           <fieldset id="checkpoint-controls" class="checkpoint-controls" hidden>
@@ -272,7 +353,8 @@
         </div>
         <div id="stage-console" hidden>
           <div id="stage-steps-panel" hidden>
-            <div class="console-heading"><strong>XX_T281_XX</strong></div>
+            <div class="console-heading"><strong>XX_T281_XX</strong>
+              <span id="stage-steps-scope" class="stage-steps-scope"></span></div>
             <div id="stage-steps-scroll" class="step-tree-scroll">
             <table class="step-tree">
               <thead><tr><th scope="col">XX_T287_XX</th>
@@ -374,7 +456,11 @@
       data-parameter-reset="XX_T362_XX" data-parameter-used-by="XX_T363_XX"
       data-parameters-changed="XX_T364_XX" data-run-this-step="XX_T366_XX"
       data-run-from-here="XX_T367_XX" data-include-step="XX_T369_XX"
-      data-step-stale="XX_T370_XX" data-optional-step="XX_T372_XX"
+      data-step-stale="XX_T370_XX" data-optional-step="XX_T372_XX" data-optional-step-added="XX_T389_XX" data-optional-step-help="XX_T390_XX" data-required-steps-done="XX_T391_XX" data-step-tree-of="XX_T392_XX" data-step-tree-not-run="XX_T393_XX" data-step-tree-latest="XX_T394_XX" data-step-tree-pick="XX_T395_XX" data-combined-lamp="XX_T396_XX" data-lamp-files="XX_T397_XX" data-wave-group-fibers="XX_T398_XX" data-wave-group-range="XX_T399_XX" data-wave-group-solver="XX_T400_XX"
+      data-wave-intro="XX_T401_XX" data-wave-prepare-title="XX_T402_XX" data-wave-prepare-help="XX_T403_XX" data-wave-ref-title="XX_T404_XX" data-wave-ref-help="XX_T405_XX" data-wave-others-title="XX_T406_XX" data-wave-others-help="XX_T407_XX" data-wave-write-title="XX_T408_XX" data-wave-write-help="XX_T409_XX" data-wave-part-run="XX_T410_XX" data-wave-part-rerun="XX_T411_XX" data-wave-part-done="XX_T412_XX" data-wave-part-pending="XX_T413_XX" data-wave-part-waiting="XX_T414_XX" data-wave-part-confirm-first="XX_T415_XX" data-wave-confirm-fiber="XX_T416_XX" data-wave-no-plot="XX_T417_XX" data-wave-fiber-fixes="XX_T418_XX" data-wave-no-others="XX_T419_XX" data-wave-fixes-changed="XX_T420_XX" data-wave-tab-prepare="XX_T421_XX" data-wave-tab-reference="XX_T422_XX" data-wave-tab-others="XX_T423_XX" data-wave-tab-write="XX_T424_XX"
+      data-plot-loop-order="XX_T425_XX" data-plot-loop-item="XX_T426_XX" data-plot-loop-drawing="XX_T427_XX" data-plot-loop-previous="XX_T428_XX" data-plot-loop-next="XX_T429_XX" data-plot-loop-unavailable="XX_T430_XX" data-plot-position="XX_T431_XX"
+      data-review-intro="XX_T432_XX" data-review-instrument="XX_T433_XX" data-review-base="XX_T434_XX" data-review-version="XX_T435_XX" data-review-raw="XX_T436_XX" data-review-parameters="XX_T437_XX" data-review-no-parameters="XX_T438_XX" data-review-constants="XX_T439_XX" data-review-configuration="XX_T440_XX" data-review-static="XX_T441_XX" data-review-name="XX_T442_XX" data-review-base-value="XX_T443_XX" data-review-new-value="XX_T444_XX" data-review-used-by="XX_T445_XX" data-review-change="XX_T446_XX" data-review-qc="XX_T447_XX" data-review-no-qc="XX_T448_XX" data-review-value="XX_T449_XX" data-review-rule="XX_T450_XX" data-review-result="XX_T451_XX" data-review-passed="XX_T452_XX" data-review-check-failed="XX_T453_XX" data-review-numbers="XX_T454_XX" data-review-plots="XX_T455_XX" data-review-missing-plots="XX_T456_XX" data-review-mark-ok="XX_T457_XX" data-review-mark-attention="XX_T458_XX" data-review-note="XX_T459_XX" data-review-note-help="XX_T460_XX" data-review-attempts="XX_T461_XX" data-review-override="XX_T462_XX" data-review-override-warning="XX_T463_XX" data-review-approve="XX_T464_XX" data-review-approved="XX_T465_XX" data-review-flag-not-completed="XX_T466_XX" data-review-flag-qc-failed="XX_T467_XX" data-review-flag-step-failed="XX_T468_XX" data-review-flag-step-stale="XX_T469_XX" data-review-flag-step-not-run="XX_T470_XX" data-review-flag-orders-missing="XX_T471_XX" data-review-flag-fiber-copied="XX_T472_XX" data-review-flag-no-plots="XX_T473_XX" data-review-report="XX_T474_XX" data-review-marked="XX_T475_XX" data-review-show-qc="XX_T476_XX" data-review-step="XX_T477_XX" data-review-added="XX_T478_XX" data-review-changed="XX_T479_XX" data-review-removed="XX_T480_XX" data-review-loading="XX_T481_XX" data-review-next="XX_T490_XX" data-review-used="XX_T491_XX" data-review-used-help="XX_T492_XX" data-review-used-count="XX_T493_XX" data-review-group="XX_T494_XX" data-review-used-changed="XX_T495_XX"
+      data-publish-intro="XX_T528_XX" data-publish-dry-run="XX_T529_XX" data-publish-dry-run-again="XX_T530_XX" data-publish-files="XX_T531_XX" data-publish-totals="XX_T532_XX" data-publish-new="XX_T533_XX" data-publish-edited="XX_T534_XX" data-publish-asset="XX_T535_XX" data-publish-onboarding="XX_T536_XX" data-publish-base="XX_T537_XX" data-publish-renamed="XX_T538_XX" data-publish-edited-by-you="XX_T539_XX" data-publish-conflicts="XX_T540_XX" data-publish-kept="XX_T541_XX" data-publish-uncommitted="XX_T542_XX" data-publish-excluded="XX_T543_XX" data-publish-publish="XX_T544_XX" data-publish-publish-confirm="XX_T545_XX" data-publish-undo="XX_T546_XX" data-publish-published="XX_T547_XX" data-publish-verify="XX_T548_XX" data-publish-verify-help="XX_T549_XX" data-publish-run-check="XX_T550_XX" data-publish-mismatches="XX_T551_XX" data-publish-commit-message="XX_T552_XX" data-publish-pull-request="XX_T553_XX" data-publish-copy="XX_T554_XX" data-publish-save-texts="XX_T555_XX" data-publish-git-steps="XX_T556_XX" data-publish-run="XX_T557_XX" data-publish-skip="XX_T558_XX" data-publish-mark-done="XX_T559_XX" data-publish-branch="XX_T560_XX" data-publish-commit="XX_T561_XX" data-publish-push="XX_T562_XX" data-publish-pr="XX_T563_XX" data-publish-no-gh="XX_T564_XX" data-publish-assets="XX_T565_XX" data-publish-assets-help="XX_T566_XX" data-publish-done="XX_T567_XX" data-publish-skipped="XX_T568_XX" data-publish-failed="XX_T569_XX" data-publish-running="XX_T570_XX" data-publish-not-done="XX_T571_XX" data-publish-finish="XX_T572_XX" data-publish-save="XX_T573_XX" data-publish-revert="XX_T574_XX" data-publish-text="XX_T575_XX" data-publish-changes="XX_T576_XX" data-publish-binary="XX_T577_XX" data-publish-copied="XX_T578_XX" data-publish-undo-confirm="XX_T579_XX" data-publish-assets-confirm="XX_T580_XX" data-publish-git-confirm="XX_T581_XX" data-publish-first="XX_T582_XX" data-publish-complete="XX_T583_XX" data-publish-filter="XX_T591_XX" data-publish-all="XX_T592_XX" data-publish-code-tile="XX_T593_XX" data-publish-edit-tile="XX_T594_XX" data-publish-asset-tile="XX_T595_XX" data-publish-expand="XX_T596_XX" data-publish-collapse="XX_T597_XX" data-publish-no-match="XX_T598_XX"
       data-invalid-parameters="XX_T371_XX" data-run-this-file="XX_T373_XX" data-file-log="XX_T382_XX"
       data-no-file-log="XX_T383_XX" data-file-log-title="XX_T384_XX"
       data-full-description="XX_T385_XX" data-step-docs="XX_T386_XX"

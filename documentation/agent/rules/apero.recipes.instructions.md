@@ -62,6 +62,11 @@
   relevant instrument `recipe_definitions.py`, and call it from recipe/science
   code as `recipe.plot('PLOT_NAME', ...)` with arrays/properties passed as
   keyword arguments.
+- A plot worth checking when onboarding a new instrument gets an
+  `onboarding: review:` entry in `definitions.yaml` (a list of
+  `{stage, rank, most, check}`: the onboarding stage, its order on the
+  review page, how many of the latest copies to show, and what the user
+  should look for). The review page and its PDF report show only these.
 - Do not write fallback/dual-path code to support an old file, database, or
   calibration layout alongside the new one (e.g. `if is_combined: ... else:
   <old behaviour>`). APERO profiles are reset/rebuilt from a clean state

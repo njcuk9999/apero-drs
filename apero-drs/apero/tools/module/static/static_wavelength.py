@@ -305,7 +305,19 @@ def wavelength_steps(params: ParamDict, recipe: Any, sparams: Dict[str, Any],
             sol.solve()
         except coarse.CoarseSolverError as error:
             raise AperoCodedException(params, error.code, targs=error.targs)
-        return coarse.add_prefix(coarse.solution_values(sol), 'fib0')
+        values = coarse.add_prefix(coarse.solution_values(sol), 'fib0')
+        # the summary plot of the reference fiber (checked before the
+        #    other fibers are solved from its cavity)
+        _summary_plot(dict(state, **values), [ref_fiber])
+        return values
+
+    def _summary_plot(state: Dict[str, Any], plot_fibers: List[str]) -> None:
+        """The summary plot of each of these solved fibers."""
+        solutions = fiber_solutions(state)
+        for fiber in plot_fibers:
+            if fiber in solutions:
+                recipe.plot('SUM_STATIC_WAVE', solutions=solutions,
+                            fiber=fiber)
 
     def _other_fibers(state: Dict[str, Any]) -> Dict[str, Any]:
         """Step 5: the other fibers (with the reference cavity)."""
@@ -335,13 +347,15 @@ def wavelength_steps(params: ParamDict, recipe: Any, sparams: Dict[str, Any],
             solutions[fiber] = values
             out.update(coarse.add_prefix(values, 'fib{0}'.format(it)))
         coarse.compare_fibers(solutions, ref_fiber, log=_log)
+        # the summary plot of every other fiber
+        _summary_plot(dict(state, **out), fibers[1:])
         return out
 
     def _plots(state: Dict[str, Any]) -> None:
-        """Step 6: plot the solutions."""
+        """Step 6: plot the solutions (debug plots; the summary plot of
+        each fiber is drawn by the step that solved it)."""
         solutions = fiber_solutions(state)
         recipe.plot('STATIC_WAVE', solutions=solutions)
-        recipe.plot('SUM_STATIC_WAVE', solutions=solutions, fiber=ref_fiber)
 
     def _products(state: Dict[str, Any]) -> Dict[str, Any]:
         """Step 7: write the static wavelength files."""
@@ -546,6 +560,29 @@ def fill_missing_orders(params: ParamDict, fiber: str,
     return wave, cheb
 
 
+def solution_qc(values: Dict[str, Any], source: str) -> list:
+    """The fit statistics of a fiber's solution as quality control lists.
+
+    They are informational (logic 'None', always passed): the static
+    solution has no thresholds, the onboarding review shows the values.
+
+    :param values: Solution values of the fiber (coarse.solution_values).
+    :param source: Fiber whose solution was used.
+    :return: [names, values, logic, pass] (see DrsFitsFile.add_qckeys).
+    """
+    summary = values.get('summary', dict())
+    norders = int(values.get('norders', 0))
+    rows = [('ORDERS SOLVED', int(summary.get('n_orders', 0))),
+            ('ORDERS TOTAL', norders),
+            ('HC LINES', int(summary.get('n_lines', 0))),
+            ('HC RMS M/S', float(summary.get('rms', np.nan))),
+            ('HC MEDIAN M/S', float(summary.get('median', np.nan))),
+            ('SOLUTION FIBER', str(source))]
+    names = [row[0] for row in rows]
+    qc_values = [row[1] for row in rows]
+    return [names, qc_values, ['None'] * len(rows), [1] * len(rows)]
+
+
 def package_wavesol(params: ParamDict, recipe: Any, cal_path: str,
                     state: Dict[str, Any], ref_fiber: str) -> List[str]:
     """Write STATIC_WAVE_REF for every fiber and the cavity file.
@@ -623,6 +660,9 @@ def package_wavesol(params: ParamDict, recipe: Any, cal_path: str,
         wprops['WAVEFILE'] = static_file.basename
         # add the standard wave keys to the static file
         static_file = wave_mod.add_wave_keys(static_file, wprops)
+        # the fit statistics of the solution (informational quality
+        #    control keys: they never fail, a review reads them)
+        static_file.add_qckeys(solution_qc(values, source))
         drs_static.save_static_file(params, recipe, static_file,
                                     desc='wave solution', data_list=[wave],
                                     hdr_kwargs=hdr_kwargs)

@@ -244,7 +244,7 @@ def progress(path: workspace.PathValue,
 
     Only the visible prefix is returned. Each item contains its identifier,
     status, decision, blocking prerequisite identifiers, and completion gate.
-    The publish stage records a decision and never publishes anything.
+    The publish stage records the decision once publish.py has published.
 
     :param path: Existing isolated workspace path.
     :param protected_roots: Existing roots that must not overlap the workspace.
@@ -278,7 +278,7 @@ def transition(path: workspace.PathValue,
     an empty object, and an explicit stale transition requires a decision.
     Only visible stages may be changed. All completed and skipped downstream
     decisions become stale when an earlier recorded result changes. A publish
-    completion is solely a stored decision, not an instruction to publish.
+    completion is a stored decision; the copy itself is publish.apply.
 
     :param path: Existing isolated workspace path.
     :param protected_roots: Existing roots that must not overlap the workspace.

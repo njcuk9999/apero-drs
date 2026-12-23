@@ -14,6 +14,10 @@ const futureStages = document.getElementById('future-stages').content;
 const stageItems = new Map(Array.from(
   [...stageList.children, ...futureStages.children], item =>
   [item.dataset.stage, item]));
+// every stage shows its number of all the stages (e.g. 01/14)
+stageItems.forEach(item => {
+  item.dataset.total = String(stageItems.size).padStart(2, '0');
+});
 const message = document.getElementById('message');
 const words = document.getElementById('translations').dataset;
 const navbar = document.querySelector('.navbar');
@@ -33,6 +37,9 @@ let opened = null;
 let generation = 0;
 let pending = false;
 let currentStage = null;
+// the recipe step whose recipe steps the step tree shows (null: the latest
+//   run of the stage)
+let selectedStepKey = null;
 let rawReviewRevision = null;
 let rawReviewComplete = false;
 let headerIndexCards = [];
@@ -158,7 +165,13 @@ const stepTreeOpen = {};
 // the latest stage-log response (re-rendered when a step is toggled)
 let lastStageLog = null;
 // steps and saved checkpoints of the open stage, and whether it runs
-let stageSteps = {steps: [], checkpoints: []};
+let stageSteps = {steps: [], checkpoints: [], plots: []};
+// static_wave: the per-fiber fixes, the fiber cards of the guided parts and
+//    the confirmations ({confirmed: {fiber: checkpoint id}, runFixes:
+//    {fiber: fixes the fiber was last solved with}}, kept in the draft)
+let waveFixSets = {};
+let waveFiberCards = {};
+let waveState = null;
 let stageRunning = false;
 let setupOpenedByUser = false;
 const executionStages = new Set(['detector_static', 'preprocess',
@@ -168,7 +181,7 @@ const executionStages = new Set(['detector_static', 'preprocess',
 const staticStages = new Set(['detector_static', 'static_wave']);
 // processing stages run as recipe steps with tunable constants
 const parameterStages = new Set(['preprocess', 'ref_pre_wave',
-  'night_pre_wave', 'ref_post_wave', 'night_post_wave']);
+  'night_pre_wave', 'extract_lamps', 'ref_post_wave', 'night_post_wave']);
 let processingSteps = [];
 // preprocessing: its raw files and their state
 let fileSteps = [];
@@ -200,10 +213,12 @@ const stagePurpose = {
   static_wave: words.wavePurpose,
   ref_post_wave: words.processingPurpose,
   night_post_wave: words.processingPurpose,
-  review: words.reviewPurpose, publish: words.reviewPurpose
+  review: words.reviewPurpose, publish: ''
 };
 let visibleSteps = [];
 let configurationData = null;
+let reviewData = null;
+let reviewState = null;
 let configurationSetupPending = false;
 let detectorSetupPending = false;
 let configurationGroup = 'constants';
@@ -1283,7 +1298,8 @@ function selectStage(step) {
   const setup = document.getElementById('stage-setup');
   setup.hidden = !staticStages.has(step.id);
   setup.open = true;
-  stageSteps = {steps: [], checkpoints: []};
+  stageSteps = {steps: [], checkpoints: [], plots: []};
+  document.getElementById('wave-walkthrough').hidden = true;
   stageRunning = false; setupOpenedByUser = false;
   document.getElementById('stage-running').hidden = true;
   stagePlots.hidden = false;
@@ -1321,7 +1337,14 @@ function selectStage(step) {
   }
   document.getElementById('stage-parameters').hidden = true;
   document.getElementById('processing-steps').hidden = true;
-  processingSteps = []; fileSteps = [];
+  // the review has its own page (and approval)
+  showReviewPanel(step.id === 'review');
+  showPublishPanel(step.id === 'publish');
+  if (step.id === 'review' || step.id === 'publish') {
+    document.getElementById('prepare-stage').hidden = true;
+    stagePlots.hidden = true;
+  }
+  processingSteps = []; fileSteps = []; selectedStepKey = null;
   if (parameterStages.has(step.id)) {
     loadStageParameters();
     // the latest run (steps, plots) to review before running again
@@ -1450,6 +1473,7 @@ function showOpenedWorkspace(result) {
   configurationSetupPending = false;
   detectorSetupPending = false;
   configurationData = null;
+  reviewData = null; reviewState = null;
   headerIndexCards = [];
   opened = {workspace_id: result.workspace_id, revision: result.revision,
     uiDraft: result.ui_draft || {}};
@@ -1749,7 +1773,9 @@ document.getElementById('docs-panel').addEventListener('click', event => {
   const target = document.getElementById(link.getAttribute('href').slice(1));
   if (!target) return;
   event.preventDefault();
-  target.scrollIntoView({behavior: 'smooth', block: 'start'});
+  // (a constant link jumps far, to the constants section: no smooth
+  //    scrolling, as in openDocs)
+  target.scrollIntoView({block: 'start'});
 });
 
 // the short help links of the workspace form point into the documentation
@@ -1765,6 +1791,7 @@ form.addEventListener('input', () => {
   generation += 1;
   scanForm.reset();
   configurationData = null;
+  reviewData = null; reviewState = null;
   configurationSetupPending = false;
   detectorSetupPending = false;
   headerIndexCards = [];
@@ -1794,6 +1821,7 @@ form.addEventListener('submit', async event => {
   pending = true;
   currentStage = null;
   configurationData = null;
+  reviewData = null; reviewState = null;
   headerIndexCards = [];
   selectedHeaderNames = [];
   selectedHeaderModes = {};
@@ -1865,7 +1893,9 @@ function currentDraft() {
       previous.configuration_items || {},
     stage_settings: stageSettings,
     stage_parameter_edits: stageParameterEdits(previous),
-    stage_step_includes: stageStepIncludes(previous)
+    stage_step_includes: stageStepIncludes(previous),
+    wave_state: waveState || loadWaveState(previous.wave_state),
+    review_state: reviewState || loadReviewState(previous.review_state)
   };
 }
 
@@ -2724,7 +2754,9 @@ function updateStaticRun() {
 
 function staticSettingChanged(event) {
   // every change of a stage setting is saved in the draft
-  if (event.target.closest('#detector-settings')) scheduleDraftSave();
+  if (!event.target.closest('#detector-settings')) return;
+  if (event.target.closest('#wave-parameter-groups')) updateWaveRun();
+  scheduleDraftSave();
 }
 document.getElementById('detector-settings').addEventListener('input',
   staticSettingChanged);
@@ -2743,12 +2775,12 @@ function waveSetting(title, help, input) {
   return label;
 }
 
-function waveSelect(field, choices, value) {
+function waveSelect(field, choices, value, label = choice => choice) {
   const select = document.createElement('select');
   select.dataset.waveField = field;
   choices.forEach(choice => {
     const option = document.createElement('option');
-    option.value = choice; option.textContent = choice;
+    option.value = choice; option.textContent = label(choice);
     select.append(option);
   });
   if (choices.includes(value)) select.value = value;
@@ -2776,68 +2808,60 @@ function renderWaveSettings(config) {
   const requirement = document.createElement('p');
   requirement.textContent = words.waveRequirements;
   files.append(filesTitle, requirement);
+  // a combined extraction (extract_lamps) is named by its exposure count
+  const combined = candidates.combined || {};
+  const lampLabel = name => Object.hasOwn(combined, name)
+    ? words.combinedLamp.replace('{0}', combined[name]).replace('{1}', name)
+    : name;
   ['raw_hc_file', 'raw_fp_file'].forEach(key => {
     files.append(waveSetting(key, '', waveSelect(`files.${key}`,
-      candidates[key] || [], config.files?.[key])));
+      candidates[key] || [], config.files?.[key], lampLabel)));
   });
-  files.append(waveSetting(words.waveReference, '',
-    waveSelect('wavelength.wave_fiber', fibers, wave.wave_fiber)));
-  const fiberList = document.createElement('div');
-  fiberList.className = 'detector-file-list';
-  fiberList.dataset.waveField = 'wavelength.fibers';
-  fiberList.readValue = () => [...fiberList.querySelectorAll('input:checked')]
-    .map(check => check.value);
-  fibers.forEach(fiber => {
-    const option = document.createElement('label');
-    const check = document.createElement('input'); check.type = 'checkbox';
-    check.value = fiber; check.checked = (wave.fibers || []).includes(fiber);
-    option.append(check, document.createTextNode(fiber));
-    fiberList.append(option);
+  // settings: TOOLS.STATIC.WAVE constants (the same rows as the stage
+  //    parameters of the processing stages: description, default, reset)
+  const settings = document.createElement('div');
+  settings.id = 'wave-parameter-groups';
+  const open = new Set([...holder.dataset.openGroups?.split(',') || []]);
+  (config.groups || []).forEach((group, index) => {
+    const section = document.createElement('details');
+    section.className = 'parameter-group';
+    section.dataset.group = group.group;
+    section.open = open.size ? open.has(group.group) : index === 0;
+    section.addEventListener('toggle', () => {
+      holder.dataset.openGroups = [...settings.querySelectorAll(
+        'details[open]')].map(item => item.dataset.group).join(',');
+    });
+    const summary = document.createElement('summary');
+    const title = document.createElement('strong');
+    const groupTitle = {fibers: words.waveGroupFibers,
+      range: words.waveGroupRange, solver: words.waveGroupSolver};
+    title.textContent = groupTitle[group.group] || group.group;
+    const count = document.createElement('span');
+    count.className = 'parameter-count';
+    summary.append(title, count);
+    section.append(summary);
+    group.rows.forEach(row => {
+      const line = parameterRow(row, row.value);
+      line.dataset.waveKey = row.key;
+      section.append(line);
+    });
+    settings.append(section);
   });
-  files.append(waveSetting(words.waveFibers, '', fiberList));
-  const independent = document.createElement('input');
-  independent.type = 'checkbox'; independent.checked = Boolean(wave.independent);
-  independent.dataset.waveField = 'wavelength.independent';
-  files.append(waveSetting(words.waveIndependent, '', independent));
-  // solver settings (help from the static yaml comments)
-  const solver = document.createElement('section');
-  const solverTitle = document.createElement('h3');
-  solverTitle.textContent = words.waveSettings;
-  solver.append(solverTitle);
-  Object.entries(wave.coarse || {}).forEach(([key, value]) => {
-    const help = config.parameter_info?.[key]?.description || key;
-    let input;
-    if (typeof value === 'boolean') {
-      input = document.createElement('input'); input.type = 'checkbox';
-      input.checked = value;
-    } else if (key === 'cavity_mm') {
-      input = document.createElement('input'); input.type = 'text';
-      input.value = Array.isArray(value) ? value.join(', ') : '';
-      input.placeholder = 'min, max';
-    } else {
-      input = document.createElement('input'); input.type = 'number';
-      input.step = Number.isInteger(value) && !['wave_first', 'wave_last',
-        'resolution'].includes(key) ? '1' : 'any';
-      input.value = value === null ? '' : value;
-      // only the resolution may be left empty (null)
-      input.required = key !== 'resolution';
-    }
-    input.dataset.waveField = `coarse.${key}`;
-    solver.append(waveSetting(key, help, input));
-  });
-  // fixes per fiber (after looking at the plots of a run)
-  const fixes = document.createElement('section');
-  const fixesTitle = document.createElement('h3');
-  fixesTitle.textContent = words.waveFixes;
-  const fixHelp = document.createElement('p');
-  fixHelp.textContent = words.waveFixHelp;
-  fixes.append(fixesTitle, fixHelp);
+  // fixes per fiber: shown with the plot of the fiber in the guided parts
+  //    (built here, with the other settings, so they are always read)
+  waveFixSets = {};
   fibers.forEach(fiber => {
     const current = wave.fixes?.[fiber] || {};
-    const group = document.createElement('fieldset');
+    const group = document.createElement('details');
     group.className = 'wave-fixes';
-    const legend = document.createElement('legend');
-    legend.textContent = fiber;
+    group.open = Object.values(current).some(value => Array.isArray(value)
+      ? value.length : (value && typeof value === 'object'
+        ? Object.keys(value).length : Boolean(value)));
+    const legend = document.createElement('summary');
+    legend.textContent = words.waveFiberFixes.replace('{0}', fiber);
+    const help = document.createElement('p');
+    help.className = 'parameter-description';
+    help.textContent = words.waveFixHelp;
     const forced = Object.entries(current.forced_m || {})
       .map(([order, mval]) => `${order}:${mval}`).join(', ');
     const offset = document.createElement('input');
@@ -2848,7 +2872,7 @@ function renderWaveSettings(config) {
     cavity.type = 'number'; cavity.step = 'any'; cavity.min = '0';
     cavity.value = current.cavity_override ?? '';
     cavity.dataset.waveField = `fixes.${fiber}.cavity_override`;
-    group.append(legend,
+    group.append(legend, help,
       waveSetting(words.waveExcluded, '', waveText(
         `fixes.${fiber}.excluded`, (current.excluded || []).join(', '),
         '0, 5')),
@@ -2856,9 +2880,11 @@ function renderWaveSettings(config) {
         `fixes.${fiber}.forced_m`, forced, '12:3456')),
       waveSetting(words.waveOffset, '', offset),
       waveSetting(words.waveCavity, '', cavity));
-    fixes.append(group);
+    waveFixSets[fiber] = group;
   });
-  holder.append(files, solver, fixes);
+  waveState = loadWaveState(opened?.uiDraft?.wave_state);
+  buildWaveParts();
+  holder.append(files, settings);
   holder.hidden = false;
   updateWaveRun();
 }
@@ -2882,8 +2908,18 @@ function parseForced(text) {
   return result;
 }
 
+const waveTopKeys = new Set(['wave_fiber', 'fibers', 'independent',
+  'wave_domain', 'wave_approx']);
+
 function waveOptions() {
   const result = {files: {}, wavelength: {coarse: {}, fixes: {}}};
+  document.querySelectorAll('#wave-parameter-groups .parameter-item')
+    .forEach(line => {
+      const key = line.dataset.waveKey;
+      const value = parameterValue(line) ?? null;
+      if (waveTopKeys.has(key)) result.wavelength[key] = value;
+      else result.wavelength.coarse[key] = value;
+    });
   document.querySelectorAll('[data-wave-field]').forEach(input => {
     const [group, key, field] = input.dataset.waveField.split('.');
     const text = typeof input.value === 'string' ? input.value.trim() : '';
@@ -2922,11 +2958,43 @@ function waveOptions() {
   return result;
 }
 
+function waveRowValid(line) {
+  // the checks the runner makes on these settings (its error otherwise)
+  const value = parameterValue(line);
+  const pair = item => Array.isArray(item) && item.length === 2 &&
+    item.every(part => typeof part === 'number' && part > 0) &&
+    item[0] < item[1];
+  switch (line.dataset.waveKey) {
+    case 'wave_domain': return pair(value);
+    case 'cavity_mm': return value === null || pair(value);
+    case 'resolution': return value === null || value > 0;
+    case 'fibers': return Array.isArray(value) && value.length > 0 &&
+      new Set(value).size === value.length;
+    default: return value !== null && value !== '';
+  }
+}
+
 function updateWaveRun() {
   const options = waveOptions();
   const fields = [...document.querySelectorAll('[data-wave-field]')];
-  const valid = fields.every(field => !field.checkValidity ||
+  let valid = fields.every(field => !field.checkValidity ||
     field.checkValidity());
+  // the settings rows: changed (from the template) and valid
+  document.querySelectorAll('#wave-parameter-groups .parameter-group')
+    .forEach(section => {
+      let changed = 0;
+      section.querySelectorAll('.parameter-item').forEach(line => {
+        const lineValid = parameterValid(line) && waveRowValid(line);
+        const isChanged = JSON.stringify(parameterValue(line) ?? null) !==
+          line.dataset.default;
+        line.classList.toggle('is-changed', isChanged);
+        line.classList.toggle('invalid', !lineValid);
+        if (isChanged) changed += 1;
+        if (!lineValid) valid = false;
+      });
+      section.querySelector('.parameter-count').textContent = changed
+        ? words.parametersChanged.replace('{0}', changed) : '';
+    });
   const wave = options.wavelength;
   runStageButton.disabled = !valid || !wave.fibers?.length ||
     !wave.fibers.includes(wave.wave_fiber) ||
@@ -3038,11 +3106,11 @@ function fillSelect(select, choices) {
   if (choices.some(([value]) => value === previous)) select.value = previous;
 }
 
-function renderCheckpointChoices(steps, checkpoints) {
+function renderCheckpointChoices(steps, checkpoints, plots = []) {
   const controls = document.getElementById('checkpoint-controls');
   controls.hidden = !steps.length || !staticStages.has(currentStage);
   document.getElementById('checkpoint-details').hidden = controls.hidden;
-  stageSteps = {steps, checkpoints};
+  stageSteps = {steps, checkpoints, plots};
   renderWalkthrough();
   if (!steps.length) return;
   const labels = Object.fromEntries(steps.map(step => [step.key, step.label]));
@@ -3080,6 +3148,23 @@ function nextStepPlan() {
 function renderWalkthrough() {
   // walk the user through the steps of a checkpointed stage
   const panel = document.getElementById('stage-walkthrough');
+  // static_wave: guided parts, each checked before the next (no run of
+  //    every step at once)
+  const guided = currentStage === 'static_wave' &&
+    Boolean(document.getElementById('detector-settings').children.length) &&
+    stageSteps.steps.length > 0;
+  document.getElementById('wave-walkthrough').hidden = !guided;
+  if (guided) {
+    panel.hidden = true;
+    runStageButton.hidden = true;
+    document.getElementById('checkpoint-details').hidden = true;
+    renderProcessingSteps();
+    updateWaveParts();
+    if (Object.keys(waveCurrentCheckpoints()).length && !setupOpenedByUser) {
+      document.getElementById('stage-setup').open = false;
+    }
+    return;
+  }
   const plan = staticStages.has(currentStage) ? nextStepPlan() : null;
   panel.hidden = !plan ||
     !document.getElementById('detector-settings').children.length;
@@ -3103,6 +3188,1540 @@ function renderWalkthrough() {
     document.getElementById('stage-setup').open = false;
   }
 }
+
+// static_wave parts: their steps and the step whose checkpoint they
+//    resume from (the reference part always searches the cavity again, so
+//    changed search settings never meet an out-of-date checkpoint)
+const waveParts = [
+  {key: 'prepare', steps: ['hc_catalogue', 'night_reduction'], from: null},
+  {key: 'reference', steps: ['ref_cavity', 'ref_solve'],
+    from: 'night_reduction'},
+  {key: 'others', steps: ['other_fibers'], from: 'ref_solve'},
+  {key: 'write', steps: ['plots', 'products', 'update_repo'],
+    from: 'other_fibers'}];
+
+function loadWaveState(saved) {
+  // the saved confirmations (an older or empty draft has none)
+  const plain = value => value && typeof value === 'object' &&
+    !Array.isArray(value) ? {...value} : {};
+  return {confirmed: plain(saved?.confirmed), runFixes: plain(saved?.runFixes)};
+}
+
+// the part shown in the inner tabs (null: the part to act on next)
+let waveSelectedPart = null;
+
+function waveCurrentCheckpoints() {
+  // the checkpoints of the latest chain: the newest checkpoint of a step
+  //   counts only when it is not older than the one of the step before
+  const current = {};
+  let floor = -1;
+  for (const step of stageSteps.steps) {
+    const found = stageSteps.checkpoints.find(item => item.step === step.key);
+    if (!found || Number(found.attempt) < floor) break;
+    current[step.key] = found;
+    floor = Number(found.attempt);
+  }
+  return current;
+}
+
+function waveFibers() {
+  // the reference fiber and the other fibers of the current settings
+  const wave = waveOptions().wavelength;
+  const fibers = wave.fibers || [];
+  const ref = fibers.includes(wave.wave_fiber) ? wave.wave_fiber : fibers[0];
+  return {ref, others: fibers.filter(fiber => fiber !== ref),
+    fixes: wave.fixes || {}};
+}
+
+function waveFiberPlot(fiber, checkpoint) {
+  // the newest summary plot of a fiber made by the run that saved the
+  //   checkpoint of the step that solved it (the plot comes just before)
+  if (!checkpoint) return null;
+  const found = (stageSteps.plots || []).filter(plot =>
+    plot.name === 'SUM_STATIC_WAVE' && typeof plot.time === 'number' &&
+    (plot.title || '').startsWith(`fiber ${fiber}:`) &&
+    plot.time <= checkpoint.created + 1);
+  found.sort((first, second) => first.time - second.time);
+  return found.at(-1) || null;
+}
+
+function waveFixesChanged(fiber, fixes) {
+  // the fixes of a fiber differ from those it was last solved with
+  const used = waveState?.runFixes?.[fiber];
+  return used !== undefined && used !== JSON.stringify(fixes[fiber] || {});
+}
+
+function buildWaveParts() {
+  const list = document.getElementById('wave-parts');
+  document.getElementById('wave-walkthrough-intro').textContent =
+    words.waveIntro;
+  list.replaceChildren();
+  const tabs = document.getElementById('wave-tabs');
+  tabs.replaceChildren();
+  waveSelectedPart = null;
+  const tabTexts = {prepare: words.waveTabPrepare,
+    reference: words.waveTabReference, others: words.waveTabOthers,
+    write: words.waveTabWrite};
+  const texts = {
+    prepare: [words.wavePrepareTitle, words.wavePrepareHelp],
+    reference: [words.waveRefTitle, words.waveRefHelp],
+    others: [words.waveOthersTitle, words.waveOthersHelp],
+    write: [words.waveWriteTitle, words.waveWriteHelp]};
+  waveParts.forEach(part => {
+    const item = document.createElement('li');
+    item.className = 'wave-part';
+    item.dataset.part = part.key;
+    const heading = document.createElement('div');
+    heading.className = 'wave-part-heading';
+    const title = document.createElement('strong');
+    const status = document.createElement('span');
+    status.className = 'wave-part-status';
+    heading.append(title, status);
+    const help = document.createElement('p');
+    help.className = 'section-purpose';
+    help.textContent = texts[part.key][1];
+    const fibers = document.createElement('div');
+    fibers.className = 'wave-fibers';
+    const note = document.createElement('p');
+    note.className = 'wave-part-note';
+    const run = document.createElement('button');
+    run.type = 'button';
+    run.addEventListener('click', () => runWavePart(part));
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    actions.append(run);
+    item.append(heading, help, fibers, note, actions);
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'wave-tab';
+    tab.setAttribute('role', 'tab');
+    tab.id = `wave-tab-${part.key}`;
+    tab.setAttribute('aria-controls', `wave-part-${part.key}`);
+    tab.addEventListener('click', () => {
+      waveSelectedPart = part.key;
+      updateWaveParts();
+    });
+    tabs.append(tab);
+    item.id = `wave-part-${part.key}`;
+    item.setAttribute('role', 'tabpanel');
+    item.setAttribute('aria-labelledby', tab.id);
+    item.parts = {title, status, fibers, note, run, tab,
+      text: texts[part.key][0], tabText: tabTexts[part.key]};
+    list.append(item);
+  });
+  // one card per fiber (moved to the part that solves it)
+  waveFiberCards = {};
+  Object.entries(waveFixSets).forEach(([fiber, fixes]) => {
+    const card = document.createElement('div');
+    card.className = 'wave-fiber';
+    card.dataset.fiber = fiber;
+    const image = document.createElement('img');
+    image.hidden = true;
+    image.addEventListener('click', () => {
+      if (card.plotEntry) {
+        openPlotViewer(currentStage, [card.plotEntry], 0);
+      }
+    });
+    const missing = document.createElement('p');
+    missing.className = 'wave-part-note';
+    const confirm = document.createElement('label');
+    confirm.className = 'wave-confirm';
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.addEventListener('change', () => {
+      if (check.checked && card.checkpointId) {
+        waveState.confirmed[fiber] = card.checkpointId;
+      } else {
+        delete waveState.confirmed[fiber];
+      }
+      // back to the part to act on (the next one once all are confirmed)
+      waveSelectedPart = null;
+      scheduleDraftSave();
+      renderWalkthrough();
+    });
+    const confirmText = document.createElement('span');
+    confirmText.textContent = words.waveConfirmFiber.replace('{0}', fiber);
+    confirm.append(check, confirmText);
+    card.append(image, missing, confirm, fixes);
+    card.parts = {image, missing, confirm, check};
+    waveFiberCards[fiber] = card;
+  });
+  // a fix typed in a card is a setting of the stage (saved in the draft)
+  list.oninput = list.onchange = event => {
+    if (event.target.closest('.wave-fixes')) {
+      updateWaveRun();
+      scheduleDraftSave();
+    }
+  };
+}
+
+function updateWaveFiber(card, checkpoint, fixes) {
+  // the plot, the confirmation and the fixes of one fiber
+  const fiber = card.dataset.fiber;
+  const plot = waveFiberPlot(fiber, checkpoint);
+  const {image, missing, confirm, check} = card.parts;
+  card.plotEntry = plot;
+  card.checkpointId = checkpoint?.id || null;
+  const changed = waveFixesChanged(fiber, fixes);
+  missing.hidden = Boolean(plot) && !changed;
+  missing.textContent = changed ? words.waveFixesChanged
+    : words.waveNoPlot.replace('{0}', fiber);
+  confirm.hidden = !plot;
+  const confirmed = Boolean(plot) && !changed &&
+    waveState.confirmed[fiber] === checkpoint.id;
+  check.checked = confirmed;
+  check.disabled = changed || stageRunning;
+  card.classList.toggle('is-confirmed', confirmed);
+  image.hidden = !plot;
+  if (plot && image.dataset.plot !== plot.file) {
+    image.dataset.plot = plot.file;
+    image.alt = plot.title || plot.file;
+    image.title = plot.title || plot.file;
+    post('/api/stage-plot', {...inputs(), stage: 'static_wave',
+      revision: opened.revision, filename: plot.file}).then(data => {
+      if (image.dataset.plot === plot.file) image.src = data.image;
+    }).catch(() => { image.hidden = true; });
+  }
+  return confirmed;
+}
+
+function updateWaveParts() {
+  // statuses, plots, confirmations and run buttons of the guided parts
+  if (!waveState) return;
+  const current = waveCurrentCheckpoints();
+  const {ref, others, fixes} = waveFibers();
+  const blocked = runStageButton.disabled || stageRunning;
+  let previousReady = true;
+  let previousDone = true;
+  // the part to act on: the first not run, or with a fiber to confirm
+  let actOn = null;
+  const items = [...document.querySelectorAll('#wave-parts .wave-part')];
+  items.forEach(item => {
+    const part = waveParts.find(entry => entry.key === item.dataset.part);
+    const {title, status, fibers, note, run, text} = item.parts;
+    const partFibers = part.key === 'reference' ? [ref].filter(Boolean)
+      : part.key === 'others' ? others : [];
+    title.textContent = text.replace('{0}', partFibers.join(', ') ||
+      (part.key === 'others' ? '-' : ''));
+    const done = part.steps.every(step => current[step]);
+    // the fibers of this part: their plot (from this part's last run)
+    const solved = current[part.steps.at(-1)];
+    const wanted = partFibers.map(fiber => waveFiberCards[fiber])
+      .filter(Boolean);
+    wanted.forEach(card => {
+      if (card.parentElement !== fibers) fibers.append(card);
+    });
+    [...fibers.children].forEach(card => {
+      if (!wanted.includes(card)) card.remove();
+    });
+    const confirmed = wanted.map(card => updateWaveFiber(card,
+      done ? solved : null, fixes));
+    const allConfirmed = confirmed.every(Boolean);
+    // runnable once the part before has run and its fibers are confirmed
+    const canRun = previousDone && previousReady;
+    status.textContent = done ? words.wavePartDone
+      : (!previousDone ? words.wavePartWaiting
+        : (!previousReady ? words.wavePartConfirmFirst
+          : words.wavePartPending));
+    item.classList.toggle('is-done', done);
+    item.classList.toggle('is-next', canRun && !done);
+    item.classList.toggle('is-blocked', !canRun);
+    note.hidden = !(part.key === 'others' && !others.length);
+    note.textContent = words.waveNoOthers;
+    run.textContent = done ? words.wavePartRerun : words.wavePartRun;
+    run.className = canRun && !done ? 'primary' : '';
+    run.disabled = blocked || !canRun;
+    const {tab, tabText} = item.parts;
+    tab.textContent = tabText.replace('{0}', partFibers.join(', ') || '-');
+    tab.classList.toggle('is-done', done && allConfirmed);
+    tab.classList.toggle('is-next', canRun && !(done && allConfirmed));
+    tab.classList.toggle('is-blocked', !canRun);
+    if (!actOn && canRun && !(done && allConfirmed)) actOn = part.key;
+    previousDone = done;
+    // every fiber solved so far must be confirmed (not only the last part)
+    previousReady = previousReady && allConfirmed;
+  });
+  // one part on show (the user's choice, else the one to act on)
+  const shown = waveSelectedPart || actOn || waveParts.at(-1).key;
+  items.forEach(item => {
+    const selected = item.dataset.part === shown;
+    item.hidden = !selected;
+    item.parts.tab.classList.toggle('is-selected', selected);
+    item.parts.tab.setAttribute('aria-selected', String(selected));
+  });
+}
+
+function runWavePart(part) {
+  // run the steps of one part, from the checkpoint of the part before
+  const current = waveCurrentCheckpoints();
+  if (part.from && !current[part.from]) return;
+  const {ref, others, fixes} = waveFibers();
+  const solved = part.key === 'reference' ? [ref]
+    : part.key === 'others' ? others : [];
+  // the fibers solved again are checked again (with the fixes used now)
+  solved.forEach(fiber => {
+    waveState.runFixes[fiber] = JSON.stringify(fixes[fiber] || {});
+  });
+  waveSelectedPart = part.key;
+  scheduleDraftSave();
+  runStage({resume: part.from ? current[part.from].id : null,
+    stop: part.key === 'write' ? null : part.steps.at(-1)});
+}
+
+// ---------------------------------------------------------------------------
+// the review stage: every calibration stage with its quality control, key
+//   values and review plots, the parameters changed from the base
+//   instrument, a mark (and note) per stage and the approval
+// ---------------------------------------------------------------------------
+function loadReviewState(saved) {
+  // marks and notes: the approved decision, else the draft
+  const source = saved && typeof saved === 'object' ? saved : {};
+  return {marks: {...(source.marks || {})}, notes: {...(source.notes || {})},
+    override: source.override === true,
+    override_note: typeof source.override_note === 'string'
+      ? source.override_note : ''};
+}
+
+function reviewStageName(stage) {
+  const item = stageItems.get(stage);
+  return item ? item.querySelector('span').textContent : stage;
+}
+
+function reviewValue(value) {
+  // a value as text (lists and objects as JSON, numbers rounded)
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'number') {
+    return Number.isInteger(value) ? String(value)
+      : String(Number(value.toPrecision(6)));
+  }
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+function reviewTable(headings, rows) {
+  const table = document.createElement('table');
+  table.className = 'review-table';
+  const head = table.createTHead().insertRow();
+  headings.forEach(text => {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = text;
+    head.append(cell);
+  });
+  const body = table.createTBody();
+  rows.forEach(values => {
+    const row = body.insertRow();
+    values.forEach(value => {
+      const cell = row.insertCell();
+      if (value instanceof Node) cell.append(value); else cell.textContent = value;
+    });
+  });
+  return table;
+}
+
+function reviewFlagText(flag) {
+  const fill = (text, ...args) => args.reduce(
+    (out, arg, index) => out.replace(`{${index}}`, arg), text);
+  switch (flag.code) {
+    case 'not_completed': return fill(words.reviewFlagNotCompleted,
+      words[flag.status] || flag.status);
+    case 'qc_failed': return fill(words.reviewFlagQcFailed, flag.count,
+      (flag.names || []).join(', '));
+    case 'step_failed': return fill(words.reviewFlagStepFailed, flag.step);
+    case 'step_stale': return fill(words.reviewFlagStepStale, flag.step);
+    case 'step_not_run': return fill(words.reviewFlagStepNotRun, flag.step);
+    case 'orders_missing': return fill(words.reviewFlagOrdersMissing,
+      flag.file, flag.solved, flag.total);
+    case 'fiber_copied': return fill(words.reviewFlagFiberCopied, flag.file,
+      flag.source);
+    case 'no_plots': return words.reviewFlagNoPlots;
+    default: return flag.code;
+  }
+}
+
+function renderReviewHeader(data) {
+  const header = document.getElementById('review-header');
+  const raw = data.header.raw || {};
+  const counts = Object.entries(raw.dprtypes || {})
+    .map(([name, count]) => `${name} ${count}`).join(', ');
+  const rows = [[words.reviewInstrument, data.header.instrument],
+    [words.reviewBase, data.header.base_instrument],
+    [words.reviewVersion, data.header.apero_version],
+    [words.reviewRaw, `${raw.total || 0}${counts ? ` (${counts})` : ''}`]];
+  header.replaceChildren(...rows.flatMap(([term, value]) => {
+    const dt = document.createElement('dt');
+    dt.textContent = term;
+    const dd = document.createElement('dd');
+    dd.textContent = reviewValue(value);
+    return [dt, dd];
+  }));
+}
+
+function renderReviewParameters(parameters) {
+  const holder = document.getElementById('review-parameters');
+  const title = document.createElement('h3');
+  title.textContent = words.reviewParameters;
+  holder.replaceChildren(title);
+  const constants = parameters.constants || [];
+  const configuration = parameters.configuration || [];
+  const statics = parameters.static || [];
+  if (!constants.length && !configuration.length && !statics.length) {
+    const none = document.createElement('p');
+    none.className = 'section-purpose';
+    none.textContent = words.reviewNoParameters;
+    holder.append(none);
+    return;
+  }
+  const section = (heading, table) => {
+    const part = document.createElement('section');
+    const name = document.createElement('h4');
+    name.textContent = heading;
+    part.append(name, table);
+    holder.append(part);
+  };
+  if (constants.length) {
+    section(words.reviewConstants, reviewTable(
+      [words.reviewName, words.reviewBaseValue, words.reviewNewValue,
+        words.reviewUsedBy],
+      constants.map(row => [row.name, reviewValue(row.base),
+        reviewValue(row.value), row.stages.map(reviewStageName).join(', ')])));
+  }
+  if (configuration.length) {
+    const change = {added: words.reviewAdded, changed: words.reviewChanged,
+      removed: words.reviewRemoved};
+    section(words.reviewConfiguration, reviewTable(
+      [words.reviewName, words.reviewChange, words.reviewBaseValue,
+        words.reviewNewValue],
+      configuration.map(row => [`${row.kind}: ${row.name}`,
+        change[row.change] || row.change, reviewValue(row.base),
+        reviewValue(row.value)])));
+  }
+  if (statics.length) {
+    section(words.reviewStatic, reviewTable(
+      [words.reviewName, words.reviewBaseValue, words.reviewNewValue,
+        words.reviewUsedBy],
+      statics.map(row => [row.name, reviewValue(row.base),
+        reviewValue(row.value), reviewStageName(row.stage)])));
+  }
+}
+
+function renderReviewUsed(used) {
+  // every constant and setting of each stage, one table per stage
+  const holder = document.getElementById('review-used');
+  const title = document.createElement('h3');
+  title.textContent = words.reviewUsed;
+  const help = document.createElement('p');
+  help.className = 'section-purpose';
+  help.textContent = words.reviewUsedHelp;
+  const filter = document.createElement('label');
+  filter.className = 'review-used-filter';
+  const only = document.createElement('input');
+  only.type = 'checkbox';
+  only.addEventListener('change', () =>
+    holder.classList.toggle('only-changed', only.checked));
+  filter.append(only, ` ${words.reviewUsedChanged}`);
+  holder.classList.remove('only-changed');
+  holder.replaceChildren(title, help, filter);
+  (used || []).forEach(stage => {
+    const rows = stage.groups.flatMap(group =>
+      group.rows.map(row => ({...row, group: group.group})));
+    if (!rows.length) return;
+    const changed = rows.filter(row => row.changed).length;
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = `${reviewStageName(stage.stage)} — ` +
+      words.reviewUsedCount.replace('{0}', rows.length)
+        .replace('{1}', changed);
+    if (changed) summary.classList.add('has-changes');
+    details.append(summary);
+    const table = reviewTable(
+      [words.reviewGroup, words.reviewName, words.reviewValue,
+        words.reviewBaseValue],
+      rows.map(row => {
+        const name = document.createElement('span');
+        name.textContent = row.name.startsWith(`${row.group}.`)
+          ? row.name.slice(row.group.length + 1) : row.name;
+        if (row.description) name.title = row.description;
+        return [row.group, name, reviewValue(row.value),
+          row.changed ? reviewValue(row.default) : ''];
+      }));
+    [...table.tBodies[0].rows].forEach((row, index) =>
+      row.classList.toggle('is-changed', rows[index].changed));
+    details.append(table);
+    holder.append(details);
+  });
+}
+
+function reviewQcTable(rows) {
+  // failures first; long lists show the failures and a few passes
+  const sorted = rows.slice().sort((a, b) => Number(a.passed) -
+    Number(b.passed));
+  const make = list => reviewTable(
+    [words.reviewStep, words.reviewName, words.reviewValue, words.reviewRule,
+      words.reviewResult],
+    list.map(row => {
+      const result = document.createElement('span');
+      result.className = row.passed ? 'review-pass' : 'review-fail';
+      result.textContent = row.passed ? words.reviewPassed
+        : words.reviewCheckFailed;
+      return [[row.step, row.level].filter(Boolean).join(' ') || row.file ||
+        '', row.name, reviewValue(row.value), row.logic === 'None' ? '' :
+        row.logic, result];
+    }));
+  const holder = document.createElement('div');
+  const limit = Math.max(12, sorted.filter(row => !row.passed).length);
+  holder.append(make(sorted.slice(0, limit)));
+  if (sorted.length > limit) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'review-more';
+    more.textContent = words.reviewShowQc.replace('{0}', sorted.length);
+    more.addEventListener('click', () => holder.replaceChildren(make(sorted)));
+    holder.append(more);
+  }
+  return holder;
+}
+
+function reviewPlotGrid(stage, plots) {
+  const grid = document.createElement('div');
+  grid.className = 'review-plots';
+  plots.forEach((plot, index) => {
+    const figure = document.createElement('figure');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'review-plot';
+    button.title = plot.title;
+    const image = document.createElement('img');
+    image.alt = plot.title;
+    image.loading = 'lazy';
+    button.append(image);
+    button.addEventListener('click', () => openPlotViewer(stage, plots, index));
+    const caption = document.createElement('figcaption');
+    const name = document.createElement('strong');
+    name.textContent = plot.run ? `${plot.run} · ${plot.title}` : plot.title;
+    const check = document.createElement('span');
+    check.textContent = plot.check;
+    caption.append(name, check);
+    figure.append(button, caption);
+    figure.dataset.file = plot.file;
+    grid.append(figure);
+  });
+  return grid;
+}
+
+function loadReviewThumbnails(card) {
+  // the plot images of a stage, when its card is first opened
+  if (card.dataset.loaded) return;
+  card.dataset.loaded = '1';
+  card.querySelectorAll('.review-plots figure').forEach(figure => {
+    post('/api/stage-plot', {...inputs(), stage: card.dataset.stage,
+      revision: opened.revision, filename: figure.dataset.file})
+      .then(data => { figure.querySelector('img').src = data.image; })
+      .catch(() => null);
+  });
+}
+
+function renderReviewStage(stage) {
+  const card = document.createElement('li');
+  card.className = 'review-stage';
+  card.dataset.stage = stage.stage;
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  const name = document.createElement('strong');
+  name.textContent = reviewStageName(stage.stage);
+  const badges = document.createElement('span');
+  badges.className = 'review-badges';
+  ['error', 'warning'].forEach(level => {
+    const count = stage.flags.filter(flag => flag.level === level).length;
+    if (!count) return;
+    const badge = document.createElement('span');
+    badge.className = `review-badge is-${level}`;
+    badge.textContent = String(count);
+    badges.append(badge);
+  });
+  const mark = document.createElement('span');
+  mark.className = 'review-mark-state';
+  summary.append(name, badges, mark);
+  details.append(summary);
+  const meta = document.createElement('p');
+  meta.className = 'section-purpose';
+  meta.textContent = `${words[stage.status] || stage.status} · ` +
+    words.reviewAttempts.replace('{0}', stage.attempts.count)
+      .replace('{1}', stage.attempts.failed);
+  details.append(meta);
+  if (stage.flags.length) {
+    const flags = document.createElement('ul');
+    flags.className = 'review-flags';
+    stage.flags.forEach(flag => {
+      const item = document.createElement('li');
+      item.className = `is-${flag.level}`;
+      item.textContent = reviewFlagText(flag);
+      flags.append(item);
+    });
+    details.append(flags);
+  }
+  const heading = text => {
+    const title = document.createElement('h4');
+    title.textContent = text;
+    details.append(title);
+  };
+  heading(words.reviewQc);
+  if (stage.qc.length) {
+    details.append(reviewQcTable(stage.qc));
+  } else {
+    const none = document.createElement('p');
+    none.className = 'section-purpose';
+    none.textContent = words.reviewNoQc;
+    details.append(none);
+  }
+  if (stage.numbers.length) {
+    heading(words.reviewNumbers);
+    details.append(reviewTable([words.reviewName, words.reviewValue, 'File'],
+      stage.numbers.map(row => [`${row.label} (${row.key})`,
+        reviewValue(row.value), row.file])));
+  }
+  heading(words.reviewPlots);
+  if (stage.plots.length) details.append(reviewPlotGrid(stage.stage,
+    stage.plots));
+  if (stage.missing_plots.length) {
+    const missing = document.createElement('p');
+    missing.className = 'section-purpose';
+    missing.textContent = words.reviewMissingPlots.replace('{0}',
+      stage.missing_plots.join(', '));
+    details.append(missing);
+  }
+  // the mark and note of the stage
+  const choose = document.createElement('fieldset');
+  choose.className = 'review-mark';
+  [['ok', words.reviewMarkOk], ['attention', words.reviewMarkAttention]]
+    .forEach(([value, text]) => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = `review-mark-${stage.stage}`;
+      input.value = value;
+      input.checked = reviewState.marks[stage.stage] === value;
+      input.addEventListener('change', () => {
+        reviewState.marks[stage.stage] = value;
+        updateReview();
+        scheduleDraftSave();
+        // a stage that looks right is done: move on to the next one
+        if (value === 'ok') nextReviewStage(card);
+      });
+      label.append(input, ` ${text}`);
+      choose.append(label);
+    });
+  const noteLabel = document.createElement('label');
+  noteLabel.className = 'review-note-label';
+  noteLabel.textContent = `${words.reviewNote} — ${words.reviewNoteHelp}`;
+  const note = document.createElement('textarea');
+  note.rows = 2;
+  note.maxLength = 4000;
+  note.value = reviewState.notes[stage.stage] || '';
+  note.addEventListener('input', () => {
+    reviewState.notes[stage.stage] = note.value;
+    updateReview();
+    scheduleDraftSave();
+  });
+  noteLabel.append(note);
+  choose.append(noteLabel);
+  details.append(choose);
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.className = 'review-next';
+  next.textContent = words.reviewNext;
+  next.addEventListener('click', () => nextReviewStage(card));
+  details.append(next);
+  // one stage open at a time (see openFirstReviewStage)
+  details.open = false;
+  details.addEventListener('toggle', () => {
+    if (details.open) loadReviewThumbnails(card);
+  });
+  card.append(details);
+  return card;
+}
+
+function openReviewStage(card) {
+  // open one stage card and bring it into view
+  const details = card.querySelector('details');
+  details.open = true;
+  loadReviewThumbnails(card);
+  card.scrollIntoView({block: 'start', behavior: 'smooth'});
+}
+
+function openFirstReviewStage() {
+  // the first stage still to mark (none when all are marked)
+  const cards = [...document.querySelectorAll('.review-stage')];
+  const first = cards.find(card => !reviewState.marks[card.dataset.stage]);
+  if (first) {
+    first.querySelector('details').open = true;
+    loadReviewThumbnails(first);
+  }
+}
+
+function nextReviewStage(card) {
+  // close this stage and open the next one still to mark (after it, then
+  //   from the top); with every stage marked, go to the approval
+  card.querySelector('details').open = false;
+  const cards = [...document.querySelectorAll('.review-stage')];
+  const index = cards.indexOf(card);
+  const order = cards.slice(index + 1).concat(cards.slice(0, index));
+  const next = order.find(item => !reviewState.marks[item.dataset.stage]);
+  if (next) {
+    openReviewStage(next);
+  } else {
+    document.getElementById('review-approve')
+      .scrollIntoView({block: 'center', behavior: 'smooth'});
+  }
+}
+
+function updateReview() {
+  // marks done, the override and the approval button
+  if (!reviewData) return;
+  const stages = reviewData.stages;
+  const done = stages.filter(stage => reviewState.marks[stage.stage]);
+  document.getElementById('review-marked').textContent =
+    words.reviewMarked.replace('{0}', done.length)
+      .replace('{1}', stages.length);
+  document.querySelectorAll('.review-stage').forEach(card => {
+    const mark = reviewState.marks[card.dataset.stage];
+    const label = card.querySelector('.review-mark-state');
+    label.textContent = mark === 'ok' ? words.reviewMarkOk
+      : mark === 'attention' ? words.reviewMarkAttention : '';
+    card.classList.toggle('is-ok', mark === 'ok');
+    card.classList.toggle('is-attention', mark === 'attention');
+  });
+  const blocking = reviewData.summary.blocking;
+  const override = document.getElementById('review-override');
+  override.hidden = !blocking.overridable.length;
+  document.getElementById('review-override-check').checked =
+    reviewState.override;
+  const notesMissing = stages.some(stage =>
+    reviewState.marks[stage.stage] === 'attention' &&
+    !(reviewState.notes[stage.stage] || '').trim());
+  const approved = reviewData.decision?.approved === true &&
+    currentStep()?.status === 'completed';
+  const button = document.getElementById('review-approve');
+  button.textContent = approved ? words.reviewApproved : words.reviewApprove;
+  button.disabled = approved || done.length !== stages.length ||
+    notesMissing || blocking.hard.length > 0 ||
+    (blocking.overridable.length > 0 && (!reviewState.override ||
+      !reviewState.override_note.trim()));
+}
+
+function currentStep() {
+  return visibleSteps.find(step => step.id === currentStage);
+}
+
+async function loadReview() {
+  const loading = document.getElementById('review-loading');
+  loading.textContent = words.reviewLoading;
+  loading.hidden = false;
+  document.getElementById('review-message').textContent = '';
+  const selectedWorkspace = opened?.workspace_id;
+  try {
+    const data = await post('/api/review', inputs());
+    if (!opened || opened.workspace_id !== selectedWorkspace ||
+        currentStage !== 'review') return;
+    reviewData = data;
+    const approved = data.decision?.approved === true ? data.decision : null;
+    reviewState = loadReviewState(approved || opened?.uiDraft?.review_state);
+    renderReviewHeader(data);
+    renderReviewParameters(data.parameters);
+    renderReviewUsed(data.parameters.used);
+    document.getElementById('review-stages').replaceChildren(
+      ...data.stages.map(renderReviewStage));
+    openFirstReviewStage();
+    document.getElementById('review-override-note').value =
+      reviewState.override_note;
+    updateReview();
+  } catch (error) {
+    document.getElementById('review-message').textContent =
+      showError(error.message || words.failure);
+  } finally {
+    loading.hidden = true;
+  }
+}
+
+function showReviewPanel(show) {
+  document.getElementById('review-panel').hidden = !show;
+  if (!show) return;
+  document.getElementById('review-intro').textContent = words.reviewIntro;
+  document.getElementById('review-override-warning').textContent =
+    words.reviewOverrideWarning;
+  document.getElementById('review-override-label').textContent =
+    words.reviewOverride;
+  document.querySelector('#review-override .review-note-label').textContent =
+    words.reviewNote;
+  const report = document.getElementById('review-report');
+  report.textContent = words.reviewReport;
+  report.hidden = false;
+  loadReview();
+}
+
+document.getElementById('review-override-check')
+  .addEventListener('change', event => {
+    if (!reviewState) return;
+    reviewState.override = event.target.checked;
+    updateReview();
+    scheduleDraftSave();
+  });
+document.getElementById('review-override-note')
+  .addEventListener('input', event => {
+    if (!reviewState) return;
+    reviewState.override_note = event.target.value;
+    updateReview();
+    scheduleDraftSave();
+  });
+document.getElementById('review-report').addEventListener('click', async event => {
+  // the PDF report (the approved review, or these draft marks)
+  if (!opened || currentStage !== 'review') return;
+  const button = event.currentTarget;
+  const message = document.getElementById('review-message');
+  message.textContent = '';
+  button.disabled = true;
+  try {
+    const result = await post('/api/review-report', {...inputs(),
+      decision: reviewState || {}});
+    // decoded here (the page may not fetch data: URLs)
+    const bytes = Uint8Array.from(atob(result.data.split(',')[1]),
+      char => char.charCodeAt(0));
+    const blob = new Blob([bytes], {type: 'application/pdf'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = result.filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  } catch (error) {
+    message.textContent = showError(error.message || words.failure);
+  } finally {
+    button.disabled = false;
+  }
+});
+document.getElementById('review-approve').addEventListener('click', async () => {
+  if (!opened || currentStage !== 'review' || !reviewState) return;
+  const message = document.getElementById('review-message');
+  message.textContent = '';
+  try {
+    if (!await saveDraftNow()) return;
+    await post('/api/transition', {...inputs(), revision: opened.revision,
+      stage: 'review', status: 'completed', decision: reviewState});
+    await refreshWorkspace();
+  } catch (error) {
+    message.textContent = showError(error.message || words.failure);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Publish (see publish.py): dry run, file viewer, publish, check, git, assets
+// ---------------------------------------------------------------------------
+let publishData = null;
+let publishTimer = null;
+const publishStatusText = () => ({done: words.publishDone,
+  skipped: words.publishSkipped, failed: words.publishFailed,
+  running: words.publishRunning, pending: words.publishNotDone});
+
+function showPublishPanel(show) {
+  document.getElementById('publish-panel').hidden = !show;
+  if (publishTimer) { clearTimeout(publishTimer); publishTimer = null; }
+  if (show) loadPublish();
+}
+
+async function publishPost(route, data = {}) {
+  const message = document.getElementById('publish-message');
+  message.textContent = '';
+  try {
+    return await post(route, {...inputs(), ...data});
+  } catch (error) {
+    message.textContent = showError(error.message || words.failure);
+    return null;
+  }
+}
+
+async function loadPublish() {
+  const selectedWorkspace = opened?.workspace_id;
+  const data = await publishPost('/api/publish');
+  if (!data || !opened || opened.workspace_id !== selectedWorkspace ||
+      currentStage !== 'publish') return;
+  publishData = data;
+  renderPublish();
+  if (data.steps?.assets?.status === 'running') {
+    publishTimer = setTimeout(loadPublish, 5000);
+  }
+}
+
+function publishMegabytes(bytes) {
+  return (bytes / 1e6).toFixed(0);
+}
+
+function publishBadge(item) {
+  const badges = [];
+  if (item.kind === 'new') badges.push(['new', words.publishNew]);
+  if (item.kind === 'edit') badges.push(['edit', words.publishEdited]);
+  if (item.kind === 'asset') {
+    const status = {new: words.publishOnboarding,
+      changed: words.publishOnboarding, base: words.publishBase,
+      renamed: words.publishRenamed}[item.status];
+    badges.push([item.status === 'base' ? 'base' : 'asset',
+      status || words.publishAsset]);
+  }
+  if (item.edited) badges.push(['user', words.publishEditedByYou]);
+  return badges.map(([cls, text]) =>
+    `<span class="publish-badge ${cls}">${GUI.esc(text)}</span>`).join('');
+}
+
+// the publication's file browser: summary cards (also filters), a search
+//   box and a folder tree (open folders and the filter survive a refresh)
+const publishBrowser = {filter: 'all', text: '', open: null};
+const PUBLISH_FILTERS = {
+  all: () => true,
+  code: file => file.kind === 'new',
+  edit: file => file.kind === 'edit',
+  asset: file => file.kind === 'asset',
+  onboarding: file => file.kind === 'asset' &&
+    (file.status === 'new' || file.status === 'changed'),
+  user: file => Boolean(file.edited),
+};
+const ICON_CHEVRON = '<svg viewBox="0 0 16 16" aria-hidden="true">' +
+  '<path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_FOLDER = '<svg viewBox="0 0 16 16" aria-hidden="true">' +
+  '<path d="M1.5 4.2c0-.8.6-1.4 1.4-1.4h3.3l1.5 1.6h5.4c.8 0 1.4.6 1.4 1.4' +
+  'v6.3c0 .8-.6 1.4-1.4 1.4H2.9c-.8 0-1.4-.6-1.4-1.4z" ' +
+  'fill="currentColor"/></svg>';
+
+function publishFileType(path) {
+  const name = path.split('/').pop();
+  const dot = name.lastIndexOf('.');
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+  const cls = ext === 'py' ? 'py' : ['yaml', 'yml', 'ini', 'cfg'].includes(ext)
+    ? 'conf' : ['fits', 'fit', 'fz'].includes(ext) ? 'fits' :
+    ['csv', 'dat', 'txt', 'md', 'mas', 'meta'].includes(ext) ? 'data' : 'other';
+  return {cls, label: (ext || 'file').slice(0, 4).toUpperCase()};
+}
+
+function publishTreeData(files) {
+  const root = {folders: new Map(), files: [], size: 0, count: 0};
+  files.forEach(item => {
+    let node = root;
+    node.size += item.size; node.count++;
+    item.path.split('/').slice(0, -1).forEach(part => {
+      if (!node.folders.has(part)) {
+        node.folders.set(part, {folders: new Map(), files: [], size: 0,
+          count: 0});
+      }
+      node = node.folders.get(part);
+      node.size += item.size; node.count++;
+    });
+    node.files.push(item);
+  });
+  return root;
+}
+
+function publishTree(files) {
+  const box = document.createDocumentFragment();
+  if (publishBrowser.open === null) publishBrowser.open = new Set();
+  // summary cards (each one filters the list)
+  const sum = test => files.filter(test);
+  const tiles = [
+    ['code', words.publishCodeTile],
+    ['edit', words.publishEditTile],
+    ['asset', words.publishAssetTile],
+    ['onboarding', words.publishOnboarding],
+    ['user', words.publishEditedByYou],
+  ].map(([key, label]) => {
+    const chosen = sum(PUBLISH_FILTERS[key]);
+    if (key === 'user' && !chosen.length) return '';
+    const bytes = chosen.reduce((total, file) => total + file.size, 0);
+    return `<button type="button" class="ptile ptile-${key}` +
+      `${publishBrowser.filter === key ? ' active' : ''}" ` +
+      `data-ptile="${key}" aria-pressed="${publishBrowser.filter === key}">` +
+      `<span class="ptile-value">${chosen.length}</span>` +
+      `<span class="ptile-label">${GUI.esc(label)}</span>` +
+      `<span class="ptile-sub">${GUI.esc(publishSize(bytes))}</span></button>`;
+  }).join('');
+  const head = document.createElement('div');
+  head.className = 'publish-browser-head';
+  head.innerHTML = `<div class="ptiles">${tiles}</div>` +
+    `<div class="ptoolbar"><label class="psearch"><span aria-hidden="true">` +
+    `⌕</span><input type="search" placeholder="${GUI.esc(words.publishFilter)}"` +
+    ` aria-label="${GUI.esc(words.publishFilter)}" value="` +
+    `${GUI.esc(publishBrowser.text)}"></label>` +
+    `<button type="button" class="pchip${publishBrowser.filter === 'all' ?
+      ' active' : ''}" data-ptile="all">${GUI.esc(words.publishAll)} ` +
+    `<span>${files.length}</span></button><span class="pspacer"></span>` +
+    `<button type="button" class="pghost" data-pfold="open">` +
+    `${GUI.esc(words.publishExpand)}</button><button type="button" ` +
+    `class="pghost" data-pfold="close">${GUI.esc(words.publishCollapse)}` +
+    `</button></div>`;
+  const tree = document.createElement('div');
+  tree.className = 'ptree';
+  tree.setAttribute('role', 'tree');
+  box.append(head, tree);
+  const paint = () => {
+    const text = publishBrowser.text.trim().toLowerCase();
+    const shown = files.filter(file =>
+      PUBLISH_FILTERS[publishBrowser.filter](file) &&
+      (!text || file.path.toLowerCase().includes(text)));
+    // a filter shows every match (all folders open)
+    const filtering = Boolean(text) || publishBrowser.filter !== 'all';
+    tree.replaceChildren(shown.length ?
+      publishTreeNodes(publishTreeData(shown), '', 0, filtering) :
+      Object.assign(document.createElement('p'), {className: 'ptree-empty',
+        textContent: words.publishNoMatch}));
+  };
+  head.querySelectorAll('[data-ptile]').forEach(button =>
+    button.addEventListener('click', () => {
+      const key = button.dataset.ptile;
+      publishBrowser.filter = publishBrowser.filter === key ? 'all' : key;
+      const parent = tree.parentNode;
+      parent.replaceChildren(publishTree(files));
+    }));
+  const search = head.querySelector('input');
+  search.addEventListener('input', () => {
+    publishBrowser.text = search.value; paint();
+  });
+  head.querySelectorAll('[data-pfold]').forEach(button =>
+    button.addEventListener('click', () => {
+      const open = button.dataset.pfold === 'open';
+      tree.querySelectorAll('details').forEach(details => {
+        details.open = open;
+      });
+    }));
+  paint();
+  return box;
+}
+
+function publishTreeNodes(node, prefix, depth, filtering) {
+  const list = document.createElement('div');
+  list.className = depth ? 'ptree-children' : 'ptree-root';
+  [...node.folders.entries()].forEach(([name, child]) => {
+    // a chain of single folders is shown as one path
+    let label = name;
+    let inner = child;
+    while (!inner.files.length && inner.folders.size === 1) {
+      const [next, nextChild] = [...inner.folders.entries()][0];
+      label += '/' + next;
+      inner = nextChild;
+    }
+    const path = prefix + label;
+    const details = document.createElement('details');
+    details.className = 'ptree-folder';
+    const remembered = publishBrowser.open.has(path) ? true :
+      publishBrowser.open.has('-' + path) ? false : null;
+    details.open = filtering || (remembered !== null ? remembered :
+      depth < 2 && !path.includes('apero-assets/'));
+    const parts = label.split('/');
+    const lead = parts.slice(0, -1).map(part => GUI.esc(part) + '/').join('');
+    details.innerHTML = `<summary class="ptree-row" role="treeitem">` +
+      `<span class="ptree-chevron">${ICON_CHEVRON}</span>` +
+      `<span class="ptree-icon folder">${ICON_FOLDER}</span>` +
+      `<span class="ptree-name"><span class="ptree-lead">${lead}</span>` +
+      `${GUI.esc(parts[parts.length - 1])}</span>` +
+      `<span class="ptree-count">${inner.count}</span>` +
+      `<span class="ptree-size">${GUI.esc(publishSize(inner.size))}</span>` +
+      '</summary>';
+    details.addEventListener('toggle', () => {
+      if (filtering) return;
+      publishBrowser.open.delete(details.open ? '-' + path : path);
+      publishBrowser.open.add(details.open ? path : '-' + path);
+    });
+    details.append(publishTreeNodes(inner, path + '/', depth + 1, filtering));
+    list.append(details);
+  });
+  node.files.forEach(file => {
+    const type = publishFileType(file.path);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'publish-file ptree-row';
+    button.setAttribute('role', 'treeitem');
+    button.title = file.path;
+    button.innerHTML = `<span class="ptree-chevron"></span>` +
+      `<span class="ptree-type ${type.cls}">${GUI.esc(type.label)}</span>` +
+      `<span class="ptree-name">${GUI.esc(file.path.split('/').pop())}</span>` +
+      `<span class="ptree-badges">${publishBadge(file)}</span>` +
+      `<span class="ptree-size">${GUI.esc(publishSize(file.size))}</span>`;
+    button.addEventListener('click', () => openPublishFile(file));
+    list.append(button);
+  });
+  return list;
+}
+
+function publishSize(bytes) {
+  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
+  if (bytes >= 1e3) return `${(bytes / 1e3).toFixed(1)} kB`;
+  return `${bytes} B`;
+}
+
+function publishNotice(cls, html) {
+  const box = document.createElement('div');
+  box.className = `publish-notice ${cls}`;
+  box.innerHTML = html;
+  return box;
+}
+
+function renderPublish() {
+  const data = publishData;
+  const plan = data.plan;
+  const published = data.published;
+  const steps = data.steps || {};
+  const committed = steps.commit?.status === 'done';
+  const stageDone = currentStep()?.status === 'completed';
+  const dryRun = document.getElementById('publish-dry-run');
+  dryRun.textContent = plan ? words.publishDryRunAgain : words.publishDryRun;
+  dryRun.disabled = published;
+  document.getElementById('publish-plan').hidden = !plan;
+  if (plan) {
+    const totals = plan.totals;
+    document.getElementById('publish-totals').textContent =
+      words.publishTotals.replace('{0}', totals.new)
+        .replace('{1}', totals.edit).replace('{2}', totals.assets)
+        .replace('{3}', publishMegabytes(totals.asset_bytes))
+        .replace('{4}', totals.onboarding);
+    const notices = [];
+    if (plan.conflicts.length) {
+      notices.push(publishNotice('bad', `<p>${GUI.esc(words.publishConflicts)}` +
+        '</p><ul>' + plan.conflicts.map(item => `<li><code>` +
+        `${GUI.esc(item.path)}</code>: ${GUI.esc(item.reason)}</li>`).join('') +
+        '</ul>'));
+    }
+    if (plan.uncommitted.length) {
+      notices.push(publishNotice('warn', GUI.esc(words.publishUncommitted
+        .replace('{0}', plan.uncommitted.join(', ')))));
+    }
+    if (plan.excluded.length) {
+      notices.push(publishNotice('', GUI.esc(words.publishExcluded.replace(
+        '{0}', plan.excluded.map(item => item.path.split('/').pop())
+          .join(', ')))));
+    }
+    if (plan.kept.length) {
+      const kept = publishNotice('', `<details><summary>${GUI.esc(
+        words.publishKept.replace('{0}', plan.kept.length))}</summary>` +
+        '<ul class="publish-kept">' + plan.kept.map(item => `<li><code>` +
+        `${GUI.esc(item.path.split('/').pop())}:${item.line}</code> ` +
+        `${GUI.esc(item.text)}</li>`).join('') + '</ul></details>');
+      notices.push(kept);
+    }
+    document.getElementById('publish-notices').replaceChildren(...notices);
+    document.getElementById('publish-tree').replaceChildren(
+      publishTree(plan.files));
+    const apply = document.getElementById('publish-apply');
+    apply.hidden = published;
+    apply.disabled = plan.conflicts.length > 0;
+    document.getElementById('publish-undo').hidden = !published || committed ||
+      stageDone;
+    document.getElementById('publish-done').textContent = published ?
+      words.publishPublished.replace('{0}', data.checkout) : '';
+  }
+  document.getElementById('publish-after').hidden = !published;
+  if (!published) return;
+  document.querySelectorAll('[data-publish-step]').forEach(row => {
+    const state = steps[row.dataset.publishStep] || {status: 'pending'};
+    const status = row.querySelector('.publish-status');
+    status.textContent = publishStatusText()[state.status] || state.status;
+    status.className = `publish-status ${state.status}`;
+  });
+  renderPublishChecks(data.verify);
+  const commitText = document.getElementById('publish-commit-text');
+  const prText = document.getElementById('publish-pr-text');
+  if (data.messages && document.activeElement !== commitText &&
+      document.activeElement !== prText) {
+    commitText.value = data.messages.commit;
+    prText.value = data.messages.pr;
+  }
+  renderPublishGit(data.git, steps);
+  document.getElementById('publish-assets-command').textContent =
+    data.assets?.command || '';
+  const log = document.getElementById('publish-assets-log');
+  log.textContent = steps.assets?.output || '';
+  log.hidden = !log.textContent;
+  document.getElementById('publish-assets').disabled =
+    steps.assets?.status === 'running';
+  const finish = document.getElementById('publish-finish');
+  finish.textContent = stageDone ? words.publishComplete : words.publishFinish;
+  finish.disabled = stageDone || Object.values(steps).some(state =>
+    !['done', 'skipped'].includes(state.status));
+}
+
+function renderPublishChecks(report) {
+  const list = document.getElementById('publish-checks');
+  if (!report) { list.replaceChildren(); return; }
+  const items = report.checks.map(check => {
+    const item = document.createElement('li');
+    item.className = check.ok ? 'ok' : 'bad';
+    item.innerHTML = `<strong>${check.ok ? '✓' : '✗'} ${GUI.esc(check.name)}` +
+      `</strong> ${GUI.esc(check.detail || '')}`;
+    return item;
+  });
+  if (report.mismatches?.length) {
+    const item = document.createElement('li');
+    item.className = 'bad';
+    item.innerHTML = `<details open><summary>${GUI.esc(
+      words.publishMismatches)}</summary><ul>` + report.mismatches.map(row =>
+      `<li><code>${GUI.esc(row.name)}</code>: ${GUI.esc(JSON.stringify(
+        row.expected))} → ${GUI.esc(JSON.stringify(row.value))}</li>`)
+      .join('') + '</ul></details>';
+    items.push(item);
+  }
+  list.replaceChildren(...items);
+}
+
+function renderPublishGit(git, steps) {
+  const list = document.getElementById('publish-git');
+  if (!git) { list.replaceChildren(); return; }
+  const titles = {branch: words.publishBranch.replace('{0}', git.branch),
+    commit: words.publishCommit, push: words.publishPush,
+    pr: words.publishPr};
+  list.replaceChildren(...git.steps.map(step => {
+    const state = steps[step.step] || {status: 'pending'};
+    const item = document.createElement('li');
+    item.className = 'publish-step';
+    item.dataset.publishStep = step.step;
+    let body = `<span class="publish-status ${state.status}">` +
+      `${GUI.esc(publishStatusText()[state.status] || state.status)}</span>` +
+      `<strong>${GUI.esc(titles[step.step])}</strong>`;
+    if (step.command) {
+      body += `<code class="publish-command">${GUI.esc(step.command)}</code>` +
+        `<button type="button" data-action="copy">${GUI.esc(
+          words.publishCopy)}</button>` +
+        `<button type="button" data-action="run">${GUI.esc(
+          words.publishRun)}</button>`;
+    } else if (step.url) {
+      body += `<span>${GUI.esc(words.publishNoGh)} <a href="${GUI.esc(
+        step.url)}" target="_blank" rel="noopener">${GUI.esc(step.url)}` +
+        '</a></span>';
+    }
+    body += `<button type="button" data-action="done">${GUI.esc(
+      words.publishMarkDone)}</button><button type="button" ` +
+      `data-action="skip">${GUI.esc(words.publishSkip)}</button>`;
+    if (state.output) {
+      body += `<pre class="publish-output">${GUI.esc(state.output)}</pre>`;
+    }
+    item.innerHTML = body;
+    item.querySelectorAll('[data-action]').forEach(button =>
+      button.addEventListener('click', () =>
+        publishGitAction(step, button.dataset.action, button)));
+    return item;
+  }));
+}
+
+async function publishGitAction(step, action, button) {
+  if (action === 'copy') {
+    await copyPublishText(step.command, button);
+    return;
+  }
+  if (action === 'run') {
+    if (!window.confirm(words.publishGitConfirm.replace('{0}',
+      publishData.checkout) + '\n\n' + step.command)) return;
+    // git uses the saved texts
+    if (step.step === 'commit' || step.step === 'pr') {
+      if (!await savePublishTexts()) return;
+    }
+    button.disabled = true;
+    await publishPost('/api/publish-git', {step: step.step});
+  } else {
+    await publishPost('/api/publish-step', {step: step.step,
+      status: action === 'done' ? 'done' : 'skipped'});
+  }
+  await loadPublish();
+}
+
+async function copyPublishText(text, button) {
+  try {
+    await navigator.clipboard.writeText(text);
+    GUI.toast(words.publishCopied, 'ok', 1500);
+  } catch (error) {
+    showError(error.message || words.failure);
+  }
+}
+
+async function savePublishTexts() {
+  const result = await publishPost('/api/publish-messages', {
+    commit: document.getElementById('publish-commit-text').value,
+    pr: document.getElementById('publish-pr-text').value});
+  return Boolean(result);
+}
+
+async function openPublishFile(item) {
+  if (item.view === 'fits') {
+    // the shared viewer (header / image / table / plot); the server maps
+    //   the publication path to the file
+    GUI.viewFits(item.path, {download: false});
+    return;
+  }
+  if (item.view !== 'text') {
+    GUI.dialog({id: 'publish-file', title: item.path, narrow: true,
+      body: `<p>${GUI.esc(words.publishBinary)}</p>`,
+      buttons: [{label: words.done, cls: 'primary'}]});
+    return;
+  }
+  const file = await publishPost('/api/publish-file', {path: item.path});
+  if (!file) return;
+  const locked = publishData?.published;
+  const tabs = file.diff !== null ? `<div class="controltabbar">` +
+    `<button type="button" data-publish-tab="changes" class="active">` +
+    `${GUI.esc(words.publishChanges)}</button><button type="button" ` +
+    `data-publish-tab="text">${GUI.esc(words.publishText)}</button></div>` : '';
+  const body = tabs + (file.diff !== null ? `<pre class="publish-diff">` +
+    publishDiffHtml(file.diff) + '</pre>' : '') +
+    `<div class="publish-code"${file.diff !== null ? ' hidden' : ''}>` +
+    `<pre class="publish-highlight" aria-hidden="true"><code></code></pre>` +
+    `<textarea class="publish-editor" spellcheck="false" wrap="off"` +
+    `${file.editable && !locked ? '' : ' readonly'}></textarea></div>`;
+  const buttons = [];
+  if (file.editable && !locked) {
+    buttons.push({label: words.publishSave, cls: 'primary',
+      onclick: async close => {
+        const text = document.querySelector('#publish-file .publish-editor')
+          .value;
+        if (await publishPost('/api/publish-edit', {path: item.path, text})) {
+          close(); await loadPublish();
+        }
+      }});
+    if (file.edited) {
+      buttons.push({label: words.publishRevert, onclick: async close => {
+        if (await publishPost('/api/publish-edit', {path: item.path,
+          text: null})) { close(); await loadPublish(); }
+      }});
+    }
+  }
+  buttons.push({label: words.done});
+  GUI.dialog({id: 'publish-file', title: item.path, wide: true, body,
+    buttons});
+  const dialog = document.getElementById('publish-file');
+  publishCodeEditor(dialog.querySelector('.publish-code'), file.text,
+    codeLanguage(item.path));
+  dialog.querySelectorAll('[data-publish-tab]').forEach(button =>
+    button.addEventListener('click', () => {
+      const text = button.dataset.publishTab === 'text';
+      dialog.querySelector('.publish-code').hidden = !text;
+      dialog.querySelector('.publish-diff').hidden = text;
+      dialog.querySelectorAll('[data-publish-tab]').forEach(other =>
+        other.classList.toggle('active', other === button));
+    }));
+}
+
+// ---------------------------------------------------------------------------
+// code view of the publication's text files: a highlighted copy of the text
+//   under a transparent textarea (so the file stays editable)
+// ---------------------------------------------------------------------------
+const PY_KEYWORDS = new Set(('and as assert async await break class continue ' +
+  'def del elif else except finally for from global if import in is lambda ' +
+  'nonlocal not or pass raise return try while with yield match case')
+  .split(' '));
+const PY_CONSTANTS = new Set(['True', 'False', 'None', 'Ellipsis',
+  'NotImplemented']);
+const PY_BUILTINS = new Set(('abs all any bool bytes callable chr dict dir ' +
+  'divmod enumerate filter float format frozenset getattr hasattr hash hex ' +
+  'id input int isinstance issubclass iter len list map max min next object ' +
+  'oct open ord pow print property range repr reversed round set setattr ' +
+  'slice sorted staticmethod classmethod str sum super tuple type vars zip ' +
+  'Exception ValueError TypeError KeyError IndexError RuntimeError ' +
+  'AttributeError ImportError OSError FileNotFoundError NotImplementedError ' +
+  'StopIteration').split(' '));
+// 1 comment, 2 string (an unclosed triple quote runs to the end of the
+//   text), 3 decorator, 4 number, 5 name
+const PY_TOKENS = /(#[^\n]*)|((?:[rRbBuUfF]{1,2})?(?:'''[\s\S]*?(?:'''|(?![\s\S]))|"""[\s\S]*?(?:"""|(?![\s\S]))|'(?:\\.|[^'\\\n])*'?|"(?:\\.|[^"\\\n])*"?))|(^[ \t]*@[A-Za-z_][\w.]*)|(\b(?:0[xXoObB][\da-fA-F_]+|\d[\d_]*\.?[\d_]*(?:[eE][+-]?\d+)?j?)\b|\.\d+\b)|([A-Za-z_]\w*)/gm;
+// a yaml / ini value: string, trailing comment, constant, number, other
+const VALUE_TOKENS = /("(?:\\.|[^"\\])*"?|'[^']*'?)|(\s+[#;].*$|^[#;].*$)|(\b(?:true|false|null|none|yes|no|True|False|None)\b)|(-?\b\d[\d_]*\.?\d*(?:[eE][+-]?\d+)?\b)|([^"'#;\w\s-]+|\s|\w+|[-#;])/g;
+
+function codeLanguage(path) {
+  const name = String(path || '').toLowerCase();
+  if (name.endsWith('.py')) return 'python';
+  if (name.endsWith('.yaml') || name.endsWith('.yml')) return 'yaml';
+  if (name.endsWith('.ini') || name.endsWith('.cfg')) return 'ini';
+  return 'text';
+}
+
+function codeSpan(cls, text) {
+  return `<span class="tok-${cls}">${GUI.esc(text)}</span>`;
+}
+
+function highlightPython(text) {
+  let html = '', last = 0, previous = '';
+  PY_TOKENS.lastIndex = 0;
+  for (let match; (match = PY_TOKENS.exec(text)) !== null;) {
+    if (match[0] === '') { PY_TOKENS.lastIndex++; continue; }
+    html += GUI.esc(text.slice(last, match.index));
+    last = match.index + match[0].length;
+    if (match[5]) {
+      const word = match[5];
+      const cls = previous === 'def' ? 'function' :
+        previous === 'class' ? 'class' : PY_KEYWORDS.has(word) ? 'keyword' :
+        PY_CONSTANTS.has(word) ? 'constant' :
+        PY_BUILTINS.has(word) ? 'builtin' :
+        (word === 'self' || word === 'cls') ? 'self' : '';
+      html += cls ? codeSpan(cls, word) : GUI.esc(word);
+      previous = word;
+      continue;
+    }
+    html += codeSpan(match[1] ? 'comment' : match[2] ? 'string' :
+      match[3] ? 'decorator' : 'number', match[0]);
+    previous = '';
+  }
+  return html + GUI.esc(text.slice(last));
+}
+
+function highlightValue(value) {
+  return value.replace(VALUE_TOKENS, (all, string, comment, constant,
+    number) => string ? codeSpan('string', string) :
+    comment ? codeSpan('comment', comment) :
+    constant ? codeSpan('constant', constant) :
+    number ? codeSpan('number', number) : GUI.esc(all));
+}
+
+function highlightConfig(text, language) {
+  return text.split('\n').map(line => {
+    let match;
+    if (/^\s*[#;]/.test(line)) return codeSpan('comment', line);
+    if (language === 'ini' && (match = /^(\s*)(\[[^\]]*\])(.*)$/.exec(line))) {
+      return GUI.esc(match[1]) + codeSpan('class', match[2]) +
+        highlightValue(match[3]);
+    }
+    match = language === 'yaml' ?
+      /^(\s*(?:-\s+)?)([^\s#'"\-][^:#]*?|"[^"]*"|'[^']*')(\s*:)(?=\s|$)(.*)$/
+        .exec(line) :
+      /^(\s*)([^=:\s][^=:]*?)(\s*[=:])(.*)$/.exec(line);
+    if (match) {
+      return GUI.esc(match[1]) + codeSpan('key', match[2]) +
+        GUI.esc(match[3]) + highlightValue(match[4]);
+    }
+    if (language === 'yaml' && (match = /^(\s*-\s+)(.*)$/.exec(line))) {
+      return GUI.esc(match[1]) + highlightValue(match[2]);
+    }
+    return highlightValue(line);
+  }).join('\n');
+}
+
+function highlightCode(text, language) {
+  if (language === 'python') return highlightPython(text);
+  if (language === 'yaml' || language === 'ini') {
+    return highlightConfig(text, language);
+  }
+  return GUI.esc(text);
+}
+
+function publishCodeEditor(box, text, language) {
+  const editor = box.querySelector('textarea');
+  const pre = box.querySelector('pre');
+  const code = pre.querySelector('code');
+  const follow = () => {
+    pre.scrollTop = editor.scrollTop;
+    pre.scrollLeft = editor.scrollLeft;
+  };
+  let pending = false;
+  const paint = () => {
+    pending = false;
+    // (the trailing newline keeps the last empty line the textarea shows)
+    code.innerHTML = highlightCode(editor.value, language) + '\n';
+    follow();
+  };
+  editor.value = text;
+  paint();
+  editor.addEventListener('input', () => {
+    if (!pending) { pending = true; requestAnimationFrame(paint); }
+  });
+  editor.addEventListener('scroll', follow);
+  editor.addEventListener('keydown', event => {
+    // Tab indents (four spaces) instead of leaving the editor
+    if (event.key !== 'Tab' || editor.readOnly || event.shiftKey) return;
+    event.preventDefault();
+    editor.setRangeText('    ', editor.selectionStart, editor.selectionEnd,
+      'end');
+    editor.dispatchEvent(new Event('input'));
+  });
+}
+
+function publishDiffHtml(diff) {
+  return diff.split('\n').map(line => {
+    const cls = line.startsWith('+') && !line.startsWith('+++') ? 'add' :
+      line.startsWith('-') && !line.startsWith('---') ? 'del' :
+      line.startsWith('@@') ? 'hunk' : '';
+    return `<span class="${cls}">${GUI.esc(line)}</span>`;
+  }).join('\n');
+}
+
+document.getElementById('publish-dry-run').addEventListener('click',
+  async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    const loading = document.getElementById('publish-loading');
+    loading.textContent = words.publishDryRun + '…';
+    loading.hidden = false;
+    try {
+      if (await publishPost('/api/publish-dry-run')) await loadPublish();
+    } finally {
+      loading.hidden = true;
+      button.disabled = Boolean(publishData?.published);
+    }
+  });
+document.getElementById('publish-apply').addEventListener('click',
+  async event => {
+    if (!publishData?.plan) return;
+    if (!window.confirm(words.publishPublishConfirm.replace('{0}',
+      publishData.checkout))) return;
+    event.currentTarget.disabled = true;
+    await publishPost('/api/publish-apply', {plan: publishData.plan.id});
+    await loadPublish();
+  });
+document.getElementById('publish-undo').addEventListener('click', async () => {
+  if (!window.confirm(words.publishUndoConfirm)) return;
+  await publishPost('/api/publish-undo');
+  await loadPublish();
+});
+document.getElementById('publish-verify').addEventListener('click',
+  async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    const status = button.parentElement.querySelector('.publish-status');
+    status.textContent = words.publishRunning;
+    try {
+      await publishPost('/api/publish-verify');
+      await loadPublish();
+    } finally {
+      button.disabled = false;
+    }
+  });
+document.getElementById('publish-save-texts').addEventListener('click',
+  async () => {
+    if (await savePublishTexts()) GUI.toast(words.publishSaveTexts, 'ok', 1500);
+  });
+document.querySelectorAll('#publish-panel [data-copy]').forEach(button =>
+  button.addEventListener('click', () => copyPublishText(
+    document.getElementById(button.dataset.copy).value, button)));
+document.querySelectorAll('#publish-panel [data-copy-code]').forEach(button =>
+  button.addEventListener('click', () => copyPublishText(
+    document.getElementById(button.dataset.copyCode).textContent, button)));
+document.querySelectorAll('#publish-panel .publish-step .publish-skip')
+  .forEach(button => button.addEventListener('click', async () => {
+    await publishPost('/api/publish-step', {status: 'skipped',
+      step: button.closest('[data-publish-step]').dataset.publishStep});
+    await loadPublish();
+  }));
+document.querySelectorAll('#publish-panel .publish-step .publish-mark')
+  .forEach(button => button.addEventListener('click', async () => {
+    await publishPost('/api/publish-step', {status: 'done',
+      step: button.closest('[data-publish-step]').dataset.publishStep});
+    await loadPublish();
+  }));
+document.getElementById('publish-assets').addEventListener('click',
+  async () => {
+    if (!window.confirm(words.publishAssetsConfirm.replace('{0}',
+      publishData?.assets?.indir || ''))) return;
+    await publishPost('/api/publish-assets');
+    await loadPublish();
+  });
+document.getElementById('publish-finish').addEventListener('click',
+  async () => {
+    if (!opened || currentStage !== 'publish') return;
+    if (!await saveDraftNow()) return;
+    if (await publishPost('/api/transition', {revision: opened.revision,
+      stage: 'publish', status: 'completed', decision: {published: true}})) {
+      await refreshWorkspace();
+    }
+  });
 
 function stagePlotsFor(node, result) {
   // plots of one step: recorded inside it, or drawn by its function
@@ -3136,7 +4755,122 @@ function bindPlotViewer() {
     const item = GUI.lb.items[GUI.lb.index];
     const link = document.getElementById('lb-download');
     if (item && link) link.download = item.path || 'plot.png';
+    // where this plot is among the step's plots (previous / next cycle
+    //   round, so the count says how many there really are)
+    const count = document.getElementById('lb-count');
+    if (count) {
+      count.textContent = words.plotPosition.replace('{0}', GUI.lb.index + 1)
+        .replace('{1}', GUI.lb.items.length);
+      count.hidden = !item;
+    }
+    renderPlotLoop(item);
   };
+  // the order chooser of a looped plot (filled per plot)
+  const bar = document.createElement('span');
+  bar.id = 'lb-loop';
+  bar.className = 'lb-loop';
+  bar.hidden = true;
+  const head = box.querySelector('.lb-head');
+  head?.insertBefore(bar, document.getElementById('lb-zoom-btn'));
+  const count = document.createElement('span');
+  count.id = 'lb-count';
+  count.className = 'lb-count';
+  count.setAttribute('aria-live', 'polite');
+  head?.insertBefore(count, bar);
+}
+
+function renderPlotLoop(item) {
+  // a debug plot looping over orders drew one order during the run; any
+  //   other is drawn from the plot's saved inputs (api/stage-plot-loop)
+  const bar = document.getElementById('lb-loop');
+  if (!bar) return;
+  const loop = item?.loopState;
+  bar.replaceChildren();
+  bar.hidden = !loop;
+  if (!loop) return;
+  const enabled = loop.replayable && !loop.busy;
+  loop.loops.forEach((part, number) => {
+    const numeric = part.labels.every(label => /^-?\d+$/.test(label));
+    const label = document.createElement('label');
+    label.textContent = number === 0 && numeric ? words.plotLoopOrder
+      : words.plotLoopItem;
+    const select = document.createElement('select');
+    part.labels.forEach((text, index) => {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = text;
+      select.append(option);
+    });
+    select.value = String(loop.indices[number] ?? part.index);
+    select.disabled = !enabled;
+    select.addEventListener('change', () => {
+      const indices = loop.indices.slice(0, number);
+      indices.push(Number(select.value));
+      showPlotLoop(item, indices);
+    });
+    label.append(select);
+    if (number === 0) {
+      const step = (direction, text) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = text;
+        const target = (loop.indices[0] ?? part.index) + direction;
+        button.disabled = !enabled || target < 0 ||
+          target >= part.labels.length;
+        button.addEventListener('click', () => showPlotLoop(item, [target]));
+        return button;
+      };
+      bar.append(step(-1, '\u2039 ' + words.plotLoopPrevious), label,
+        step(1, words.plotLoopNext + ' \u203a'));
+    } else {
+      bar.append(label);
+    }
+  });
+  if (!loop.replayable) {
+    const note = document.createElement('span');
+    note.className = 'lb-loop-note';
+    note.textContent = words.plotLoopUnavailable +
+      (loop.reason ? ' (' + loop.reason + ')' : '');
+    bar.append(note);
+  } else if (loop.busy) {
+    const note = document.createElement('span');
+    note.className = 'lb-loop-note';
+    note.textContent = words.plotLoopDrawing;
+    bar.append(note);
+  }
+}
+
+function showPlotLoop(item, indices) {
+  const loop = item.loopState;
+  const original = loop.loops.map(part => part.index);
+  const show = () => {
+    if (GUI.lb.items[GUI.lb.index] === item) GUI.lbShow();
+  };
+  // the order the run drew
+  if (indices.length === 1 && indices[0] === original[0]) {
+    Object.assign(item, loop.original);
+    loop.indices = original;
+    show();
+    return;
+  }
+  loop.busy = true;
+  renderPlotLoop(item);
+  post('/api/stage-plot-loop', {...inputs(), stage: loop.stage,
+    filename: loop.file, indices}).then(data => {
+    loop.indices = data.loops.map(part => part.index);
+    loop.loops = loop.loops.map((part, number) => number < data.loops.length
+      ? {...part, labels: data.loops[number].labels} : part);
+    Object.assign(item, {url: data.image, name: data.title,
+      title: data.title, path: data.loop_file.split('/').pop(),
+      open: data.interactive ? () => post('/api/stage-figure', {...inputs(),
+        stage: loop.stage, filename: loop.file,
+        loop_file: data.loop_file}) : null});
+  }).catch(error => {
+    GUI.toast(error.message || words.failure, 'bad');
+  }).finally(() => {
+    loop.busy = false;
+    show();
+  });
 }
 
 function openPlotViewer(stage, plots, index) {
@@ -3149,10 +4883,19 @@ function openPlotViewer(stage, plots, index) {
     title: plot.title || plot.file, description: plot.description || '',
     info: plot.name || '', url: '',
     open: plot.interactive ? () => post('/api/stage-figure', {...inputs(),
-      stage, filename: plot.file}) : null}));
+      stage, filename: plot.file}) : null,
+    loopState: plot.loop ? {stage, file: plot.file, loops: plot.loop.loops,
+      replayable: plot.loop.replayable, reason: plot.loop.reason,
+      indices: plot.loop.loops.map(part => part.index), busy: false,
+      original: null} : null}));
+  items.forEach(item => {
+    if (item.loopState) item.loopState.original = {path: item.path,
+      name: item.name, title: item.title, open: item.open};
+  });
   const load = item => post('/api/stage-plot', {...inputs(), stage,
     revision: opened.revision, filename: item.path}).then(data => {
     item.url = data.image;
+    if (item.loopState) item.loopState.original.url = data.image;
     // the item may already be on show: swap in its png
     if (GUI.lb.items === items && items[GUI.lb.index] === item) {
       document.getElementById('lb-img').src = data.image;
@@ -3208,7 +4951,16 @@ function renderStageSteps(result) {
   lastStageLog = result;
   const roots = GUI.stepTreeNodes(result.tree || []);
   const panel = document.getElementById('stage-steps-panel');
-  panel.hidden = !roots.length;
+  // a chosen recipe step (even one not run yet), or the latest run
+  panel.hidden = !roots.length && !result.tree_step;
+  const scope = document.getElementById('stage-steps-scope');
+  if (result.tree_step) {
+    scope.textContent = (roots.length ? words.stepTreeOf
+      : words.stepTreeNotRun).replaceAll('{0}', result.tree_step);
+  } else {
+    scope.textContent = (result.recipe_steps || []).length &&
+      currentStage !== 'preprocess' ? words.stepTreeLatest : '';
+  }
   GUI.renderStepTree(document.getElementById('stage-steps'), roots, {
     open: stepTreeOpen, text: stepStatusText(),
     onToggle: () => { if (lastStageLog) renderStageSteps(lastStageLog); },
@@ -3220,6 +4972,24 @@ function renderStageSteps(result) {
   }
 }
 
+async function showSelectedStepTree() {
+  // the step tree of the chosen recipe step (or the latest run again)
+  if (!opened || !currentStage) return;
+  const stage = currentStage;
+  const key = selectedStepKey;
+  try {
+    const result = await post('/api/stage-log', {...inputs(), stage,
+      revision: opened.revision, step: key});
+    if (!opened || currentStage !== stage || selectedStepKey !== key) return;
+    stageConsole.hidden = false;
+    renderStageSteps(result);
+    const panel = document.getElementById('stage-steps-panel');
+    if (!panel.hidden) panel.scrollIntoView({block: 'nearest'});
+  } catch (error) {
+    stageMessage.textContent = error.message || words.failure;
+  }
+}
+
 async function loadStageSteps() {
   // show the steps, saved checkpoints and latest run before a new run
   if (!opened || !staticStages.has(currentStage)) return;
@@ -3228,7 +4998,8 @@ async function loadStageSteps() {
     const result = await post('/api/stage-log', {...inputs(), stage,
       revision: opened.revision});
     if (!opened || currentStage !== stage) return;
-    renderCheckpointChoices(result.steps || [], result.checkpoints || []);
+    renderCheckpointChoices(result.steps || [], result.checkpoints || [],
+      result.plot_entries || []);
     if ((result.tree || []).length) {
       stageConsole.hidden = false;
       renderStageSteps(result);
@@ -3247,7 +5018,7 @@ async function pollStageLog() {
   const stage = currentStage;
   try {
     const result = await post('/api/stage-log', {...inputs(),
-      stage, revision: opened.revision});
+      stage, revision: opened.revision, step: selectedStepKey});
     if (!opened || currentStage !== stage) return;
     if (Number.isInteger(result.revision)) opened.revision = result.revision;
     stageConsole.hidden = false;
@@ -3258,7 +5029,8 @@ async function pollStageLog() {
     if (atEnd) stageLog.scrollTop = stageLog.scrollHeight;
     stageRunning = Boolean(result.running);
     showStopButton(result);
-    renderCheckpointChoices(result.steps || [], result.checkpoints || []);
+    renderCheckpointChoices(result.steps || [], result.checkpoints || [],
+      result.plot_entries || []);
     if (parameterStages.has(stage) && result.recipe_steps) {
       processingSteps = result.recipe_steps;
       fileSteps = result.file_steps || [];
@@ -3298,6 +5070,14 @@ async function pollStageLog() {
           !(result.outputs?.length && result.runfiles?.length);
       }
     }
+    if (!result.running && Object.hasOwn(result, 'steps_done')) {
+      // recipe steps: every required step complete is enough (optional
+      //   steps never block the next stage), whatever the latest run was
+      const approve = document.getElementById('approve-stage-result');
+      approve.hidden = stageComplete() || !(result.steps_done &&
+        result.outputs?.length && result.runfiles?.length);
+      if (!approve.hidden) stageMessage.textContent = words.requiredStepsDone;
+    }
   } catch (error) {
     stageMessage.textContent = error.message || words.failure;
   }
@@ -3334,7 +5114,11 @@ document.getElementById('approve-stage-result').addEventListener('click', async 
   try {
     const latest = await post('/api/stage-log', {...inputs(), stage});
     opened.revision = latest.revision;
-    if (latest.running || latest.returncode !== 0 || latest.failed) return;
+    if (latest.running) return;
+    // recipe steps: the step states decide (see pollStageLog)
+    const ready = Object.hasOwn(latest, 'steps_done') ? latest.steps_done
+      : latest.returncode === 0 && !latest.failed;
+    if (!ready) return;
     await post('/api/transition', {...inputs(), revision: opened.revision,
       stage, status: 'completed', decision: {approved: true,
         outputs: latest.outputs || [], runfiles: latest.runfiles || []}});
@@ -3369,7 +5153,11 @@ function parameterText(value) {
 
 function stepLabel(key) {
   const step = processingSteps.find(item => item.key === key);
-  return step ? `${step.key} (${step.recipe})` : key;
+  if (!step) return key;
+  // a combined lamp extraction (extract_lamps) names its exposure count
+  return Number.isInteger(step.files)
+    ? `${step.key} (${step.recipe}, ${words.lampFiles.replace('{0}',
+      step.files)})` : `${step.key} (${step.recipe})`;
 }
 
 function renderStageParameters(result) {
@@ -3728,7 +5516,19 @@ function renderProcessingSteps() {
     item.className = `processing-step is-${step.status}`;
     const title = document.createElement('span');
     title.className = 'processing-step-name';
-    title.textContent = stepLabel(step.key);
+    // the name shows the step's recipe steps in the step tree below
+    const name = document.createElement('button');
+    name.type = 'button'; name.className = 'processing-step-pick';
+    name.textContent = stepLabel(step.key);
+    name.title = words.stepTreePick;
+    name.setAttribute('aria-pressed', String(step.key === selectedStepKey));
+    name.addEventListener('click', () => {
+      selectedStepKey = step.key === selectedStepKey ? null : step.key;
+      renderProcessingSteps();
+      showSelectedStepTree();
+    });
+    title.append(name);
+    item.classList.toggle('is-selected', step.key === selectedStepKey);
     if (step.optional) {
       const include = document.createElement('label');
       include.className = 'processing-step-include';
@@ -3739,7 +5539,9 @@ function renderProcessingSteps() {
       box.addEventListener('change', () => {
         renderProcessingSteps(); scheduleDraftSave();
       });
-      include.append(box, document.createTextNode(` ${words.optionalStep}`));
+      include.title = words.optionalStepHelp;
+      include.append(box, document.createTextNode(` ${box.checked
+        ? words.optionalStepAdded : words.optionalStep}`));
       title.append(' ', include);
     }
     const status = document.createElement('span');
@@ -3841,6 +5643,13 @@ document.getElementById('stop-stage').addEventListener('click', async () => {
   }
 });
 
+function showRunRefused(message) {
+  // a run that did not start: said in the stage message and next to the
+  //   step buttons (the stage message is below the activity log)
+  stageMessage.textContent = message;
+  document.getElementById('processing-steps-message').textContent = message;
+}
+
 async function runStage(controls, runKeys = null, files = null) {
   // controls: checkpoint start/stop (null: the stage's own choice)
   // runKeys: the recipe steps of a processing stage to run (null: all)
@@ -3861,9 +5670,10 @@ async function runStage(controls, runKeys = null, files = null) {
       if (currentStage === 'preprocess' && files?.length) {
         options.files = files;
       }
+      // run keys (a recipe name does not name e.g. THERM_REFI)
       options.include_optional = processingSteps.filter(step =>
         step.optional && options.run_keys.includes(step.key))
-        .map(step => step.recipe);
+        .map(step => step.key);
     }
     if (staticStages.has(currentStage)) {
       options.static_config = currentStage === 'detector_static'
@@ -3880,6 +5690,7 @@ async function runStage(controls, runKeys = null, files = null) {
   runStageButton.disabled = true;
   stageRunning = true; renderWalkthrough();
   stageMessage.textContent = '';
+  document.getElementById('processing-steps-message').textContent = '';
   document.getElementById('approve-stage-result').hidden = true;
   const start = () => post('/api/run-stage', {...inputs(),
     revision: opened.revision, stage: currentStage, options});
@@ -3907,11 +5718,11 @@ async function runStage(controls, runKeys = null, files = null) {
       await pollStageLog();
     } else {
       stageRunning = false;
-      stageMessage.textContent = result.message || words.failure;
+      showRunRefused(result.message || words.failure);
     }
   } catch (error) {
     stageRunning = false;
-    stageMessage.textContent = error.message || words.failure;
+    showRunRefused(error.message || words.failure);
   } finally {
     if (staticStages.has(currentStage)) updateStaticRun();
     else runStageButton.disabled = false;

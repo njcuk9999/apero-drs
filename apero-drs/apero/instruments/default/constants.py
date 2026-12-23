@@ -6788,5 +6788,185 @@ CDict.add('LED_THRESHOLD', value=None, dtype=float, minimum=0,
                            'excluded from the flat. Use 0 for a detector '
                            'with no focal-plane mask.')
 
+# =============================================================================
+# STATIC WAVELENGTH SETTINGS
+# =============================================================================
+cgroup = 'TOOLS.STATIC.WAVE'
+# the static YAML "wavelength" section (static_wave onboarding stage and
+#    apero_static --mode=wavelength): the values live in the static YAML,
+#    these entries describe them
+CDict.add_group(cgroup, description='TOOLS.STATIC.WAVE: STATIC WAVELENGTH '
+                                    'SETTINGS')
+CDict.add('WAVE_FIBER', value=None, dtype=str,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Reference fiber, solved first without a known cavity.',
+          long_description='The reference fiber is solved blind: the cavity '
+                           'length of the Fabry-Perot is searched from its HC '
+                           'lines and FP peaks. Every other fiber then starts '
+                           'from this cavity (one etalon feeds every fiber), '
+                           'unless INDEPENDENT is set. Choose the fiber with '
+                           'the best HC and FP signal, usually the science '
+                           'fiber (AB for SPIRou, A for NIRPS). It must be one '
+                           'of FIBERS.')
+CDict.add('FIBERS', value=None, dtype=list, dtypei=str,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Fibers to solve (null: every extracted fiber).',
+          long_description='The fibers whose wavelength solution is solved '
+                           'from the extracted HC and FP. A fiber needs both '
+                           'an HC and an FP extraction. Fibers of the '
+                           'instrument that are not solved (e.g. A and B of '
+                           'SPIRou) get the solution of the reference fiber '
+                           'when the files are written.')
+CDict.add('INDEPENDENT', value=None, dtype=bool,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Solve every fiber blind (not from the reference '
+                      'cavity).',
+          long_description='False (default): the other fibers use the cavity '
+                           'of the reference fiber, corrected by a low-order '
+                           'polynomial (REF_DEG) of their own, so the cavity '
+                           'stays the reference one where a fiber has few '
+                           'lines. True: every fiber searches its own cavity, '
+                           'which is slower and less robust; use it to check '
+                           'that the fibers agree.')
+CDict.add('WAVE_DOMAIN', value=None, dtype=list, dtypei=float,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Wavelength range of the instrument (nm): [min, max].',
+          long_description='Wavelength of the first extracted pixel of the '
+                           'bluest order and of the last pixel of the reddest '
+                           'order, roughly. The HC catalogue lines are cut to '
+                           'this range (widened by WAVE_APPROX).')
+CDict.add('WAVE_APPROX', value=None, dtype=float, minimum=0,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Fractional margin on WAVE_DOMAIN for the HC catalogue.',
+          long_description='HC catalogue lines between WAVE_DOMAIN[0] x (1 - '
+                           'WAVE_APPROX) and WAVE_DOMAIN[1] x (1 + '
+                           'WAVE_APPROX) are kept. Increase it when the domain '
+                           'is only known roughly.')
+CDict.add('WAVE_FIRST', value=None, dtype=float, minimum=0,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Approximate central wavelength of the first extracted '
+                      'order (nm).',
+          long_description='With WAVE_LAST, this gives the expected central '
+                           'wavelength of every order: 1 / lambda is taken '
+                           'linear in the order number between the first and '
+                           'the last extracted order. Each order is then '
+                           'searched within WAVE_TOL of that wavelength.')
+CDict.add('WAVE_LAST', value=None, dtype=float, minimum=0,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Approximate central wavelength of the last extracted '
+                      'order (nm).',
+          long_description='See WAVE_FIRST: the central wavelength of the last '
+                           'extracted order, used for the expected wavelength '
+                           'of every order.')
+CDict.add('WAVE_TOL', value=None, dtype=float, minimum=0, maximum=1,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Fractional tolerance on the central wavelength of each '
+                      'order.',
+          long_description='Each order is searched between its expected '
+                           'central wavelength x (1 - WAVE_TOL) and x (1 + '
+                           'WAVE_TOL). A larger value allows a poorer guess of '
+                           'WAVE_FIRST and WAVE_LAST, at the cost of a wider '
+                           'search (more chances of a wrong match).')
+CDict.add('RESOLUTION', value=None, dtype=float, minimum=0,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Approximate resolving power (null: unknown).',
+          long_description='When set, the cavity search only tries cavities '
+                           'whose FP peak width is consistent with a resolving '
+                           'power between 0.5 and 1.5 times this value, which '
+                           'narrows the search. Null: any value from 30 000 to '
+                           '250 000 is tried.')
+CDict.add('CAVITY_MM', value=None, dtype=list, dtypei=float,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Optional [min, max] range of the FP cavity D = 2nd '
+                      '(mm).',
+          long_description='The optical cavity of the Fabry-Perot, D = 2 n d '
+                           '(twice the gap times the refractive index), in mm. '
+                           'When known roughly (e.g. from the etalon '
+                           'specification), giving a range makes the cavity '
+                           'search faster and safer. Null: the cavity is found '
+                           'from the data alone.')
+CDict.add('N_HC_SEARCH', value=None, dtype=int, minimum=1,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Brightest HC lines per order used in the searches.',
+          long_description='The cavity and integer searches only use the '
+                           'brightest HC lines of each order (the probe orders '
+                           'are also chosen from them). More lines make the '
+                           'searches more robust but slower; too few may not '
+                           'constrain an order.')
+CDict.add('N_HC_FIT', value=None, dtype=int, minimum=1,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='HC lines per order used in the final fit.',
+          long_description='The most HC lines of each order detected and '
+                           'matched to the catalogue for the final wavelength '
+                           'polynomial of the order.')
+CDict.add('N_PROBES', value=None, dtype=int, minimum=1,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Orders probed in the cavity search.',
+          long_description='The usable orders are split into this many groups '
+                           'and the order with the most HC leverage of each '
+                           'group is searched for the cavity. More probes are '
+                           'safer (they must agree) but slower.')
+CDict.add('CAVITY_DEG', value=None, dtype=int, minimum=0,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Degree of the cavity D(lambda) (0: chosen from the '
+                      'data).',
+          long_description='The cavity length varies slowly with wavelength '
+                           '(dispersion of the etalon). It is fitted as a '
+                           'polynomial of this degree (at most 12 and a third '
+                           'of the orders). 0: the degree is chosen from the '
+                           'data.')
+CDict.add('WAVE_DEG', value=None, dtype=int, minimum=1,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Degree of the wavelength polynomial of each order.',
+          long_description='Each order\'s wavelength is a polynomial of the '
+                           'pixel of this degree (lower when an order has '
+                           'fewer than four times as many lines). It is also '
+                           'the degree of the written static solution.')
+CDict.add('SIGN', value=None, dtype=int, options=[-1, 0, 1],
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Sign of the FP order along the comb (+1/-1; 0: from '
+                      'the FP).',
+          long_description='Whether the FP interference order increases (+1) '
+                           'or decreases (-1) with pixel along an order. 0: '
+                           'found from the FP itself. Set it only if the '
+                           'automatic choice is wrong.')
+CDict.add('MIN_Z', value=None, dtype=float, minimum=0,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Significance for an order\'s own solution.',
+          long_description='An order keeps the integer FP order found from '
+                           'its own HC lines only if that match is at least '
+                           'this significant; other orders get theirs from '
+                           'their neighbours (see FILL).')
+CDict.add('TOL_SCALE', value=None, dtype=float, minimum=0,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='HC matching tolerance, in HC line half-widths.',
+          long_description='An HC line matches a catalogue line when they are '
+                           'within this many half-widths (half the measured HC '
+                           'FWHM) of each other.')
+CDict.add('FILL', value=None, dtype=bool,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Give orders without HC confirmation an integer from '
+                      'their neighbours.',
+          long_description='True: an order whose own HC match is not '
+                           'significant (MIN_Z) gets its integer FP order from '
+                           'the trend of its neighbours, so every order with '
+                           'an FP comb is solved. False: such orders are left '
+                           'unsolved.')
+CDict.add('REF_DEG', value=None, dtype=int, minimum=0,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Other fibers: degree of their correction to the '
+                      'reference cavity.',
+          long_description='A fiber solved from the reference cavity fits its '
+                           'own cavity as the reference curve times (1 + a '
+                           'polynomial of this degree). This absorbs the drift '
+                           'between the exposures and the noise of the '
+                           'reference.')
+CDict.add('WORKERS', value=None, dtype=int, minimum=0,
+          source=__NAME__, group=cgroup, onboarding=False,
+          description='Processes for the cavity search (0: CPUs - 1).',
+          long_description='The probe orders of the cavity search run in '
+                           'parallel with at most this many processes. 0: the '
+                           'number of CPUs minus one.')
+
 #  End of configuration file
 # =============================================================================

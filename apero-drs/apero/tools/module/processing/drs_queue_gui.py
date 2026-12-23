@@ -630,7 +630,9 @@ def get_task_progress(params: ParamDict, qid: str,
                 from apero.science.preprocessing import gen_pp
 
                 instrument = params['OBS.INSTRUMENT']
-                out['plan'] = gen_pp.preprocessing_plan(instrument)
+                out['plan'] = gen_pp.preprocessing_plan(
+                    instrument,
+                    base=params.get('OBS.INSTRUMENT_BASE', None))
             elif recipe_name.startswith('apero_loc_'):
                 from apero.science.calib import localisation
 

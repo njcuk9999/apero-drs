@@ -109,6 +109,13 @@ SUM_PP_RAMP:
     pixels are masked.
   figsize: [12, 9]
 SUM_PP_DETECTOR:
+  onboarding:
+    review:
+    - stage: preprocess
+      rank: 2
+      most: 1
+      check: >-
+        The corrected image has no amplifier or reference-pixel pattern left.
   kind: summary
   func: plot_functions.plot_preprocessing_comparison
   dpi: 120
@@ -149,6 +156,13 @@ SUM_PP_LED:
     or zero).
   figsize: [12, 9]
 SUM_PP_QC:
+  onboarding:
+    review:
+    - stage: preprocess
+      rank: 1
+      most: 2
+      check: >-
+        Corruption metrics are below the threshold; recorded shifts are small.
   kind: summary
   func: plot_functions.plot_preprocessing_qc
   dpi: 120
@@ -219,6 +233,13 @@ SUM_DARK_REF_FILES:
   - 10
   - 6
 SUM_DARK_REF_IMAGE:
+  onboarding:
+    review:
+    - stage: ref_pre_wave
+      rank: 1
+      most: 1
+      check: >-
+        The reference dark shows no unexpected structure.
   kind: summary
   func: plot_functions.plot_dark_ref_image
   dpi: 150
@@ -232,6 +253,13 @@ SUM_DARK_REF_IMAGE:
   - 16
   - 7
 SUM_BADPIX_STATS:
+  onboarding:
+    review:
+    - stage: ref_pre_wave
+      rank: 2
+      most: 1
+      check: >-
+        Bad-pixel fractions are small (a few percent at most).
   kind: summary
   func: plot_functions.plot_badpix_stats
   dpi: 150
@@ -332,6 +360,18 @@ LOC_IM_REGIONS:
   - 6.4
   - 4.8
 SUM_LOC_IM_FIT:
+  onboarding:
+    review:
+    - stage: ref_pre_wave
+      rank: 3
+      most: 4
+      check: >-
+        Every order is traced and centred; none is missing, doubled or merged.
+    - stage: night_pre_wave
+      rank: 1
+      most: 4
+      check: >-
+        Every order is traced and centred, as in the reference run.
   kind: summary
   func: plot_functions.plot_loc_image_fit
   dpi: 300
@@ -345,6 +385,13 @@ SUM_LOC_IM_FIT:
   - 12
   - 8
 SUM_LOC_IM_CORNER:
+  onboarding:
+    review:
+    - stage: ref_pre_wave
+      rank: 4
+      most: 4
+      check: >-
+        The fits follow the orders right to the detector corners.
   kind: summary
   func: plot_functions.plot_loc_im_corner
   dpi: 150
@@ -431,6 +478,13 @@ SUM_SHAPE_ANGLE_OFFSET:
   - 16
   - 10
 SUM_SHAPEL_ZOOM_SHIFT:
+  onboarding:
+    review:
+    - stage: ref_pre_wave
+      rank: 5
+      most: 2
+      check: >-
+        The instrumental lines are vertical after the correction.
   kind: summary
   func: plot_functions.plot_shape_local_zoom_shift
   dpi: 150
@@ -538,6 +592,18 @@ SUM_FLAT_ORDER_FIT_EDGES:
   - 16
   - 10
 SUM_FLAT_BLAZE_ORDER:
+  onboarding:
+    review:
+    - stage: ref_pre_wave
+      rank: 6
+      most: 4
+      check: >-
+        The blaze follows the flat; the flat ratio stays close to 1.
+    - stage: night_pre_wave
+      rank: 2
+      most: 4
+      check: >-
+        The blaze follows the flat; the flat ratio stays close to 1.
   kind: summary
   func: plot_functions.plot_flat_blaze_order
   dpi: 150
@@ -585,6 +651,13 @@ SUM_FLAT_RESPONSE_ORDER:
   - 16
   - 10
 SUM_FLAT_EDGE_ORDERS:
+  onboarding:
+    review:
+    - stage: ref_pre_wave
+      rank: 7
+      most: 4
+      check: >-
+        Little flux reaches the edges of the extraction window.
   kind: summary
   func: plot_functions.plot_flat_edge_orders
   dpi: 150
@@ -651,6 +724,13 @@ EXTRACT_S1D_WEIGHT:
   - 6.4
   - 4.8
 SUM_EXTRACT_SP_ORDER:
+  onboarding:
+    review:
+    - stage: extract_lamps
+      rank: 1
+      most: 4
+      check: >-
+        Lines and peaks are extracted cleanly: no saturation, gaps or ghosts.
   kind: summary
   func: plot_functions.plot_extract_spectral_order
   dpi: 150
@@ -673,6 +753,22 @@ SUM_EXTRACT_S1D:
   - 16
   - 10
 WAVE_WL_CAV:
+  onboarding:
+    review:
+    - stage: ref_post_wave
+      rank: 3
+      most: 4
+      series: 'Iteration \d+'
+      check: >-
+        Last iteration of each fiber: cavity residuals are flat with
+        wavelength and order.
+    - stage: night_post_wave
+      rank: 3
+      most: 4
+      series: 'Iteration \d+'
+      check: >-
+        Last iteration of each fiber: cavity residuals are flat with
+        wavelength and order.
   kind: debug
   func: plot_functions.plot_wave_wl_vs_cavity
   dpi: 100
@@ -683,6 +779,22 @@ WAVE_WL_CAV:
   - 6.4
   - 4.8
 WAVE_HC_DIFF_HIST:
+  onboarding:
+    review:
+    - stage: ref_post_wave
+      rank: 2
+      most: 4
+      series: 'Iteration \d+'
+      check: >-
+        Last iteration of each fiber: normalised differences are centred on
+        0 with a width close to 1.
+    - stage: night_post_wave
+      rank: 4
+      most: 4
+      series: 'Iteration \d+'
+      check: >-
+        Last iteration of each fiber: normalised differences are centred on
+        0 with a width close to 1.
   kind: debug
   func: plot_functions.plot_wave_hc_diff_hist
   dpi: 100
@@ -717,6 +829,18 @@ WAVE_FIBER_COMP:
   - 6.4
   - 4.8
 SUM_WAVE_FIBER_COMP:
+  onboarding:
+    review:
+    - stage: ref_post_wave
+      rank: 1
+      most: 4
+      check: >-
+        The residuals of each fiber overlap those of the reference fiber.
+    - stage: night_post_wave
+      rank: 2
+      most: 4
+      check: >-
+        The residuals of each fiber overlap those of the reference fiber.
   kind: summary
   func: plot_functions.plot_wave_fiber_comparison
   dpi: 150
@@ -729,6 +853,20 @@ SUM_WAVE_FIBER_COMP:
   - 16
   - 10
 WAVE_SLINKY_EW_COV:
+    onboarding:
+      review:
+      - stage: ref_post_wave
+        rank: 6
+        most: 4
+        check: >-
+          The fitted Gaussian follows the covariance; its width (the slinky
+          correlation width) is a few nm, not the whole range.
+      - stage: night_post_wave
+        rank: 6
+        most: 4
+        check: >-
+          The fitted Gaussian follows the covariance; its width (the slinky
+          correlation width) is a few nm, not the whole range.
     kind: debug
     func: plot_functions.plot_wave_slinky_ew_cov
     dpi: 100
@@ -739,6 +877,20 @@ WAVE_SLINKY_EW_COV:
     - 6.4
     - 4.8
 WAVE_SLINKY_FIT:
+    onboarding:
+      review:
+      - stage: ref_post_wave
+        rank: 5
+        most: 4
+        check: >-
+          The slinky fit follows the residuals smoothly; the residuals after
+          the correction are flat around 0.
+      - stage: night_post_wave
+        rank: 5
+        most: 4
+        check: >-
+          The slinky fit follows the residuals smoothly; the residuals after
+          the correction are flat around 0.
     kind: debug
     func: plot_functions.plot_wave_slinky_fit
     dpi: 100
@@ -789,6 +941,13 @@ WAVE_HC_RESMAP:
   - 20
   - 16
 WAVE_RESMAP:
+  onboarding:
+    review:
+    - stage: ref_post_wave
+      rank: 4
+      most: 1
+      check: >-
+        Line profiles are well fitted across the detector.
   kind: debug
   func: plot_functions.plot_wave_hc_resmap
   dpi: 100
@@ -1013,6 +1172,13 @@ WAVENIGHT_HISTPLOT:
   - 6.4
   - 4.8
 SUM_WAVENIGHT_HISTPLOT:
+  onboarding:
+    review:
+    - stage: night_post_wave
+      rank: 1
+      most: 4
+      check: >-
+        Residuals after the correction are centred and narrow.
   kind: summary
   func: plot_functions.plot_wavenight_histplot
   dpi: 150
@@ -1025,6 +1191,13 @@ SUM_WAVENIGHT_HISTPLOT:
   - 16
   - 10
 SUM_WAVE_LITTROW_CHECK:
+  onboarding:
+    review:
+    - stage: ref_post_wave
+      rank: 6
+      most: 4
+      check: >-
+        Littrow differences are small and smooth across the orders.
   kind: summary
   func: plot_functions.plot_wave_littrow_check
   dpi: 150
@@ -1405,6 +1578,13 @@ CCF_PHOTON_UNCERT:
   - 6.4
   - 4.8
 SUM_CCF_RV_FIT:
+  onboarding:
+    review:
+    - stage: ref_post_wave
+      rank: 5
+      most: 4
+      check: >-
+        The FP cross-correlation is well fitted and the fibers agree.
   kind: summary
   func: plot_functions.plot_ccf_rv_fit
   dpi: 100
@@ -1543,6 +1723,13 @@ SUM_STATIC_DET:
     - 10
     - 8
 SUM_STATIC_DARK:
+  onboarding:
+    review:
+    - stage: detector_static
+      rank: 1
+      most: 1
+      check: >-
+        The dark level is as expected; no amplifier steps, gradients or glow.
   kind: summary
   func: plot_functions.plot_static_det_image
   dpi: 100
@@ -1555,6 +1742,13 @@ SUM_STATIC_DARK:
     - 12
     - 6
 SUM_STATIC_LED:
+  onboarding:
+    review:
+    - stage: detector_static
+      rank: 4
+      most: 1
+      check: >-
+        The flat is smooth, with values close to 1.
   kind: summary
   func: plot_functions.plot_static_det_image
   dpi: 100
@@ -1569,6 +1763,13 @@ SUM_STATIC_LED:
     - 12
     - 6
 SUM_STATIC_FLAT:
+  onboarding:
+    review:
+    - stage: detector_static
+      rank: 3
+      most: 1
+      check: >-
+        Only pixel-to-pixel noise is left: no large-scale structure.
   kind: summary
   func: plot_functions.plot_static_det_image
   dpi: 100
@@ -1582,6 +1783,13 @@ SUM_STATIC_FLAT:
     - 12
     - 6
 SUM_STATIC_HOTPIX:
+  onboarding:
+    review:
+    - stage: detector_static
+      rank: 2
+      most: 1
+      check: >-
+        Hot pixels are sparse and isolated (no clusters, rows or columns).
   kind: summary
   func: plot_functions.plot_static_det_image
   dpi: 100
@@ -1609,13 +1817,21 @@ STATIC_WAVE:
     - 12
     - 8
 SUM_STATIC_WAVE:
+  onboarding:
+    review:
+    - stage: static_wave
+      rank: 1
+      most: 8
+      check: >-
+        All orders solved; residuals flat in wavelength; RMS below about 100 m/s.
   kind: summary
   func: plot_functions.plot_static_wave_plot
   dpi: 100
   description: >-
-    Static wavelength solution of the reference fiber. Top left: the cavity
-    search, summed significance against cavity width D (thin lines: each order;
-    black: total; red: the chosen D). Top right: residuals (m/s) of the cavity
+    Static wavelength solution of one fiber (one plot per solved fiber). Top
+    left: the cavity search of the reference fiber, summed significance against
+    cavity width D (thin lines: each order; black: total; red: the chosen D);
+    the other fibers name the fiber whose cavity they started from. Top right: residuals (m/s) of the cavity
     curve D(lambda) against wavelength, coloured by order. Bottom left:
     residuals (m/s) of the matched hollow-cathode lines against wavelength.
     Bottom right: the HC rms (m/s) per order.

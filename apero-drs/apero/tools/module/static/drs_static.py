@@ -529,9 +529,10 @@ def get_q2ds_files(params: ParamDict, recipe: Any,
     raw_night_dir = os.path.join(params['PATH.RAW'], night_dir)
     red_night_dir = os.path.join(params['PATH.RED'], night_dir)
     # ------------------------------------------------------------------------
-    # get the recipe defintion for apero_extract
-    ext_recipe, _ = find_recipe(f'apero_extract_{instrument}.py', instrument,
-                                recipe.recipemod)
+    # get the recipe definition for apero_extract (from the instrument's
+    #    recipe module: apero_static itself is a core tool recipe)
+    ext_recipe, _ = find_recipe(f'apero_extract_{instrument}.py',
+                                params['OBS.INSTRUMENT'])
     q2dsff_fileinst = getattr(ext_recipe, 'outputs')['Q2DSFF_FILE']
     # ------------------------------------------------------------------------
     # copy out the data we require (for HC and FP) for every fiber

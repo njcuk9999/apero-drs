@@ -528,7 +528,9 @@ def run(func: Any, recipe: DrsRecipe,
         from apero.science.preprocessing import gen_pp
 
         count = len(params['INPUTS']['FILES'][1])
-        plan = gen_pp.preprocessing_plan(params['OBS.INSTRUMENT'], count)
+        plan = gen_pp.preprocessing_plan(
+            params['OBS.INSTRUMENT'], count,
+            base=params.get('OBS.INSTRUMENT_BASE', None))
         write_event('plan', plan=plan)
     progress.set_writer(write_event)
     progress.start('Recipe')

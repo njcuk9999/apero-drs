@@ -18,8 +18,10 @@ import yaml
 
 from aperocore import checkpoint
 from apero import __authors__, __date__, __version__
+from apero.plotting import loop_replay
 from apero.tools.module.new_install import controller
 from apero.tools.module.new_install import execution
+from apero.tools.module.new_install import lamp_extract
 from apero.tools.module.new_install import discovery
 from apero.tools.module.new_install import profile
 from apero.tools.module.new_install import scaffold
@@ -39,7 +41,6 @@ PROCESSING_TEMPLATE = {
     'ref_post_wave': 'ref_calib_run.yaml',
     'night_pre_wave': 'calib_run.yaml',
     'night_post_wave': 'calib_run.yaml',
-    'extract_lamps': 'static_run.yaml',
 }
 # stages whose steps can be checkpointed, stopped and resumed
 CHECKPOINT_STAGES = ('detector_static', 'static_wave')
@@ -50,7 +51,19 @@ STATIC_TEMPLATE = {'SPIROU': 'spirou', 'NIRPS_HA': 'nirps_he',
 WAVE_HC_TYPES = ('HCONE_HCONE', 'HC_HC')
 WAVE_FP_TYPES = ('FP_FP',)
 # static wavelength settings the onboarding user may change
-WAVE_OPTION_KEYS = ('wave_fiber', 'fibers', 'independent', 'coarse', 'fixes')
+WAVE_OPTION_KEYS = ('wave_fiber', 'fibers', 'independent', 'wave_domain',
+                    'wave_approx', 'coarse', 'fixes')
+# the static wavelength settings on the page: (group, TOOLS.STATIC.WAVE
+#    constants); the constants hold the descriptions, the yaml the values
+WAVE_GROUPS = (
+    ('fibers', ('WAVE_FIBER', 'FIBERS', 'INDEPENDENT', 'REF_DEG')),
+    ('range', ('WAVE_DOMAIN', 'WAVE_APPROX', 'WAVE_FIRST', 'WAVE_LAST',
+               'WAVE_TOL', 'RESOLUTION', 'CAVITY_MM')),
+    ('solver', ('N_HC_SEARCH', 'N_HC_FIT', 'N_PROBES', 'CAVITY_DEG',
+                'WAVE_DEG', 'SIGN', 'MIN_Z', 'TOL_SCALE', 'FILL', 'WORKERS')))
+# settings of the yaml wavelength section (the others are in its coarse)
+WAVE_TOP_KEYS = ('wave_fiber', 'fibers', 'independent', 'wave_domain',
+                 'wave_approx')
 WAVE_FIX_KEYS = ('excluded', 'forced_m', 'forced_offset', 'cavity_override')
 # integer solver settings (the others are real numbers)
 WAVE_INT_KEYS = ('n_hc_search', 'n_hc_fit', 'n_probes', 'cavity_deg',
@@ -125,12 +138,15 @@ def _literal_name(expression: Any) -> Optional[str]:
 
 
 def _selected_run_keys(plan: dict, template: Path,
-                       include_optional: List[str]) -> List[str]:
+                       include_optional: List[str],
+                       every: bool = False) -> List[str]:
     """Resolve source-derived recipe occurrences to template run keys.
 
     :param plan: Persisted APERO execution plan for one stage.
     :param template: Existing reset run YAML template.
     :param include_optional: Optional occurrence names selected by the user.
+    :param every: Include every optional occurrence (the steps a run may
+        choose from).
     :return: Ordered run keys found in the reset template.
     """
     allowed = _run_key_map(template, template.parent.parent.parent.name)
@@ -148,7 +164,7 @@ def _selected_run_keys(plan: dict, template: Path,
             raise ValueError('Recipe occurrence has no reset-template run key')
         optional = occurrence.get('optional') is True
         occurrence_name = explicit or occurrence['recipe']
-        if (optional and occurrence_name not in included
+        if (optional and not every and occurrence_name not in included
                 and valid[0] not in included):
             continue
         selected.append(valid[0])
@@ -194,22 +210,15 @@ def _write_runfile(path: Path, manifest: dict, stage: str,
         run['IDS'] = ['pp_seq_opt']
         run['RUN_RECIPES']['PP_EVERY'] = True
         run['SKIP_RECIPES']['PP_EVERY'] = bool(skip_done)
-    elif stage == 'extract_lamps':
-        observation = Path(manifest['inputs']['raw_root']).name
-        run['RUN_OBS_DIR'] = observation
-        run['REF_OBS_DIR'] = observation
-        run['IDS'] = ['pp_seq_opt', 'eng_seq']
-        for key in ('PP_HC1HC1', 'PP_FPFP', 'EXTQUICK_HC', 'EXTQUICK_FP'):
-            if key not in run['RUN_RECIPES']:
-                raise ValueError('Lamp extraction key is unavailable')
-            run['RUN_RECIPES'][key] = True
     else:
         run['IDS'] = [plan['recipes'][0]['sequence']]
         if run_keys is None:
             selected = _selected_run_keys(plan, template, include_optional)
         else:
-            available = _selected_run_keys(
-                plan, template, [item['recipe'] for item in plan['recipes']])
+            # every step of the stage, optional ones included (an optional
+            #    step with its own run name, e.g. THERM_REFI, is not matched
+            #    by its recipe name)
+            available = _selected_run_keys(plan, template, [], every=True)
             if not run_keys or any(key not in available for key in run_keys):
                 raise ValueError('Selected run key is unavailable')
             selected = [key for key in available if key in run_keys]
@@ -247,39 +256,48 @@ def _static_template(manifest: dict) -> dict:
     return yaml.safe_load(_static_template_text(manifest))
 
 
-def _yaml_comments(text: str, section: tuple) -> Dict[str, dict]:
-    """Read the comment above each key of one YAML template section.
+def _static_wave_groups(manifest: dict, wave: dict,
+                        candidates: dict) -> List[dict]:
+    """The static wavelength settings as parameter groups for the page.
 
-    The template comments document the settings, so the browser shows
-    the same help as the file.
+    Each row is a TOOLS.STATIC.WAVE constant (name, dtype, description) with
+    its value from the run yaml and its default from the static template.
 
-    :param text: YAML template text.
-    :param section: Nested section names (e.g. ('wavelength', 'coarse')).
-    :return: {key: dict(description=comment)}.
+    :param manifest: Validated onboarding manifest.
+    :param wave: wavelength section of the run yaml.
+    :param candidates: Lamp candidates (fibers: the extracted fibers).
+    :return: [dict(group, rows)] in WAVE_GROUPS order.
     """
-    result: Dict[str, dict] = dict()
-    depth, comment = 0, []
-    for line in text.splitlines():
-        stripped = line.strip()
-        indent = len(line) - len(line.lstrip(' '))
-        if stripped.startswith('#'):
-            comment.append(stripped.lstrip('#').strip())
-            continue
-        if not stripped:
-            comment = []
-            continue
-        key = stripped.split(':', 1)[0]
-        if indent < 2 * depth:
-            if depth == len(section):
-                break
-            depth = indent // 2
-        if depth < len(section) and indent == 2 * depth and (
-                key == section[depth]):
-            depth += 1
-        elif depth == len(section) and indent == 2 * depth:
-            result[key] = dict(description=' '.join(comment))
-        comment = []
-    return result
+    source = (_package_root() / 'instruments' / 'default' /
+              'constants.py').read_text(encoding='utf-8')
+    records = discovery.inventory.inventory_registries(source, 'CDict')
+    rows = {row['display_name']: row for row in discovery._registry_review(
+        records, records, dict(), set(), groups={'TOOLS.STATIC.WAVE'})}
+    template = _static_template(manifest)['wavelength']
+    groups = []
+    for group, names in WAVE_GROUPS:
+        group_rows = []
+        for name in names:
+            key = name.lower()
+            row = dict(rows[name])
+            section = (wave, template) if key in WAVE_TOP_KEYS else (
+                wave['coarse'], template['coarse'])
+            row['value'] = section[0].get(key)
+            row['default'] = section[1].get(key)
+            if key == 'wave_fiber':
+                row['options'] = list(candidates.get('fibers', []))
+                row['default'] = (row['default'] if row['default'] in
+                                  row['options'] else row['value'])
+            elif key == 'fibers':
+                row['default'] = list(candidates.get('fibers', []))
+            elif key == 'independent':
+                row['default'] = False
+            for field in ('description', 'long_description'):
+                row[field] = stage_parameters._plain_text(row.get(field))
+            row['key'] = key
+            group_rows.append(row)
+        groups.append(dict(group=group, rows=group_rows))
+    return groups
 
 
 def _raw_groups(manifest: dict) -> Dict[str, List[str]]:
@@ -521,6 +539,11 @@ def _write_static_wave_yaml(path: Path, manifest: dict, data_root: Path,
                            for name in groups.get(kind, [])),
         raw_fp_file=sorted(name for kind in WAVE_FP_TYPES
                            for name in groups.get(kind, [])))
+    # the combined extractions of extract_lamps come first (the default)
+    combined = combined_lamps(Path(path))
+    for key, info in combined.items():
+        candidates[key] = [info['name']] + [
+            name for name in candidates[key] if name != info['name']]
     if overrides is None:
         overrides = dict()
     if type(overrides) is not dict:
@@ -562,6 +585,14 @@ def _write_static_wave_yaml(path: Path, manifest: dict, data_root: Path,
     independent = wave.get('independent', False)
     if type(independent) is not bool:
         raise ValueError('Static wavelength overrides are invalid')
+    wave_domain = wave.get('wave_domain', wparams['wave_domain'])
+    if (type(wave_domain) is not list or len(wave_domain) != 2 or
+            not all(_is_number(item) and item > 0 for item in wave_domain) or
+            wave_domain[0] >= wave_domain[1]):
+        raise ValueError('Static wavelength domain is invalid')
+    wave_approx = wave.get('wave_approx', wparams['wave_approx'])
+    if not _is_number(wave_approx) or wave_approx < 0:
+        raise ValueError('Static wavelength domain margin is invalid')
     wparams['coarse'].update(_wave_coarse(wparams['coarse'],
                                           wave.get('coarse', dict())))
     wparams['fixes'] = _wave_fixes(wave.get('fixes', dict()), fibers)
@@ -573,11 +604,15 @@ def _write_static_wave_yaml(path: Path, manifest: dict, data_root: Path,
     wparams.update(run_generate_hc_catalogue=False, run_generate_night=False,
                    night_dir=night, remove_processed=False,
                    wave_fiber=wave_fiber, fibers=list(fibers),
-                   independent=independent)
+                   independent=independent, wave_domain=list(wave_domain),
+                   wave_approx=wave_approx)
     output = path / 'runs' / 'static_wave.yaml'
     output.parent.mkdir(mode=0o700, exist_ok=True)
     output.write_text(yaml.safe_dump(static, sort_keys=False), encoding='utf-8')
     candidates['fibers'] = extracted
+    # the page names a combined extraction by its number of exposures
+    candidates['combined'] = {info['name']: info['count']
+                              for info in combined.values()}
     return dict(runfile=output, candidates=candidates)
 
 
@@ -610,6 +645,10 @@ def processing_steps(manifest: dict, stage: str) -> List[dict]:
     if stage == 'preprocess':
         return [dict(key='PP_EVERY', recipe='apero_preprocess',
                      optional=False)]
+    if stage == 'extract_lamps':
+        return [dict(key=step['key'], recipe=step['recipe'],
+                     optional=False, files=len(step['files']))
+                for step in lamp_steps(manifest)]
     if stage not in execution.SEQUENCE_STAGES:
         return []
     stage_plan = execution.plan(manifest, stage)
@@ -626,6 +665,103 @@ def processing_steps(manifest: dict, stage: str) -> List[dict]:
         steps.append(dict(key=keys[0], recipe=occurrence['recipe'],
                           optional=occurrence.get('optional') is True))
     return steps
+
+
+def lamp_steps(manifest: dict) -> List[dict]:
+    """The combined lamp extractions of the extract_lamps stage.
+
+    :param manifest: Validated onboarding manifest.
+    :return: dict(key, recipe, files) per lamp with raw files (files: the
+        raw basenames of the night combined by that step).
+    """
+    available = set(preprocess_files(manifest))
+    groups = _raw_groups(manifest)
+    steps = []
+    for key, kinds in lamp_extract.STEPS:
+        names = sorted(name for kind in kinds for name in groups.get(kind, [])
+                       if name in available)
+        if names:
+            steps.append(dict(key=key, recipe='apero_extract', files=names))
+    return steps
+
+
+def lamp_outputs_file(root: Path) -> Path:
+    """The record of the combined lamp extractions (static_wave reads it).
+
+    :param root: Resolved workspace root.
+    :return: Path of the JSON record.
+    """
+    return root / 'runs' / 'extract_lamps_outputs.json'
+
+
+def _write_lamp_spec(root: Path, manifest: dict, data_root: Path,
+                     run_keys: Optional[List[str]]) -> Path:
+    """Write the specification of a combined lamp extraction run.
+
+    :param root: Resolved workspace root.
+    :param manifest: Validated onboarding manifest.
+    :param data_root: Profile data directory.
+    :param run_keys: Steps to run (None: all).
+    :return: Specification path (lamp_extract.py input).
+    :raises ValueError: For an unknown step or missing preprocessed files.
+    """
+    night = Path(manifest['inputs']['raw_root']).name
+    steps = lamp_steps(manifest)
+    keys = [step['key'] for step in steps]
+    if run_keys is None:
+        run_keys = keys
+    if not run_keys or any(key not in keys for key in run_keys):
+        raise ValueError('Selected run key is unavailable')
+    chosen = []
+    for step in steps:
+        if step['key'] not in run_keys:
+            continue
+        files = [_pp_output(data_root, night, name).name
+                 for name in step['files']
+                 if _pp_output(data_root, night, name).is_file()]
+        if not files:
+            raise ValueError('Lamp extraction requires preprocessed files')
+        chosen.append(dict(key=step['key'], files=files))
+    output = root / 'runs' / 'extract_lamps.json'
+    output.parent.mkdir(mode=0o700, exist_ok=True)
+    output.write_text(json.dumps(dict(
+        instrument=manifest['base_instrument'], obs_dir=night,
+        red=str(data_root / 'red'), arguments=dict(quicklook=True),
+        steps=chosen,
+        outputs=str(lamp_outputs_file(root))), indent=1), encoding='utf-8')
+    return output
+
+
+def combined_lamps(root: Path) -> Dict[str, Dict[str, Any]]:
+    """The combined lamp extractions on record, as static_wave inputs.
+
+    A combined extraction is named <checksum>..._pp_q2dsff_<fiber>.fits;
+    static_wave finds an extraction from a raw name (raw .fits replaced by
+    _pp_q2dsff_<fiber>.fits), so the combined one is given as <stem>.fits.
+
+    :param root: Resolved workspace root.
+    :return: {raw_hc_file|raw_fp_file: dict(name, count)}.
+    """
+    try:
+        record = json.loads(lamp_outputs_file(root).read_text(
+            encoding='utf-8'))
+    except (OSError, ValueError):
+        return dict()
+    targets = dict(HC_COMBINED='raw_hc_file', FP_COMBINED='raw_fp_file')
+    result = dict()
+    for step in (record.get('steps') if type(record) is dict else None) or []:
+        if (type(step) is not dict or not step.get('success')
+                or step.get('key') not in targets):
+            continue
+        for output in step.get('outputs') or []:
+            name = Path(str(output)).name
+            match = re.match(r'^(.+)_pp_q2dsff_[A-Za-z0-9]+\.fits$', name)
+            if match and Path(name).name == name:
+                result[targets[step['key']]] = dict(
+                    name=match.group(1) + '.fits',
+                    count=len(step.get('files') or []))
+                break
+    return result
 
 
 def preprocess_files(manifest: dict) -> List[str]:
@@ -1021,6 +1157,16 @@ def prepare(path: workspace.PathValue,
         command = [sys.executable, str(script), str(runfile),
                    '--mode', mode, '--plot', '1']
         stdin_text = 'n\n' * 64
+    elif stage == 'extract_lamps':
+        # combined HC and FP extractions (lamp_extract.py, not
+        #    apero_processing: an apero_extract run takes one file there)
+        runfile = _write_lamp_spec(root, manifest,
+                                   Path(profile_info['data']), run_keys)
+        script = Path(lamp_extract.__file__)
+        # (-P: the workspace, the job's directory, is not on sys.path)
+        command = [sys.executable, '-P', '-m', lamp_extract.__name__,
+                   str(runfile)]
+        stdin_text = None
     else:
         if stage not in PROCESSING_TEMPLATE:
             raise ValueError('No processing template for this stage')
@@ -1072,6 +1218,12 @@ def prepare(path: workspace.PathValue,
                        APERO_QUEUE_PROGRESS='1', APERO_QUEUE_PLOTS='1',
                        APEROCORE_PLOT_STREAM_DIR=str(plot_dir))
     environment.update(checkpoint_env)
+    if stage not in CHECKPOINT_STAGES and stage != 'preprocess':
+        # every debug plot too, one order per looped plot (the page redraws
+        #    the other orders from the saved inputs, see loop_replay); the
+        #    static stages draw their own per-fiber summary plots and every
+        #    preprocessing debug plot has a summary twin
+        environment[loop_replay.ENV_STREAM_DEBUG] = '1'
     result = dict(stage=stage, command=command,
                   display=shlex.join(command), environment=environment,
                   runfile=str(runfile), profile=profile_info,
@@ -1084,6 +1236,11 @@ def prepare(path: workspace.PathValue,
         document = yaml.safe_load(Path(runfile).read_text(encoding='utf-8'))
         result['run_keys'] = [key for key, value in document.get(
             'RUN_RECIPES', dict()).items() if value is True]
+        result['parameters'] = dict(workspace.load_manifest(
+            path, protected_roots)['outputs'].get('stage_parameters') or {})
+    if stage == 'extract_lamps':
+        result['run_keys'] = [step['key'] for step in json.loads(
+            Path(runfile).read_text(encoding='utf-8'))['steps']]
         result['parameters'] = dict(workspace.load_manifest(
             path, protected_roots)['outputs'].get('stage_parameters') or {})
     if stage == 'preprocess':
@@ -1123,8 +1280,8 @@ def prepare(path: workspace.PathValue,
             wavelength={key: config['wavelength'][key]
                         for key in WAVE_OPTION_KEYS},
             candidates=wave_setup['candidates'],
-            parameter_info=_yaml_comments(
-                _static_template_text(manifest), ('wavelength', 'coarse')))
+            groups=_static_wave_groups(manifest, config['wavelength'],
+                                       wave_setup['candidates']))
     outputs = dict(manifest['outputs'])
     attempts = dict(outputs.get('attempts') or dict())
     history = list(attempts.get(stage, dict()).get('history') or [])

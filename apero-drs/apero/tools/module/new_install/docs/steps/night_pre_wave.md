@@ -1,9 +1,9 @@
-## Night calibrations before wavelength {#step-night_pre_wave}
+## Night calibrations before static wavelength {#step-night_pre_wave}
 
 Run the night calibrations that do not need a wavelength solution (APERO's
 `calib_seq`). Night calibrations describe the instrument on the night of the
 observations; they are compared with the reference calibrations made in
-[Reference calibrations before wavelength](#step-ref_pre_wave).
+[Reference calibrations before static wavelength](#step-ref_pre_wave).
 
 ### What runs
 

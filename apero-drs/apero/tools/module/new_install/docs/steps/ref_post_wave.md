@@ -1,4 +1,4 @@
-## Reference calibrations after wavelength {#step-ref_post_wave}
+## Reference calibrations after static wavelength {#step-ref_post_wave}
 
 Run the reference calibrations that need a wavelength solution. Starting
 from the static solution of
@@ -31,4 +31,4 @@ The constants these recipes read:
 ### Confirm and continue
 
 Approve with **Review results and continue**. Continue with
-[Night calibrations after wavelength](#step-night_post_wave).
+[Night calibrations after static wavelength](#step-night_post_wave).

@@ -299,6 +299,14 @@ CDict.add('INSTRUMENT', value='None', dtype=str,
           source=__NAME__, group=cgroup,
           description='Instrument Name')
 
+# The instrument a new instrument was onboarded from (apero_new_inst): code
+#    that depends on the detector family (e.g. the preprocessing steps) uses
+#    it; None for an instrument that is not based on another one
+CDict.add('INSTRUMENT_BASE', value=None, dtype=str,
+          source=__NAME__, group=cgroup,
+          description='The instrument a new instrument was onboarded from '
+                      '(None for an original instrument)')
+
 # Defines the longitude West is negative
 CDict.add('LONG', value=None, dtype=float, source=__NAME__,
           group=cgroup,

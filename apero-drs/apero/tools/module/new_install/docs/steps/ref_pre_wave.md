@@ -1,4 +1,4 @@
-## Reference calibrations before wavelength {#step-ref_pre_wave}
+## Reference calibrations before static wavelength {#step-ref_pre_wave}
 
 Run the reference calibrations of the night that do not need a wavelength
 solution. Reference calibrations are the ones every other night is compared
@@ -6,7 +6,8 @@ to (APERO's `ref_seq`), so they are made with care from the best files.
 
 ### What runs
 
-The recipes of the reference sequence marked *before wavelength*, in order:
+The recipes of the reference sequence marked *before static wavelength*, in
+order:
 
 - `apero_dark_ref` (DARKREF): the reference dark (median of the dark
   files, with the large-scale structure removed). Its plots show the dark
@@ -32,8 +33,10 @@ The constants these recipes read (the **Parameters** panel):
 ### In the GUI
 
 - **Steps** lists the recipes. Run one, run from one to the end, or run all;
-  tick **Include** to run an optional recipe. A recipe whose parameters
-  changed since it ran is marked.
+  click *Optional step: click to add* to run an optional recipe (THERM_REFI,
+  LEAKREF). A recipe whose parameters changed since it ran is marked.
+- Once every required recipe is complete, **Review results and continue**
+  moves on to the next stage; the optional recipes are not needed for it.
 - Run the steps in order and look at the plots of each before the next one
   (**Plots (N)** and **Log** next to the step): every recipe uses the
   products of the recipes before it.
@@ -55,4 +58,4 @@ The constants these recipes read (the **Parameters** panel):
 
 When every selected recipe has run without errors, approve with **Review
 results and continue**. Continue with
-[Night calibrations before wavelength](#step-night_pre_wave).
+[Night calibrations before static wavelength](#step-night_pre_wave).

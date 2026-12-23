@@ -475,8 +475,31 @@ def test_guided_commands_are_exposed() -> None:
     subparsers = [action for action in parser._actions
                   if hasattr(action, 'choices') and action.choices]
     choices = subparsers[0].choices
-    expected = {'prepare', 'run-stage', 'revalidate-raw', 'transition'}
+    expected = {'prepare', 'run-stage', 'revalidate-raw', 'transition',
+                'review', 'publish'}
     assert expected <= set(choices)
+    publish_actions = [action for action in choices['publish']._actions
+                       if action.dest == 'action'][0].choices
+    assert set(publish_actions) == set(cli.PUBLISH_ACTIONS)
+
+
+def test_publish_waits_for_the_review(paths: dict, tmp_path: Path) -> None:
+    """Refuse every publication action before the review is approved.
+
+    :param paths: Isolated workspace and protected data.
+    :param tmp_path: Subprocess working directory.
+    :return: None.
+    """
+    root_options = ['--workspace', str(paths['workspace']),
+                    '--raw', str(paths['raw'])]
+    init_options = root_options + ['--instrument', 'NEW', '--base', 'SPIROU']
+    assert _run(tmp_path, ['init'] + init_options).returncode == 0
+    for action in ('state', 'dry-run'):
+        result = _run(tmp_path, ['publish', action] + root_options)
+        assert result.returncode == 1
+        assert 'review is approved' in result.stderr
+    assert not (paths['workspace'] / 'publish').exists()
+    _sentinels(paths)
 
 
 def test_protected_symlink_is_canonical(paths: dict, tmp_path: Path) -> None:

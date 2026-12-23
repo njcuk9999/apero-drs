@@ -16,7 +16,9 @@ a figure for the gui by setting a dict on it before showing it:
     figure.gui_info = dict(title='...', description='...', name='...',
                            func='...')
 
-(title replaces the automatic title; every key is optional). Without a stream
+(title replaces the automatic title; every key is optional; a 'loop'
+dict - the loops of a looped plot - is copied into the index unchanged,
+see apero.plotting.loop_replay). Without a stream
 folder figures are simply closed (like a non interactive backend). The
 gui reads index.jsonl to show the figures while the program runs.
 
@@ -426,6 +428,9 @@ def stream_figure(figure: Any) -> Optional[Dict[str, Any]]:
     title = str(info.get('title') or '') or figure_title(figure)
     extra = {key: str(info[key]) for key in ['description', 'name', 'func']
              if info.get(key)}
+    # the loops of a looped plot (the gui can redraw another element)
+    if isinstance(info.get('loop'), dict):
+        extra['loop'] = info['loop']
     with _LOCK:
         _COUNT['n'] += 1
         number = _COUNT['n']

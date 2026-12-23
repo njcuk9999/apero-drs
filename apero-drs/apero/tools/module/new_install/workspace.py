@@ -6,10 +6,11 @@ import contextlib
 import json
 import math
 import os
+import re
 import stat
 import uuid
 from pathlib import Path
-from typing import Any, Iterator, List, Optional, Union
+from typing import Any, Iterator, List, Optional, Set, Union
 
 try:
     import fcntl
@@ -33,6 +34,10 @@ TEMP_PREFIX = '.workspace-tmp-'
 CURRENT_VERSION = 2
 SUPPORTED_VERSIONS = (1, CURRENT_VERSION)
 DATA_KEYS = ('steps', 'decisions', 'inputs', 'outputs')
+# a new instrument name (it becomes the module apero.instruments.<name>)
+INSTRUMENT_NAME = re.compile(r'^[A-Za-z][A-Za-z0-9_]{0,31}$')
+# names never allowed for a new instrument (besides the existing ones)
+RESERVED_INSTRUMENTS = {'NONE', 'DEFAULT', 'SELECT', 'BASE'}
 MANIFEST_KEYS = set(DATA_KEYS) | {'version', 'workspace_id', 'revision',
                                   'instrument', 'base_instrument'}
 
@@ -372,6 +377,7 @@ def reset_workspace(path: PathValue, protected_roots: List[PathValue],
     :return: Newly published revision-zero manifest.
     :raises ValueError: If identity, inputs or workspace state are invalid.
     """
+    check_new_instrument(instrument)
     selected = _paths(path, protected_roots)
     with _workspace_dir(selected, create=False) as directory:
         with _lock(directory, create=False) as lock:
@@ -393,6 +399,38 @@ def reset_workspace(path: PathValue, protected_roots: List[PathValue],
     return manifest
 
 
+def existing_instruments() -> Set[str]:
+    """The instruments APERO already has (upper case).
+
+    From the APERO info.yaml (DRS.INSTRUMENTS) and the instrument packages
+    (apero/instruments/<name>/), plus the reserved names.
+
+    :return: set of upper-case instrument names.
+    """
+    package = Path(base.__file__).resolve().parent
+    names = set(RESERVED_INSTRUMENTS)
+    names |= {str(name).upper() for name in
+              (base.__YAML__.get('DRS.INSTRUMENTS') or [])}
+    folder = package / 'instruments'
+    if folder.is_dir():
+        names |= {item.name.upper() for item in folder.iterdir()
+                  if item.is_dir() and not item.name.startswith('_')}
+    return names
+
+
+def check_new_instrument(instrument: Any) -> None:
+    """Refuse an invalid new instrument name or an existing instrument.
+
+    :param instrument: The new instrument name.
+    :raises ValueError: 'Invalid instrument name' or 'Instrument name is
+                        an existing APERO instrument'.
+    """
+    if type(instrument) is not str or not INSTRUMENT_NAME.match(instrument):
+        raise ValueError('Invalid instrument name')
+    if instrument.upper() in existing_instruments():
+        raise ValueError('Instrument name is an existing APERO instrument')
+
+
 def create_workspace(path: PathValue, protected_roots: List[PathValue],
                      instrument: str, base_instrument: str,
                      inputs: Optional[dict] = None,
@@ -410,6 +448,7 @@ def create_workspace(path: PathValue, protected_roots: List[PathValue],
     :raises OSError: If secure creation or durable publication fails.
     :raises RuntimeError: If required POSIX primitives are unavailable.
     """
+    check_new_instrument(instrument)
     selected = _paths(path, protected_roots)
     manifest: dict[str, Any] = dict(
         version=CURRENT_VERSION, workspace_id=uuid.uuid4().hex, revision=0,

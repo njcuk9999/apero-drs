@@ -574,17 +574,17 @@ item.comment = 'Onboarding GUI preprocess stage'
 langlist.add(item)
 
 item = langlist.create('40-530-00073', kind='text')
-item.value['ENG'] = 'Reference calibrations before wavelength'
-item.value['FR'] = 'Calibrations de référence avant longueur d’onde'
-item.value['ES'] = 'Calibraciones de referencia antes de longitud de onda'
+item.value['ENG'] = 'Reference calibrations before static wavelength'
+item.value['FR'] = 'Calibrations de référence avant longueur d’onde statique'
+item.value['ES'] = 'Calibraciones de referencia antes de longitud de onda estática'
 item.arguments = 'None'
 item.comment = 'Onboarding GUI reference before wavelength stage'
 langlist.add(item)
 
 item = langlist.create('40-530-00074', kind='text')
-item.value['ENG'] = 'Night calibrations before wavelength'
-item.value['FR'] = 'Calibrations de nuit avant longueur d’onde'
-item.value['ES'] = 'Calibraciones nocturnas antes de longitud de onda'
+item.value['ENG'] = 'Night calibrations before static wavelength'
+item.value['FR'] = 'Calibrations de nuit avant longueur d’onde statique'
+item.value['ES'] = 'Calibraciones nocturnas antes de longitud de onda estática'
 item.arguments = 'None'
 item.comment = 'Onboarding GUI night before wavelength stage'
 langlist.add(item)
@@ -606,17 +606,17 @@ item.comment = 'Onboarding GUI static wavelength stage'
 langlist.add(item)
 
 item = langlist.create('40-530-00077', kind='text')
-item.value['ENG'] = 'Reference calibrations after wavelength'
-item.value['FR'] = 'Calibrations de référence après longueur d’onde'
-item.value['ES'] = 'Calibraciones de referencia después de longitud de onda'
+item.value['ENG'] = 'Reference calibrations after static wavelength'
+item.value['FR'] = 'Calibrations de référence après longueur d’onde statique'
+item.value['ES'] = 'Calibraciones de referencia después de longitud de onda estática'
 item.arguments = 'None'
 item.comment = 'Onboarding GUI reference after wavelength stage'
 langlist.add(item)
 
 item = langlist.create('40-530-00078', kind='text')
-item.value['ENG'] = 'Night calibrations after wavelength'
-item.value['FR'] = 'Calibrations de nuit après longueur d’onde'
-item.value['ES'] = 'Calibraciones nocturnas después de longitud de onda'
+item.value['ENG'] = 'Night calibrations after static wavelength'
+item.value['FR'] = 'Calibrations de nuit après longueur d’onde statique'
+item.value['ES'] = 'Calibraciones nocturnas después de longitud de onda estática'
 item.arguments = 'None'
 item.comment = 'Onboarding GUI night after wavelength stage'
 langlist.add(item)
@@ -3701,9 +3701,9 @@ item.comment = 'Onboarding run refused: invalid stage parameter'
 langlist.add(item)
 
 item = langlist.create('40-530-00372', kind='all-code')
-item.value['ENG'] = 'Optional'
-item.value['FR'] = 'Facultatif'
-item.value['ES'] = 'Opcional'
+item.value['ENG'] = 'Optional step: click to add'
+item.value['FR'] = 'Étape facultative : cliquer pour ajouter'
+item.value['ES'] = 'Paso opcional: hacer clic para añadir'
 item.comment = 'Onboarding optional processing step label'
 langlist.add(item)
 
@@ -3817,6 +3817,1477 @@ item.value['ENG'] = 'Contents'
 item.value['FR'] = 'Sommaire'
 item.value['ES'] = 'Contenido'
 item.comment = 'Onboarding Docs tab: heading of the documentation contents list'
+langlist.add(item)
+
+item = langlist.create('40-530-00389', kind='all-code')
+item.value['ENG'] = 'Optional step added: click to remove'
+item.value['FR'] = 'Étape facultative ajoutée : cliquer pour retirer'
+item.value['ES'] = 'Paso opcional añadido: hacer clic para quitar'
+item.comment = 'Onboarding optional processing step label (step added)'
+langlist.add(item)
+
+item = langlist.create('40-530-00390', kind='all-code')
+item.value['ENG'] = 'This step is not run by default. Add it to run it with the other steps or on its own.'
+item.value['FR'] = "Cette étape n'est pas exécutée par défaut. Ajoutez-la pour l'exécuter avec les autres étapes ou seule."
+item.value['ES'] = 'Este paso no se ejecuta por defecto. Añádalo para ejecutarlo con los demás pasos o por separado.'
+item.comment = 'Onboarding optional processing step tooltip'
+langlist.add(item)
+
+item = langlist.create('40-530-00391', kind='all-code')
+item.value['ENG'] = 'All required steps are complete (optional steps are not needed). Review the plots, then confirm and continue.'
+item.value['FR'] = "Toutes les étapes requises sont terminées (les étapes facultatives ne sont pas nécessaires). Vérifiez les graphiques, puis confirmez et continuez."
+item.value['ES'] = 'Todos los pasos requeridos están completos (los pasos opcionales no son necesarios). Revise los gráficos y luego confirme y continúe.'
+item.comment = 'Onboarding processing stage ready to approve'
+langlist.add(item)
+
+item = langlist.create('40-530-00392', kind='all-code')
+item.value['ENG'] = 'Recipe steps of {0} (its latest run). Click {0} again to show the latest run of the stage.'
+item.value['FR'] = "Étapes de recette de {0} (sa dernière exécution). Cliquez à nouveau sur {0} pour afficher la dernière exécution de l'étape."
+item.value['ES'] = 'Pasos de receta de {0} (su última ejecución). Haga clic de nuevo en {0} para mostrar la última ejecución de la etapa.'
+item.comment = 'Onboarding step tree: showing one recipe step'
+langlist.add(item)
+
+item = langlist.create('40-530-00393', kind='all-code')
+item.value['ENG'] = '{0} has not run yet.'
+item.value['FR'] = "{0} n'a pas encore été exécutée."
+item.value['ES'] = '{0} aún no se ha ejecutado.'
+item.comment = 'Onboarding step tree: chosen recipe step not run'
+langlist.add(item)
+
+item = langlist.create('40-530-00394', kind='all-code')
+item.value['ENG'] = 'Latest run of the stage. Click a step name above to show its recipe steps.'
+item.value['FR'] = "Dernière exécution de l'étape. Cliquez sur le nom d'une étape ci-dessus pour afficher ses étapes de recette."
+item.value['ES'] = 'Última ejecución de la etapa. Haga clic en el nombre de un paso arriba para mostrar sus pasos de receta.'
+item.comment = 'Onboarding step tree: showing the latest run'
+langlist.add(item)
+
+item = langlist.create('40-530-00395', kind='all-code')
+item.value['ENG'] = 'Show the recipe steps of this step (its latest run) below'
+item.value['FR'] = 'Afficher ci-dessous les étapes de recette de cette étape (sa dernière exécution)'
+item.value['ES'] = 'Mostrar abajo los pasos de receta de este paso (su última ejecución)'
+item.comment = 'Onboarding processing step name tooltip'
+langlist.add(item)
+
+item = langlist.create('40-530-00396', kind='all-code')
+item.value['ENG'] = 'Combined extraction of {0} exposures ({1})'
+item.value['FR'] = 'Extraction combinée de {0} poses ({1})'
+item.value['ES'] = 'Extracción combinada de {0} exposiciones ({1})'
+item.comment = 'Onboarding static wavelength: combined lamp extraction choice'
+langlist.add(item)
+
+item = langlist.create('40-530-00397', kind='all-code')
+item.value['ENG'] = '{0} exposures combined'
+item.value['FR'] = '{0} poses combinées'
+item.value['ES'] = '{0} exposiciones combinadas'
+item.comment = 'Onboarding extract_lamps step: number of combined exposures'
+langlist.add(item)
+
+item = langlist.create('40-530-00398', kind='all-code')
+item.value['ENG'] = 'Fibers'
+item.value['FR'] = 'Fibres'
+item.value['ES'] = 'Fibras'
+item.comment = 'Onboarding static_wave stage: title of the fiber settings group'
+langlist.add(item)
+
+item = langlist.create('40-530-00399', kind='all-code')
+item.value['ENG'] = 'Wavelength range'
+item.value['FR'] = "Domaine de longueur d'onde"
+item.value['ES'] = 'Rango de longitud de onda'
+item.comment = 'Onboarding static_wave stage: title of the wavelength range settings group'
+langlist.add(item)
+
+item = langlist.create('40-530-00400', kind='all-code')
+item.value['ENG'] = 'Solver'
+item.value['FR'] = 'Solveur'
+item.value['ES'] = 'Solucionador'
+item.comment = 'Onboarding static_wave stage: title of the solver settings group'
+langlist.add(item)
+
+item = langlist.create('40-530-00401', kind='all-code')
+item.value['ENG'] = 'Static wavelength, one part at a time: run each part, look at the plot of every fiber and confirm it before going on. The files are only written once every fiber is confirmed.'
+item.value['FR'] = "Longueur d'onde statique, une partie à la fois : lancez chaque partie, regardez le graphique de chaque fibre et confirmez-le avant de continuer. Les fichiers ne sont écrits qu'une fois chaque fibre confirmée."
+item.value['ES'] = 'Longitud de onda estática, una parte a la vez: ejecute cada parte, mire el gráfico de cada fibra y confírmelo antes de continuar. Los archivos solo se escriben cuando todas las fibras están confirmadas.'
+item.comment = 'Onboarding static_wave stage: introduction of the guided parts'
+langlist.add(item)
+
+item = langlist.create('40-530-00402', kind='all-code')
+item.value['ENG'] = '1. Load the line catalogue and the extracted lamps'
+item.value['FR'] = '1. Charger le catalogue de raies et les lampes extraites'
+item.value['ES'] = '1. Cargar el catálogo de líneas y las lámparas extraídas'
+item.comment = 'Onboarding static_wave stage: title of part 1'
+langlist.add(item)
+
+item = langlist.create('40-530-00403', kind='all-code')
+item.value['ENG'] = 'Reads the HC line catalogue and the extracted HC and FP spectra of every fiber. There is nothing to check here: continue with the reference fiber.'
+item.value['FR'] = 'Lit le catalogue de raies HC et les spectres HC et FP extraits de chaque fibre. Rien à vérifier ici : continuez avec la fibre de référence.'
+item.value['ES'] = 'Lee el catálogo de líneas HC y los espectros HC y FP extraídos de cada fibra. No hay nada que comprobar aquí: continúe con la fibra de referencia.'
+item.comment = 'Onboarding static_wave stage: help of part 1'
+langlist.add(item)
+
+item = langlist.create('40-530-00404', kind='all-code')
+item.value['ENG'] = '2. Solve the reference fiber ({0})'
+item.value['FR'] = '2. Résoudre la fibre de référence ({0})'
+item.value['ES'] = '2. Resolver la fibra de referencia ({0})'
+item.comment = 'Onboarding static_wave stage: title of part 2'
+langlist.add(item)
+
+item = langlist.create('40-530-00405', kind='all-code')
+item.value['ENG'] = 'Searches the length of the FP cavity on the reference fiber from its HC lines and FP peaks, then fits every order. Every other fiber starts from this cavity, so check this plot first. Top left: the cavity search should show one clear peak (red line). Top right and bottom left: the cavity and HC residuals should be flat and centred on zero, with no order offset from the others. Bottom right: the rms of the orders should be similar (orange: orders without HC confirmation). If the plot looks wrong, set fixes for this fiber and run this part again; when it looks right, confirm it.'
+item.value['FR'] = "Cherche la longueur de la cavité FP sur la fibre de référence à partir de ses raies HC et de ses pics FP, puis ajuste chaque ordre. Toutes les autres fibres partent de cette cavité : vérifiez ce graphique en premier. En haut à gauche : la recherche de cavité doit montrer un seul pic net (ligne rouge). En haut à droite et en bas à gauche : les résidus de la cavité et des raies HC doivent être plats et centrés sur zéro, sans ordre décalé. En bas à droite : le rms des ordres doit être semblable (orange : ordres sans confirmation HC). Si le graphique semble faux, définissez des corrections pour cette fibre et relancez cette partie ; s'il semble correct, confirmez-le."
+item.value['ES'] = 'Busca la longitud de la cavidad FP en la fibra de referencia a partir de sus líneas HC y picos FP, y luego ajusta cada orden. Las demás fibras parten de esta cavidad: compruebe este gráfico primero. Arriba a la izquierda: la búsqueda de la cavidad debe mostrar un único pico claro (línea roja). Arriba a la derecha y abajo a la izquierda: los residuos de la cavidad y de las líneas HC deben ser planos y centrados en cero, sin órdenes desplazados. Abajo a la derecha: el rms de los órdenes debe ser similar (naranja: órdenes sin confirmación HC). Si el gráfico parece incorrecto, defina correcciones para esta fibra y ejecute esta parte de nuevo; si parece correcto, confírmelo.'
+item.comment = 'Onboarding static_wave stage: help of part 2'
+langlist.add(item)
+
+item = langlist.create('40-530-00406', kind='all-code')
+item.value['ENG'] = '3. Solve the other fibers ({0})'
+item.value['FR'] = '3. Résoudre les autres fibres ({0})'
+item.value['ES'] = '3. Resolver las otras fibras ({0})'
+item.comment = 'Onboarding static_wave stage: title of part 3'
+langlist.add(item)
+
+item = langlist.create('40-530-00407', kind='all-code')
+item.value['ENG'] = 'Solves every other fiber from the cavity of the reference fiber (each on its own when INDEPENDENT is true). Check the plot of every fiber as for the reference fiber (top left names the fiber the cavity came from). If a fiber looks wrong, set its fixes and run this part again; confirm every fiber to continue.'
+item.value['FR'] = 'Résout chaque autre fibre à partir de la cavité de la fibre de référence (chacune seule si INDEPENDENT est vrai). Vérifiez le graphique de chaque fibre comme pour la fibre de référence (en haut à gauche : la fibre dont vient la cavité). Si une fibre semble fausse, définissez ses corrections et relancez cette partie ; confirmez chaque fibre pour continuer.'
+item.value['ES'] = 'Resuelve cada otra fibra a partir de la cavidad de la fibra de referencia (cada una por sí sola si INDEPENDENT es verdadero). Compruebe el gráfico de cada fibra como para la fibra de referencia (arriba a la izquierda: la fibra de la que viene la cavidad). Si una fibra parece incorrecta, defina sus correcciones y ejecute esta parte de nuevo; confirme cada fibra para continuar.'
+item.comment = 'Onboarding static_wave stage: help of part 3'
+langlist.add(item)
+
+item = langlist.create('40-530-00408', kind='all-code')
+item.value['ENG'] = '4. Write the static wavelength files'
+item.value['FR'] = "4. Écrire les fichiers de longueur d'onde statiques"
+item.value['ES'] = '4. Escribir los archivos de longitud de onda estáticos'
+item.comment = 'Onboarding static_wave stage: title of part 4'
+langlist.add(item)
+
+item = langlist.create('40-530-00409', kind='all-code')
+item.value['ENG'] = 'Writes one static wavelength file per fiber of the instrument (fibers that were not solved get the solution of the reference fiber) and the cavity file, and copies them into the calibration assets. Then review the result and approve the stage.'
+item.value['FR'] = "Écrit un fichier de longueur d'onde statique par fibre de l'instrument (les fibres non résolues reçoivent la solution de la fibre de référence) et le fichier de cavité, et les copie dans les fichiers de calibration. Vérifiez ensuite le résultat et approuvez l'étape."
+item.value['ES'] = 'Escribe un archivo de longitud de onda estático por fibra del instrumento (las fibras no resueltas reciben la solución de la fibra de referencia) y el archivo de la cavidad, y los copia en los archivos de calibración. Después revise el resultado y apruebe la etapa.'
+item.comment = 'Onboarding static_wave stage: help of part 4'
+langlist.add(item)
+
+item = langlist.create('40-530-00410', kind='all-code')
+item.value['ENG'] = 'Run this part'
+item.value['FR'] = 'Lancer cette partie'
+item.value['ES'] = 'Ejecutar esta parte'
+item.comment = 'Onboarding static_wave stage: run button of a part'
+langlist.add(item)
+
+item = langlist.create('40-530-00411', kind='all-code')
+item.value['ENG'] = 'Run this part again'
+item.value['FR'] = 'Relancer cette partie'
+item.value['ES'] = 'Ejecutar esta parte de nuevo'
+item.comment = 'Onboarding static_wave stage: run-again button of a part'
+langlist.add(item)
+
+item = langlist.create('40-530-00412', kind='all-code')
+item.value['ENG'] = 'Done'
+item.value['FR'] = 'Terminé'
+item.value['ES'] = 'Hecho'
+item.comment = 'Onboarding static_wave stage: status of a part that has run'
+langlist.add(item)
+
+item = langlist.create('40-530-00413', kind='all-code')
+item.value['ENG'] = 'Not run yet'
+item.value['FR'] = 'Pas encore lancé'
+item.value['ES'] = 'Aún no ejecutado'
+item.comment = 'Onboarding static_wave stage: status of a part not run'
+langlist.add(item)
+
+item = langlist.create('40-530-00414', kind='all-code')
+item.value['ENG'] = 'Run the previous part first'
+item.value['FR'] = "Lancez d'abord la partie précédente"
+item.value['ES'] = 'Ejecute primero la parte anterior'
+item.comment = 'Onboarding static_wave stage: status of a part that cannot run yet'
+langlist.add(item)
+
+item = langlist.create('40-530-00415', kind='all-code')
+item.value['ENG'] = 'Confirm the plots of the previous part first'
+item.value['FR'] = "Confirmez d'abord les graphiques de la partie précédente"
+item.value['ES'] = 'Confirme primero los gráficos de la parte anterior'
+item.comment = 'Onboarding static_wave stage: status of a part waiting for confirmations'
+langlist.add(item)
+
+item = langlist.create('40-530-00416', kind='all-code')
+item.value['ENG'] = 'The solution of fiber {0} looks right'
+item.value['FR'] = 'La solution de la fibre {0} semble correcte'
+item.value['ES'] = 'La solución de la fibra {0} parece correcta'
+item.comment = 'Onboarding static_wave stage: confirmation check box of one fiber'
+langlist.add(item)
+
+item = langlist.create('40-530-00417', kind='all-code')
+item.value['ENG'] = 'No plot of fiber {0} yet: run this part.'
+item.value['FR'] = 'Pas encore de graphique pour la fibre {0} : lancez cette partie.'
+item.value['ES'] = 'Aún no hay gráfico de la fibra {0}: ejecute esta parte.'
+item.comment = 'Onboarding static_wave stage: a fiber without a plot'
+langlist.add(item)
+
+item = langlist.create('40-530-00418', kind='all-code')
+item.value['ENG'] = 'Fixes for fiber {0} (then run this part again)'
+item.value['FR'] = 'Corrections pour la fibre {0} (puis relancez cette partie)'
+item.value['ES'] = 'Correcciones para la fibra {0} (luego ejecute esta parte de nuevo)'
+item.comment = 'Onboarding static_wave stage: fixes of one fiber'
+langlist.add(item)
+
+item = langlist.create('40-530-00419', kind='all-code')
+item.value['ENG'] = 'There are no other fibers to solve: run this part to continue.'
+item.value['FR'] = "Il n'y a pas d'autre fibre à résoudre : lancez cette partie pour continuer."
+item.value['ES'] = 'No hay otras fibras que resolver: ejecute esta parte para continuar.'
+item.comment = 'Onboarding static_wave stage: part 3 without other fibers'
+langlist.add(item)
+
+item = langlist.create('40-530-00420', kind='all-code')
+item.value['ENG'] = 'Fixes changed since this part ran: run it again.'
+item.value['FR'] = 'Corrections modifiées depuis le lancement de cette partie : relancez-la.'
+item.value['ES'] = 'Correcciones cambiadas desde que se ejecutó esta parte: ejecútela de nuevo.'
+item.comment = 'Onboarding static_wave stage: fixes changed after a run'
+langlist.add(item)
+
+item = langlist.create('40-530-00421', kind='all-code')
+item.value['ENG'] = '1. Load'
+item.value['FR'] = '1. Charger'
+item.value['ES'] = '1. Cargar'
+item.comment = 'Onboarding static_wave stage: inner tab of a guided part'
+langlist.add(item)
+
+item = langlist.create('40-530-00422', kind='all-code')
+item.value['ENG'] = '2. Reference fiber ({0})'
+item.value['FR'] = '2. Fibre de référence ({0})'
+item.value['ES'] = '2. Fibra de referencia ({0})'
+item.comment = 'Onboarding static_wave stage: inner tab of a guided part'
+langlist.add(item)
+
+item = langlist.create('40-530-00423', kind='all-code')
+item.value['ENG'] = '3. Other fibers ({0})'
+item.value['FR'] = '3. Autres fibres ({0})'
+item.value['ES'] = '3. Otras fibras ({0})'
+item.comment = 'Onboarding static_wave stage: inner tab of a guided part'
+langlist.add(item)
+
+item = langlist.create('40-530-00424', kind='all-code')
+item.value['ENG'] = '4. Write files'
+item.value['FR'] = '4. Écrire les fichiers'
+item.value['ES'] = '4. Escribir los archivos'
+item.comment = 'Onboarding static_wave stage: inner tab of a guided part'
+langlist.add(item)
+
+item = langlist.create('40-530-00425', kind='all-code')
+item.value['ENG'] = 'Order'
+item.value['FR'] = 'Ordre'
+item.value['ES'] = 'Orden'
+item.comment = 'Onboarding plot viewer: label of the order chooser of a looped plot'
+langlist.add(item)
+
+item = langlist.create('40-530-00426', kind='all-code')
+item.value['ENG'] = 'Item'
+item.value['FR'] = 'Élément'
+item.value['ES'] = 'Elemento'
+item.comment = 'Onboarding plot viewer: label of the element chooser of a looped plot (not orders)'
+langlist.add(item)
+
+item = langlist.create('40-530-00427', kind='all-code')
+item.value['ENG'] = 'Drawing the plot…'
+item.value['FR'] = 'Tracé du graphique…'
+item.value['ES'] = 'Dibujando el gráfico…'
+item.comment = 'Onboarding plot viewer: another order is being drawn'
+langlist.add(item)
+
+item = langlist.create('40-530-00428', kind='all-code')
+item.value['ENG'] = 'Previous'
+item.value['FR'] = 'Précédent'
+item.value['ES'] = 'Anterior'
+item.comment = 'Onboarding plot viewer: show the previous order of a looped plot'
+langlist.add(item)
+
+item = langlist.create('40-530-00429', kind='all-code')
+item.value['ENG'] = 'Next'
+item.value['FR'] = 'Suivant'
+item.value['ES'] = 'Siguiente'
+item.comment = 'Onboarding plot viewer: show the next order of a looped plot'
+langlist.add(item)
+
+item = langlist.create('40-530-00430', kind='all-code')
+item.value['ENG'] = 'Other orders cannot be redrawn for this plot'
+item.value['FR'] = 'Les autres ordres ne peuvent pas être retracés pour ce graphique'
+item.value['ES'] = 'Los otros órdenes no se pueden volver a dibujar para este gráfico'
+item.comment = 'Onboarding plot viewer: the inputs of a looped plot were not saved'
+langlist.add(item)
+
+item = langlist.create('40-530-00431', kind='all-code')
+item.value['ENG'] = 'Plot {0} of {1}'
+item.value['FR'] = 'Graphique {0} sur {1}'
+item.value['ES'] = 'Gráfico {0} de {1}'
+item.comment = ('Onboarding plot viewer: position of the plot on show among '
+                'the plots of the step (previous / next cycle round)')
+langlist.add(item)
+
+item = langlist.create('40-530-00432', kind='all-code')
+item.value['ENG'] = 'Look over each calibration stage: its quality control, key values and plots, then mark it. The report sums up the same review for the APERO developers.'
+item.value['FR'] = 'Examinez chaque étape de calibration : son contrôle qualité, ses valeurs clés et ses graphiques, puis notez-la. Le rapport résume cette revue pour les développeurs d’APERO.'
+item.value['ES'] = 'Revise cada etapa de calibración: su control de calidad, sus valores clave y sus gráficos, y luego márquela. El informe resume esta revisión para los desarrolladores de APERO.'
+item.comment = 'Onboarding review stage (review-intro)'
+langlist.add(item)
+
+item = langlist.create('40-530-00433', kind='all-code')
+item.value['ENG'] = 'Onboarded instrument'
+item.value['FR'] = 'Instrument intégré'
+item.value['ES'] = 'Instrumento incorporado'
+item.comment = 'Onboarding review stage (review-instrument)'
+langlist.add(item)
+
+item = langlist.create('40-530-00434', kind='all-code')
+item.value['ENG'] = 'Base instrument'
+item.value['FR'] = 'Instrument de base'
+item.value['ES'] = 'Instrumento base'
+item.comment = 'Onboarding review stage (review-base)'
+langlist.add(item)
+
+item = langlist.create('40-530-00435', kind='all-code')
+item.value['ENG'] = 'APERO version'
+item.value['FR'] = 'Version d’APERO'
+item.value['ES'] = 'Versión de APERO'
+item.comment = 'Onboarding review stage (review-version)'
+langlist.add(item)
+
+item = langlist.create('40-530-00436', kind='all-code')
+item.value['ENG'] = 'Raw files'
+item.value['FR'] = 'Fichiers bruts'
+item.value['ES'] = 'Archivos brutos'
+item.comment = 'Onboarding review stage (review-raw)'
+langlist.add(item)
+
+item = langlist.create('40-530-00437', kind='all-code')
+item.value['ENG'] = 'Parameters changed from the base instrument'
+item.value['FR'] = 'Paramètres modifiés par rapport à l’instrument de base'
+item.value['ES'] = 'Parámetros cambiados respecto al instrumento base'
+item.comment = 'Onboarding review stage (review-parameters)'
+langlist.add(item)
+
+item = langlist.create('40-530-00438', kind='all-code')
+item.value['ENG'] = 'No parameter was changed from the base instrument.'
+item.value['FR'] = 'Aucun paramètre n’a été modifié par rapport à l’instrument de base.'
+item.value['ES'] = 'No se cambió ningún parámetro respecto al instrumento base.'
+item.comment = 'Onboarding review stage (review-no-parameters)'
+langlist.add(item)
+
+item = langlist.create('40-530-00439', kind='all-code')
+item.value['ENG'] = 'Stage constants (Parameters panels)'
+item.value['FR'] = 'Constantes des étapes (panneaux Paramètres)'
+item.value['ES'] = 'Constantes de las etapas (paneles Parámetros)'
+item.comment = 'Onboarding review stage (review-constants)'
+langlist.add(item)
+
+item = langlist.create('40-530-00440', kind='all-code')
+item.value['ENG'] = 'Configuration decisions'
+item.value['FR'] = 'Décisions de configuration'
+item.value['ES'] = 'Decisiones de configuración'
+item.comment = 'Onboarding review stage (review-configuration)'
+langlist.add(item)
+
+item = langlist.create('40-530-00441', kind='all-code')
+item.value['ENG'] = 'Static settings'
+item.value['FR'] = 'Réglages statiques'
+item.value['ES'] = 'Ajustes estáticos'
+item.comment = 'Onboarding review stage (review-static)'
+langlist.add(item)
+
+item = langlist.create('40-530-00442', kind='all-code')
+item.value['ENG'] = 'Name'
+item.value['FR'] = 'Nom'
+item.value['ES'] = 'Nombre'
+item.comment = 'Onboarding review stage (review-name)'
+langlist.add(item)
+
+item = langlist.create('40-530-00443', kind='all-code')
+item.value['ENG'] = 'Base value'
+item.value['FR'] = 'Valeur de base'
+item.value['ES'] = 'Valor base'
+item.comment = 'Onboarding review stage (review-base-value)'
+langlist.add(item)
+
+item = langlist.create('40-530-00444', kind='all-code')
+item.value['ENG'] = 'New value'
+item.value['FR'] = 'Nouvelle valeur'
+item.value['ES'] = 'Valor nuevo'
+item.comment = 'Onboarding review stage (review-new-value)'
+langlist.add(item)
+
+item = langlist.create('40-530-00445', kind='all-code')
+item.value['ENG'] = 'Used by'
+item.value['FR'] = 'Utilisé par'
+item.value['ES'] = 'Usado por'
+item.comment = 'Onboarding review stage (review-used-by)'
+langlist.add(item)
+
+item = langlist.create('40-530-00446', kind='all-code')
+item.value['ENG'] = 'Change'
+item.value['FR'] = 'Modification'
+item.value['ES'] = 'Cambio'
+item.comment = 'Onboarding review stage (review-change)'
+langlist.add(item)
+
+item = langlist.create('40-530-00447', kind='all-code')
+item.value['ENG'] = 'Quality control'
+item.value['FR'] = 'Contrôle qualité'
+item.value['ES'] = 'Control de calidad'
+item.comment = 'Onboarding review stage (review-qc)'
+langlist.add(item)
+
+item = langlist.create('40-530-00448', kind='all-code')
+item.value['ENG'] = 'No quality control was recorded for this stage.'
+item.value['FR'] = 'Aucun contrôle qualité n’a été enregistré pour cette étape.'
+item.value['ES'] = 'No se registró ningún control de calidad para esta etapa.'
+item.comment = 'Onboarding review stage (review-no-qc)'
+langlist.add(item)
+
+item = langlist.create('40-530-00449', kind='all-code')
+item.value['ENG'] = 'Value'
+item.value['FR'] = 'Valeur'
+item.value['ES'] = 'Valor'
+item.comment = 'Onboarding review stage (review-value)'
+langlist.add(item)
+
+item = langlist.create('40-530-00450', kind='all-code')
+item.value['ENG'] = 'Fails when'
+item.value['FR'] = 'Échoue si'
+item.value['ES'] = 'Falla si'
+item.comment = 'Onboarding review stage (review-rule)'
+langlist.add(item)
+
+item = langlist.create('40-530-00451', kind='all-code')
+item.value['ENG'] = 'Result'
+item.value['FR'] = 'Résultat'
+item.value['ES'] = 'Resultado'
+item.comment = 'Onboarding review stage (review-result)'
+langlist.add(item)
+
+item = langlist.create('40-530-00452', kind='all-code')
+item.value['ENG'] = 'Passed'
+item.value['FR'] = 'Réussi'
+item.value['ES'] = 'Superado'
+item.comment = 'Onboarding review stage (review-passed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00453', kind='all-code')
+item.value['ENG'] = 'Failed'
+item.value['FR'] = 'Échoué'
+item.value['ES'] = 'Fallido'
+item.comment = 'Onboarding review stage (review-failed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00454', kind='all-code')
+item.value['ENG'] = 'Key values'
+item.value['FR'] = 'Valeurs clés'
+item.value['ES'] = 'Valores clave'
+item.comment = 'Onboarding review stage (review-numbers)'
+langlist.add(item)
+
+item = langlist.create('40-530-00455', kind='all-code')
+item.value['ENG'] = 'Plots to check'
+item.value['FR'] = 'Graphiques à vérifier'
+item.value['ES'] = 'Gráficos a revisar'
+item.comment = 'Onboarding review stage (review-plots)'
+langlist.add(item)
+
+item = langlist.create('40-530-00456', kind='all-code')
+item.value['ENG'] = 'Not drawn: {0}'
+item.value['FR'] = 'Non tracés : {0}'
+item.value['ES'] = 'No dibujados: {0}'
+item.comment = 'Onboarding review stage (review-missing-plots)'
+langlist.add(item)
+
+item = langlist.create('40-530-00457', kind='all-code')
+item.value['ENG'] = 'Looks right'
+item.value['FR'] = 'Semble correct'
+item.value['ES'] = 'Parece correcto'
+item.comment = 'Onboarding review stage (review-mark-ok)'
+langlist.add(item)
+
+item = langlist.create('40-530-00458', kind='all-code')
+item.value['ENG'] = 'Needs attention'
+item.value['FR'] = 'Demande de l’attention'
+item.value['ES'] = 'Requiere atención'
+item.comment = 'Onboarding review stage (review-mark-attention)'
+langlist.add(item)
+
+item = langlist.create('40-530-00459', kind='all-code')
+item.value['ENG'] = 'Note'
+item.value['FR'] = 'Note'
+item.value['ES'] = 'Nota'
+item.comment = 'Onboarding review stage (review-note)'
+langlist.add(item)
+
+item = langlist.create('40-530-00460', kind='all-code')
+item.value['ENG'] = 'Required when a stage needs attention.'
+item.value['FR'] = 'Obligatoire si une étape demande de l’attention.'
+item.value['ES'] = 'Obligatoria si una etapa requiere atención.'
+item.comment = 'Onboarding review stage (review-note-help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00461', kind='all-code')
+item.value['ENG'] = 'Attempts: {0} ({1} failed)'
+item.value['FR'] = 'Tentatives : {0} ({1} échouées)'
+item.value['ES'] = 'Intentos: {0} ({1} fallidos)'
+item.comment = 'Onboarding review stage (review-attempts)'
+langlist.add(item)
+
+item = langlist.create('40-530-00462', kind='all-code')
+item.value['ENG'] = 'Approve despite failed quality control'
+item.value['FR'] = 'Approuver malgré l’échec du contrôle qualité'
+item.value['ES'] = 'Aprobar pese al control de calidad fallido'
+item.comment = 'Onboarding review stage (review-override)'
+langlist.add(item)
+
+item = langlist.create('40-530-00463', kind='all-code')
+item.value['ENG'] = 'Warning: approving with failed quality control may break APERO for this instrument, as later recipes can use bad calibrations. Explain below why it is acceptable.'
+item.value['FR'] = 'Attention : approuver malgré un contrôle qualité échoué peut casser APERO pour cet instrument, car les recettes suivantes peuvent utiliser de mauvaises calibrations. Expliquez ci-dessous pourquoi c’est acceptable.'
+item.value['ES'] = 'Atención: aprobar con un control de calidad fallido puede romper APERO para este instrumento, ya que las recetas posteriores pueden usar calibraciones erróneas. Explique abajo por qué es aceptable.'
+item.comment = 'Onboarding review stage (review-override-warning)'
+langlist.add(item)
+
+item = langlist.create('40-530-00464', kind='all-code')
+item.value['ENG'] = 'Approve review'
+item.value['FR'] = 'Approuver la revue'
+item.value['ES'] = 'Aprobar la revisión'
+item.comment = 'Onboarding review stage (review-approve)'
+langlist.add(item)
+
+item = langlist.create('40-530-00465', kind='all-code')
+item.value['ENG'] = 'Review approved'
+item.value['FR'] = 'Revue approuvée'
+item.value['ES'] = 'Revisión aprobada'
+item.comment = 'Onboarding review stage (review-approved)'
+langlist.add(item)
+
+item = langlist.create('40-530-00466', kind='all-code')
+item.value['ENG'] = 'This stage is not complete ({0}).'
+item.value['FR'] = 'Cette étape n’est pas terminée ({0}).'
+item.value['ES'] = 'Esta etapa no está completa ({0}).'
+item.comment = 'Onboarding review stage (review-flag-not-completed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00467', kind='all-code')
+item.value['ENG'] = '{0} quality control check(s) failed: {1}'
+item.value['FR'] = '{0} contrôle(s) qualité échoué(s) : {1}'
+item.value['ES'] = '{0} control(es) de calidad fallido(s): {1}'
+item.comment = 'Onboarding review stage (review-flag-qc-failed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00468', kind='all-code')
+item.value['ENG'] = 'Step {0} failed.'
+item.value['FR'] = 'L’étape {0} a échoué.'
+item.value['ES'] = 'El paso {0} falló.'
+item.comment = 'Onboarding review stage (review-flag-step-failed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00469', kind='all-code')
+item.value['ENG'] = 'Step {0} ran before its parameters were changed.'
+item.value['FR'] = 'L’étape {0} a tourné avant la modification de ses paramètres.'
+item.value['ES'] = 'El paso {0} se ejecutó antes de cambiar sus parámetros.'
+item.comment = 'Onboarding review stage (review-flag-step-stale)'
+langlist.add(item)
+
+item = langlist.create('40-530-00470', kind='all-code')
+item.value['ENG'] = 'Step {0} was not run.'
+item.value['FR'] = 'L’étape {0} n’a pas été lancée.'
+item.value['ES'] = 'El paso {0} no se ejecutó.'
+item.comment = 'Onboarding review stage (review-flag-step-not-run)'
+langlist.add(item)
+
+item = langlist.create('40-530-00471', kind='all-code')
+item.value['ENG'] = '{0}: {1} of {2} orders solved.'
+item.value['FR'] = '{0} : {1} ordres résolus sur {2}.'
+item.value['ES'] = '{0}: {1} de {2} órdenes resueltos.'
+item.comment = 'Onboarding review stage (review-flag-orders-missing)'
+langlist.add(item)
+
+item = langlist.create('40-530-00472', kind='all-code')
+item.value['ENG'] = '{0} uses the solution of fiber {1}.'
+item.value['FR'] = '{0} utilise la solution de la fibre {1}.'
+item.value['ES'] = '{0} usa la solución de la fibra {1}.'
+item.comment = 'Onboarding review stage (review-flag-fiber-copied)'
+langlist.add(item)
+
+item = langlist.create('40-530-00473', kind='all-code')
+item.value['ENG'] = 'None of the review plots of this stage was drawn.'
+item.value['FR'] = 'Aucun des graphiques de revue de cette étape n’a été tracé.'
+item.value['ES'] = 'No se dibujó ninguno de los gráficos de revisión de esta etapa.'
+item.comment = 'Onboarding review stage (review-flag-no-plots)'
+langlist.add(item)
+
+item = langlist.create('40-530-00474', kind='all-code')
+item.value['ENG'] = 'Download report (PDF)'
+item.value['FR'] = 'Télécharger le rapport (PDF)'
+item.value['ES'] = 'Descargar el informe (PDF)'
+item.comment = 'Onboarding review stage (review-report)'
+langlist.add(item)
+
+item = langlist.create('40-530-00475', kind='all-code')
+item.value['ENG'] = 'Marked: {0} of {1} stages'
+item.value['FR'] = 'Notées : {0} étapes sur {1}'
+item.value['ES'] = 'Marcadas: {0} de {1} etapas'
+item.comment = 'Onboarding review stage (review-marked)'
+langlist.add(item)
+
+item = langlist.create('40-530-00476', kind='all-code')
+item.value['ENG'] = 'Show all {0} checks'
+item.value['FR'] = 'Afficher les {0} contrôles'
+item.value['ES'] = 'Mostrar los {0} controles'
+item.comment = 'Onboarding review stage (review-show-qc)'
+langlist.add(item)
+
+item = langlist.create('40-530-00477', kind='all-code')
+item.value['ENG'] = 'Step'
+item.value['FR'] = 'Étape'
+item.value['ES'] = 'Paso'
+item.comment = 'Onboarding review stage (review-step)'
+langlist.add(item)
+
+item = langlist.create('40-530-00478', kind='all-code')
+item.value['ENG'] = 'added'
+item.value['FR'] = 'ajouté'
+item.value['ES'] = 'añadido'
+item.comment = 'Onboarding review stage (review-added)'
+langlist.add(item)
+
+item = langlist.create('40-530-00479', kind='all-code')
+item.value['ENG'] = 'changed'
+item.value['FR'] = 'modifié'
+item.value['ES'] = 'cambiado'
+item.comment = 'Onboarding review stage (review-changed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00480', kind='all-code')
+item.value['ENG'] = 'removed'
+item.value['FR'] = 'retiré'
+item.value['ES'] = 'eliminado'
+item.comment = 'Onboarding review stage (review-removed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00481', kind='all-code')
+item.value['ENG'] = 'Collecting the review…'
+item.value['FR'] = 'Préparation de la revue…'
+item.value['ES'] = 'Preparando la revisión…'
+item.comment = 'Onboarding review stage (review-loading)'
+langlist.add(item)
+
+item = langlist.create('40-530-00482', kind='all-code')
+item.value['ENG'] = 'APERO onboarding review'
+item.value['FR'] = 'Revue d’intégration APERO'
+item.value['ES'] = 'Revisión de incorporación de APERO'
+item.comment = 'Onboarding review report (report-title)'
+langlist.add(item)
+
+item = langlist.create('40-530-00483', kind='all-code')
+item.value['ENG'] = 'Generated {0}'
+item.value['FR'] = 'Créé le {0}'
+item.value['ES'] = 'Generado el {0}'
+item.comment = 'Onboarding review report (report-generated)'
+langlist.add(item)
+
+item = langlist.create('40-530-00484', kind='all-code')
+item.value['ENG'] = 'Draft: this review is not approved yet.'
+item.value['FR'] = 'Brouillon : cette revue n’est pas encore approuvée.'
+item.value['ES'] = 'Borrador: esta revisión aún no está aprobada.'
+item.comment = 'Onboarding review report (report-draft)'
+langlist.add(item)
+
+item = langlist.create('40-530-00485', kind='all-code')
+item.value['ENG'] = 'Not marked'
+item.value['FR'] = 'Non marqué'
+item.value['ES'] = 'Sin marcar'
+item.comment = 'Onboarding review report (report-not-marked)'
+langlist.add(item)
+
+item = langlist.create('40-530-00486', kind='all-code')
+item.value['ENG'] = 'Mark'
+item.value['FR'] = 'Marque'
+item.value['ES'] = 'Marca'
+item.comment = 'Onboarding review report (report-mark)'
+langlist.add(item)
+
+item = langlist.create('40-530-00487', kind='all-code')
+item.value['ENG'] = 'Stage'
+item.value['FR'] = 'Étape'
+item.value['ES'] = 'Etapa'
+item.comment = 'Onboarding review report (report-stage)'
+langlist.add(item)
+
+item = langlist.create('40-530-00488', kind='all-code')
+item.value['ENG'] = 'Flags'
+item.value['FR'] = 'Signalements'
+item.value['ES'] = 'Avisos'
+item.comment = 'Onboarding review report (report-flags)'
+langlist.add(item)
+
+item = langlist.create('40-530-00489', kind='all-code')
+item.value['ENG'] = 'Override note: {0}'
+item.value['FR'] = 'Justification du contournement : {0}'
+item.value['ES'] = 'Justificación de la anulación: {0}'
+item.comment = 'Onboarding review report (report-override-note)'
+langlist.add(item)
+
+item = langlist.create('40-530-00490', kind='all-code')
+item.value['ENG'] = 'Next review stage'
+item.value['FR'] = 'Étape de revue suivante'
+item.value['ES'] = 'Siguiente etapa de revisión'
+item.comment = 'Onboarding review stage (review-next)'
+langlist.add(item)
+
+item = langlist.create('40-530-00491', kind='all-code')
+item.value['ENG'] = 'Parameters used'
+item.value['FR'] = 'Paramètres utilisés'
+item.value['ES'] = 'Parámetros utilizados'
+item.comment = 'Onboarding review stage (review-used)'
+langlist.add(item)
+
+item = langlist.create('40-530-00492', kind='all-code')
+item.value['ENG'] = 'Every constant and setting each stage runs with. Changed values are highlighted; hover a name for its description.'
+item.value['FR'] = 'Toutes les constantes et tous les réglages utilisés par chaque étape. Les valeurs modifiées sont mises en évidence ; survolez un nom pour sa description.'
+item.value['ES'] = 'Todas las constantes y ajustes con los que se ejecuta cada etapa. Los valores modificados aparecen resaltados; pase el cursor sobre un nombre para ver su descripción.'
+item.comment = 'Onboarding review stage (review-used-help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00493', kind='all-code')
+item.value['ENG'] = '{0} parameters, {1} changed'
+item.value['FR'] = '{0} paramètres, {1} modifiés'
+item.value['ES'] = '{0} parámetros, {1} modificados'
+item.comment = 'Onboarding review stage (review-used-count)'
+langlist.add(item)
+
+item = langlist.create('40-530-00494', kind='all-code')
+item.value['ENG'] = 'Group'
+item.value['FR'] = 'Groupe'
+item.value['ES'] = 'Grupo'
+item.comment = 'Onboarding review stage (review-group)'
+langlist.add(item)
+
+item = langlist.create('40-530-00495', kind='all-code')
+item.value['ENG'] = 'Show only changed values'
+item.value['FR'] = 'Afficher seulement les valeurs modifiées'
+item.value['ES'] = 'Mostrar solo los valores modificados'
+item.comment = 'Onboarding review stage (review-used-changed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00496', kind='all-code')
+item.value['ENG'] = 'This name is already an APERO instrument (or reserved). Choose a new instrument name: onboarding never changes an existing instrument.'
+item.value['FR'] = 'Ce nom est déjà un instrument APERO (ou est réservé). Choisissez un nouveau nom d’instrument : l’intégration ne modifie jamais un instrument existant.'
+item.value['ES'] = 'Este nombre ya es un instrumento de APERO (o está reservado). Elija un nombre de instrumento nuevo: la incorporación nunca modifica un instrumento existente.'
+item.comment = 'Onboarding workspace (instrument-exists)'
+langlist.add(item)
+
+item = langlist.create('40-530-00497', kind='all-code')
+item.value['ENG'] = 'Instrument names start with a letter and use only letters, digits and underscores (at most 32 characters).'
+item.value['FR'] = 'Les noms d’instrument commencent par une lettre et n’utilisent que des lettres, des chiffres et des tirets bas (32 caractères au plus).'
+item.value['ES'] = 'Los nombres de instrumento empiezan por una letra y solo usan letras, dígitos y guiones bajos (32 caracteres como máximo).'
+item.comment = 'Onboarding workspace (instrument-name)'
+langlist.add(item)
+
+item = langlist.create('40-530-00498', kind='all-code')
+item.value['ENG'] = '{0}, based on {1}'
+item.value['FR'] = '{0}, à partir de {1}'
+item.value['ES'] = '{0}, a partir de {1}'
+item.comment = 'Onboarding review report (subtitle)'
+langlist.add(item)
+
+item = langlist.create('40-530-00499', kind='all-code')
+item.value['ENG'] = 'Abstract'
+item.value['FR'] = 'Résumé'
+item.value['ES'] = 'Resumen'
+item.comment = 'Onboarding review report (abstract)'
+langlist.add(item)
+
+item = langlist.create('40-530-00500', kind='all-code')
+item.value['ENG'] = 'This report reviews the onboarding of the instrument {0} into APERO {2}, starting from the {1} instrument. The calibration stages were run in an onboarding workspace on {3} raw files, and each stage was then reviewed from its quality control, its key values and its plots. {4} of {5} stages are marked as looking right. The review flags {6} error(s) and {7} warning(s), and {8} parameter(s) differ from the base instrument. Section 1 sums up the review, Section 2 lists the changed parameters, and each of the following sections covers one calibration stage.'
+item.value['FR'] = 'Ce rapport passe en revue l’intégration de l’instrument {0} dans APERO {2}, à partir de l’instrument {1}. Les étapes d’étalonnage ont été exécutées dans un espace d’intégration sur {3} fichiers bruts, puis chaque étape a été revue à partir de son contrôle qualité, de ses valeurs clés et de ses graphiques. {4} étapes sur {5} sont marquées comme correctes. La revue signale {6} erreur(s) et {7} avertissement(s), et {8} paramètre(s) diffèrent de l’instrument de base. La section 1 résume la revue, la section 2 liste les paramètres modifiés, et chacune des sections suivantes traite une étape d’étalonnage.'
+item.value['ES'] = 'Este informe revisa la incorporación del instrumento {0} en APERO {2}, a partir del instrumento {1}. Las etapas de calibración se ejecutaron en un espacio de incorporación sobre {3} archivos brutos, y luego cada etapa se revisó a partir de su control de calidad, sus valores clave y sus gráficos. {4} de {5} etapas están marcadas como correctas. La revisión señala {6} error(es) y {7} advertencia(s), y {8} parámetro(s) difieren del instrumento base. La sección 1 resume la revisión, la sección 2 lista los parámetros modificados y cada una de las secciones siguientes trata una etapa de calibración.'
+item.comment = 'Onboarding review report (abstract text)'
+langlist.add(item)
+
+item = langlist.create('40-530-00501', kind='all-code')
+item.value['ENG'] = 'Contents'
+item.value['FR'] = 'Table des matières'
+item.value['ES'] = 'Índice'
+item.comment = 'Onboarding review report (contents)'
+langlist.add(item)
+
+item = langlist.create('40-530-00502', kind='all-code')
+item.value['ENG'] = 'Review summary'
+item.value['FR'] = 'Résumé de la revue'
+item.value['ES'] = 'Resumen de la revisión'
+item.comment = 'Onboarding review report (summary section)'
+langlist.add(item)
+
+item = langlist.create('40-530-00503', kind='all-code')
+item.value['ENG'] = 'Every calibration stage was run in the onboarding workspace and then marked by the reviewer as looking right or needing attention. Table {0} lists each stage with its status, its mark and the number of errors and warnings the review flagged: errors come from failed quality control or failed steps, warnings from steps that were not run or that ran before their parameters were changed.'
+item.value['FR'] = 'Chaque étape d’étalonnage a été exécutée dans l’espace d’intégration, puis marquée par le relecteur comme correcte ou à revoir. Le tableau {0} liste chaque étape avec son état, sa marque et le nombre d’erreurs et d’avertissements signalés : les erreurs viennent d’un contrôle qualité échoué ou d’étapes échouées, les avertissements d’étapes non exécutées ou exécutées avant la modification de leurs paramètres.'
+item.value['ES'] = 'Cada etapa de calibración se ejecutó en el espacio de incorporación y luego el revisor la marcó como correcta o que requiere atención. La tabla {0} lista cada etapa con su estado, su marca y el número de errores y advertencias señalados: los errores provienen de un control de calidad fallido o de pasos fallidos, las advertencias de pasos no ejecutados o ejecutados antes de cambiar sus parámetros.'
+item.comment = 'Onboarding review report (summary intro)'
+langlist.add(item)
+
+item = langlist.create('40-530-00504', kind='all-code')
+item.value['ENG'] = 'Table {0}.'
+item.value['FR'] = 'Tableau {0}.'
+item.value['ES'] = 'Tabla {0}.'
+item.comment = 'Onboarding review report (table label)'
+langlist.add(item)
+
+item = langlist.create('40-530-00505', kind='all-code')
+item.value['ENG'] = 'Figure {0}.'
+item.value['FR'] = 'Figure {0}.'
+item.value['ES'] = 'Figura {0}.'
+item.comment = 'Onboarding review report (figure label)'
+langlist.add(item)
+
+item = langlist.create('40-530-00506', kind='all-code')
+item.value['ENG'] = 'This stage builds the detector static calibrations from the engineering data: the amplifier bias model, the median dark, the hot pixel map and the detector flat. Later stages use them to preprocess every raw file. The median dark should show only the detector signature (no light leak), the flat response should be close to one with no large-scale shape left, and the hot pixel map should be sparse.'
+item.value['FR'] = 'Cette étape construit les étalonnages statiques du détecteur à partir des données d’ingénierie : le modèle de biais des amplificateurs, le dark médian, la carte des pixels chauds et le flat du détecteur. Les étapes suivantes les utilisent pour prétraiter chaque fichier brut. Le dark médian ne doit montrer que la signature du détecteur (pas de fuite de lumière), la réponse du flat doit être proche de un sans forme à grande échelle, et la carte des pixels chauds doit être clairsemée.'
+item.value['ES'] = 'Esta etapa construye las calibraciones estáticas del detector a partir de los datos de ingeniería: el modelo de bias de los amplificadores, el dark mediano, el mapa de píxeles calientes y el flat del detector. Las etapas siguientes las usan para preprocesar cada archivo bruto. El dark mediano debe mostrar solo la firma del detector (sin fugas de luz), la respuesta del flat debe ser cercana a uno sin forma a gran escala, y el mapa de píxeles calientes debe ser disperso.'
+item.comment = 'Onboarding review report (detector_static about)'
+langlist.add(item)
+
+item = langlist.create('40-530-00507', kind='all-code')
+item.value['ENG'] = 'Every raw file is preprocessed: it is corrected with the detector static calibrations, checked for corruption and its detector shift is measured. A file that fails quality control is not used by later recipes; a corrupt or aborted exposure is expected to fail, but the darks must be dark and the lamp files unsaturated.'
+item.value['FR'] = 'Chaque fichier brut est prétraité : il est corrigé avec les étalonnages statiques du détecteur, sa corruption est vérifiée et son décalage sur le détecteur est mesuré. Un fichier qui échoue au contrôle qualité n’est pas utilisé par les recettes suivantes ; une pose corrompue ou interrompue doit échouer, mais les darks doivent être sombres et les fichiers de lampe non saturés.'
+item.value['ES'] = 'Cada archivo bruto se preprocesa: se corrige con las calibraciones estáticas del detector, se comprueba su corrupción y se mide su desplazamiento en el detector. Un archivo que falla el control de calidad no se usa en las recetas siguientes; una exposición corrupta o interrumpida debe fallar, pero los darks deben ser oscuros y los archivos de lámpara no saturados.'
+item.comment = 'Onboarding review report (preprocess about)'
+langlist.add(item)
+
+item = langlist.create('40-530-00508', kind='all-code')
+item.value['ENG'] = 'The reference calibrations that do not need a wavelength solution: the reference dark, the bad pixel and background maps, the order localisation of every fiber, the shape transform that straightens the FP lines, and the flat and blaze of each order. Every order of every fiber must be found, the straightened lines must be vertical and the blaze smooth.'
+item.value['FR'] = 'Les étalonnages de référence qui n’ont pas besoin de solution en longueur d’onde : le dark de référence, les cartes des mauvais pixels et du fond, la localisation des ordres de chaque fibre, la transformation de forme qui redresse les raies FP, et le flat et le blaze de chaque ordre. Chaque ordre de chaque fibre doit être trouvé, les raies redressées doivent être verticales et le blaze lisse.'
+item.value['ES'] = 'Las calibraciones de referencia que no necesitan una solución en longitud de onda: el dark de referencia, los mapas de píxeles malos y de fondo, la localización de los órdenes de cada fibra, la transformación de forma que endereza las líneas FP, y el flat y el blaze de cada orden. Cada orden de cada fibra debe encontrarse, las líneas enderezadas deben ser verticales y el blaze suave.'
+item.comment = 'Onboarding review report (ref_pre_wave about)'
+langlist.add(item)
+
+item = langlist.create('40-530-00509', kind='all-code')
+item.value['ENG'] = 'The same calibrations as the reference stage, now for the night: bad pixels and background, localisation, shape and flat. They should be close to the reference products; a shifted localisation or a very different blaze points to a change of the instrument or to wrong input files.'
+item.value['FR'] = 'Les mêmes étalonnages que l’étape de référence, cette fois pour la nuit : mauvais pixels et fond, localisation, forme et flat. Ils doivent être proches des produits de référence ; une localisation décalée ou un blaze très différent indique un changement de l’instrument ou de mauvais fichiers d’entrée.'
+item.value['ES'] = 'Las mismas calibraciones que la etapa de referencia, ahora para la noche: píxeles malos y fondo, localización, forma y flat. Deben ser parecidas a los productos de referencia; una localización desplazada o un blaze muy distinto indica un cambio del instrumento o archivos de entrada erróneos.'
+item.comment = 'Onboarding review report (night_pre_wave about)'
+langlist.add(item)
+
+item = langlist.create('40-530-00510', kind='all-code')
+item.value['ENG'] = 'The HC and FP exposures are combined and extracted for every fiber. These spectra are the input of the static wavelength solution. Both spectra must have the expected number of orders, the HC sharp unsaturated lines and the FP a regular comb of peaks in every order.'
+item.value['FR'] = 'Les poses HC et FP sont combinées et extraites pour chaque fibre. Ces spectres sont l’entrée de la solution statique en longueur d’onde. Les deux spectres doivent avoir le nombre d’ordres attendu, le HC des raies fines non saturées et le FP un peigne régulier de pics dans chaque ordre.'
+item.value['ES'] = 'Las exposiciones HC y FP se combinan y se extraen para cada fibra. Estos espectros son la entrada de la solución estática en longitud de onda. Ambos espectros deben tener el número de órdenes esperado, el HC líneas finas no saturadas y el FP un peine regular de picos en cada orden.'
+item.comment = 'Onboarding review report (extract_lamps about)'
+langlist.add(item)
+
+item = langlist.create('40-530-00511', kind='all-code')
+item.value['ENG'] = 'The first wavelength solution of the instrument, built from the extracted lamps: the HC lines are identified, the FP cavity is searched, and every order of every fiber is solved. The result is written as the static wavelength reference files that the later stages start from. The cavity search must find one clear solution and the residuals of every order must be small and flat.'
+item.value['FR'] = 'La première solution en longueur d’onde de l’instrument, construite à partir des lampes extraites : les raies HC sont identifiées, la cavité FP est recherchée et chaque ordre de chaque fibre est résolu. Le résultat est écrit dans les fichiers de référence statiques en longueur d’onde dont partent les étapes suivantes. La recherche de cavité doit trouver une solution claire et les résidus de chaque ordre doivent être faibles et plats.'
+item.value['ES'] = 'La primera solución en longitud de onda del instrumento, construida a partir de las lámparas extraídas: se identifican las líneas HC, se busca la cavidad FP y se resuelve cada orden de cada fibra. El resultado se escribe en los archivos de referencia estáticos en longitud de onda de los que parten las etapas siguientes. La búsqueda de cavidad debe encontrar una solución clara y los residuos de cada orden deben ser pequeños y planos.'
+item.comment = 'Onboarding review report (static_wave about)'
+langlist.add(item)
+
+item = langlist.create('40-530-00512', kind='all-code')
+item.value['ENG'] = 'The reference wavelength solution, starting from the static solution: the HC and FP line positions are measured, the FP cavity length is fitted against wavelength and every order of every fiber is solved; the resolution map and the drift between fibers are measured. The cavity fit should be smooth with small residuals, the fiber drift within its quality-control limit and the resolution smooth across the detector.'
+item.value['FR'] = 'La solution de référence en longueur d’onde, à partir de la solution statique : les positions des raies HC et FP sont mesurées, la longueur de la cavité FP est ajustée en fonction de la longueur d’onde et chaque ordre de chaque fibre est résolu ; la carte de résolution et la dérive entre fibres sont mesurées. L’ajustement de la cavité doit être lisse avec de faibles résidus, la dérive entre fibres dans sa limite de contrôle qualité et la résolution lisse sur le détecteur.'
+item.value['ES'] = 'La solución de referencia en longitud de onda, a partir de la solución estática: se miden las posiciones de las líneas HC y FP, se ajusta la longitud de la cavidad FP en función de la longitud de onda y se resuelve cada orden de cada fibra; se miden el mapa de resolución y la deriva entre fibras. El ajuste de la cavidad debe ser suave con residuos pequeños, la deriva entre fibras dentro de su límite de control de calidad y la resolución suave en el detector.'
+item.comment = 'Onboarding review report (ref_post_wave about)'
+langlist.add(item)
+
+item = langlist.create('40-530-00513', kind='all-code')
+item.value['ENG'] = 'The nightly wavelength solution, measured from the HC and FP of the night against the reference solution. The change from the reference should be small and smooth (a large offset means a wrong input or an instrument change), and the quality control must pass for every fiber.'
+item.value['FR'] = 'La solution nocturne en longueur d’onde, mesurée à partir du HC et du FP de la nuit par rapport à la solution de référence. L’écart à la référence doit être faible et lisse (un grand décalage indique une mauvaise entrée ou un changement de l’instrument), et le contrôle qualité doit réussir pour chaque fibre.'
+item.value['ES'] = 'La solución nocturna en longitud de onda, medida a partir del HC y el FP de la noche respecto a la solución de referencia. El cambio respecto a la referencia debe ser pequeño y suave (un desplazamiento grande indica una entrada errónea o un cambio del instrumento), y el control de calidad debe pasar para cada fibra.'
+item.comment = 'Onboarding review report (night_post_wave about)'
+langlist.add(item)
+
+item = langlist.create('40-530-00514', kind='all-code')
+item.value['ENG'] = 'The onboarding run.'
+item.value['FR'] = 'L’exécution de l’intégration.'
+item.value['ES'] = 'La ejecución de la incorporación.'
+item.comment = 'Onboarding review report (run caption)'
+langlist.add(item)
+
+item = langlist.create('40-530-00515', kind='all-code')
+item.value['ENG'] = 'Section'
+item.value['FR'] = 'Section'
+item.value['ES'] = 'Sección'
+item.comment = 'Onboarding review report (section column)'
+langlist.add(item)
+
+item = langlist.create('40-530-00516', kind='all-code')
+item.value['ENG'] = 'The calibration stages: status, the reviewer’s mark and the errors / warnings flagged by the review.'
+item.value['FR'] = 'Les étapes d’étalonnage : état, marque du relecteur et erreurs / avertissements signalés par la revue.'
+item.value['ES'] = 'Las etapas de calibración: estado, marca del revisor y errores / advertencias señalados por la revisión.'
+item.comment = 'Onboarding review report (stage table caption)'
+langlist.add(item)
+
+item = langlist.create('40-530-00517', kind='all-code')
+item.value['ENG'] = 'These values differ from the base instrument. They are published with the new instrument, so each change should be intentional. Stage constants are set in the Parameters panels of the stages, configuration decisions in the configuration step, and static settings in the detector static and static wavelength stages.'
+item.value['FR'] = 'Ces valeurs diffèrent de l’instrument de base. Elles sont publiées avec le nouvel instrument : chaque modification doit donc être voulue. Les constantes d’étape se règlent dans les panneaux Paramètres des étapes, les décisions de configuration dans l’étape de configuration, et les réglages statiques dans les étapes statique du détecteur et longueur d’onde statique.'
+item.value['ES'] = 'Estos valores difieren del instrumento base. Se publican con el nuevo instrumento, así que cada cambio debe ser intencionado. Las constantes de etapa se fijan en los paneles Parámetros de las etapas, las decisiones de configuración en el paso de configuración, y los ajustes estáticos en las etapas estática del detector y longitud de onda estática.'
+item.comment = 'Onboarding review report (parameters intro)'
+langlist.add(item)
+
+item = langlist.create('40-530-00518', kind='all-code')
+item.value['ENG'] = 'Reviewer’s assessment'
+item.value['FR'] = 'Évaluation du relecteur'
+item.value['ES'] = 'Evaluación del revisor'
+item.comment = 'Onboarding review report (assessment)'
+langlist.add(item)
+
+item = langlist.create('40-530-00519', kind='all-code')
+item.value['ENG'] = 'The review flagged nothing for this stage.'
+item.value['FR'] = 'La revue n’a rien signalé pour cette étape.'
+item.value['ES'] = 'La revisión no señaló nada para esta etapa.'
+item.comment = 'Onboarding review report (no flags)'
+langlist.add(item)
+
+item = langlist.create('40-530-00520', kind='all-code')
+item.value['ENG'] = 'The quality control checks recorded by the recipes of this stage: {0} checks, {1} failed (failed checks first, in red).'
+item.value['FR'] = 'Les contrôles qualité enregistrés par les recettes de cette étape : {0} contrôles, {1} échoués (les contrôles échoués d’abord, en rouge).'
+item.value['ES'] = 'Los controles de calidad registrados por las recetas de esta etapa: {0} controles, {1} fallidos (los fallidos primero, en rojo).'
+item.comment = 'Onboarding review report (qc caption)'
+langlist.add(item)
+
+item = langlist.create('40-530-00521', kind='all-code')
+item.value['ENG'] = 'The first {0} are shown; all are in {1}.'
+item.value['FR'] = 'Les {0} premiers sont affichés ; tous sont dans {1}.'
+item.value['ES'] = 'Se muestran los {0} primeros; todos están en {1}.'
+item.comment = 'Onboarding review report (qc shown)'
+langlist.add(item)
+
+item = langlist.create('40-530-00522', kind='all-code')
+item.value['ENG'] = 'File'
+item.value['FR'] = 'Fichier'
+item.value['ES'] = 'Archivo'
+item.comment = 'Onboarding review report (file column)'
+langlist.add(item)
+
+item = langlist.create('40-530-00523', kind='all-code')
+item.value['ENG'] = 'Key values read from the products of this stage.'
+item.value['FR'] = 'Valeurs clés lues dans les produits de cette étape.'
+item.value['ES'] = 'Valores clave leídos de los productos de esta etapa.'
+item.comment = 'Onboarding review report (key values caption)'
+langlist.add(item)
+
+item = langlist.create('40-530-00524', kind='all-code')
+item.value['ENG'] = 'Description'
+item.value['FR'] = 'Description'
+item.value['ES'] = 'Descripción'
+item.comment = 'Onboarding review report (description column)'
+langlist.add(item)
+
+item = langlist.create('40-530-00525', kind='all-code')
+item.value['ENG'] = 'Every parameter this stage ran with: {0} parameters, {1} changed from the base instrument (shaded).'
+item.value['FR'] = 'Chaque paramètre avec lequel cette étape a été exécutée : {0} paramètres, dont {1} modifiés par rapport à l’instrument de base (sur fond coloré).'
+item.value['ES'] = 'Cada parámetro con el que se ejecutó esta etapa: {0} parámetros, {1} cambiados respecto al instrumento base (sombreados).'
+item.comment = 'Onboarding review report (used caption)'
+langlist.add(item)
+
+item = langlist.create('40-530-00526', kind='all-code')
+item.value['ENG'] = 'These plots come from the latest run of each step of this stage (for iterative steps, the last iteration). Each caption describes the plot and says what to check.'
+item.value['FR'] = 'Ces graphiques viennent de la dernière exécution de chaque pas de cette étape (pour les pas itératifs, la dernière itération). Chaque légende décrit le graphique et indique quoi vérifier.'
+item.value['ES'] = 'Estos gráficos provienen de la última ejecución de cada paso de esta etapa (para los pasos iterativos, la última iteración). Cada leyenda describe el gráfico e indica qué comprobar.'
+item.comment = 'Onboarding review report (figures intro)'
+langlist.add(item)
+
+item = langlist.create('40-530-00527', kind='all-code')
+item.value['ENG'] = 'Check:'
+item.value['FR'] = 'À vérifier :'
+item.value['ES'] = 'Comprobar:'
+item.comment = 'Onboarding review report (check label)'
+langlist.add(item)
+
+item = langlist.create('40-530-00528', kind='all-code')
+item.value['ENG'] = 'Publishing makes the onboarded instrument a real APERO instrument in this checkout, like the instruments APERO already supports. Start with a dry run: it builds every file in the workspace and lists what would change, without touching the checkout. Click a file to read or edit it; FITS files open in the FITS viewer.'
+item.value['FR'] = 'La publication fait de l’instrument intégré un véritable instrument APERO dans ce dépôt, comme les instruments déjà pris en charge par APERO. Commencez par un essai à blanc : il construit chaque fichier dans l’espace de travail et liste ce qui changerait, sans toucher au dépôt. Cliquez sur un fichier pour le lire ou le modifier ; les fichiers FITS s’ouvrent dans le visualiseur FITS.'
+item.value['ES'] = 'La publicación convierte el instrumento incorporado en un instrumento real de APERO en este repositorio, como los instrumentos que APERO ya admite. Empiece con una prueba en seco: construye cada archivo en el espacio de trabajo y lista lo que cambiaría, sin tocar el repositorio. Haga clic en un archivo para leerlo o editarlo; los archivos FITS se abren en el visor FITS.'
+item.comment = 'Onboarding publish (intro)'
+langlist.add(item)
+
+item = langlist.create('40-530-00529', kind='all-code')
+item.value['ENG'] = 'Dry run'
+item.value['FR'] = 'Essai à blanc'
+item.value['ES'] = 'Prueba en seco'
+item.comment = 'Onboarding publish (dry run)'
+langlist.add(item)
+
+item = langlist.create('40-530-00530', kind='all-code')
+item.value['ENG'] = 'Run the dry run again'
+item.value['FR'] = 'Refaire l’essai à blanc'
+item.value['ES'] = 'Repetir la prueba en seco'
+item.comment = 'Onboarding publish (dry run again)'
+langlist.add(item)
+
+item = langlist.create('40-530-00531', kind='all-code')
+item.value['ENG'] = 'Files of the publication'
+item.value['FR'] = 'Fichiers de la publication'
+item.value['ES'] = 'Archivos de la publicación'
+item.comment = 'Onboarding publish (files)'
+langlist.add(item)
+
+item = langlist.create('40-530-00532', kind='all-code')
+item.value['ENG'] = '{0} new files, {1} edited files, {2} asset files ({3} MB, {4} made by the onboarding)'
+item.value['FR'] = '{0} nouveaux fichiers, {1} fichiers modifiés, {2} fichiers de données ({3} Mo, dont {4} produits par l’intégration)'
+item.value['ES'] = '{0} archivos nuevos, {1} archivos modificados, {2} archivos de datos ({3} MB, {4} producidos por la incorporación)'
+item.comment = 'Onboarding publish (totals)'
+langlist.add(item)
+
+item = langlist.create('40-530-00533', kind='all-code')
+item.value['ENG'] = 'new'
+item.value['FR'] = 'nouveau'
+item.value['ES'] = 'nuevo'
+item.comment = 'Onboarding publish (new)'
+langlist.add(item)
+
+item = langlist.create('40-530-00534', kind='all-code')
+item.value['ENG'] = 'edited'
+item.value['FR'] = 'modifié'
+item.value['ES'] = 'modificado'
+item.comment = 'Onboarding publish (edited)'
+langlist.add(item)
+
+item = langlist.create('40-530-00535', kind='all-code')
+item.value['ENG'] = 'asset'
+item.value['FR'] = 'donnée'
+item.value['ES'] = 'dato'
+item.comment = 'Onboarding publish (asset)'
+langlist.add(item)
+
+item = langlist.create('40-530-00536', kind='all-code')
+item.value['ENG'] = 'made by the onboarding'
+item.value['FR'] = 'produit par l’intégration'
+item.value['ES'] = 'producido por la incorporación'
+item.comment = 'Onboarding publish (onboarding)'
+langlist.add(item)
+
+item = langlist.create('40-530-00537', kind='all-code')
+item.value['ENG'] = 'copied from the base instrument'
+item.value['FR'] = 'copié de l’instrument de base'
+item.value['ES'] = 'copiado del instrumento base'
+item.comment = 'Onboarding publish (base)'
+langlist.add(item)
+
+item = langlist.create('40-530-00538', kind='all-code')
+item.value['ENG'] = 'renamed'
+item.value['FR'] = 'renommé'
+item.value['ES'] = 'renombrado'
+item.comment = 'Onboarding publish (renamed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00539', kind='all-code')
+item.value['ENG'] = 'edited by you'
+item.value['FR'] = 'modifié par vous'
+item.value['ES'] = 'editado por usted'
+item.comment = 'Onboarding publish (edited by you)'
+langlist.add(item)
+
+item = langlist.create('40-530-00540', kind='all-code')
+item.value['ENG'] = 'Conflicts (publishing is blocked):'
+item.value['FR'] = 'Conflits (la publication est bloquée) :'
+item.value['ES'] = 'Conflictos (la publicación está bloqueada):'
+item.comment = 'Onboarding publish (conflicts)'
+langlist.add(item)
+
+item = langlist.create('40-530-00541', kind='all-code')
+item.value['ENG'] = 'Lines still naming the base instrument ({0}): asset file names, raw header values and descriptions are kept on purpose; check the others.'
+item.value['FR'] = 'Lignes nommant encore l’instrument de base ({0}) : les noms de fichiers de données, les valeurs d’en-tête brutes et les descriptions sont conservés exprès ; vérifiez les autres.'
+item.value['ES'] = 'Líneas que aún nombran el instrumento base ({0}): los nombres de archivos de datos, los valores de cabecera brutos y las descripciones se mantienen a propósito; revise las demás.'
+item.comment = 'Onboarding publish (kept)'
+langlist.add(item)
+
+item = langlist.create('40-530-00542', kind='all-code')
+item.value['ENG'] = 'These edited files already have uncommitted changes, which the commit will include: {0}'
+item.value['FR'] = 'Ces fichiers modifiés ont déjà des changements non validés, que la validation inclura : {0}'
+item.value['ES'] = 'Estos archivos modificados ya tienen cambios sin confirmar, que la confirmación incluirá: {0}'
+item.comment = 'Onboarding publish (uncommitted)'
+langlist.add(item)
+
+item = langlist.create('40-530-00543', kind='all-code')
+item.value['ENG'] = 'Not published (intermediate files): {0}'
+item.value['FR'] = 'Non publiés (fichiers intermédiaires) : {0}'
+item.value['ES'] = 'No publicados (archivos intermedios): {0}'
+item.comment = 'Onboarding publish (excluded)'
+langlist.add(item)
+
+item = langlist.create('40-530-00544', kind='all-code')
+item.value['ENG'] = 'Publish'
+item.value['FR'] = 'Publier'
+item.value['ES'] = 'Publicar'
+item.comment = 'Onboarding publish (publish)'
+langlist.add(item)
+
+item = langlist.create('40-530-00545', kind='all-code')
+item.value['ENG'] = 'Copy these files into the APERO checkout {0}? New files are created and the registration files are edited (they are backed up). You can undo this until it is committed.'
+item.value['FR'] = 'Copier ces fichiers dans le dépôt APERO {0} ? Les nouveaux fichiers sont créés et les fichiers d’enregistrement modifiés (ils sont sauvegardés). Vous pouvez annuler tant que ce n’est pas validé.'
+item.value['ES'] = '¿Copiar estos archivos en el repositorio de APERO {0}? Se crean los archivos nuevos y se modifican los archivos de registro (se guarda una copia). Puede deshacerlo mientras no esté confirmado.'
+item.comment = 'Onboarding publish (publish confirm)'
+langlist.add(item)
+
+item = langlist.create('40-530-00546', kind='all-code')
+item.value['ENG'] = 'Undo publish'
+item.value['FR'] = 'Annuler la publication'
+item.value['ES'] = 'Deshacer la publicación'
+item.comment = 'Onboarding publish (undo)'
+langlist.add(item)
+
+item = langlist.create('40-530-00547', kind='all-code')
+item.value['ENG'] = 'Published into {0}.'
+item.value['FR'] = 'Publié dans {0}.'
+item.value['ES'] = 'Publicado en {0}.'
+item.comment = 'Onboarding publish (published)'
+langlist.add(item)
+
+item = langlist.create('40-530-00548', kind='all-code')
+item.value['ENG'] = 'Check the new instrument'
+item.value['FR'] = 'Vérifier le nouvel instrument'
+item.value['ES'] = 'Comprobar el nuevo instrumento'
+item.comment = 'Onboarding publish (verify)'
+langlist.add(item)
+
+item = langlist.create('40-530-00549', kind='all-code')
+item.value['ENG'] = 'Imports APERO from the checkout in a new process and checks that the new instrument is registered, that its modules, recipes, run files, static settings and assets are in place, and that its constants and keywords equal the values used during the onboarding.'
+item.value['FR'] = 'Importe APERO depuis le dépôt dans un nouveau processus et vérifie que le nouvel instrument est enregistré, que ses modules, recettes, fichiers d’exécution, réglages statiques et données sont en place, et que ses constantes et mots-clés sont égaux aux valeurs utilisées pendant l’intégration.'
+item.value['ES'] = 'Importa APERO desde el repositorio en un proceso nuevo y comprueba que el nuevo instrumento está registrado, que sus módulos, recetas, archivos de ejecución, ajustes estáticos y datos están en su sitio, y que sus constantes y palabras clave son iguales a los valores usados durante la incorporación.'
+item.comment = 'Onboarding publish (verify help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00550', kind='all-code')
+item.value['ENG'] = 'Run the check'
+item.value['FR'] = 'Lancer la vérification'
+item.value['ES'] = 'Ejecutar la comprobación'
+item.comment = 'Onboarding publish (run check)'
+langlist.add(item)
+
+item = langlist.create('40-530-00551', kind='all-code')
+item.value['ENG'] = 'Values that differ (expected → published):'
+item.value['FR'] = 'Valeurs différentes (attendue → publiée) :'
+item.value['ES'] = 'Valores distintos (esperado → publicado):'
+item.comment = 'Onboarding publish (mismatches)'
+langlist.add(item)
+
+item = langlist.create('40-530-00552', kind='all-code')
+item.value['ENG'] = 'Commit message'
+item.value['FR'] = 'Message de validation'
+item.value['ES'] = 'Mensaje de confirmación'
+item.comment = 'Onboarding publish (commit message)'
+langlist.add(item)
+
+item = langlist.create('40-530-00553', kind='all-code')
+item.value['ENG'] = 'Pull request'
+item.value['FR'] = 'Demande de fusion'
+item.value['ES'] = 'Solicitud de incorporación'
+item.comment = 'Onboarding publish (pull request)'
+langlist.add(item)
+
+item = langlist.create('40-530-00554', kind='all-code')
+item.value['ENG'] = 'Copy'
+item.value['FR'] = 'Copier'
+item.value['ES'] = 'Copiar'
+item.comment = 'Onboarding publish (copy)'
+langlist.add(item)
+
+item = langlist.create('40-530-00555', kind='all-code')
+item.value['ENG'] = 'Save texts'
+item.value['FR'] = 'Enregistrer les textes'
+item.value['ES'] = 'Guardar los textos'
+item.comment = 'Onboarding publish (save texts)'
+langlist.add(item)
+
+item = langlist.create('40-530-00556', kind='all-code')
+item.value['ENG'] = 'Git steps'
+item.value['FR'] = 'Étapes git'
+item.value['ES'] = 'Pasos de git'
+item.comment = 'Onboarding publish (git steps)'
+langlist.add(item)
+
+item = langlist.create('40-530-00557', kind='all-code')
+item.value['ENG'] = 'Run'
+item.value['FR'] = 'Lancer'
+item.value['ES'] = 'Ejecutar'
+item.comment = 'Onboarding publish (run)'
+langlist.add(item)
+
+item = langlist.create('40-530-00558', kind='all-code')
+item.value['ENG'] = 'Skip'
+item.value['FR'] = 'Passer'
+item.value['ES'] = 'Omitir'
+item.comment = 'Onboarding publish (skip)'
+langlist.add(item)
+
+item = langlist.create('40-530-00559', kind='all-code')
+item.value['ENG'] = 'Mark as done'
+item.value['FR'] = 'Marquer comme fait'
+item.value['ES'] = 'Marcar como hecho'
+item.comment = 'Onboarding publish (mark done)'
+langlist.add(item)
+
+item = langlist.create('40-530-00560', kind='all-code')
+item.value['ENG'] = 'Create the branch {0}'
+item.value['FR'] = 'Créer la branche {0}'
+item.value['ES'] = 'Crear la rama {0}'
+item.comment = 'Onboarding publish (branch)'
+langlist.add(item)
+
+item = langlist.create('40-530-00561', kind='all-code')
+item.value['ENG'] = 'Commit the published files'
+item.value['FR'] = 'Valider les fichiers publiés'
+item.value['ES'] = 'Confirmar los archivos publicados'
+item.comment = 'Onboarding publish (commit)'
+langlist.add(item)
+
+item = langlist.create('40-530-00562', kind='all-code')
+item.value['ENG'] = 'Push the branch'
+item.value['FR'] = 'Pousser la branche'
+item.value['ES'] = 'Enviar la rama'
+item.comment = 'Onboarding publish (push)'
+langlist.add(item)
+
+item = langlist.create('40-530-00563', kind='all-code')
+item.value['ENG'] = 'Open a pull request'
+item.value['FR'] = 'Ouvrir une demande de fusion'
+item.value['ES'] = 'Abrir una solicitud de incorporación'
+item.comment = 'Onboarding publish (pr)'
+langlist.add(item)
+
+item = langlist.create('40-530-00564', kind='all-code')
+item.value['ENG'] = 'gh is not installed: open the pull request on this page, with the texts above:'
+item.value['FR'] = 'gh n’est pas installé : ouvrez la demande de fusion sur cette page, avec les textes ci-dessus :'
+item.value['ES'] = 'gh no está instalado: abra la solicitud en esta página, con los textos de arriba:'
+item.comment = 'Onboarding publish (no gh)'
+langlist.add(item)
+
+item = langlist.create('40-530-00565', kind='all-code')
+item.value['ENG'] = 'Upload the assets'
+item.value['FR'] = 'Envoyer les données'
+item.value['ES'] = 'Subir los datos'
+item.comment = 'Onboarding publish (assets)'
+langlist.add(item)
+
+item = langlist.create('40-530-00566', kind='all-code')
+item.value['ENG'] = 'apero_assets.py update-remote sends the whole apero-assets folder (every instrument) to the asset server with the upload settings of this profile, and rewrites apero-drs/apero/data/checksums.yaml: commit that file afterwards. It needs the network and upload rights.'
+item.value['FR'] = 'apero_assets.py update-remote envoie tout le dossier apero-assets (tous les instruments) au serveur de données avec les réglages d’envoi de ce profil, et réécrit apero-drs/apero/data/checksums.yaml : validez ce fichier ensuite. Il faut le réseau et les droits d’envoi.'
+item.value['ES'] = 'apero_assets.py update-remote envía toda la carpeta apero-assets (todos los instrumentos) al servidor de datos con los ajustes de subida de este perfil, y reescribe apero-drs/apero/data/checksums.yaml: confirme ese archivo después. Necesita la red y permisos de subida.'
+item.comment = 'Onboarding publish (assets help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00567', kind='all-code')
+item.value['ENG'] = 'Done'
+item.value['FR'] = 'Fait'
+item.value['ES'] = 'Hecho'
+item.comment = 'Onboarding publish (done)'
+langlist.add(item)
+
+item = langlist.create('40-530-00568', kind='all-code')
+item.value['ENG'] = 'Skipped'
+item.value['FR'] = 'Passé'
+item.value['ES'] = 'Omitido'
+item.comment = 'Onboarding publish (skipped)'
+langlist.add(item)
+
+item = langlist.create('40-530-00569', kind='all-code')
+item.value['ENG'] = 'Failed'
+item.value['FR'] = 'Échec'
+item.value['ES'] = 'Fallido'
+item.comment = 'Onboarding publish (failed)'
+langlist.add(item)
+
+item = langlist.create('40-530-00570', kind='all-code')
+item.value['ENG'] = 'Running'
+item.value['FR'] = 'En cours'
+item.value['ES'] = 'En curso'
+item.comment = 'Onboarding publish (running)'
+langlist.add(item)
+
+item = langlist.create('40-530-00571', kind='all-code')
+item.value['ENG'] = 'Not done'
+item.value['FR'] = 'Pas fait'
+item.value['ES'] = 'Sin hacer'
+item.comment = 'Onboarding publish (not done)'
+langlist.add(item)
+
+item = langlist.create('40-530-00572', kind='all-code')
+item.value['ENG'] = 'Finish publishing'
+item.value['FR'] = 'Terminer la publication'
+item.value['ES'] = 'Terminar la publicación'
+item.comment = 'Onboarding publish (finish)'
+langlist.add(item)
+
+item = langlist.create('40-530-00573', kind='all-code')
+item.value['ENG'] = 'Save'
+item.value['FR'] = 'Enregistrer'
+item.value['ES'] = 'Guardar'
+item.comment = 'Onboarding publish (save)'
+langlist.add(item)
+
+item = langlist.create('40-530-00574', kind='all-code')
+item.value['ENG'] = 'Go back to the generated text'
+item.value['FR'] = 'Revenir au texte généré'
+item.value['ES'] = 'Volver al texto generado'
+item.comment = 'Onboarding publish (revert)'
+langlist.add(item)
+
+item = langlist.create('40-530-00575', kind='all-code')
+item.value['ENG'] = 'Text'
+item.value['FR'] = 'Texte'
+item.value['ES'] = 'Texto'
+item.comment = 'Onboarding publish (text tab)'
+langlist.add(item)
+
+item = langlist.create('40-530-00576', kind='all-code')
+item.value['ENG'] = 'Changes'
+item.value['FR'] = 'Modifications'
+item.value['ES'] = 'Cambios'
+item.comment = 'Onboarding publish (changes tab)'
+langlist.add(item)
+
+item = langlist.create('40-530-00577', kind='all-code')
+item.value['ENG'] = 'This file can only be listed (binary file).'
+item.value['FR'] = 'Ce fichier peut seulement être listé (fichier binaire).'
+item.value['ES'] = 'Este archivo solo puede listarse (archivo binario).'
+item.comment = 'Onboarding publish (binary)'
+langlist.add(item)
+
+item = langlist.create('40-530-00578', kind='all-code')
+item.value['ENG'] = 'Copied'
+item.value['FR'] = 'Copié'
+item.value['ES'] = 'Copiado'
+item.comment = 'Onboarding publish (copied)'
+langlist.add(item)
+
+item = langlist.create('40-530-00579', kind='all-code')
+item.value['ENG'] = 'Take the publication out of the checkout? New files are deleted and edited files restored.'
+item.value['FR'] = 'Retirer la publication du dépôt ? Les nouveaux fichiers sont supprimés et les fichiers modifiés restaurés.'
+item.value['ES'] = '¿Retirar la publicación del repositorio? Se borran los archivos nuevos y se restauran los modificados.'
+item.comment = 'Onboarding publish (undo confirm)'
+langlist.add(item)
+
+item = langlist.create('40-530-00580', kind='all-code')
+item.value['ENG'] = 'Upload the assets now? This sends {0} to the asset server.'
+item.value['FR'] = 'Envoyer les données maintenant ? Cela envoie {0} au serveur de données.'
+item.value['ES'] = '¿Subir los datos ahora? Esto envía {0} al servidor de datos.'
+item.comment = 'Onboarding publish (assets confirm)'
+langlist.add(item)
+
+item = langlist.create('40-530-00581', kind='all-code')
+item.value['ENG'] = 'Run this in {0}?'
+item.value['FR'] = 'Lancer ceci dans {0} ?'
+item.value['ES'] = '¿Ejecutar esto en {0}?'
+item.comment = 'Onboarding publish (git confirm)'
+langlist.add(item)
+
+item = langlist.create('40-530-00582', kind='all-code')
+item.value['ENG'] = 'Publish first: the check, git and asset steps follow.'
+item.value['FR'] = 'Publiez d’abord : la vérification, git et l’envoi des données suivent.'
+item.value['ES'] = 'Publique primero: la comprobación, git y la subida de datos vienen después.'
+item.comment = 'Onboarding publish (verify first)'
+langlist.add(item)
+
+item = langlist.create('40-530-00583', kind='all-code')
+item.value['ENG'] = 'Publishing is complete.'
+item.value['FR'] = 'La publication est terminée.'
+item.value['ES'] = 'La publicación está terminada.'
+item.comment = 'Onboarding publish (complete)'
+langlist.add(item)
+
+item = langlist.create('40-530-00584', kind='all-code')
+item.value['ENG'] = 'Show the review of every calibration stage and what blocks its approval (approve it with transition --stage review).'
+item.value['FR'] = 'Afficher la revue de chaque étape de calibration et ce qui bloque son approbation (approuvez-la avec transition --stage review).'
+item.value['ES'] = 'Mostrar la revisión de cada etapa de calibración y lo que bloquea su aprobación (apruébela con transition --stage review).'
+item.comment = 'Onboarding CLI (review help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00585', kind='all-code')
+item.value['ENG'] = 'Also write the review report (PDF) in the workspace.'
+item.value['FR'] = 'Écrire aussi le rapport de revue (PDF) dans l’espace de travail.'
+item.value['ES'] = 'Escribir también el informe de revisión (PDF) en el espacio de trabajo.'
+item.comment = 'Onboarding CLI (review report help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00586', kind='all-code')
+item.value['ENG'] = 'Publish the reviewed instrument into this APERO checkout, one action at a time.'
+item.value['FR'] = 'Publier l’instrument revu dans ce dépôt APERO, une action à la fois.'
+item.value['ES'] = 'Publicar el instrumento revisado en este repositorio de APERO, una acción a la vez.'
+item.comment = 'Onboarding CLI (publish help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00587', kind='all-code')
+item.value['ENG'] = 'state: show everything; dry-run: build the files in the workspace; apply: copy them into the checkout; undo: take them out again (before the commit); verify: check the published instrument; git: run one git step; step: mark a step done, skipped or pending; assets: upload the assets.'
+item.value['FR'] = 'state : tout afficher ; dry-run : construire les fichiers dans l’espace de travail ; apply : les copier dans le dépôt ; undo : les retirer (avant la validation) ; verify : vérifier l’instrument publié ; git : lancer une étape git ; step : marquer une étape faite, sautée ou en attente ; assets : envoyer les données.'
+item.value['ES'] = 'state: mostrar todo; dry-run: construir los archivos en el espacio de trabajo; apply: copiarlos en el repositorio; undo: retirarlos (antes de confirmar); verify: comprobar el instrumento publicado; git: ejecutar un paso de git; step: marcar un paso como hecho, omitido o pendiente; assets: subir los datos.'
+item.comment = 'Onboarding CLI (publish action help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00588', kind='all-code')
+item.value['ENG'] = 'The plan id printed by the dry run (required by apply).'
+item.value['FR'] = 'L’identifiant du plan affiché par l’essai à blanc (requis par apply).'
+item.value['ES'] = 'El identificador del plan mostrado por la prueba en seco (requerido por apply).'
+item.comment = 'Onboarding CLI (plan help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00589', kind='all-code')
+item.value['ENG'] = 'The publication step: branch, commit, push or pr for git; verify, branch, commit, push, pr or assets for step.'
+item.value['FR'] = 'L’étape de publication : branch, commit, push ou pr pour git ; verify, branch, commit, push, pr ou assets pour step.'
+item.value['ES'] = 'El paso de publicación: branch, commit, push o pr para git; verify, branch, commit, push, pr o assets para step.'
+item.comment = 'Onboarding CLI (step help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00590', kind='all-code')
+item.value['ENG'] = 'The new status of the step: done, skipped or pending.'
+item.value['FR'] = 'Le nouveau statut de l’étape : done, skipped ou pending.'
+item.value['ES'] = 'El nuevo estado del paso: done, skipped o pending.'
+item.comment = 'Onboarding CLI (status help)'
+langlist.add(item)
+
+item = langlist.create('40-530-00591', kind='all-code')
+item.value['ENG'] = 'Filter files by name or folder'
+item.value['FR'] = 'Filtrer les fichiers par nom ou dossier'
+item.value['ES'] = 'Filtrar archivos por nombre o carpeta'
+item.comment = 'Onboarding publish files (filter)'
+langlist.add(item)
+
+item = langlist.create('40-530-00592', kind='all-code')
+item.value['ENG'] = 'All files'
+item.value['FR'] = 'Tous les fichiers'
+item.value['ES'] = 'Todos los archivos'
+item.comment = 'Onboarding publish files (all)'
+langlist.add(item)
+
+item = langlist.create('40-530-00593', kind='all-code')
+item.value['ENG'] = 'New code files'
+item.value['FR'] = 'Nouveaux fichiers de code'
+item.value['ES'] = 'Archivos de código nuevos'
+item.comment = 'Onboarding publish files (code tile)'
+langlist.add(item)
+
+item = langlist.create('40-530-00594', kind='all-code')
+item.value['ENG'] = 'Registration edits'
+item.value['FR'] = 'Modifications d’enregistrement'
+item.value['ES'] = 'Cambios de registro'
+item.comment = 'Onboarding publish files (registration tile)'
+langlist.add(item)
+
+item = langlist.create('40-530-00595', kind='all-code')
+item.value['ENG'] = 'Asset files'
+item.value['FR'] = 'Fichiers de données'
+item.value['ES'] = 'Archivos de datos'
+item.comment = 'Onboarding publish files (assets tile)'
+langlist.add(item)
+
+item = langlist.create('40-530-00596', kind='all-code')
+item.value['ENG'] = 'Expand all'
+item.value['FR'] = 'Tout déplier'
+item.value['ES'] = 'Expandir todo'
+item.comment = 'Onboarding publish files (expand/collapse)'
+langlist.add(item)
+
+item = langlist.create('40-530-00597', kind='all-code')
+item.value['ENG'] = 'Collapse all'
+item.value['FR'] = 'Tout replier'
+item.value['ES'] = 'Contraer todo'
+item.comment = 'Onboarding publish files (collapse)'
+langlist.add(item)
+
+item = langlist.create('40-530-00598', kind='all-code')
+item.value['ENG'] = 'No file matches the filter.'
+item.value['FR'] = 'Aucun fichier ne correspond au filtre.'
+item.value['ES'] = 'Ningún archivo coincide con el filtro.'
+item.comment = 'Onboarding publish files (no match)'
 langlist.add(item)
 
 item = langlist.create('ARI_DIAGNOSTICS_ERROR', kind='text')
@@ -16660,6 +18131,18 @@ item.value['FR'] = 'Mise à jour de INPUTS[{0}] de {1} à {2}'
 item.value['ES'] = 'Actualizando INPUTS[{0}] de {1} a {2}'
 item.arguments = 'margs'
 item.comment = 'Used in: utils/drs_startup.py'
+langlist.add(item)
+
+# =============================================================================
+# 10-100-01005
+# =============================================================================
+item = langlist.create('10-100-01005', kind='warning-code')
+item.value['ENG'] = 'Debug plot {0} failed and was skipped: {1}'
+item.value['FR'] = 'Le graphique de débogage {0} a échoué et a été ignoré : {1}'
+item.value['ES'] = 'El gráfico de depuración {0} falló y se omitió: {1}'
+item.arguments = 'None'
+item.comment = ('A debug plot raised an error on a run streaming its debug '
+                'plots (onboarding); the recipe continues')
 langlist.add(item)
 
 # =============================================================================

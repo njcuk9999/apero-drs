@@ -2570,6 +2570,12 @@ def plot_extract_spectral_order(plotter: Plotter, graph: Graph,
     order = kwargs.get('order', None)
     # get size from image
     nbo = e2ds.shape[0]
+    # no wavelength solution (quick-look extraction): plot against pixels
+    if wavemap is None:
+        wavemap = np.tile(np.arange(e2ds.shape[1], dtype=float), (nbo, 1))
+        xlabel = 'Pixel'
+    else:
+        xlabel = 'Wavelength [nm]'
     # get blaze corrected values
     with warnings.catch_warnings(record=True) as _:
         e2dsb = e2ds / blaze
@@ -2603,7 +2609,7 @@ def plot_extract_spectral_order(plotter: Plotter, graph: Graph,
         # set title labels limits
         title = 'Spectral order {0} fiber {1}'
         frames[0].set(title=title.format(order_num, fiber), ylabel='flux')
-        frames[1].set(xlabel='Wavelength [nm]', ylabel='flux')
+        frames[1].set(xlabel=xlabel, ylabel='flux')
         # ------------------------------------------------------------------
         # adjust plot
         plt.subplots_adjust(top=0.9, bottom=0.1, left=0.075, right=0.95,

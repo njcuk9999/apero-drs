@@ -45,4 +45,4 @@ use:
 
 When all files have run, **Review results and continue** records the
 preprocessed files. Continue with
-[Reference calibrations before wavelength](#step-ref_pre_wave).
+[Reference calibrations before static wavelength](#step-ref_pre_wave).

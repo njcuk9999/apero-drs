@@ -29,6 +29,7 @@ from apero.utils import drs_recipe
 from apero.io import drs_path
 from apero.plotting import drs_html
 from apero.plotting import latex
+from apero.plotting import loop_replay
 from apero.plotting import plot_functions
 from apero.instruments import select
 from apero.base import base as apero_base
@@ -99,9 +100,12 @@ class Plotter:
             self.plotoption = params['GLOBAL.PLOT_MODE']
         else:
             self.plotoption = mode
-        if (self.plotoption == 0 and os.environ.get('APERO_QUEUE_PLOTS') == '1'
-                and os.environ.get('APEROCORE_PLOT_STREAM_DIR')):
+        if self.plotoption == 0 and self.streaming:
             self.plotoption = 1
+        # a streamed run may stream its debug plots too (onboarding: one
+        #    element per plot loop, see loop_replay)
+        if self.stream_debug and self.plotoption < 2:
+            self.plotoption = 2
         # yaml and names are not to start with
         self.yaml = None
         self.names = []
@@ -145,6 +149,31 @@ class Plotter:
         self._stream_baseline = None
         self._stream_touched = set()
         self._stream_selected = []
+        # the plot call whose loops draw one element (see loop_replay)
+        self._loop_call = None
+        self._loop_count = 0
+
+    @property
+    def streaming(self) -> bool:
+        """
+        Whether figures are streamed to a GUI (an apero_queue or onboarding
+        run with APERO_QUEUE_PLOTS=1 and a stream folder)
+
+        :return: bool, True when figures are streamed
+        """
+        return (os.environ.get('APERO_QUEUE_PLOTS') == '1'
+                and bool(os.environ.get('APEROCORE_PLOT_STREAM_DIR')))
+
+    @property
+    def stream_debug(self) -> bool:
+        """
+        Whether debug plots are streamed too, each plot loop drawing one
+        element (APERO_PLOT_STREAM_DEBUG=1 on a streamed run; the GUI
+        redraws the other elements, see loop_replay)
+
+        :return: bool, True when debug plots are streamed
+        """
+        return self.streaming and loop_replay.stream_debug()
 
     def set_location(self, iteration: int = 0) -> None:
         """
@@ -263,6 +292,9 @@ class Plotter:
         # deal with debug plots (that should be skipped if PLOT_{NAME} is False)
         if _force:
             pass
+        # a run streaming every debug plot ignores the switches
+        elif self.stream_debug:
+            pass
         elif name in self.plot_switches:
             # do not need to turn off/on summary plots
             if plot_obj.kind in ['summary', 'show']:
@@ -299,6 +331,11 @@ class Plotter:
             # log: plotting summary plot
             # log: Plotting summary plot: {0}
             WLOG(self.params, '', textentry('40-100-00003', args=[name]))
+        elif self.stream_debug:
+            # a run streaming every debug plot also draws the plots of the
+            #    functions it shares with other recipes
+            # log: Plotting plot: {0}
+            WLOG(self.params, '', textentry('40-100-00007', args=[name]))
         else:
             # else log an error
             eargs = [name, self.recipe.name]
@@ -343,10 +380,25 @@ class Plotter:
 
             self.plt.figure = select_figure
             self.plt.gcf = current_figure
+        previous_loop = self._loop_call
+        if self.stream_debug:
+            self._loop_call = dict(name=name, kwargs=kwargs, loops=[],
+                                   saved=None)
         try:
             # execute the plotting function
             plot_inst.func(self, plot_inst, kwargs)
+        except Exception as error:
+            # a debug plot streamed by onboarding must not stop the recipe
+            if not (self.stream_debug and plot_obj.kind == 'debug'):
+                raise
+            # warning: Debug plot {0} failed and was skipped: {1}
+            wargs = [name, '{0}: {1}'.format(type(error).__name__, error)]
+            WLOG(self.params, 'warning', textentry('10-100-01005',
+                                                   args=wargs))
+            self.plt.close('all')
+            return 0
         finally:
+            self._loop_call = previous_loop
             if self._stream_baseline is not previous_baseline:
                 self.plt.figure = original_figure
                 self.plt.gcf = original_gcf
@@ -464,6 +516,9 @@ class Plotter:
         enabled = bool(os.environ.get('APEROCORE_PLOT_STREAM_DIR'))
         linux = platform.system().lower() == 'linux'
         display = os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')
+        # a run streaming its debug plots never asks (onboarding)
+        if enabled and loop_replay.stream_debug():
+            return True
         return enabled and linux and not display
 
     def _restore_stream_callbacks(self) -> None:
@@ -535,6 +590,9 @@ class Plotter:
             info = dict(previous) if isinstance(previous, dict) else dict()
             info['name'] = graph.name
             info['description'] = graph.description
+            loop = self._loop_info()
+            if loop is not None:
+                info['loop'] = loop
             func = graph.func
             if func is not None:
                 func_type = type(func)
@@ -586,6 +644,10 @@ class Plotter:
                 values = list(looplist)
             except Exception:
                 raise AperoCodedException(self.params, '00-003-00038')
+            # onboarding: one element (the GUI redraws the others)
+            if self._loop_call is not None and len(values) > 0:
+                yield values[self._loop_element(values)]
+                return
             yield from values
             return
         # must run in plot mode 2
@@ -698,6 +760,51 @@ class Plotter:
                         self.plt.ion()
                     # break out of while
                     break
+
+    def _loop_element(self, values: list) -> int:
+        """
+        Choose the element a plot loop draws on a run streaming its debug
+        plots, and save the plot call's inputs the first time (so the GUI
+        can redraw any other element, see loop_replay)
+
+        :param values: list, the loop elements
+
+        :return: int, the position of the element to draw
+        """
+        call = self._loop_call
+        position = len(call['loops'])
+        indices = loop_replay.replay_indices()
+        if indices is not None and position < len(indices):
+            index = min(max(indices[position], 0), len(values) - 1)
+        else:
+            index = loop_replay.default_index(values)
+        call['loops'].append(dict(labels=loop_replay.loop_labels(values),
+                                  index=index))
+        if call['saved'] is None:
+            call['saved'] = dict()
+            directory = os.environ.get('APEROCORE_PLOT_STREAM_DIR')
+            if indices is None and directory:
+                self._loop_count += 1
+                stem = '{0}-{1:04d}'.format(os.getpid(), self._loop_count)
+                call['saved'] = loop_replay.write_replay(
+                    directory, stem, call['name'], call['kwargs'],
+                    self.params)
+        return index
+
+    def _loop_info(self) -> Union[dict, None]:
+        """
+        The loops of the current plot call (streamed with its figures)
+
+        :return: dict(loops, replay or reason) or None without loops
+        """
+        call = self._loop_call
+        if call is None or not call['loops']:
+            return None
+        info = dict(loops=[dict(labels=list(loop['labels']),
+                                index=loop['index'])
+                           for loop in call['loops']])
+        info.update(call['saved'] or dict())
+        return info
 
     def closeall(self) -> None:
         """Close all active matplotlib figures managed by this plotter."""

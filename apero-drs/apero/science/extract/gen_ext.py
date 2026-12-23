@@ -1178,6 +1178,10 @@ def main_extract(params: ParamDict, recipe: DrsRecipe, infile: DrsFitsFile,
     # emit the model/background diagnostic plot
     recipe.plot('EXTRACT_MODEL_BACKGROUND', params=params,
                 model_props=model_props)
+    # and its summary version (quick-look: only when streamed to a GUI)
+    if not params['CAL.EXT.QUICKLOOK'] or recipe.plot.streaming:
+        recipe.plot('SUM_EXTRACT_MODEL_BACKGROUND', params=params,
+                    model_props=model_props)
     # ------------------------------------------------------------------
     # Build initial per-fiber extraction property bags from model output
     # ------------------------------------------------------------------

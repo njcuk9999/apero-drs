@@ -421,9 +421,11 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
                 outkey = 'E2DSFF_{0}'.format(fiber)
                 e2dsoutputs[outkey] = e2dsfile.completecopy(e2dsfile)
             # ----------------------------------------------------------------
-            # Summary plots
+            # Summary plots (quick-look: only when streamed to a GUI, e.g.
+            #    the onboarding lamp extraction; no wavelength solution, so
+            #    the spectral order is plotted against pixels)
             # ----------------------------------------------------------------
-            if not quicklook:
+            if not quicklook or recipe.plot.streaming:
                 sorder = params['CAL.EXT.PLOT_ORDER']
                 recipe.plot('SUM_FLAT_ORDER_FIT_EDGES', params=params,
                             image1=mprops['IMAGE'],
@@ -431,7 +433,7 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
                             order=sorder, coeffs1=lcoeffs, coeffs2=lcoeffs2,
                             fiber=fiber)
                 recipe.plot('SUM_EXTRACT_SP_ORDER', order=sorder,
-                            wave=wprops['WAVEMAP'], eprops=eprops,
+                            wave=wavemap, eprops=eprops,
                             fiber=fiber)
                 if svprops is not None:
                     recipe.plot('SUM_EXTRACT_S1D', params=params,

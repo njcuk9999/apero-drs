@@ -53,7 +53,8 @@ class FakeRecipe:
         :param kwargs: Plot values.
         :return: None.
         """
-        self.plots.append(name)
+        fiber = kwargs.get('fiber')
+        self.plots.append(name if fiber is None else name + ':' + fiber)
 
 
 class FakeFile:
@@ -348,7 +349,10 @@ def test_plan_matches_progress_marks(wave: Dict[str, Any],
     assert planned == labels
     assert started == planned
     assert all(node['func'] for node in plan[0]['children'])
-    assert recipe.plots == ['STATIC_WAVE', 'SUM_STATIC_WAVE']
+    # one summary plot per fiber, drawn by the step that solved it (so it
+    #    can be checked before the next step), then the debug plot
+    assert recipe.plots == ['SUM_STATIC_WAVE:AB', 'SUM_STATIC_WAVE:C',
+                            'STATIC_WAVE']
     assert list(wave['products'][0]) == ['AB', 'C']
     assert 'search' in wave['products'][0]['AB']
 

@@ -675,3 +675,292 @@
   - plot_loc_im_corner has a suptitle with the fiber (kind=fibername from
     the three apero_loc recipes).
 - Tests: test_recipe_step_plots_and_logs, test_stage_plot_entries_keep_each_step.
+
+## 2026-12-21: optional steps (THERM_REFI) and approving processing stages
+
+- Bug: running a chosen set of steps (Run this step, Run from here, Run all
+  with an optional step ticked) checked the keys against a list built from
+  recipe names. THERM_REFI/THERM_REFT are named occurrences of apero_thermal,
+  so they were never in the list ("Selected run key is unavailable"). Now
+  runner._selected_run_keys(every=True) lists every step; the page sends run
+  keys (not recipe names) as include_optional. LEAKREF was not affected.
+- A run that does not start is also reported next to the step buttons
+  (#processing-steps-message); #stage-message is below the activity log.
+- Optional label: "Optional step: click to add" / "Optional step added:
+  click to remove", with a tooltip (texts 40-530-00372, 389, 390).
+- Processing stages (not preprocess) can be approved once every required
+  step is complete (gui._required_steps_done, stage_log 'steps_done'),
+  whatever the latest run was. Optional steps, pending or failed, never block
+  (text 391).
+- Tests: runner (single THERM_REFI run), gui (_required_steps_done).
+
+## 2026-12-21: step tree of one recipe step
+
+- Clicking a processing step name (ref_pre_wave onwards) shows that step's
+  recipe steps in the step tree, taken from the latest run that ran it.
+  Clicking it again shows the latest run of the stage. Before, the tree
+  only showed the latest run (e.g. a single THERM_REFI run hid BADREF).
+  - stage_log takes an optional 'step' and returns 'tree_step';
+  - gui._progress_runs splits the progress file into runs (shared with
+    _latest_run_events);
+  - gui._step_run_events keeps only the 'ID… <KEY> …' run-list item and its
+    parents, without the run list's item list;
+  - the page polls with the chosen step, so a running chosen step updates
+    live (selectedStepKey is reset when the stage changes);
+  - texts 40-530-00392..395.
+- Only queue-mode runs (apero_processing run lists) are found. The old
+  direct recipe runs in test1 (path Recipe / apero.recipes.…) are not.
+- Test: test_step_run_events_show_one_recipe_step. Headless probe:
+  /tmp/coarse_equiv/shot/steps_probe.py.
+
+## 2026-12-21: extract_lamps combines all HC and all FP exposures
+
+- Stage 09 is now a step stage like 06-08 (parameterStages):
+  - steps HC_COMBINED and FP_COMBINED (runner.lamp_steps, from the reviewed
+    HCONE_HCONE/HC_HC and FP_FP raw files with a _pp file);
+  - parameters CAL.EXT (RECIPE_GROUPS apero_extract);
+  - Plots/Log, step tree, required-steps approval.
+- apero_processing cannot combine extractions (apero_extract files arg has
+  limit=1 and groups files individually), and EXTQUICK_HC/FP do not exist
+  for NIRPS. new_install/lamp_extract.py runs apero_extract in-process for
+  each step:
+  - arguments: combine=True, quicklook=True, fiber=ref_fiber (the old
+    EXTQUICK arguments);
+  - progress is recorded as apero_processing does (Recipe / Process run
+    list / IDnnnnn KEY files, with drs_startup.PROGRESS_RUN_ITEM);
+  - writes runs/extract_lamps_outputs.json; exits 1 on a failed step.
+  Command: python -P -m apero.tools.module.new_install.lamp_extract
+  runs/extract_lamps.json (the user's PYTHONPATH has '.', so cwd is still
+  on the path, as for apero_processing).
+- static_wave: the combined extractions (<checksum>_pp_q2dsff_<fiber>) are
+  given as "<checksum>.fits", because drs_static.get_q2ds_files replaces
+  .fits by _pp_q2dsff_<fiber>.fits. They come first among the candidates
+  (the default pair) and the page labels them by exposure count
+  (candidates.combined, text 396). Text 397 is the step-label exposure
+  count.
+- Removed: the static_run.yaml branch of _write_runfile and extract_lamps
+  from PROCESSING_TEMPLATE.
+- Not run on real data yet. test1 had a per-file EXTQUICK run in progress
+  in the user's GUI (pid 1998254) at the time.
+- Tests: test_new_install_lamp_extract.py (fake recipe),
+  test_prepare_lamp_stage_combines_each_lamp, and the combined pair in
+  test_prepare_static_wave_uses_extracted_lamps.
+- Fixes after the first real runs on test1 (HC 4 and FP 10 exposures,
+  both completed in about 45-50 s):
+  - no plots: quicklook apero_extract skips every summary plot. The driver
+    now streams its own figure per fiber (lamp_extract.plot_outputs, step
+    'Plot combined spectra' inside the run item). The figure shows the
+    extracted orders image and three orders as spectra;
+  - empty outputs: end_main returns a DrsRecipe.copy, which does not copy
+    output_files. The driver now diffs the *_pp_q2dsff_* files of
+    red/<night> (spec 'red') before and after each step;
+  - running one step dropped the other step from
+    extract_lamps_outputs.json; _record now merges by key.
+  - test1's two runs recorded no outputs/plots: re-run both steps (combined
+    files 69EA86B99Ec = HC, 3444961B5Da = FP).
+- Quick-look kept for stage 09 (the user chose it): no wavelength solution
+  exists before static_wave. Quick-look skips only BERV, wave, thermal,
+  leak, S1D, FP lines and the plots; the extraction is otherwise the same.
+  The reason is in the stage description (workflow.py) and in
+  docs/steps/extract_lamps.md.
+- Extraction plots in quick-look: Plotter.streaming (APERO_QUEUE_PLOTS=1 and
+  a stream folder, also used for the mode 0 -> 1 switch). When streaming,
+  apero_extract (spirou, nirps_ha, nirps_he) draws SUM_FLAT_ORDER_FIT_EDGES
+  and SUM_EXTRACT_SP_ORDER in quick-look too; plot_extract_spectral_order
+  plots against pixels when wave is None. gen_ext now also draws
+  SUM_EXTRACT_MODEL_BACKGROUND: it was listed in set_summary_plots but never
+  called, so nominal summary documents now include it. Non-streamed
+  quick-look runs are unchanged. The driver's own stand-in figure
+  (plot_outputs) was removed.
+
+### Stage 10 (static_wave): find_recipe fix, test1 run, settings as parameter rows
+
+- Fix: `drs_static.get_q2ds_files` called `find_recipe` with the core tools
+  module (`recipe.recipemod`), so `apero_extract_<instrument>.py` was not
+  found; it now asks for the recipe of `params['OBS.INSTRUMENT']`.
+- Ran stage 10 on test1 with the combined pair (HC 69EA86B99Ec, 4 exposures;
+  FP 3444961B5Da, 10 exposures): AB 49/49 orders, 2360 HC lines, rms 81 m/s,
+  D = 24.499951 mm; C from the AB cavity, 49/49 orders, rms 92 m/s; wrote
+  `static_spirou_wave_ref_{AB,A,B,C}.fits` and `cavity_length_ll_fit.dat`.
+- New CDict group `TOOLS.STATIC.WAVE` (default constants, value None,
+  onboarding False): 21 constants with description/long_description; they
+  document the static yaml wavelength settings (the yaml stays the source of
+  the values).
+- `runner._static_wave_groups` builds the page rows (fibers, range, solver;
+  `WAVE_GROUPS`): value from the run yaml, default from the static template,
+  WAVE_FIBER options = extracted fibers. `static_config.groups` replaces
+  `parameter_info` (`_yaml_comments` removed). `wave_domain` and
+  `wave_approx` can now be set (validated in `_write_static_wave_yaml`).
+- Page: `renderWaveSettings` draws the rows with `parameterRow` (hover help,
+  docs link, default, Reset, changed count) in `#wave-parameter-groups`;
+  fixes per fiber are a collapsible group; `waveOptions` reads the rows;
+  `waveRowValid` mirrors the runner checks. Texts 40-530-00398..400.
+
+### Stage 10 (static_wave): guided parts, per-fiber plots and confirmations
+
+- Only one plot was shown: the run uses plot mode 1, so the per-fiber debug
+  plot STATIC_WAVE was skipped and SUM_STATIC_WAVE was drawn for the
+  reference fiber only (in the `plots` step). Now `ref_solve` draws
+  SUM_STATIC_WAVE for the reference fiber and `other_fibers` one per other
+  fiber (`_summary_plot` in static_wavelength.wavelength_steps); `plots`
+  keeps the debug STATIC_WAVE. Nominal apero_static summary documents now
+  hold one figure per solved fiber. definitions.yaml description updated;
+  test_static_wavelength_checkpoint expects SUM:AB, SUM:C, STATIC_WAVE.
+- The page runs static_wave in four guided parts (`waveParts` in
+  onboarding.js; no run-all / Run stage / Start-from controls for this
+  stage): 1 load (stop night_reduction), 2 reference fiber (resume the
+  night_reduction checkpoint, so the cavity search always reruns; stop
+  ref_solve), 3 other fibers (resume ref_solve, stop other_fibers), 4 write
+  (resume other_fibers, to the end). The current checkpoints are the
+  latest chain (`waveCurrentCheckpoints`: a step's newest checkpoint counts
+  only if not older than the step before). A part runs once the part
+  before has run and every fiber so far is confirmed.
+- Each fiber has a card: its SUM_STATIC_WAVE plot (newest with title
+  "fiber X:" made before the solving step's checkpoint), a confirm check
+  box (`wave_state.confirmed[fiber] = checkpoint id`, in the draft, so a new
+  run needs a new confirmation) and its fixes (moved from the settings).
+  Fixes changed since the fiber was solved (`wave_state.runFixes`) block the
+  confirmation until the part runs again. Texts 40-530-00401..420.
+- Ran test1 stage 10 to `other_fibers` (attempt 6, 31 s): plots for AB
+  (rms 81 m/s) and C (rms 92 m/s) in their steps; confirmation and part 4
+  left to the user.
+- Follow-up: the guided parts are inner tabs (`#wave-tabs`; one part on
+  show: the user's choice, else the part to act on; confirming the last
+  fiber of a part moves on; texts 40-530-00421..424). Fix: a draft saved
+  before the walkthrough had `wave_state: {}`, so `confirmed[fiber]` threw
+  "Cannot read properties of undefined (reading 'AB')" when redrawing the
+  parts after a run; `loadWaveState` now always gives both maps.
+
+### Docs: constants linked from the steps
+
+- `TOOLS.STATIC.WAVE` is now documented in the constants section
+  (`docs.TOOL_GROUPS['apero_static']`; section header "STATIC WAVELENGTH
+  SETTINGS" in default constants.py gives the title). Before this, clicking
+  a stage 10 setting name opened a missing anchor.
+- `docs.link_constants` (applied to overview and step files in
+  `docs.sections`) turns inline-code constant/group names into links to
+  `const-<GROUP.NAME>` / `const-group-<GROUP>` (full names, unique short
+  names, groups; not headings, fenced code or existing links). The
+  `onboarding-constants` directive accepts a group name (lists every
+  constant); detector_static uses `TOOLS.STATIC`, static_wave
+  `TOOLS.STATIC.WAVE`. 118 constant links, none broken.
+- Docs-panel links jump without smooth scrolling (the long jump to the
+  constants section did not move in headless Chrome with smooth scroll).
+
+## Debug Plots, Looped-Plot Orders and Counters (2026-12-22)
+
+- Audit: onboarding ran recipes in plot mode 1 (summary plots only). WAVEREF
+  and WAVE have 12 debug-only plots (cavity, HC difference histogram, FP
+  count correction, resolution map, slinky fits, expected lines, fiber
+  comparison, bad orders, S1D and weights, CCF loop); LOC, SHAPE, FLAT,
+  EXTRACT and CCF have further debug-only plots. THERMAL and LEAK_REF declare
+  none (their extraction sub-runs draw extraction plots). LOC_IM_CORNER,
+  EXTRACT_MODEL_BACKGROUND and FLAT_RESPONSE_ORDER1/2 have no DEBUG.PLOT
+  switch, so nominal mode 2 never draws them; FLAT_ORDER_FIT_EDGES1,
+  FLAT_BLAZE_ORDER1 and CCF_SWAVE_REF default to False. Not changed.
+- `APERO_PLOT_STREAM_DEBUG=1` (set by the runner for every stage except
+  preprocess and the checkpointed static stages): a streamed run uses plot
+  mode 2, ignores the DEBUG.PLOT switches, draws undeclared plots of shared
+  functions instead of raising, skips (warning 10-100-01005) a failing debug
+  plot, never prompts, and `plotloop` draws one element (the middle one).
+  The first loop of a plot call saves its inputs
+  (`apero/plotting/loop_replay.py`, `<stream>/loops/<pid>-<n>.pkl`,
+  ParamDict via its own reducer, float64 images >= 1e6 pixels as float32,
+  limit `APERO_PLOT_LOOP_MAX_MB`, default 160); the streamed index entry has
+  `loop = dict(loops=[dict(labels, index)], replay | reason)` (mpl_stream
+  copies `gui_info['loop']`). Nominal runs and apero_queue are unchanged.
+- `/api/stage-plot-loop` redraws other elements in a subprocess
+  (`python -P -m apero.plotting.loop_replay <pkl> <indices> <outdir>`,
+  profile DRS_UCONFIG, cached in `<stream>/loops/out/<stem>-<indices>`);
+  `/api/stage-figure` accepts `loop_file` for the interactive figure. The
+  viewer head shows "Plot N of M" (40-530-00431) and, for looped plots, an
+  Order chooser with Previous / Next (40-530-00425..430). A debug plot and
+  its identical SUM_ twin are listed once (the copy with loops stays).
+- The stage rail shows "01/14". Stages 07/08/11/12 are named "... before /
+  after static wavelength".
+
+## Review Stage and Report (2026-12-22)
+
+- `review.py` builds the review (`/api/review`) of the eight calibration
+  stages (detector_static … night_post_wave): status, attempts, flags
+  (error: not completed, QC failed, step failed; warning: step stale or not
+  run, static wavelength orders missing or a fiber copied; info: optional
+  step not run, no review plot), the quality control of each step's latest
+  run (log database `QC_*` columns inside the step's run window; product
+  `QCC*` cards when a stage has no steps), key values (badpixel fractions,
+  LONBO, SHAPE_DX/DY) and the parameters changed from the base instrument
+  (stage constants, configuration decisions, static settings and fixes).
+  No absolute paths. The static wavelength products now carry informational
+  QC cards (`static_wavelength.solution_qc`).
+- The review plots are chosen in `apero/plotting/definitions.yaml`:
+  `onboarding: review: [{stage, rank, most, check}]` (22 plots; the latest
+  `most` copies are shown with their `check` text).
+- The page needs a mark (Looks right / Needs attention, with a note) on
+  every stage; marks are saved in the draft (`review_state`). Incomplete
+  stages block the approval; QC or step failures block it unless the
+  override is ticked with a note (warned: may break APERO).
+  `review.validate` checks this again server side; the approved decision
+  stores marks, notes, override and the stages overridden.
+- `review_report.py` writes `<workspace>/review/<instrument>_onboarding_review.pdf`
+  (matplotlib Figure + PdfPages, no pyplot; summary, parameters, one text
+  page per stage, plots two per page at 120 dpi; about 10 MB / 6 s for test1)
+  and `review.json`. `/api/review-report` writes it with the approved
+  decision or the page's draft marks (`review.draft`) and returns the PDF;
+  Publish writes the approved one before recording the publication. Texts:
+  40-530-00432..00489.
+- `loop_replay` and `review` no longer import profile-dependent modules at
+  import time (the CLI starts without DRS_UCONFIG).
+- test1's manifest still has the old empty review completion; it has not
+  been re-reviewed with the new page.
+
+## Publish and the paper-style review report (2026-12-22)
+
+- `review_report.py` now uses reportlab (pinned 4.5.1 in apero-drs, as in
+  apero-ri): title page with abstract, contents (also the PDF outline),
+  numbered sections (summary, changed parameters, one per stage with a
+  description, assessment, QC table, key values, parameters used grouped by
+  shaded sub-headings, numbered figures with description + "Check:"
+  captions). Plots as JPEG (quality 90, <= 1400 px): test1 57 pages,
+  5.8 MB, 7 s. Texts 40-530-00498..00527.
+- `publish.py`: `dry_run` stages every text file in
+  `<workspace>/publish/staging/` (user edits in `publish/edits/` win),
+  writes `plan.json`; `apply` copies into the running checkout (refused on
+  conflicts, stale plan or changed registration files; edited files backed
+  up in `publish/backup/`), `undo` restores (refused once committed).
+  New files: instrument (scaffold renamed, config gets
+  `OBS.INSTRUMENT_BASE`), `recipes/<new>/`, `tools/recipes/<new>/`,
+  `runfiles_<new>.py`, `<new>_static.yaml` (detector + wave run yamls).
+  Edits: apero info.yaml, select.py, drs_run_ini.py, aperocore info.yaml.
+  Assets: base asset folders from the workspace assets (`_pp_`, `.tmp`,
+  tarballs and dot files excluded; reset/runs renamed).
+- `publish_verify.py` (subprocess, PYTHONPATH = checkout): registration,
+  modules, recipes, language tables, run files, static yaml, assets, and
+  constants/keywords equal to base + onboarding profile values (profile
+  groups and DEBUG excluded). On a /tmp copy of the checkout with test1:
+  all 11 checks pass, 1100 values equal.
+- Git steps (branch onboarding_<new>, commit with `git commit -- <paths>`,
+  push, gh pr create or compare URL) and the asset upload
+  (`apero_assets.py update-remote`, background, `publish/assets.log`);
+  each can be skipped or marked done; `publish.completion` gates the stage.
+- `OBS.INSTRUMENT_BASE` (default None) added to default config;
+  `gen_pp.preprocessing_plan` uses it (drs_startup, drs_queue_gui).
+- GUI: `/api/publish*`, scoped `/api/fits/info|image|table` (GET with a
+  query, only plan files, 404 before the publish page) and `/api/fits/plot`.
+  Texts 40-530-00528..00583. Tests: `test_new_install_publish.py`.
+- Not run on the real checkout or test1 (scratch bed:
+  /tmp/coarse_equiv/publish/make_bed.sh).
+
+## CLI review and publish; apero_add_instrument retired (2026-12-22)
+
+- `apero_add_instrument.py` removed (it edited the old instrument list in
+  base.py and was referenced nowhere); `apero_new_inst.py publish` replaces it.
+- New CLI commands: `review [--report]` and `publish
+  state|dry-run|apply|undo|verify|git|step|assets`. `transition` now checks
+  review marks (review.complete), publish completion and partial runs like
+  the GUI. The GUI publish state/apply sequences moved to
+  `gui.publish_summary` / `gui.publish_apply` (shared with the CLI).
+- Fixed the GUI publish `KeyError: 'can_complete'`: the page progress has no
+  `can_complete`; the gate is now `publish.check_available` (controller).
+- Full CLI flow checked on a scratch copy of test1 (/tmp): dry run 155 files,
+  apply, verify 11/11, branch + commit (45 files), skips, undo refused after
+  the commit, publish completed.
