@@ -113,6 +113,21 @@ The displayed CLI equivalents include `--stream_progress` and
 
 ## Generation cores
 
+Run validation reuses one loaded file-index database and recipe module per
+worker, or the existing index database for serial validation. Every run still
+undergoes recipe validation. Missing or zero-row prior-run history bypasses
+skip-string cleanup; explicitly disabled recipes remain disabled.
+Successful validation logs the first run, every 1,000 runs and the last run
+rather than logging every successful call. Skip reasons and warnings remain.
+
+Generation file progress uses timestamped info messages at the first file,
+every 1,000 files and the last file. Index-entry checking follows filename
+processing; table-combining messages identify the final assembly phase.
+The last filename counter alone does not mean generation has finished.
+The log viewer streams newline and carriage-return progress records, including
+the tail of large logs. A nonempty log with an unfinished record shows a
+waiting message rather than reporting that the file is empty.
+
 In **Generate**, set **cores** to the desired worker count and
 **validation_mpmode** to **process** for parallel run validation. Leaving
 the backend as **None** uses the profile setting; SPIRou defaults to
@@ -125,6 +140,9 @@ apero_processing.py runfile.yaml --queue_mode --cores=4 --validation_mpmode=proc
 
 Generation cores are independent of the **Run** tab's task concurrency.
 They apply to stages with a parallel backend, not every generation stage.
+After loading the run file, processing logs an info-level summary of its
+resolved core count and indexing, validation and recipe execution modes.
+Selecting one core reports linear modes regardless of configured backends.
 File indexing follows the profile's `TOOLS.REPROCESS.MP_FINDEX` setting;
 index workers stage pending entries and the parent pushes them once after
 indexing finishes. Pending YAML reads register the scientific-float resolver

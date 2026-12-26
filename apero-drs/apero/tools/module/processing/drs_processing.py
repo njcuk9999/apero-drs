@@ -1851,6 +1851,34 @@ def generate_run_table(params: ParamDict, recipe: DrsRecipe,
 # =============================================================================
 # Define "from id" functions
 # =============================================================================
+def get_validation_mpmode(params: ParamDict) -> str:
+    """Resolve the per-run validation backend against the profile default.
+
+    :param params: Processing parameters and optional command-line inputs.
+    :return: Lowercase validation multiprocessing mode.
+    """
+    mp_mode = params.get('INPUTS', dict()).get('VALIDATION_MPMODE', 'None')
+    if drs_text.null_text(mp_mode, ['None', '', None]):
+        mp_mode = params['TOOLS.REPROCESS.MP_TYPE_VAL']
+    return mp_mode.lower()
+
+
+def log_processing_multiprocessing(params: ParamDict) -> None:
+    """Report resolved worker counts and modes before processing starts.
+
+    :param params: Processing parameters after loading the run file.
+    :return: None.
+    """
+    cores = drs_utils.get_cores(params)
+    index_mode = params['TOOLS.REPROCESS.MP_FINDEX'].lower()
+    validation_mode = get_validation_mpmode(params)
+    recipe_mode = params['TOOLS.REPROCESS.MP_TYPE'].lower()
+    if cores == 1:
+        index_mode = validation_mode = recipe_mode = 'linear'
+    margs = [cores, index_mode, validation_mode, recipe_mode]
+    WLOG(params, 'info', textentry('40-503-00080', args=margs))
+
+
 def generate_ids(params: ParamDict, indexdb: FileIndexDatabase,
                  runtable: Dict[int, str], skiptable: Table,
                  rlist: Optional[Dict[str, DrsRecipe]] = None,
@@ -1875,10 +1903,7 @@ def generate_ids(params: ParamDict, indexdb: FileIndexDatabase,
     run_key = pcheck(params, 'TOOLS.REPROCESS.RUN_KEY', func_name, override=run_key)
     # get number of cores
     cores = drs_utils.get_cores(params)
-    mp_mode = params['INPUTS'].get('VALIDATION_MPMODE', 'None')
-    if drs_text.null_text(mp_mode, ['None', '', None]):
-        mp_mode = params['TOOLS.REPROCESS.MP_TYPE_VAL']
-    mp_mode = mp_mode.lower()
+    mp_mode = get_validation_mpmode(params)
     # should just need to sort these
     numbers = np.array(list(runtable.keys()))
     commands = np.array(list(runtable.values()))
@@ -1911,13 +1936,17 @@ def generate_ids(params: ParamDict, indexdb: FileIndexDatabase,
             runfile = None
         # iterate through and make run objects
         rdict = dict()
+        if runlist:
+            context = _load_validation_context(params, indexdb)
+            validation_indexdb, recipemod = context
         for it, run_item in enumerate(runlist):
             # set up the arguments
             lkwargs = dict(params=params, it=it, run_key=run_key,
                            run_item=run_item, runlist=runlist, keylist=keylist,
                            input_recipe=inrecipelist[it], skiptable=skiptable,
                            skip_storage=skip_storage, cores=cores,
-                           runfile=runfile, debug=debug, return_run=True)
+                           runfile=runfile, debug=debug, return_run=True,
+                           indexdb=validation_indexdb, recipemod=recipemod)
             # run as a single process
             run_it = _linear_generate_id(**lkwargs)
             if run_it is not None:
@@ -2049,7 +2078,7 @@ def skip_run_object(params: ParamDict, runobj: Run, skiptable: Any,
             return True, textentry('40-503-00007')
     # ----------------------------------------------------------------------
     # deal with skip table being empty
-    if skiptable is None:
+    if skiptable is None or len(skiptable) == 0:
         return False, None
     # ----------------------------------------------------------------------
     # check if the user wants to skip
@@ -3380,44 +3409,64 @@ def _multi_process_pathos(params: ParamDict, shortname: str,
 #      - a multiprocessing using "pool" function
 #      - a multiprocessing using "pathos" function
 # =============================================================================
+def _load_validation_context(
+        params: ParamDict,
+        indexdb: Optional[FileIndexDatabase] = None
+        ) -> Tuple[FileIndexDatabase, Any]:
+    """Load the database and recipe module once for a validation worker.
+
+    :param params: Processing parameters for this worker.
+    :param indexdb: Existing loaded index database, when available.
+    :return: Loaded index database and instrument recipe module.
+    """
+    pconst = load_functions.load_pconfig(select.INSTRUMENTS)
+    recipemod = pconst.RECIPEMOD()
+    if indexdb is None:
+        indexdb = drs_database.FileIndexDatabase(params, 'PROC')
+        indexdb.load_db()
+    return indexdb, recipemod
+
+
 def _linear_generate_id(params: ParamDict, it: int, run_key: str,
                         run_item: str, runlist: List[str], keylist: List[int],
                         input_recipe: DrsRecipe, skiptable: Table,
                         skip_storage: dict, cores: int = 1,
                         runfile: str = None, debug: bool = False,
-                        return_run: bool = False):
+                        return_run: bool = False,
+                        indexdb: Optional[FileIndexDatabase] = None,
+                        recipemod: Any = None) -> Optional[Run]:
     """
     Linear run of a single validation step
 
-    :param params:
-    :param it:
-    :param run_key:
-    :param run_item:
-    :param runlist:
-    :param keylist:
-    :param input_recipe:
-    :param indexdb:
-    :param recipemod:
-    :param skiptable:
-    :param skip_storage:
-    :param cores:
-    :return:
+    :param params: Processing parameters.
+    :param it: Position of this run in the run list.
+    :param run_key: Prefix used to construct the run ID.
+    :param run_item: Command string for this run.
+    :param runlist: Complete ordered command list.
+    :param keylist: Ordered run priorities.
+    :param input_recipe: Recipe definition for this run.
+    :param skiptable: Prior-run history, or None when unavailable.
+    :param skip_storage: Worker-local cache of skip comparisons.
+    :param cores: Selected validation worker count.
+    :param runfile: Optional parent run-file path.
+    :param debug: Debug level forwarded to the command.
+    :param return_run: Return the validated run instead of pickling it.
+    :param indexdb: Loaded worker-local index database, if available.
+    :param recipemod: Worker-local recipe module, if available.
+    :return: Validated run when requested, otherwise None.
     """
-    # get params
-    pconst = load_functions.load_pconfig(select.INSTRUMENTS)
-    # get recipe mod
-    recipemod = pconst.RECIPEMOD()
-    # get file index database
-    indexdb = drs_database.FileIndexDatabase(params, 'PROC')
-    indexdb.load_db()
+    if indexdb is None or recipemod is None:
+        indexdb, recipemod = _load_validation_context(params, indexdb)
     # get runid
     runid = '{0}{1:05d}'.format(run_key, keylist[it])
     # deal with no return dict
     return_dict = dict()
     # log process: validating run
     wargs = [runid, it + 1, len(runlist)]
+    log_progress = it == 0 or (it + 1) % 1000 == 0
+    log_progress = log_progress or it + 1 == len(runlist)
     # print out is too heavy for multiprocessing
-    if cores == 1:
+    if cores == 1 and log_progress:
         WLOG(params, '', params['LOG.HEADER'])
         # log: Validating run {0} ({1} of {2})
         WLOG(params, '', textentry('40-503-00004', args=wargs))
@@ -3473,11 +3522,11 @@ def _linear_generate_id(params: ParamDict, it: int, run_key: str,
     # append to list
     if not skip:
         # log that we have validated run
-        if cores == 1:
+        if cores == 1 and log_progress:
             wargs = [runid]
             # log: run {0} validated
             WLOG(params, '', textentry('40-503-00005', args=wargs))
-        else:
+        elif log_progress:
             margs = [runid, run_object.runstring]
             # log: Run {0} validated [{1}]
             WLOG(params, '', textentry('40-502-00049', args=margs))
@@ -3506,7 +3555,7 @@ def _linear_generate_id(params: ParamDict, it: int, run_key: str,
 def _multi_generate_id(params: ParamDict, subgroup: np.ndarray,
                        run_key: str, runlist: List[str], keylist: List[int],
                        inrecipelist: List[DrsRecipe], skiptable: Table,
-                       cores: int):
+                       cores: int) -> None:
     """
 
     :param params: ParamDict, parameter dictionary of constants
@@ -3523,13 +3572,13 @@ def _multi_generate_id(params: ParamDict, subgroup: np.ndarray,
                          each id in keylist
     :param skiptable: astropy.Table, a table of recipes + cleaned runstrings,
                       if recipe + runstring in this list we skip it.
-    :param return_dict: None or a dictionary manager to save the return
-                        dict to
     :param cores: int, the number of cores to use
 
-    :return: dictionary, the return dict or a dictionary where each key is an
-             id and the value is the DrsRecipe
+    :return: None. Validated runs are saved by the worker.
     """
+    if len(subgroup) == 0:
+        return
+    indexdb, recipemod = _load_validation_context(params)
     # get debug mode
     debug = params['GLOBAL.DEBUG']
     # get run file (if its given)
@@ -3547,7 +3596,8 @@ def _multi_generate_id(params: ParamDict, subgroup: np.ndarray,
                             run_item=runlist[it], runlist=runlist,
                             keylist=keylist, input_recipe=inrecipelist[it],
                             skiptable=skiptable, skip_storage=skip_storage,
-                            cores=cores, runfile=runfile, debug=debug)
+                            cores=cores, runfile=runfile, debug=debug,
+                            indexdb=indexdb, recipemod=recipemod)
 
 
 def _multi_process_gen_ids_pathos(params: ParamDict,
@@ -4017,6 +4067,24 @@ def _multi_process_headerfix_process(params: ParamDict, shortname: str,
 ArgDictType = Union[Dict[str, Table], OrderedDict, None]
 
 
+def _log_run_file_progress(params: ParamDict, filetype: str, current: int,
+                           total: int, validating: bool = False) -> None:
+    """Report bounded timestamped progress during run-file generation.
+
+    :param params: Processing parameters used by the info logger.
+    :param filetype: File definition being processed.
+    :param current: One-based file number being processed.
+    :param total: Number of files in this generation phase.
+    :param validating: Whether index-table entries are being checked.
+    :return: None.
+    """
+    if current != 1 and current != total and current % 1000 != 0:
+        return
+    code = '40-503-00082' if validating else '40-503-00081'
+    margs = [filetype, current, total]
+    WLOG(params, 'info', textentry(code, args=margs))
+
+
 def find_run_files(params: ParamDict, recipe: DrsRecipe,
                    sdataframe: pd.DataFrame,
                    args: Dict[str, DrsArgument],
@@ -4158,10 +4226,8 @@ def find_run_files(params: ParamDict, recipe: DrsRecipe,
             valid_num = 0
             # loop around files
             for f_it, filename in enumerate(absfilenames):
-                # print statement
-                pargs = [drsfile.name, f_it + 1, len(absfilenames)]
-                pmsg = '\t\tProcessing {0} file {1}/{2}'.format(*pargs)
-                Printer(None, None, pmsg)
+                _log_run_file_progress(params, drsfile.name, f_it + 1,
+                                        len(absfilenames))
                 # get infile instance (i.e. raw or pp file) and assign the
                 #   correct outfile (from filename)
                 out = drsfile.get_infile_outfilename(recipe.name,
@@ -4182,6 +4248,8 @@ def find_run_files(params: ParamDict, recipe: DrsRecipe,
             ftable['OUT'] = valid_outfiles
             # for the valid files we can now check infile headers
             for it in range(len(ftable)):
+                _log_run_file_progress(params, drsfile.name, it + 1,
+                                        len(ftable), validating=True)
                 # get infile
                 infile = valid_infiles[it]
                 # skip those that were invalid
@@ -4222,9 +4290,12 @@ def find_run_files(params: ParamDict, recipe: DrsRecipe,
         for name in filedict[argname]:
             # get table list
             tablelist = filedict[argname][name]
+            margs = [name, len(tablelist)]
+            WLOG(params, 'info', textentry('40-503-00083', args=margs))
             # deal with combining tablelist
             with warnings.catch_warnings(record=True) as _:
                 outfiledict[argname][name] = vstack_cols(tablelist)
+            WLOG(params, 'info', textentry('40-503-00084', args=margs))
     # return filedict
     return outfiledict
 

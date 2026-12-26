@@ -1825,7 +1825,7 @@ def render_dashboard(params: ParamDict,
                        reportDuration='00117', reportStatus='00118',
                        reportProgress='00119', reportActions='00120',
                        reportClose='00121',
-                       reportTabDescription='00122')
+                       reportTabDescription='00122', logWaitingLine='00151')
     viewer_text = dict()
     for name, suffix in viewer_keys.items():
         viewer_text[name] = str(textentry('40-513-' + suffix))

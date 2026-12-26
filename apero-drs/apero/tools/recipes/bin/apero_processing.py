@@ -114,6 +114,7 @@ def __main__(recipe: Any, params: Any) -> Dict[str, Any]:
                                                 rkind='run')
     # reset sys.argv so it doesn't mess with recipes
     sys.argv = [__NAME__]
+    drs_processing.log_processing_multiprocessing(params)
 
     # -------------------------------------------------------------------------
     # Send email about starting

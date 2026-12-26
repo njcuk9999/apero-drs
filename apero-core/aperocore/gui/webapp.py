@@ -321,13 +321,15 @@ def read_log(out: Dict[str, Any], log_path: str, offset: int,
         data = logfile.read(end - start)
     # a truncated first read starts at the next full line
     if out['truncated']:
-        cut = data.find(b'\n')
+        boundaries = [data.find(separator) for separator in [b'\n', b'\r']]
+        boundaries = [boundary for boundary in boundaries if boundary >= 0]
+        cut = min(boundaries) if boundaries else -1
         if cut >= 0:
             data = data[cut + 1:]
             start = start + cut + 1
     # while growing only send complete lines (the rest comes next poll)
     if growing:
-        cut = data.rfind(b'\n')
+        cut = max(data.rfind(b'\n'), data.rfind(b'\r'))
         data = data[:cut + 1] if cut >= 0 else b''
     out['start'] = start
     out['offset'] = start + len(data)

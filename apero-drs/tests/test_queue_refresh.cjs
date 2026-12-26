@@ -188,6 +188,30 @@ test('all dashboard scripts parse', () => {
     for (const script of scripts) { new vm.Script(script[1]); }
 });
 
+test('log viewer displays CR records and distinguishes incomplete from empty', () => {
+    const context = {
+        lvText: {logWaitingLine: 'Waiting for a complete log line'},
+        lvMakeLine: (tab, text) => ({text}),
+        lvFlush() {},
+    };
+    vm.createContext(context);
+    vm.runInContext(template.slice(template.indexOf('function lvAppend('),
+        template.indexOf('function lvResetTab(')), context);
+    vm.runInContext(template.slice(template.indexOf('function lvEmptyMessage('),
+        template.indexOf('function lvRenderTab(')), context);
+    const tab = {partial: '', lines: [], loaded: true, exists: true, size: 1000};
+    assert.equal(context.lvEmptyMessage(tab), 'Waiting for a complete log line');
+    context.lvAppend(tab, 'first\rsecond\r\npartial', false);
+    assert.deepEqual(Array.from(tab.lines, line => line.text), ['first', 'second']);
+    assert.equal(tab.partial, 'partial');
+    context.lvAppend(tab, ' done\r', false);
+    assert.deepEqual(Array.from(tab.lines, line => line.text),
+        ['first', 'second', 'partial done']);
+    assert.equal(tab.partial, '');
+    const empty = {loaded: true, exists: true, size: 0, lines: []};
+    assert.equal(context.lvEmptyMessage(empty), 'Log file is empty');
+});
+
 test('runtime info displays the worker snapshot and closes', async () => {
     const dialog = {style: {display: 'none'}};
     const details = {textContent: ''};

@@ -29481,6 +29481,64 @@ item.comment = 'prints that we are running with multiple cores'
 langlist.add(item)
 
 # =============================================================================
+# 40-503-00080
+# =============================================================================
+item = langlist.create('40-503-00080', kind='all-code')
+item.value['ENG'] = ('Processing multiprocessing: cores={0}, indexing={1}, '
+                     'validation={2}, recipes={3}')
+item.value['FR'] = ('Traitement multiprocessus : coeurs={0}, indexation={1}, '
+                    'validation={2}, recettes={3}')
+item.value['ES'] = ('Procesamiento multiproceso: nucleos={0}, indice={1}, '
+                    'validacion={2}, recetas={3}')
+item.arguments = ('{0}=cores, {1}=index mode, {2}=validation mode, '
+                  '{3}=recipe mode')
+item.comment = 'apero_processing startup after loading the run file'
+langlist.add(item)
+
+# =============================================================================
+# 40-503-00018
+# =============================================================================
+item = langlist.create('40-503-00081', kind='all-code')
+item.value['ENG'] = 'Processing {0} file {1}/{2}'
+item.value['FR'] = 'Traitement du fichier {0} {1}/{2}'
+item.value['ES'] = 'Procesando archivo {0} {1}/{2}'
+item.arguments = '{0}=file type, {1}=file number, {2}=total files'
+item.comment = 'find_run_files: timestamped input/output filename progress'
+langlist.add(item)
+
+item = langlist.create('40-503-00082', kind='all-code')
+item.value['ENG'] = 'Checking {0} index entry {1}/{2}'
+item.value['FR'] = "Verification de l'entree d'index {0} {1}/{2}"
+item.value['ES'] = 'Comprobando entrada de indice {0} {1}/{2}'
+item.arguments = '{0}=file type, {1}=entry number, {2}=total entries'
+item.comment = 'find_run_files: timestamped index-table validation progress'
+langlist.add(item)
+
+item = langlist.create('40-503-00083', kind='all-code')
+item.value['ENG'] = 'Combining {0} run-file table ({1} entries)'
+item.value['FR'] = 'Combinaison de la table de fichiers {0} ({1} entrees)'
+item.value['ES'] = 'Combinando tabla de archivos {0} ({1} entradas)'
+item.arguments = '{0}=file type, {1}=entries'
+item.comment = 'find_run_files: before combining selected table rows'
+langlist.add(item)
+
+item = langlist.create('40-503-00084', kind='all-code')
+item.value['ENG'] = 'Combined {0} run-file table ({1} entries)'
+item.value['FR'] = 'Table de fichiers {0} combinee ({1} entrees)'
+item.value['ES'] = 'Tabla de archivos {0} combinada ({1} entradas)'
+item.arguments = '{0}=file type, {1}=entries'
+item.comment = 'find_run_files: completed combining selected table rows'
+langlist.add(item)
+
+item = langlist.create('40-513-00151', kind='all-code')
+item.value['ENG'] = 'Waiting for a complete log line'
+item.value['FR'] = "En attente d'une ligne de journal complete"
+item.value['ES'] = 'Esperando una linea completa del registro'
+item.arguments = 'None'
+item.comment = 'Queue log viewer: nonempty log with no complete records yet'
+langlist.add(item)
+
+# =============================================================================
 # 40-503-00018
 # =============================================================================
 item = langlist.create('40-503-00018', kind='all-code')

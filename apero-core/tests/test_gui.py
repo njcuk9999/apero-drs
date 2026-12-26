@@ -48,6 +48,54 @@ MOD:
 # =============================================================================
 # Define tests
 # =============================================================================
+@pytest.mark.parametrize('separator', [b'\n', b'\r', b'\r\n'])
+def test_log_reader_streams_large_progress_tail(tmp_path: Path,
+                                              separator: bytes) -> None:
+    """Large running logs stream completed records and preserve offsets.
+
+    :param tmp_path: Temporary log directory.
+    :param separator: Newline or progress-record separator.
+    :return: None.
+    """
+    path = tmp_path / 'generate.log'
+    prefix = separator.join([b'first', b'second', b'third']) + separator
+    path.write_bytes(prefix + b'partial')
+    limit = len(b'second' + separator + b'third' + separator + b'partial') + 2
+    result = webapp.read_log(webapp.empty_log('generate'), str(path), -1,
+                             True, max_bytes=limit)
+    assert result['exists'] and result['truncated']
+    assert result['text'].endswith('third' + separator.decode())
+    assert 'partial' not in result['text']
+    assert result['offset'] == len(prefix)
+    with path.open('ab') as stream:
+        stream.write(b' done' + separator)
+    following = webapp.read_log(webapp.empty_log('generate'), str(path),
+                                result['offset'], True, max_bytes=limit)
+    assert following['text'] == 'partial done' + separator.decode()
+    assert following['offset'] == path.stat().st_size
+
+
+def test_log_reader_holds_partial_utf8_until_complete(tmp_path: Path) -> None:
+    """Only completed records are decoded while a log is growing.
+
+    :param tmp_path: Temporary log directory.
+    :return: None.
+    """
+    path = tmp_path / 'generate.log'
+    path.write_bytes(b'complete\npartial \xc3')
+    result = webapp.read_log(webapp.empty_log('generate'), str(path), -1, True)
+    assert result['text'] == 'complete\n'
+    with path.open('ab') as stream:
+        stream.write(b'\xa9\r')
+    following = webapp.read_log(webapp.empty_log('generate'), str(path),
+                                result['offset'], True)
+    assert following['text'] == b'partial \xc3\xa9\r'.decode()
+    path.write_bytes(b'reset\n')
+    rewritten = webapp.read_log(webapp.empty_log('generate'), str(path),
+                                following['offset'], True)
+    assert rewritten['reset'] and rewritten['text'] == 'reset\n'
+
+
 def test_progress_tree_expands_loop_templates() -> None:
     """Loop items retain planned children, function metadata and statuses."""
     template = dict(name='Correct', func='module.correct', children=[])

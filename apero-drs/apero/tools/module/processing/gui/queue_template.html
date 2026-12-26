@@ -5412,7 +5412,10 @@ function lvEmptyMessage(tab) {
     if (tab.error) { return 'Error: ' + tab.error; }
     if (!tab.loaded) { return 'Loading...'; }
     if (tab.exists) {
-        if (tab.lines.length === 0) { return 'Log file is empty'; }
+        if (tab.lines.length === 0) {
+            return tab.size > 0 ? lvText.logWaitingLine :
+                                  'Log file is empty';
+        }
         return 'No lines match the current filter';
     }
     if (tab.state === 'pending') {
@@ -5470,7 +5473,7 @@ function lvFlush(tab) {
 
 function lvAppend(tab, text, final) {
     var raw = tab.partial + text;
-    var rows = raw.split('\n');
+    var rows = raw.split(/\r\n|[\r\n]/);
     tab.partial = rows.pop();
     if (final && tab.partial !== '') {
         rows.push(tab.partial);

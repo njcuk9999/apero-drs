@@ -543,7 +543,9 @@ def test_queue_viewer_translations(language: str, monkeypatch: Any) -> None:
     match = re.search(r'var lvText = (.*);', html)
     assert match is not None
     labels = json.loads(match.group(1))
-    assert len(labels) == 54
+    assert len(labels) == 55
+    assert labels['logWaitingLine'] == str(drs_lang.textentry(
+        '40-513-00151', language=language))
     assert 'XX_VIEWER_' not in html
     assert 'XX_STREAM_' not in html
     assert 'XX_REPORT_' not in html
