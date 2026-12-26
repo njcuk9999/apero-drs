@@ -19,6 +19,30 @@ from apero.tools.module.documentation import ari_docs
 from apero.tools.module.processing import drs_queue_gui
 
 
+def test_generate_forwards_validation_cores(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Generate exposes registered validation and worker-count options.
+
+    :param monkeypatch: Isolated available run-file list.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    options = {option['name']: option for option in
+               drs_queue_gui.get_processing_options(params)}
+    assert 'cores' in options
+    assert 'process' in options['validation_mpmode']['options']
+    monkeypatch.setattr(drs_queue_gui, 'list_runfiles',
+                        lambda params: ['test.yaml'])
+    command = drs_queue_gui.build_generate_command(
+        params, 'test.yaml', dict(cores=4, validation_mpmode='process'))
+    assert '--queue_mode' in command
+    assert '--cores=4' in command
+    assert '--validation_mpmode=process' in command
+    with pytest.raises(ValueError, match='invalid value'):
+        drs_queue_gui.build_generate_command(
+            params, 'test.yaml', dict(validation_mpmode='invalid'))
+
+
 def test_queue_action_rejects_traversal() -> None:
     """Queue actions cannot use a queue ID to leave their profile.
 

@@ -4,6 +4,8 @@
 
 import os
 import tempfile
+from pathlib import Path
+
 import numpy as np
 
 from aperocore.base import base
@@ -169,6 +171,24 @@ def test_load_yaml_handles_scientific_notation() -> None:
         assert abs(result['sci3'] - (-4.56e3)) < 1.0
     finally:
         os.unlink(tmpfile)
+
+
+def test_load_yaml_does_not_accumulate_resolvers(tmp_path: Path) -> None:
+    """Repeated loads preserve scientific values without global growth.
+
+    :param tmp_path: Temporary directory for the pending YAML fixture.
+    :return: None.
+    """
+    from ruamel.yaml import resolver
+
+    filename = tmp_path / 'pending.yaml'
+    filename.write_text('value: 1.23e-6\n', encoding='utf-8')
+    expected = dict(value=1.23e-6)
+    assert base.load_yaml(str(filename)) == expected
+    resolver_count = len(resolver.implicit_resolvers)
+    for load_it in range(100):
+        assert base.load_yaml(str(filename)) == expected
+    assert len(resolver.implicit_resolvers) == resolver_count
 
 
 def test_write_yaml_creates_valid_yaml_file() -> None:

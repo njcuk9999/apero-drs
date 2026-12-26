@@ -5,11 +5,128 @@
 from types import SimpleNamespace
 from typing import Any
 
+import multiprocessing
+import pytest
+
 from aperocore import progress
 from aperocore.gui import progress_tree
 from apero.dev import get_base_params
 from apero.tools.module.processing import drs_processing
 from apero.utils import drs_startup
+
+
+def test_validation_workers_start_before_join(monkeypatch: Any) -> None:
+    """Process validation starts every core before waiting for workers.
+
+    :param monkeypatch: Isolated process and logging replacements.
+    :return: None.
+    """
+    params = get_base_params('SPIROU')
+    events = []
+
+    def make_process(target: Any, args: list) -> Any:
+        """Return a process recording scheduling events.
+
+        :param target: Worker target, unused by this scheduling check.
+        :param args: Worker arguments containing its subgroup.
+        :return: Mock process with start and join methods.
+        """
+        subgroup = args[1]
+        return SimpleNamespace(
+            start=lambda: events.append(('start', subgroup)),
+            join=lambda: events.append(('join', subgroup)))
+
+    monkeypatch.setattr(multiprocessing, 'Process', make_process)
+    monkeypatch.setattr(drs_processing, 'WLOG', lambda *args: None)
+    drs_processing._multi_process_gen_ids_process(
+        params, [0, 1, 2], 'ID', [], 3, [], [], None)
+    assert events == [('start', 0), ('start', 1), ('start', 2),
+                      ('join', 0), ('join', 1), ('join', 2)]
+
+
+@pytest.mark.parametrize('mode, cores, parallel',
+                         [('None', 4, False), ('process', 4, True),
+                          ('process', 1, False), ('linear', 4, False)])
+def test_validation_backend_override(monkeypatch: Any, mode: str,
+                                     cores: int, parallel: bool) -> None:
+    """Generation overrides the linear profile only when requested.
+
+    :param monkeypatch: Isolated validation and pickle replacements.
+    :param mode: Per-generation backend selection.
+    :param cores: Selected worker count.
+    :param parallel: Whether process validation should run.
+    :return: None.
+    """
+    params = get_base_params('SPIROU')
+    params['PID'] = 'test-generation'
+    params['INPUTS'] = dict(VALIDATION_MPMODE=mode)
+    params['TOOLS.REPROCESS.MP_TYPE_VAL'] = 'linear'
+    run = SimpleNamespace(name='test')
+    calls = []
+    monkeypatch.setattr(drs_processing, 'WLOG', lambda *args: None)
+    monkeypatch.setattr(drs_processing.drs_utils, 'get_cores',
+                        lambda params: cores)
+    monkeypatch.setattr(drs_processing, '_group_gen_ids',
+                        lambda *args: dict(test=[]))
+    monkeypatch.setattr(drs_processing, '_multi_process_gen_ids_process',
+                        lambda *args: calls.append(args))
+    monkeypatch.setattr(drs_processing, '_linear_generate_id',
+                        lambda **kwargs: run)
+    monkeypatch.setattr(drs_processing.drs_pickle, 'get_pickle',
+                        lambda *args, **kwargs: {0: run})
+    result = drs_processing.generate_ids(params, None, {0: 'command'}, None,
+                                         rlist={0: run})
+    assert result == [run]
+    assert bool(calls) == parallel
+    if parallel:
+        assert calls[0][4] == cores
+
+
+def test_index_workers_defer_push(monkeypatch: Any) -> None:
+    """Index workers stage entries for one parent-owned database push.
+
+    :param monkeypatch: Isolated index database and update call.
+    :return: None.
+    """
+    params = get_base_params('SPIROU')
+    calls = []
+    database = SimpleNamespace(load_db=lambda: None)
+    monkeypatch.setattr(drs_processing, 'FileIndexDatabase',
+                        lambda *args: database)
+    monkeypatch.setattr(drs_processing, 'WLOG', lambda *args: None)
+    monkeypatch.setattr(drs_processing.drs_utils, 'update_index_db',
+                        lambda *args, **kwargs: calls.append(kwargs))
+    drs_processing._linear_findex(params, 'raw', 'PROC', ['night'])
+    assert calls[0]['push_pending'] is False
+    assert calls[0]['includelist'] == ['night']
+
+
+@pytest.mark.parametrize('push_pending', [True, False])
+def test_index_push_can_be_deferred(monkeypatch: Any,
+                                   push_pending: bool) -> None:
+    """Standalone index updates still push unless explicitly deferred.
+
+    :param monkeypatch: Isolated database push and cache replacements.
+    :param push_pending: Whether the index helper should push immediately.
+    :return: None.
+    """
+    params = get_base_params('SPIROU')
+    params['INPUTS'] = dict(PARALLEL=False)
+    events = []
+    database = SimpleNamespace(
+        load_db=lambda: None,
+        update_entries=lambda **kwargs: events.append('stage'))
+    monkeypatch.setattr(drs_processing.drs_database, 'db_push',
+                        lambda *args: events.append('push'))
+    monkeypatch.setattr(drs_processing.drs_database, 'PandasDBStorage',
+                        lambda: SimpleNamespace(reset=lambda **kwargs: None))
+    update_kwargs = dict(findexdbm=database)
+    if not push_pending:
+        update_kwargs['push_pending'] = False
+    result = drs_processing.drs_utils.update_index_db(params, 'raw',
+                                                     **update_kwargs)
+    assert result is database
+    assert events == (['stage', 'push'] if push_pending else ['stage'])
 
 
 def test_run_list_items_are_progress_steps(monkeypatch: Any) -> None:

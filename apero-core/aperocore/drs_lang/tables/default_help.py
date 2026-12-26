@@ -707,6 +707,20 @@ item.comment = ''
 langlist.add(item)
 
 # =============================================================================
+# PROCESS_VALIDATION_MPMODE_HELP
+# =============================================================================
+item = langlist.create('PROCESS_VALIDATION_MPMODE_HELP', kind='HELP')
+item.value['ENG'] = ('[OPTIONS] Run validation backend; None uses the profile '
+                     'setting. Use process and --cores for parallel validation')
+item.value['FR'] = ('[OPTIONS] Mode de validation; None utilise le profil. '
+                    'Utiliser process et --cores pour valider en parallele')
+item.value['ES'] = ('[OPTIONS] Modo de validacion; None utiliza el perfil. '
+                    'Usar process y --cores para validar en paralelo')
+item.arguments = 'None'
+item.comment = 'apero_processing --validation_mpmode; queue generation'
+langlist.add(item)
+
+# =============================================================================
 # PROCESS_DESCRIPTION
 # =============================================================================
 item = langlist.create('PROCESS_DESCRIPTION', kind='HELP')

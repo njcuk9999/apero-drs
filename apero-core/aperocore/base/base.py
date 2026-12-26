@@ -309,6 +309,9 @@ def enable_scientific_floats(yaml: YAML) -> None:
     """
     Enable parsing of scientific notation floats (e.g. 1.23e6)
     for a ruamel.yaml YAML(typ='rt') instance.
+
+    :param yaml: YAML instance whose resolver accepts scientific floats.
+    :return: None. Register the resolver only once per resolver class.
     """
     float_re = re.compile(
         r'''^(?:[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*   # 1.23
@@ -318,11 +321,13 @@ def enable_scientific_floats(yaml: YAML) -> None:
            | \.nan | \.NaN | \.NAN)$''', re.X
     )
 
-    yaml.Resolver.add_implicit_resolver(
-        'tag:yaml.org,2002:float',
-        float_re,
-        list('-+0123456789.')
-    )
+    float_tag = 'tag:yaml.org,2002:float'
+    registered = yaml.Resolver.yaml_implicit_resolvers.get('-', [])
+    for tag, pattern in registered:
+        if tag == float_tag and pattern.pattern == float_re.pattern:
+            return
+    yaml.Resolver.add_implicit_resolver(float_tag, float_re,
+                                        list('-+0123456789.'))
 
 
 def write_yaml(dictionary: Dict[Any, Any], filename: str,

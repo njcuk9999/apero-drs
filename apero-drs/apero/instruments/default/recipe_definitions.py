@@ -540,6 +540,10 @@ processing.set_kwarg(name='--include_obs_dirs', dtype='List[str]', default='None
                      helpstr=textentry('PROCESS_INCLUDE_OBS_DIRS_HELP'))
 processing.set_kwarg(name='--cores', dtype=str, default='None',
                      helpstr=textentry('PROCESS_CORES_HELP'))
+processing.set_kwarg(name='--validation_mpmode', dtype='options',
+                     default='None',
+                     options=['None', 'linear', 'process', 'pool', 'pathos'],
+                     helpstr=textentry('PROCESS_VALIDATION_MPMODE_HELP'))
 processing.set_kwarg(name='--test', dtype='options', default='None',
                      options=['True', 'False', '1', '0', 'None'],
                      helpstr=textentry('PROCESS_TEST_HELP'))

@@ -1875,6 +1875,10 @@ def generate_ids(params: ParamDict, indexdb: FileIndexDatabase,
     run_key = pcheck(params, 'TOOLS.REPROCESS.RUN_KEY', func_name, override=run_key)
     # get number of cores
     cores = drs_utils.get_cores(params)
+    mp_mode = params['INPUTS'].get('VALIDATION_MPMODE', 'None')
+    if drs_text.null_text(mp_mode, ['None', '', None]):
+        mp_mode = params['TOOLS.REPROCESS.MP_TYPE_VAL']
+    mp_mode = mp_mode.lower()
     # should just need to sort these
     numbers = np.array(list(runtable.keys()))
     commands = np.array(list(runtable.values()))
@@ -1897,7 +1901,7 @@ def generate_ids(params: ParamDict, indexdb: FileIndexDatabase,
     WLOG(params, 'info', textentry('40-503-00015', args=[len(runlist)]))
     # -------------------------------------------------------------------------
     # deal with a single core (no multiprocessing)
-    if cores == 1 or params['TOOLS.REPROCESS.MP_TYPE_VAL'].lower() == 'linear':
+    if cores == 1 or mp_mode == 'linear':
         # get debug mode
         debug = params['GLOBAL.DEBUG']
         # get run file (if its given)
@@ -1927,19 +1931,19 @@ def generate_ids(params: ParamDict, indexdb: FileIndexDatabase,
         # loop around groups (recipes)
         for group in groups:
             # use pathos to multiprocess
-            if params['TOOLS.REPROCESS.MP_TYPE_VAL'].lower() == 'pathos':
+            if mp_mode == 'pathos':
                 _multi_process_gen_ids_pathos(params, groups[group],
                                               run_key, runlist, cores,
                                               keylist, inrecipelist,
                                               skiptable)
             # use pool to continue parallelization
-            elif params['TOOLS.REPROCESS.MP_TYPE_VAL'].lower() == 'pool':
+            elif mp_mode == 'pool':
                 _multi_process_gen_ids_pool(params, groups[group],
                                             run_key, runlist, cores,
                                             keylist, inrecipelist,
                                             skiptable)
             # use Process to continue parallelization
-            elif params['TOOLS.REPROCESS.MP_TYPE_VAL'].lower() == 'process':
+            elif mp_mode == 'process':
                 # run as multiple processes
                 _multi_process_gen_ids_process(params, groups[group],
                                                run_key, runlist, cores,
@@ -1947,7 +1951,7 @@ def generate_ids(params: ParamDict, indexdb: FileIndexDatabase,
                                                skiptable)
             else:
                 # TODO: Move to language database
-                eargs = [params['TOOLS.REPROCESS.MP_TYPE_VAL']]
+                eargs = [mp_mode]
                 # error: Unknown multiprocessing type: {0}
                 WLOG(params, 'error', textentry('09-502-00002', args=eargs))
                 continue
@@ -3643,7 +3647,7 @@ def _multi_process_gen_ids_process(params: ParamDict,
                                    run_key: str, runlist: List[str],
                                    cores: int, keylist: List[int],
                                    inrecipelist: List[DrsRecipe],
-                                   skiptable: Table):
+                                   skiptable: Table) -> None:
     """
     Takes all the groups of run files and validates them using
     multiprocessing.Process
@@ -3665,14 +3669,13 @@ def _multi_process_gen_ids_process(params: ParamDict,
     :param skiptable: astropy.Table, a table of recipes + cleaned runstrings,
                       if recipe + runstring in this list we skip it.
 
-    :return: Dict, where each key is an id and the value is the DrsRecipe
+    :return: None. Validated run objects are saved by the workers.
     """
     # import multiprocessing
     from multiprocessing import Process
+    jobs = []
     # loop around each run
     for groupkey in groupkeys:
-        # process storage
-        jobs = []
         # get the arguments for this group
         args = [params, groupkey, run_key, runlist, keylist,
                 inrecipelist, skiptable, cores]
@@ -3680,11 +3683,11 @@ def _multi_process_gen_ids_process(params: ParamDict,
         process = Process(target=_multi_generate_id, args=args)
         process.start()
         jobs.append(process)
-        # do not continue until finished
-        for pit, proc in enumerate(jobs):
-            # debug log: MULTIPROCESS - joining job {0}
-            WLOG(params, 'debug', textentry('90-503-00021', args=[pit]))
-            proc.join()
+    # do not continue until finished
+    for pit, proc in enumerate(jobs):
+        # debug log: MULTIPROCESS - joining job {0}
+        WLOG(params, 'debug', textentry('90-503-00021', args=[pit]))
+        proc.join()
 
 
 # =============================================================================
@@ -3708,6 +3711,7 @@ def _linear_findex(params: ParamDict, block_kind: str, shortname: str,
     :param raw_obs_dirs: Observation directories included in this update.
     :param job: Optional one-based worker number for progress messages.
     :param total_jobs: Optional total worker count for progress messages.
+    :return: None. Pending entries are pushed by the processing parent.
     """
     # start a message if job and total_jobs given
     if (job is not None) and (total_jobs is not None):
@@ -3723,7 +3727,8 @@ def _linear_findex(params: ParamDict, block_kind: str, shortname: str,
     # update index database for block kind
     drs_utils.update_index_db(params, block_kind=block_kind,
                               includelist=raw_obs_dirs, findexdbm=findexdbm,
-                              job=job, total_jobs=total_jobs)
+                              job=job, total_jobs=total_jobs,
+                              push_pending=False)
 
 
 def _multi_process_findex_pathos(params: ParamDict, block_kind:str,

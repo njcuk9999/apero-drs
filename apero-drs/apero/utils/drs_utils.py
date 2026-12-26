@@ -820,7 +820,8 @@ def update_index_db(params: ParamDict, block_kind: str,
                     filename: FileType = None,
                     suffix: str = '',
                     findexdbm: Union[FileIndexDatabase, None] = None,
-                    job: int = None, total_jobs: int = None
+                    job: int = None, total_jobs: int = None,
+                    push_pending: bool = True
                     ) -> FileIndexDatabase:
     """
     Block function to update index database
@@ -837,8 +838,13 @@ def update_index_db(params: ParamDict, block_kind: str,
                      if set the filename or filenames to update
     :param suffix: str, the suffix (i.e. extension of filenames) - filters
                    to only set these files
+    :param suffix: Filename suffix used to filter the files being indexed.
     :param findexdbm: IndexDatabase instance or None, if set will not reload
                      index database if None will load index database
+    :param job: Optional worker number for progress messages.
+    :param total_jobs: Optional total worker count for progress messages.
+    :param push_pending: Push pending entries now; False lets the processing
+                         parent push once after all indexing workers finish.
 
     :return: updated or loaded index database unless
              params['INPUTS']['PARALLEL'] is True
@@ -888,7 +894,8 @@ def update_index_db(params: ParamDict, block_kind: str,
                              job_msg=job_msg)
     # -------------------------------------------------------------------------
     # update database entries
-    drs_database.db_push(params)
+    if push_pending:
+        drs_database.db_push(params)
     # -------------------------------------------------------------------------
     # we need to reset some globally stored variables - these should be
     #   recalculated when used

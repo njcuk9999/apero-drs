@@ -17,7 +17,9 @@ from tqdm import tqdm
 # =============================================================================
 PIP_FREEZE_FILE = 'pip_freeze.txt'
 
-REQ_FILE = 'requirements_all.txt'
+# requirements file to update (change to e.g. 'requirements_all_3_11.txt'
+#   to update another python version's list)
+REQ_FILE = 'requirements_all_3_12.txt'
 # -----------------------------------------------------------------------------
 
 TRANSLATION = dict()

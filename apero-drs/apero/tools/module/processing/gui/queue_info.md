@@ -111,6 +111,25 @@ streaming also enables progress capture so plots have an attempt identity.
 The displayed CLI equivalents include `--stream_progress` and
 `--stream_plots` options.
 
+## Generation cores
+
+In **Generate**, set **cores** to the desired worker count and
+**validation_mpmode** to **process** for parallel run validation. Leaving
+the backend as **None** uses the profile setting; SPIRou defaults to
+**linear** validation even when several cores are selected. The same options
+are available from the command line:
+
+```bash
+apero_processing.py runfile.yaml --queue_mode --cores=4 --validation_mpmode=process
+```
+
+Generation cores are independent of the **Run** tab's task concurrency.
+They apply to stages with a parallel backend, not every generation stage.
+File indexing follows the profile's `TOOLS.REPROCESS.MP_FINDEX` setting;
+index workers stage pending entries and the parent pushes them once after
+indexing finishes. Pending YAML reads register the scientific-float resolver
+only once, avoiding progressively slower parsing on large datasets.
+
 ## Chain array task size
 
 Each queue group becomes a Slurm array. Each array task runs its assigned
