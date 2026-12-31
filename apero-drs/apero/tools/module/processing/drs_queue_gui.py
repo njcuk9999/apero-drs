@@ -375,7 +375,62 @@ def get_status_data(params: ParamDict,
     status['counts'] = counts
     status['entries'] = data
     status['details'] = details
+    status['now'] = time.time()
+    groups = dict()
+    for row in data:
+        groups.setdefault(row['group'], set()).add(row['state'])
+    finished = dict()
+    for group, group_states in groups.items():
+        if group_states.intersection(['pending', 'running']):
+            continue
+        timestamps = []
+        for state in ['complete', 'failed']:
+            directory = os.path.join(status['queue_path'], state, group)
+            try:
+                timestamps.append(os.path.getmtime(directory))
+            except OSError:
+                pass
+        if timestamps:
+            finished[group] = max(timestamps)
+    status['group_finished'] = finished
     return status
+
+
+def get_status_timings(params: ParamDict,
+                       qids: List[str]) -> Dict[str, Dict[str, Any]]:
+    """Read timestamps only for the visible status items.
+
+    :param params: Current queue profile parameters.
+    :param qids: Bounded list of queue item identifiers.
+    :return: Item state, start time and finish time keyed by queue ID.
+    """
+    queue_path = drs_queue.get_queue_path(params)
+    timings = dict()
+    for qid in qids[:GUI_DETAIL_LIMIT]:
+        parts = _split_qid(qid)
+        if parts is None:
+            continue
+        for state in drs_queue.QUEUE_SUB_DIRS:
+            path = os.path.join(queue_path, state, *parts)
+            try:
+                record = base.load_yaml(path)
+                modified = os.path.getmtime(path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            started = record.get('queue_started')
+            ended = record.get('queue_finished')
+            if state == 'pending':
+                started, ended = None, None
+            elif state == 'running':
+                started = started or modified
+                ended = None
+            else:
+                ended = ended or modified
+            timings[qid] = dict(state=state, started=started, finished=ended)
+            break
+    return timings
 
 
 def _split_qid(qid: str) -> Optional[List[str]]:
@@ -1825,12 +1880,17 @@ def render_dashboard(params: ParamDict,
                        reportDuration='00117', reportStatus='00118',
                        reportProgress='00119', reportActions='00120',
                        reportClose='00121',
-                       reportTabDescription='00122', logWaitingLine='00151')
+                       reportTabDescription='00122', logWaitingLine='00151',
+                       statusTimeTaken='00152', statusStarted='00153')
     viewer_text = dict()
     for name, suffix in viewer_keys.items():
         viewer_text[name] = str(textentry('40-513-' + suffix))
     html = html.replace('XX_VIEWER_HEADING_XX',
                         html_mod.escape(viewer_text['heading']))
+    html = html.replace('XX_STATUS_TIME_TAKEN_XX',
+                        html_mod.escape(viewer_text['statusTimeTaken']))
+    html = html.replace('XX_STATUS_STARTED_XX',
+                        html_mod.escape(viewer_text['statusStarted']))
     viewer_json = json.dumps(viewer_text)
     viewer_json = viewer_json.replace('<', '\\u003c')
     viewer_json = viewer_json.replace('>', '\\u003e')
@@ -3207,6 +3267,13 @@ def _make_handler(
             parsed = urlparse(self.path)
             route = parsed.path
             form = self._read_json()
+            if route == '/api/status_timings':
+                qids = form.get('qids', [])
+                if not isinstance(qids, list):
+                    qids = []
+                qids = [qid for qid in qids if isinstance(qid, str)]
+                self._send(json.dumps(get_status_timings(params, qids)))
+                return
             if route == '/api/figure/open':
                 result = open_task_figure(params, str(form.get('qid', '')),
                                           str(form.get('attempt', '')),

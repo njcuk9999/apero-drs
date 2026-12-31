@@ -111,6 +111,31 @@ streaming also enables progress capture so plots have an attempt identity.
 The displayed CLI equivalents include `--stream_progress` and
 `--stream_plots` options.
 
+## Status Timing
+
+The group state badge describes lifecycle: `running` if any item is running;
+otherwise `pending` if any item is pending; once all items finish, `failed`
+only if every item failed, and `complete` if at least one item completed.
+The failed count and segmented progress bar retain mixed outcomes, such as a
+running group with failures or a completed group with both successes and
+failures.
+
+**Time taken** is wall time since queue-group creation, including time waiting
+in the queue. It displays seconds below one minute, minutes and seconds below
+one hour, then hours and minutes. Groups stop counting only when every item is
+complete or failed; a failed item does not stop a still-active group clock.
+Completed groups use the last change to their complete/failed directories.
+
+The item table also shows **Time started**, recorded when the item enters
+running, and **Time taken** from group creation to its completion. Pending
+items show `--` for their start time. Retrying an item clears its previous
+start and finish. Older items without recorded timestamps use file modification
+time where possible; unavailable start times show `--`.
+
+Group timing reads directory metadata, not every task YAML. Item timestamps
+are fetched only for visible rows, up to 10,000 per request. Times refresh with
+Status; they are not CPU time or recipe execution duration.
+
 ## Generation cores
 
 Run validation reuses one loaded file-index database and recipe module per

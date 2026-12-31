@@ -2,6 +2,7 @@
 import html as html_mod
 import http.client
 import json
+import os
 import re
 import subprocess
 import threading
@@ -543,7 +544,11 @@ def test_queue_viewer_translations(language: str, monkeypatch: Any) -> None:
     match = re.search(r'var lvText = (.*);', html)
     assert match is not None
     labels = json.loads(match.group(1))
-    assert len(labels) == 55
+    assert len(labels) == 57
+    assert labels['statusTimeTaken'] == str(drs_lang.textentry(
+        '40-513-00152', language=language))
+    assert labels['statusStarted'] == str(drs_lang.textentry(
+        '40-513-00153', language=language))
     assert labels['logWaitingLine'] == str(drs_lang.textentry(
         '40-513-00151', language=language))
     assert 'XX_VIEWER_' not in html
@@ -650,6 +655,72 @@ def test_job_tail_keeps_ansi_only_when_asked(tmp_path):
     coloured = drs_queue_gui._job_tail(str(path), 10, keep_ansi=True)
     assert coloured == ['\x1b[31mred\x1b[0m', 'done']
     assert drs_queue_gui._job_tail(str(path), 10) == ['red', 'done']
+
+
+def test_status_group_finish_uses_terminal_directories(
+        tmp_path: Any, monkeypatch: Any) -> None:
+    """Completed groups freeze at their latest terminal transition.
+
+    :param tmp_path: Temporary queue root.
+    :param monkeypatch: Isolated clock, listing and queue path.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    group = 'APERO-QUEUE-GROUP-00000001000-0001-TEST'
+    entries = []
+    for state, stamp in [('complete', 1100), ('failed', 1200)]:
+        directory = tmp_path / state / group
+        directory.mkdir(parents=True)
+        os.utime(directory, (stamp, stamp))
+        entries.append(dict(state=state, group=group, run=state,
+                            path=str(directory / 'missing.yaml')))
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'get_queue_path',
+                        lambda params: str(tmp_path))
+    monkeypatch.setattr(drs_queue_gui.drs_queue, 'list_queue_entries',
+                        lambda params, states=None: entries)
+    monkeypatch.setattr(drs_queue_gui.time, 'time', lambda: 1500)
+    first = drs_queue_gui.get_status_data(params)
+    assert first['group_finished'][group] == 1200
+    monkeypatch.setattr(drs_queue_gui.time, 'time', lambda: 1700)
+    second = drs_queue_gui.get_status_data(params)
+    assert second['group_finished'] == first['group_finished']
+    entries.append(dict(state='pending', group=group, run='pending',
+                        path=str(tmp_path / 'missing.yaml')))
+    assert group not in drs_queue_gui.get_status_data(params)['group_finished']
+
+
+def test_status_item_timestamps_follow_transitions(
+        tmp_path: Any, monkeypatch: Any) -> None:
+    """Item start/finish timestamps survive completion and clear on retry.
+
+    :param tmp_path: Temporary queue root.
+    :param monkeypatch: Isolated transition clock and queue path.
+    :return: None.
+    """
+    params = dev.get_base_params('SPIROU')
+    queue = drs_queue_gui.drs_queue
+    group = 'APERO-QUEUE-GROUP-00000001000-0001-TEST'
+    run = 'APERO-QUEUE-RUN-00000001.yaml'
+    pending = tmp_path / 'pending' / group
+    pending.mkdir(parents=True)
+    queue.base.write_yaml(dict(state='pending', recipe='test'),
+                          str(pending / run))
+    monkeypatch.setattr(queue, 'get_queue_path', lambda params: str(tmp_path))
+    qid = group + '/' + run
+    assert drs_queue_gui.get_status_timings(params, [qid])[qid] == dict(
+        state='pending', started=None, finished=None)
+    monkeypatch.setattr(queue.time, 'time', lambda: 1100)
+    assert queue.move_run_file(str(tmp_path), group, run, 'pending', 'running')
+    assert drs_queue_gui.get_status_timings(params, [qid])[qid] == dict(
+        state='running', started=1100, finished=None)
+    monkeypatch.setattr(queue.time, 'time', lambda: 1200)
+    assert queue.move_run_file(str(tmp_path), group, run, 'running', 'complete')
+    assert drs_queue_gui.get_status_timings(params, [qid])[qid] == dict(
+        state='complete', started=1100, finished=1200)
+    assert queue.move_run_file(str(tmp_path), group, run, 'complete', 'pending')
+    assert drs_queue_gui.get_status_timings(params, [qid])[qid] == dict(
+        state='pending', started=None, finished=None)
+    assert drs_queue_gui.get_status_timings(params, ['../../outside']) == dict()
 
 
 def test_status_details_read_once_per_qid(tmp_path, monkeypatch):

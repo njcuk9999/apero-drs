@@ -24,8 +24,10 @@ import rules:
     - aperocore.*
     - python stdlib + yaml + numpy
 """
+import hashlib
 import os
 import json
+import stat
 import re
 import string
 import tempfile
@@ -94,6 +96,10 @@ RESERVED_OBJ_NAMES = ['CALIB', 'SKY', 'TEST']
 ASTROM_SUBDIR = 'astrometrics'
 # yaml file extension we recognise
 YAML_EXT = '.yaml'
+# name of the parsed catalogue cache file (json, inside ASTROM_SUBDIR)
+INDEX_CACHE_FILE = '.index_cache.json'
+# version of the parsed catalogue cache layout (bump to invalidate)
+INDEX_CACHE_VERSION = 1
 # name of the lock-file directory (sub of ASTROM_SUBDIR)
 LOCK_SUBDIR = '.locks'
 # keys in the yaml that are searched (in order) when resolving a name
@@ -2410,71 +2416,28 @@ class AstrometricDatabase:
         # so reviewed data wins without requiring duplicate-file cleanup.
         # Rejected entries are deliberately excluded from normal name lookup.
         dirs_to_scan = ['', STATUS_PENDING, STATUS_VERIFIED]
-        # rebuild fresh caches for this path
-        new_entries: Dict[str, Dict[str, Any]] = dict()
-        new_mtimes: Dict[str, float] = dict()
-        for subdir in dirs_to_scan:
-            # build the scan directory path
-            if subdir:
-                scan_dir = os.path.join(self.path, subdir)
-            else:
-                scan_dir = self.path
-            # skip if directory doesn't exist
-            if not os.path.isdir(scan_dir):
-                continue
-            # iterate over directory entries
-            for fname in sorted(os.listdir(scan_dir)):
-                # only consider .yaml files (skip .locks, hidden, etc)
-                if not fname.endswith(YAML_EXT):
-                    continue
-                # skip dotfiles (tmp files etc.)
-                if fname.startswith('.'):
-                    continue
-                # full path
-                fpath = os.path.join(scan_dir, fname)
-                # skip directories that happen to end in .yaml
-                if not os.path.isfile(fpath):
-                    continue
-                # track file with relative path
-                # (subdir/fname or just fname for root)
-                if subdir:
-                    rel_path = os.path.join(subdir, fname)
-                else:
-                    rel_path = fname
-                # fetch current mtime
-                try:
-                    fmtime = os.path.getmtime(fpath)
-                except OSError:
-                    continue
-                # One malformed YAML must not make the complete catalogue
-                # unusable; skip it and preserve the next usable precedence tier.
-                try:
-                    entry = self._read_yaml(fpath)
-                except Exception as exc:
-                    # log a warning but do not crash - one bad file
-                    # should not break the whole catalogue
-                    wmsg = ('Skipping unreadable astrometric yaml: '
-                            '{0} ({1})')
-                    warnings.warn(wmsg.format(fpath, exc))
-                    continue
-                # the canonical APERO name is required
-                apero_name = entry.get(APERO_NAME_KEY)
-                if _is_null(apero_name):
-                    wmsg = ('Astrometric yaml {0} has no APERO_NAME - '
-                            'skipping').format(fpath)
-                    warnings.warn(wmsg)
-                    continue
-                # later precedence tiers overwrite earlier ones
-                apero_name_str = str(apero_name)
-                new_entries[apero_name_str] = entry
-                # keep track of source-file mtime by relative path
-                new_mtimes[rel_path] = fmtime
-        # Build aliases only after precedence selection. Indexing while
-        # scanning would retain stale names from entries later overridden.
-        new_name_index: Dict[str, str] = dict()
-        for apero_name in sorted(new_entries):
-            self._index_entry(new_name_index, apero_name,
-                              new_entries[apero_name])
+        # list the candidate yaml files (names, mtimes and sizes only)
+        listing = self._list_yaml_files(dirs_to_scan)
+        # every new process would otherwise parse the whole catalogue (a
+        #   few seconds per recipe): reuse the parsed catalogue saved by a
+        #   previous process if no yaml was added, removed or modified
+        cache_key = self._listing_key(listing)
+        cached = None
+        if not force:
+            cached = self._load_index_cache(cache_key)
+        if cached is not None:
+            new_entries, new_mtimes, new_name_index = cached
+        else:
+            new_entries, new_mtimes = self._parse_listing(listing)
+            # Build aliases only after precedence selection. Indexing while
+            # scanning would retain stale names from entries later
+            # overridden.
+            new_name_index: Dict[str, str] = dict()
+            for apero_name in sorted(new_entries):
+                self._index_entry(new_name_index, apero_name,
+                                  new_entries[apero_name])
+            self._save_index_cache(cache_key, new_entries, new_mtimes,
+                                   new_name_index)
         _NAME_INDEX[self.path] = new_name_index
         _ENTRY_CACHE[self.path] = new_entries
         _MTIME_CACHE[self.path] = new_mtimes
@@ -2521,6 +2484,191 @@ class AstrometricDatabase:
                 if _is_null(alias):
                     continue
                 _index(alias, False)
+
+    def _list_yaml_files(self, dirs_to_scan: List[str]
+                         ) -> List[Tuple[str, str, int, int]]:
+        """
+        List the catalogue yaml files in precedence order (no parsing)
+
+        :param dirs_to_scan: list of str, sub-directories of self.path to
+                             scan in precedence order ('' = root)
+
+        :return: list of tuples (relative path, absolute path,
+                 mtime [ns], size [bytes])
+        """
+        listing = []
+        for subdir in dirs_to_scan:
+            # build the scan directory path
+            if subdir:
+                scan_dir = os.path.join(self.path, subdir)
+            else:
+                scan_dir = self.path
+            # skip if directory doesn't exist
+            if not os.path.isdir(scan_dir):
+                continue
+            # iterate over directory entries
+            for fname in sorted(os.listdir(scan_dir)):
+                # only consider .yaml files (skip .locks, hidden, etc)
+                if not fname.endswith(YAML_EXT):
+                    continue
+                # skip dotfiles (tmp files etc.)
+                if fname.startswith('.'):
+                    continue
+                # full path
+                fpath = os.path.join(scan_dir, fname)
+                # stat once (skips files removed since listing)
+                try:
+                    fstat = os.stat(fpath)
+                except OSError:
+                    continue
+                # skip directories that happen to end in .yaml
+                if not stat.S_ISREG(fstat.st_mode):
+                    continue
+                # track file with relative path
+                # (subdir/fname or just fname for root)
+                if subdir:
+                    rel_path = os.path.join(subdir, fname)
+                else:
+                    rel_path = fname
+                listing.append((rel_path, fpath, fstat.st_mtime_ns,
+                                fstat.st_size))
+        return listing
+
+    @staticmethod
+    def _listing_key(listing: List[Tuple[str, str, int, int]]) -> str:
+        """
+        Hash a catalogue listing (changes when any yaml file changes)
+
+        :param listing: list of tuples, from _list_yaml_files
+
+        :return: str, hex digest identifying the listing
+        """
+        digest = hashlib.sha256()
+        digest.update('v{0}'.format(INDEX_CACHE_VERSION).encode('utf-8'))
+        for rel_path, _, mtime_ns, size in listing:
+            line = '\n{0}\t{1}\t{2}'.format(rel_path, mtime_ns, size)
+            digest.update(line.encode('utf-8'))
+        return digest.hexdigest()
+
+    def _parse_listing(self, listing: List[Tuple[str, str, int, int]]
+                       ) -> Tuple[Dict[str, Dict[str, Any]],
+                                  Dict[str, float]]:
+        """
+        Parse the listed yaml files into catalogue entries
+
+        Later precedence tiers overwrite earlier ones.
+
+        :param listing: list of tuples, from _list_yaml_files
+
+        :return: tuple, 1. dict of APERO_NAME to entry, 2. dict of
+                 relative path to mtime [s]
+        """
+        new_entries: Dict[str, Dict[str, Any]] = dict()
+        new_mtimes: Dict[str, float] = dict()
+        for rel_path, fpath, mtime_ns, _ in listing:
+            # One malformed YAML must not make the complete catalogue
+            # unusable; skip it and preserve the next usable precedence tier.
+            try:
+                entry = self._read_yaml(fpath)
+            except Exception as exc:
+                # log a warning but do not crash - one bad file
+                # should not break the whole catalogue
+                wmsg = ('Skipping unreadable astrometric yaml: '
+                        '{0} ({1})')
+                warnings.warn(wmsg.format(fpath, exc))
+                continue
+            # the canonical APERO name is required
+            apero_name = entry.get(APERO_NAME_KEY)
+            if _is_null(apero_name):
+                wmsg = ('Astrometric yaml {0} has no APERO_NAME - '
+                        'skipping').format(fpath)
+                warnings.warn(wmsg)
+                continue
+            # later precedence tiers overwrite earlier ones
+            new_entries[str(apero_name)] = entry
+            # keep track of source-file mtime by relative path
+            new_mtimes[rel_path] = mtime_ns / 1e9
+        return new_entries, new_mtimes
+
+    def _load_index_cache(self, cache_key: str
+                          ) -> Optional[Tuple[Dict[str, Dict[str, Any]],
+                                              Dict[str, float],
+                                              Dict[str, str]]]:
+        """
+        Load the parsed catalogue saved on disk if it matches cache_key
+
+        :param cache_key: str, the current listing key (_listing_key)
+
+        :return: tuple (entries, mtimes, name index) or None if missing /
+                 stale / unreadable
+        """
+        cache_path = os.path.join(self.path, INDEX_CACHE_FILE)
+        try:
+            with open(cache_path, 'r', encoding='utf-8') as cfile:
+                payload = json.load(cfile)
+        except (OSError, ValueError):
+            return None
+        # only trust a cache built from exactly the current files
+        if not isinstance(payload, dict):
+            return None
+        if payload.get('version') != INDEX_CACHE_VERSION:
+            return None
+        if payload.get('key') != cache_key:
+            return None
+        entries = payload.get('entries')
+        mtimes = payload.get('mtimes')
+        names = payload.get('names')
+        for value in (entries, mtimes, names):
+            if not isinstance(value, dict):
+                return None
+        return entries, mtimes, names
+
+    def _save_index_cache(self, cache_key: str,
+                          entries: Dict[str, Dict[str, Any]],
+                          mtimes: Dict[str, float],
+                          names: Dict[str, str]) -> None:
+        """
+        Save the parsed catalogue next to the yaml files (best effort)
+
+        The cache is json (never executable content) and is only written
+        when the entries survive a json round trip unchanged, so a cache
+        hit always gives exactly what parsing the yaml files would.
+
+        :param cache_key: str, the listing key the entries were parsed from
+        :param entries: dict, APERO_NAME to entry
+        :param mtimes: dict, relative path to mtime [s]
+        :param names: dict, cleaned name variant to APERO_NAME
+
+        :return: None
+        """
+        payload = dict(version=INDEX_CACHE_VERSION, key=cache_key,
+                       entries=entries, mtimes=mtimes, names=names)
+        try:
+            text = json.dumps(payload, allow_nan=False)
+        except (TypeError, ValueError):
+            return
+        # e.g. dates, tuples or non-string keys would not round trip
+        if json.loads(text) != payload:
+            return
+        tmp_path = None
+        try:
+            fd, tmp_path = tempfile.mkstemp(dir=self.path,
+                                            prefix=INDEX_CACHE_FILE + '.',
+                                            suffix='.tmp')
+            with os.fdopen(fd, 'w', encoding='utf-8') as cfile:
+                cfile.write(text)
+            # atomic: concurrent readers see the old or the new cache
+            os.replace(tmp_path, os.path.join(self.path, INDEX_CACHE_FILE))
+            tmp_path = None
+        except OSError:
+            # a read-only catalogue just means no cache
+            pass
+        finally:
+            if tmp_path is not None:
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
 
     @staticmethod
     def _invalidate_resolve_cache() -> None:

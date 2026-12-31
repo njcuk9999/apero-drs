@@ -188,6 +188,76 @@ test('all dashboard scripts parse', () => {
     for (const script of scripts) { new vm.Script(script[1]); }
 });
 
+test('queue elapsed formats and finished groups freeze only when all items finish', () => {
+    let now = 2000;
+    const group = 'APERO-QUEUE-GROUP-00000001000-0001-TEST';
+    const context = {
+        Date, Number, statusNow: 0, statusReceived: 0, groupFinished: {[group]: 1800},
+        allData: [{group, state: 'failed'}, {group, state: 'pending'}],
+        groupData: [],
+    };
+    vm.createContext(context);
+    vm.runInContext(template.slice(template.indexOf('function parseGroupName('),
+        template.indexOf('function sortView(')), context);
+    context.queueNow = () => now;
+    for (const [seconds, text] of [[0, '0s'], [59, '59s'], [60, '1m 00s'],
+        [125, '2m 05s'], [3599, '59m 59s'], [3600, '1h 00m'],
+        [4350, '1h 12m'], [-5, '0s'], [null, '--']]) {
+        assert.equal(context.formatQueueElapsed(seconds), text);
+    }
+    context.buildGroups();
+    assert.equal(context.groupData[0].state, 'pending');
+    assert.equal(context.groupData[0].elapsed, 1000);
+    now = 2500;
+    context.buildGroups();
+    assert.equal(context.groupData[0].elapsed, 1500);
+    context.allData[1].state = 'complete';
+    context.buildGroups();
+    assert.equal(context.groupData[0].elapsed, 800);
+    now = 3000;
+    context.buildGroups();
+    assert.equal(context.groupData[0].elapsed, 800);
+});
+
+test('group state reflects lifecycle while counts retain mixed outcomes', () => {
+    const groups = {
+        pending: ['pending', 'pending'],
+        running: ['complete', 'running', 'failed'],
+        pendingAfterSomeDone: ['complete', 'pending', 'failed'],
+        completeWithFailure: ['complete', 'failed'],
+        completeOnly: ['complete', 'complete'],
+        failedOnly: ['failed', 'failed'],
+    };
+    const context = {
+        Date, Number, statusNow: 2000, statusReceived: 0, groupFinished: {},
+        allData: Object.keys(groups).flatMap(name => groups[name].map(
+            state => ({group: 'APERO-QUEUE-GROUP-00000001000-0001-' + name,
+                state}))),
+        groupData: [],
+    };
+    vm.createContext(context);
+    vm.runInContext(template.slice(template.indexOf('function parseGroupName('),
+        template.indexOf('function sortView(')), context);
+    context.buildGroups();
+    const actual = Object.fromEntries(context.groupData.map(group => [
+        group.recipe, {state: group.state, failed: group.failed,
+            complete: group.complete, pending: group.pending,
+            running: group.running},
+    ]));
+    assert.deepEqual(JSON.parse(JSON.stringify(actual)), {
+        pending: {state: 'pending', failed: 0, complete: 0, pending: 2, running: 0},
+        running: {state: 'running', failed: 1, complete: 1, pending: 0, running: 1},
+        pendingAfterSomeDone: {state: 'pending', failed: 1, complete: 1,
+            pending: 1, running: 0},
+        completeWithFailure: {state: 'complete', failed: 1, complete: 1,
+            pending: 0, running: 0},
+        completeOnly: {state: 'complete', failed: 0, complete: 2,
+            pending: 0, running: 0},
+        failedOnly: {state: 'failed', failed: 2, complete: 0,
+            pending: 0, running: 0},
+    });
+});
+
 test('log viewer displays CR records and distinguishes incomplete from empty', () => {
     const context = {
         lvText: {logWaitingLine: 'Waiting for a complete log line'},
@@ -210,6 +280,50 @@ test('log viewer displays CR records and distinguishes incomplete from empty', (
     assert.equal(tab.partial, '');
     const empty = {loaded: true, exists: true, size: 0, lines: []};
     assert.equal(context.lvEmptyMessage(empty), 'Log file is empty');
+});
+
+test('item timing columns load only visible rows and show pending start as --', () => {
+    const group = 'APERO-QUEUE-GROUP-00000001000-0001-TEST';
+    const body = {children: [], appendChild(row) { this.children.push(row); }};
+    const rows = ['pending', 'complete', 'running'].map((state, index) => ({
+        idx: index, group, state, run: 'task' + index, qid: group + '/task' + index,
+    }));
+    const requests = [];
+    const context = {
+        Date, Number, statusNow: 0, statusReceived: 0, groupFinished: {},
+        allData: rows, groupData: [], view: rows, statusView: 'entries',
+        taskReport: {}, slurmOnly: false, singleRunLabel: 'Run',
+        lvText: {reportSelect: 'Select'},
+        escapeHtml: value => String(value), taskReportSelect() {},
+        document: {getElementById: () => body,
+            createElement: () => ({classList: {add() {}}, addEventListener() {}})},
+        apiPost(url, payload, callback) {
+            requests.push({url, payload});
+            callback({[rows[0].qid]: {state: 'pending', started: null, finished: null},
+                [rows[1].qid]: {state: 'complete', started: 1100, finished: 1125}});
+        },
+    };
+    vm.createContext(context);
+    vm.runInContext(template.slice(template.indexOf('function parseGroupName('),
+        template.indexOf('function sortView(')), context);
+    vm.runInContext(template.slice(template.indexOf('function renderEntries('),
+        template.indexOf('function taskReportSelect(')), context);
+    context.queueNow = () => 1200;
+    context.renderEntries(0, 2);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, '/api/status_timings');
+    assert.deepEqual(Array.from(requests[0].payload.qids), [rows[0].qid, rows[1].qid]);
+    const rendered = body.children.slice(-2);
+    assert.match(rendered[0].innerHTML, /<td>--<\/td>/);
+    assert.match(rendered[0].innerHTML, /3m 20s/);
+    assert.match(rendered[1].innerHTML, /2m 05s/);
+    assert.equal(rows[1].started, 1100);
+    context.queueNow = () => 1500;
+    context.renderEntries(0, 2);
+    assert.equal(requests.length, 1);
+    assert.match(body.children.slice(-2)[1].innerHTML, /2m 05s/);
+    assert.match(template, /data-key="elapsed">XX_STATUS_TIME_TAKEN_XX/);
+    assert.match(template, /data-key="started">XX_STATUS_STARTED_XX/);
 });
 
 test('runtime info displays the worker snapshot and closes', async () => {

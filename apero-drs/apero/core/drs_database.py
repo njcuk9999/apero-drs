@@ -20,6 +20,7 @@ only from
 """
 import fnmatch
 import os
+import re
 import shutil
 import time
 import warnings
@@ -3169,19 +3170,21 @@ def db_push(params: ParamDict, pid: Optional[str] = None,
         pend_files = []
         pend_directories = [db_pend]
         newest_log_rows = dict()
+        # compile the pattern once (a group can hold >1M pending files)
+        pend_regex = re.compile(fnmatch.translate(pend_basefile))
+        # log: Scanning for pending database entries [{0}]
+        WLOG(params, 'info', textentry('40-006-00022', args=[db_pend]))
         # loop around directories recursively to find pending files
+        #   (os.walk yields each path once - no membership checks needed,
+        #   a list membership check here is quadratic in the file count)
         for _root, _dirs, _files in os.walk(db_pend):
             # keep track of directories
             for _dir in _dirs:
-                full_dir = os.path.join(_root, _dir)
-                if full_dir not in pend_directories:
-                    pend_directories.append(full_dir)
-            # find pending files
-            for file in _files:
-                if fnmatch.fnmatch(file, pend_basefile):
-                    full_path = os.path.join(_root, file)
-                    if full_path not in pend_files:
-                        pend_files.append(full_path)
+                pend_directories.append(os.path.join(_root, _dir))
+            # find pending files (progress bar: a group can hold >1M files)
+            for file in tqdm(_files, unit='file', mininterval=5):
+                if pend_regex.match(file):
+                    pend_files.append(os.path.join(_root, file))
         # -------------------------------------------------------------------------
         # deal with no pending files
         if len(pend_files) == 0:
@@ -3196,15 +3199,22 @@ def db_push(params: ParamDict, pid: Optional[str] = None,
         pend_add_dict = dict()
         pend_set_dict = dict()
         # loop around pending files
-        consumed = []
-        for pend_file in tqdm(pend_files):
+        consumed = set()
+        pend_sigs = dict()
+        for pend_file in tqdm(pend_files, unit='file', mininterval=5):
             # another push (other lock directory) may have taken this file
             try:
-                pdict = base.load_yaml(pend_file)
-                mtime = os.path.getmtime(pend_file)
+                # stat before reading: if the file is replaced afterwards
+                #   (log rows are rewritten in place) it is kept for the
+                #   next push instead of being removed
+                pend_stat = os.stat(pend_file)
+                # pending files are machine-written: use the fast C loader
+                pdict = base.load_yaml_fast(pend_file)
             except FileNotFoundError:
-                consumed.append(pend_file)
+                consumed.add(pend_file)
                 continue
+            mtime = pend_stat.st_mtime_ns
+            pend_sigs[pend_file] = _pending_signature(pend_stat)
             # get table name and entry
             tablename = pdict['TABLE_NAME']
             entry = pdict['ENTRY']
@@ -3278,9 +3288,23 @@ def db_push(params: ParamDict, pid: Optional[str] = None,
         margs = [len(pend_files), db_pend]
         # log: Removing {0} pending database entries [{1}]
         WLOG(params, 'info', textentry('40-006-00017', args=margs))
-        # remove pending files
-        for pend_file in pend_files:
+        # remove pending files (only those unchanged since they were read)
+        nkept = 0
+        for pend_file in tqdm(pend_files, unit='file', mininterval=5):
+            try:
+                current = _pending_signature(os.stat(pend_file))
+            except FileNotFoundError:
+                continue
+            # a newer snapshot was written during the push: keep it
+            if current != pend_sigs[pend_file]:
+                nkept += 1
+                continue
             db_remove(params, pend_file, file_kind='pending')
+        # report files kept for the next push
+        if nkept > 0:
+            # log: Kept {0} pending database entrie(s) that changed during
+            #      the push [{1}]
+            WLOG(params, '', textentry('40-006-00023', args=[nkept, db_pend]))
         # -- -------------------------------------------------------------------
         # remove the directory if empty
         for _dir in pend_directories:
@@ -3361,8 +3385,9 @@ def db_send(params: ParamDict, tablename: str,
     # get the table kind (look up table name)
     tablekind = drs_db.get_table_kind(tablename)
     # -------------------------------------------------------------------------
-    # construct filename
-    db_basename = '{0}_{1}_{2}.yaml'.format(pid, shortname, str(uid))
+    # construct filename (one stable file per log row, see _pending_basename)
+    db_basename = _pending_basename(pid, shortname, tablekind, mode, entry,
+                                    str(uid))
     db_filename = os.path.join(db_pend, db_basename)
     # construct pending dict
     pending_dict = dict()
@@ -3376,11 +3401,91 @@ def db_send(params: ParamDict, tablename: str,
     # push into yaml file (retry to handle concurrent deletion)
     for _ in range(5):
         try:
-            base.write_yaml(pending_dict, db_filename, width=float('inf'))
+            _write_pending(pending_dict, db_filename, str(uid))
             break
         except FileNotFoundError:
             os.makedirs(db_pend, exist_ok=True)
             time.sleep(0.1)
+
+
+def _pending_basename(pid: str, shortname: str, tablekind: str, mode: str,
+                      entry: Dict[str, Any], uid: str) -> str:
+    """
+    Construct the basename of a pending database file
+
+    Rows identified by PID, LEVEL and SUBLEVEL (log rows) are re-sent at
+    every status change of a recipe. These get one stable file per row so
+    a newer snapshot replaces the older one, instead of adding another
+    pending file (db_push only keeps the newest snapshot anyway). All other
+    entries get a unique file name from the uid.
+
+    The name always matches the db_push pattern {pid}_{shortname}_UID*.yaml
+
+    :param pid: str, the process id of the recipe sending the entry
+    :param shortname: str, the database short name
+    :param tablekind: str, the table kind
+    :param mode: str, the pending mode ('ADD' or 'SET')
+    :param entry: Dict[str, Any], the entry being sent
+    :param uid: str, a unique id (used when the entry has no row key)
+
+    :return: str, the basename of the pending file
+    """
+    # entries without a row key: one file per send
+    if not all(key in entry for key in ['PID', 'LEVEL', 'SUBLEVEL']):
+        return '{0}_{1}_{2}.yaml'.format(pid, shortname, uid)
+    # build the row key (same key db_push uses to deduplicate)
+    rowkey = 'UID-{0}-{1}-{2}-L{3}-S{4}'.format(tablekind, mode,
+                                                 entry['PID'], entry['LEVEL'],
+                                                 entry['SUBLEVEL'])
+    # keep the key safe for file names (and free of the '_' separator)
+    rowkey = re.sub(r'[^A-Za-z0-9-]+', '-', rowkey)
+    # return the stable basename
+    return '{0}_{1}_{2}.yaml'.format(pid, shortname, rowkey)
+
+
+def _write_pending(pending_dict: Dict[str, Any], db_filename: str,
+                   uid: str) -> None:
+    """
+    Write a pending database file atomically
+
+    The yaml is written to a temporary file (a name db_push never matches)
+    and then renamed over the target, so db_push never reads a partially
+    written file, even when a log row file is being replaced.
+
+    :param pending_dict: Dict[str, Any], the pending entry to write
+    :param db_filename: str, the final pending file path
+    :param uid: str, a unique id (keeps temporary names unique)
+
+    :raises FileNotFoundError: if the pending directory was removed
+
+    :return: None
+    """
+    # temporary file in the same directory (rename must stay on one disk)
+    dirname, basename = os.path.split(db_filename)
+    tmp_filename = os.path.join(dirname,
+                                '.{0}.{1}.tmp'.format(basename, uid))
+    try:
+        base.write_yaml(pending_dict, tmp_filename, width=float('inf'))
+        os.replace(tmp_filename, db_filename)
+    finally:
+        # remove the temporary file if the rename did not happen
+        if os.path.exists(tmp_filename):
+            try:
+                os.remove(tmp_filename)
+            except OSError:
+                pass
+
+
+def _pending_signature(stat_result: os.stat_result) -> Tuple[int, int, int]:
+    """
+    Get the signature of a pending file (changes when the file is replaced)
+
+    :param stat_result: os.stat_result, the stat of the pending file
+
+    :return: Tuple[int, int, int], the inode, mtime (ns) and size
+    """
+    return (stat_result.st_ino, stat_result.st_mtime_ns,
+            stat_result.st_size)
 
 
 def get_google_sheet(params: ParamDict, sheet_id: str, worksheet: int = 0,

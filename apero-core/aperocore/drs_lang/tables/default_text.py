@@ -21847,6 +21847,32 @@ item.comment = 'Used in: core/drs_database.py'
 langlist.add(item)
 
 # =============================================================================
+# 40-006-00022
+# =============================================================================
+item = langlist.create('40-006-00022', kind='all-code')
+item.value['ENG'] = 'Scanning for pending database entries [{0}]'
+item.value['FR'] = ('Recherche des entrées de base de données en attente '
+                    '[{0}]')
+item.value['ES'] = 'Buscando entradas de base de datos pendientes [{0}]'
+item.arguments = '{0}=db_pend'
+item.comment = 'Used in: core/drs_database.py'
+langlist.add(item)
+
+# =============================================================================
+# 40-006-00023
+# =============================================================================
+item = langlist.create('40-006-00023', kind='all-code')
+item.value['ENG'] = ('Kept {0} pending database entrie(s) that changed '
+                     'during the push [{1}]')
+item.value['FR'] = ('{0} entrée(s) de base de données en attente modifiée(s) '
+                    'pendant l\'envoi conservée(s) [{1}]')
+item.value['ES'] = ('Se conservaron {0} entrada(s) de base de datos '
+                    'pendiente(s) modificada(s) durante el envío [{1}]')
+item.arguments = '{0}=nkept, {1}=db_pend'
+item.comment = 'Used in: core/drs_database.py'
+langlist.add(item)
+
+# =============================================================================
 # 40-010-00000
 # =============================================================================
 item = langlist.create('40-010-00000', kind='all-code')
@@ -29536,6 +29562,22 @@ item.value['FR'] = "En attente d'une ligne de journal complete"
 item.value['ES'] = 'Esperando una linea completa del registro'
 item.arguments = 'None'
 item.comment = 'Queue log viewer: nonempty log with no complete records yet'
+langlist.add(item)
+
+item = langlist.create('40-513-00152', kind='all-code')
+item.value['ENG'] = 'Time taken'
+item.value['FR'] = 'Temps ecoule'
+item.value['ES'] = 'Tiempo transcurrido'
+item.arguments = 'None'
+item.comment = 'Queue Status: elapsed time since group creation'
+langlist.add(item)
+
+item = langlist.create('40-513-00153', kind='all-code')
+item.value['ENG'] = 'Time started'
+item.value['FR'] = 'Heure de debut'
+item.value['ES'] = 'Hora de inicio'
+item.arguments = 'None'
+item.comment = 'Queue Status: item entered running state; pending shows --'
 langlist.add(item)
 
 # =============================================================================

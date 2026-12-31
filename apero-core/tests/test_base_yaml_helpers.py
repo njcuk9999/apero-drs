@@ -240,6 +240,51 @@ def test_write_yaml_with_custom_width() -> None:
         os.unlink(tmpfile)
 
 
+def test_load_yaml_fast_matches_load_yaml_for_pending_entry(
+        tmp_path: Path) -> None:
+    """load_yaml_fast should read a write_yaml file like load_yaml.
+
+    :param tmp_path: Temporary directory for the pending YAML fixture.
+    :return: None.
+    """
+    # a pending database entry as written by drs_database.db_send
+    entry = dict(PID='PID-0001', LEVEL=0, SUBLEVEL=0, OBS_DIR='2026-12-03',
+                 END_TIME='None', PASSED_ALL_QC=False, RAM=34.85,
+                 SMALL=1.23e-6, UNIXTIME=1798322506.947, USED=1)
+    data = dict(TABLE_NAME='log', MODE='ADD', ENTRY=entry)
+    filename = str(tmp_path / 'pending.yaml')
+    base.write_yaml(data, filename, width=float('inf'))
+    # both readers must give the same plain python data
+    assert base.load_yaml_fast(filename) == base.load_yaml(filename)
+    assert base.load_yaml_fast(filename) == data
+
+
+def test_load_yaml_fast_falls_back_for_unsafe_tags(tmp_path: Path) -> None:
+    """load_yaml_fast should use load_yaml when the safe loader fails.
+
+    :param tmp_path: Temporary directory for the tagged YAML fixture.
+    :return: None.
+    """
+    # a custom tag the safe loader cannot construct
+    filename = tmp_path / 'tagged.yaml'
+    filename.write_text('value: !custom 5\n', encoding='utf-8')
+    # the round-trip reader keeps the tag (TaggedScalar has no __eq__)
+    value = base.load_yaml_fast(str(filename))['value']
+    assert str(value.tag) == '!custom'
+    assert value.value == '5'
+
+
+def test_load_yaml_fast_raises_for_missing_file(tmp_path: Path) -> None:
+    """load_yaml_fast should raise FileNotFoundError for missing files.
+
+    :param tmp_path: Temporary directory without the requested file.
+    :return: None.
+    """
+    import pytest
+    with pytest.raises(FileNotFoundError):
+        base.load_yaml_fast(str(tmp_path / 'missing.yaml'))
+
+
 def test_get_default_log_dir_creates_path() -> None:
     """get_default_log_dir should return a valid log directory."""
     log_dir = base.get_default_log_dir()

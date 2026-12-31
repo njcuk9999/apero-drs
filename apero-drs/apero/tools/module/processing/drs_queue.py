@@ -151,6 +151,14 @@ QUEUE_ACTIONS = ['move_to_pending', 'move_all_failed_to_pending',
 # seconds a claimed (running) task may have no recorded pid before it is
 #   considered stale (covers the gap between claiming and starting)
 QUEUE_STALE_GRACE = 300
+# seconds between stale running checks while a rolling queue run is
+#   refilling slots (the check queries slurm and reads the registry)
+QUEUE_STALE_CHECK_INTERVAL = 300
+# seconds the rolling queue run waits between result polls (it wakes up
+#   immediately when a task process exits)
+QUEUE_ROLLING_POLL = 1.0
+# cache of failed queue entry stop policies: path -> (mtime, size, stops)
+_FAILED_POLICY_CACHE: Dict[str, Tuple[float, int, bool]] = dict()
 # define default batch template values (used as defaults in init mode)
 QUEUE_BATCH_DEFAULTS = dict()
 QUEUE_BATCH_DEFAULTS['time'] = '48:00:00'
@@ -1208,11 +1216,26 @@ def _blocking_failure(params: ParamDict) -> Optional[Dict[str, str]]:
     """
     # Inspect failures in queue order and return the first blocking one.
     entries = list_queue_entries(params, states=[QUEUE_FAILED_DIR])
+    # forget cached policies of entries that are no longer failed
+    paths = set(entry['path'] for entry in entries)
+    for path in list(_FAILED_POLICY_CACHE):
+        if path not in paths:
+            del _FAILED_POLICY_CACHE[path]
     for entry in entries:
-        task = _load_run_yaml(entry['path'])
-        if task is None:
+        # only (re)read entries that are new or changed since last call
+        try:
+            fstat = os.stat(entry['path'])
+        except OSError:
             continue
-        if _stops_on_failure(task):
+        cached = _FAILED_POLICY_CACHE.get(entry['path'])
+        key = (fstat.st_mtime, fstat.st_size)
+        if cached is not None and cached[:2] == key:
+            stops = cached[2]
+        else:
+            task = _load_run_yaml(entry['path'])
+            stops = task is not None and _stops_on_failure(task)
+            _FAILED_POLICY_CACHE[entry['path']] = key + (stops,)
+        if stops:
             return entry
     return None
 
@@ -1308,6 +1331,8 @@ def move_run_file(queue_path: str, group: str, run_file: str,
     if isinstance(record, dict):
         record['state'] = to_state
         if new_claim:
+            record['queue_started'] = time.time()
+            record.pop('queue_finished', None)
             record['progress_claim'] = uuid.uuid4().hex
             record.pop('progress_reservation', None)
             record.pop('progress_started', None)
@@ -1315,6 +1340,11 @@ def move_run_file(queue_path: str, group: str, run_file: str,
             drs_queue_stats.prepare_claim(queue_path, qid,
                                           record['progress_claim'])
         if to_state != QUEUE_RUNNING_DIR:
+            if to_state in [QUEUE_COMPLETE_DIR, QUEUE_FAILED_DIR]:
+                record['queue_finished'] = time.time()
+            elif to_state == QUEUE_PENDING_DIR:
+                record.pop('queue_started', None)
+                record.pop('queue_finished', None)
             for key in ('pid', 'pid_host', 'progress_reservation',
                         'progress_started'):
                 record.pop(key, None)
@@ -1473,6 +1503,207 @@ def get_queue_task_limit(params: ParamDict, cores: int) -> Optional[int]:
 # =============================================================================
 # Define queue mode functions
 # =============================================================================
+ClaimReturn = Tuple[Dict[str, Any], Optional[str], List[Dict[str, Any]],
+                    Dict[str, Optional[str]]]
+
+
+def _claim_tasks(params: ParamDict, queue_path: str, n_claim: int,
+                 progress: Optional[Callable[[str], None]] = None,
+                 qid: Optional[str] = None,
+                 stream_progress: Optional[bool] = None,
+                 stream_plots: Optional[bool] = None,
+                 check_stale: bool = True,
+                 log_wait: bool = True) -> ClaimReturn:
+    """
+    Claim up to n_claim pending tasks of the next unfinished group
+
+    The claimed run files are moved from pending to running inside the
+    queue lock (so parallel apero_queues do not claim the same tasks) and
+    converted into task dictionaries for _run_task. A group with tasks
+    still running but none pending claims nothing (the next group must not
+    start until the current group is finished).
+
+    :param params: ParamDict, the parameter dictionary of constants
+    :param queue_path: str, absolute path to queue directory
+    :param n_claim: int, maximum number of tasks to claim
+    :param progress: callable or None, receives short progress messages
+    :param qid: Pending queue ID to claim instead of the next tasks.
+    :param stream_progress: Override progress recording for these tasks.
+    :param stream_plots: Override plot streaming for these tasks.
+    :param check_stale: bool, if True fail stale running entries first
+    :param log_wait: bool, if True log when the group is still running
+
+    :return: tuple, 1. summary dictionary (group, n_failed, message),
+             2. the group claimed from (or None), 3. list of task
+             dictionaries to run, 4. dictionary of run file to progress
+             claim token
+    """
+    # storage for the summary (returned - used by the gui/flask)
+    summary = dict(group=None, n_run=0, n_complete=0, n_failed=0,
+                   message='')
+    # -------------------------------------------------------------------------
+    # stale running tasks would block their group forever
+    if check_stale:
+        stale = fail_stale_running(params)
+        if stale['moved'] > 0:
+            WLOG(params, 'warning', stale['message'], sublevel=2)
+            _progress(progress, stale['message'])
+    # -------------------------------------------------------------------------
+    # claim tasks inside the queue lock (so parallel apero_queues do not
+    #   claim the same tasks)
+    with QueueLock(params):
+        if _chain_is_active(params):
+            summary['message'] = textentry('10-513-00013')
+            _progress(progress, summary['message'])
+            return summary, None, [], dict()
+        failure = _blocking_failure(params)
+        if failure is not None:
+            summary['group'] = failure['group']
+            summary['message'] = textentry(
+                '10-513-00007', args=[failure['run'], failure['group']])
+            _progress(progress, summary['message'])
+            return summary, None, [], dict()
+        # get the next unfinished group
+        group, pending_runs, running_runs = get_next_group(params)
+        if qid is not None:
+            entries = list_queue_entries(params, states=[QUEUE_PENDING_DIR])
+            selected = next((entry for entry in entries if
+                             entry['group'] + '/' + entry['run'] == qid), None)
+            if selected is None:
+                summary['message'] = textentry('40-513-00048', args=[qid])
+                _progress(progress, summary['message'])
+                return summary, None, [], dict()
+            group = selected['group']
+            pending_runs, running_runs = [selected['run']], []
+        # deal with an empty queue
+        if group is None:
+            summary['message'] = 'Nothing to run (queue is empty)'
+            wargs = [summary['message']]
+            # log: Queue: {0}
+            WLOG(params, '', textentry('40-513-00001', args=wargs))
+            _progress(progress, summary['message'])
+            return summary, None, [], dict()
+        # store the group in the summary
+        summary['group'] = group
+        # deal with the group having no pending tasks (but still running)
+        #   we must NOT start the next group until this group is finished
+        if len(pending_runs) == 0:
+            wmsg = ('Group "{0}" has {1} task(s) still running - '
+                    'waiting for group to finish (not starting next '
+                    'group)')
+            summary['message'] = wmsg.format(group, len(running_runs))
+            if log_wait:
+                wargs = [summary['message']]
+                # warning: Queue: {0}
+                WLOG(params, 'warning',
+                     textentry('10-513-00002', args=wargs), sublevel=2)
+                _progress(progress, summary['message'])
+            return summary, group, [], dict()
+        # take the next N pending tasks (up to the end of the group)
+        claimed_runs = pending_runs[:n_claim]
+        # move the claimed tasks from pending to running
+        claims = dict()
+        run_records = dict()
+        for run_file in claimed_runs:
+            move_run_file(queue_path, group, run_file,
+                          QUEUE_PENDING_DIR, QUEUE_RUNNING_DIR)
+            run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group,
+                                    run_file)
+            run_dict = _load_run_yaml(run_path)
+            if run_dict is not None:
+                claims[run_file] = run_dict.get('progress_claim')
+                run_records[run_file] = run_dict
+            else:
+                move_run_file(queue_path, group, run_file,
+                              QUEUE_RUNNING_DIR, QUEUE_FAILED_DIR)
+    # build the task list (from the claimed yaml records)
+    tasks = []
+    for run_file in claimed_runs:
+        # construct the running yaml path
+        run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group,
+                                run_file)
+        # get the yaml record read while claiming
+        run_dict = run_records.get(run_file)
+        # an unreadable entry cannot be run - fail it rather than the run
+        if run_dict is None:
+            wargs = [group, run_file]
+            # warning: Queue: {0}/{1} has an empty or invalid yaml file - moved
+            #     to failed (it must be re-queued with apero_processing)
+            WLOG(params, 'warning', textentry('10-513-00009', args=wargs),
+                 sublevel=2)
+            _progress(progress, 'FAILED {0} (unreadable queue file)'.format(
+                _task_label(run_file)))
+            summary['n_failed'] += 1
+            continue
+        # construct the task dictionary (group, run file, runstring, ...)
+        task = dict()
+        task['group'] = group
+        task['run_file'] = run_file
+        task['run_path'] = run_path
+        task['log_path'] = get_task_log_path(queue_path, group, run_file)
+        task['runstring'] = str(run_dict['runstring'])
+        task['drs_group'] = run_dict.get('drs_group')
+        task['shortname'] = str(run_dict.get('shortname', ''))
+        task['STOP_AT_EXCEPTION'] = str(_stops_on_failure(run_dict))
+        task['recipe'] = str(run_dict.get('recipe', ''))
+        task['stats_dir'] = get_stats_dir(queue_path)
+        task['queue_path'] = queue_path
+        task['progress_claim'] = claims.get(run_file)
+        task['stream_progress'] = stream_progress
+        task['stream_plots'] = stream_plots
+        tasks.append(task)
+    # return the summary, group, tasks and claim tokens
+    return summary, group, tasks, claims
+
+
+def _finish_task(params: ParamDict, queue_path: str, group: str,
+                 run_file: str, success: bool,
+                 claim: Optional[str]) -> bool:
+    """
+    Move a finished task from running to complete or failed
+
+    A task whose running yaml no longer carries our claim token was moved
+    by a stop action and is left as is.
+
+    :param params: ParamDict, the parameter dictionary of constants
+    :param queue_path: str, absolute path to queue directory
+    :param group: str, the group directory name
+    :param run_file: str, the run yaml file name
+    :param success: bool, True if the task succeeded
+    :param claim: str or None, the progress claim token of this runner
+
+    :return: bool, True if the task was moved (False if it was stopped)
+    """
+    # work out the destination state
+    if success:
+        to_state = QUEUE_COMPLETE_DIR
+    else:
+        to_state = QUEUE_FAILED_DIR
+    # a stop action already moved this task out of running
+    with QueueLock(params):
+        run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group,
+                                run_file)
+        run_dict = _load_run_yaml(run_path)
+        owned = False
+        if claim is not None and run_dict is not None:
+            owned = run_dict.get('progress_claim') == claim
+        if owned:
+            moved = move_run_file(queue_path, group, run_file,
+                                  QUEUE_RUNNING_DIR, to_state)
+        else:
+            moved = False
+    if not moved:
+        wargs = [group, run_file]
+        # log: Queue: {0}/{1} was stopped (left as is)
+        WLOG(params, '', textentry('40-513-00036', args=wargs))
+        return False
+    # log the result
+    wargs = [group, run_file, to_state]
+    # log: Queue: {0}/{1} --> {2}
+    WLOG(params, '', textentry('40-513-00039', args=wargs))
+    return True
+
+
 def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
                     mpmode: str,
                     progress: Optional[Callable[[str], None]] = None,
@@ -1501,9 +1732,6 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
 
     :return: dictionary, summary for this cycle
     """
-    # storage for the summary (returned - used by the gui/flask)
-    summary = dict(group=None, n_run=0, n_complete=0, n_failed=0,
-                   message='')
     # make sure the queue directories exist
     setup_queue_directories(params)
     # get the queue path
@@ -1515,83 +1743,21 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
     if mpmode is None:
         mpmode = get_queue_mpmode(params)
     # -------------------------------------------------------------------------
-    # stale running tasks would block their group forever
-    stale = fail_stale_running(params)
-    if stale['moved'] > 0:
-        WLOG(params, 'warning', stale['message'], sublevel=2)
-        _progress(progress, stale['message'])
-    # -------------------------------------------------------------------------
-    # claim tasks inside the queue lock (so parallel apero_queues do not
-    #   claim the same tasks)
-    with QueueLock(params):
-        if _chain_is_active(params):
-            summary['message'] = textentry('10-513-00013')
-            _progress(progress, summary['message'])
-            return summary
-        failure = _blocking_failure(params)
-        if failure is not None:
-            summary['group'] = failure['group']
-            summary['message'] = textentry(
-                '10-513-00007', args=[failure['run'], failure['group']])
-            _progress(progress, summary['message'])
-            return summary
-        # get the next unfinished group
-        group, pending_runs, running_runs = get_next_group(params)
-        if qid is not None:
-            entries = list_queue_entries(params, states=[QUEUE_PENDING_DIR])
-            selected = next((entry for entry in entries if
-                             entry['group'] + '/' + entry['run'] == qid), None)
-            if selected is None:
-                summary['message'] = textentry('40-513-00048', args=[qid])
-                _progress(progress, summary['message'])
-                return summary
-            group = selected['group']
-            pending_runs, running_runs = [selected['run']], []
-        # deal with an empty queue
-        if group is None:
-            summary['message'] = 'Nothing to run (queue is empty)'
-            wargs = [summary['message']]
-            # log: Queue: {0}
-            WLOG(params, '', textentry('40-513-00001', args=wargs))
-            _progress(progress, summary['message'])
-            return summary
-        # store the group in the summary
-        summary['group'] = group
-        # deal with the group having no pending tasks (but still running)
-        #   we must NOT start the next group until this group is finished
-        if len(pending_runs) == 0:
-            wmsg = ('Group "{0}" has {1} task(s) still running - '
-                    'waiting for group to finish (not starting next '
-                    'group)')
-            summary['message'] = wmsg.format(group, len(running_runs))
-            wargs = [summary['message']]
-            # warning: Queue: {0}
-            WLOG(params, 'warning', textentry('10-513-00002', args=wargs),
-                 sublevel=2)
-            _progress(progress, summary['message'])
-            return summary
-        # take the next N pending tasks (up to the end of the group)
-        claimed_runs = pending_runs[:cores]
-        # move the claimed tasks from pending to running
-        claims = dict()
-        run_records = dict()
-        for run_file in claimed_runs:
-            move_run_file(queue_path, group, run_file,
-                          QUEUE_PENDING_DIR, QUEUE_RUNNING_DIR)
-            run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group,
-                                    run_file)
-            run_dict = _load_run_yaml(run_path)
-            if run_dict is not None:
-                claims[run_file] = run_dict.get('progress_claim')
-                run_records[run_file] = run_dict
-            else:
-                move_run_file(queue_path, group, run_file,
-                              QUEUE_RUNNING_DIR, QUEUE_FAILED_DIR)
+    # claim up to cores tasks from the next unfinished group
+    claim_kwargs = dict(progress=progress, qid=qid,
+                        stream_progress=stream_progress,
+                        stream_plots=stream_plots)
+    outs = _claim_tasks(params, queue_path, cores, **claim_kwargs)
+    summary, group, tasks, claims = outs
+    # nothing claimed (empty queue, blocked or waiting for the group)
+    if len(tasks) == 0 and summary['n_failed'] == 0:
+        return summary
+    claimed_runs = list(claims) + [None] * summary['n_failed']
     # Register claims after releasing the queue lock to avoid callback work
     # extending the critical section.
     if on_claim is not None:
-        on_claim(['{0}/{1}'.format(group, run_file)
-                  for run_file in claimed_runs])
+        on_claim(['{0}/{1}'.format(group, task['run_file'])
+                  for task in tasks])
     # -------------------------------------------------------------------------
     # log progress: running N tasks from group
     msg = 'Running {0} task(s) from group "{1}" [mpmode={2}]'
@@ -1599,42 +1765,6 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
     # log: Queue: {0}
     WLOG(params, 'info', textentry('40-513-00001', args=wargs))
     _progress(progress, msg.format(len(claimed_runs), group, mpmode))
-    # build the task list (read the claimed yaml files)
-    tasks = []
-    for run_file in claimed_runs:
-        # construct the running yaml path
-        run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group,
-                                run_file)
-        # read the yaml file
-        run_dict = run_records.get(run_file)
-        # an unreadable entry cannot be run - fail it rather than the run
-        if run_dict is None:
-            wargs = [group, run_file]
-            # warning: Queue: {0}/{1} has an empty or invalid yaml file - moved
-            #     to failed (it must be re-queued with apero_processing)
-            WLOG(params, 'warning', textentry('10-513-00009', args=wargs),
-                 sublevel=2)
-            _progress(progress, 'FAILED {0} (unreadable queue file)'.format(
-                _task_label(run_file)))
-            summary['n_failed'] += 1
-            continue
-        # construct the task tuple (group, run file, runstring, shortname)
-        task = dict()
-        task['group'] = group
-        task['run_file'] = run_file
-        task['run_path'] = run_path
-        task['log_path'] = get_task_log_path(queue_path, group, run_file)
-        task['runstring'] = str(run_dict['runstring'])
-        task['drs_group'] = run_dict.get('drs_group')
-        task['shortname'] = str(run_dict.get('shortname', ''))
-        task['STOP_AT_EXCEPTION'] = str(_stops_on_failure(run_dict))
-        task['recipe'] = str(run_dict.get('recipe', ''))
-        task['stats_dir'] = get_stats_dir(queue_path)
-        task['queue_path'] = queue_path
-        task['progress_claim'] = claims.get(run_file)
-        task['stream_progress'] = stream_progress
-        task['stream_plots'] = stream_plots
-        tasks.append(task)
     # -------------------------------------------------------------------------
     # execute the tasks (linear or multiprocess based on mpmode)
     results = _execute_tasks(params, tasks, cores, mpmode,
@@ -1644,36 +1774,11 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
     n_stopped = 0
     stopped = set()
     for run_file in results:
-        # work out the destination state
-        if results[run_file]:
-            to_state = QUEUE_COMPLETE_DIR
-        else:
-            to_state = QUEUE_FAILED_DIR
-        # a stop action already moved this task out of running
-        with QueueLock(params):
-            run_path = os.path.join(queue_path, QUEUE_RUNNING_DIR, group,
-                                    run_file)
-            run_dict = _load_run_yaml(run_path)
-            claim = claims.get(run_file)
-            owned = False
-            if claim is not None and run_dict is not None:
-                owned = run_dict.get('progress_claim') == claim
-            if owned:
-                moved = move_run_file(queue_path, group, run_file,
-                                      QUEUE_RUNNING_DIR, to_state)
-            else:
-                moved = False
+        moved = _finish_task(params, queue_path, group, run_file,
+                             results[run_file], claims.get(run_file))
         if not moved:
             n_stopped += 1
             stopped.add(run_file)
-            wargs = [group, run_file]
-            # log: Queue: {0}/{1} was stopped (left as is)
-            WLOG(params, '', textentry('40-513-00036', args=wargs))
-            continue
-        # log the result
-        wargs = [group, run_file, to_state]
-        # log: Queue: {0}/{1} --> {2}
-        WLOG(params, '', textentry('40-513-00039', args=wargs))
     # -------------------------------------------------------------------------
     # summarize
     summary['n_stopped'] = n_stopped
@@ -1693,6 +1798,205 @@ def _queue_run_once(params: ParamDict, queue_path: str, cores: int,
     WLOG(params, 'info', textentry('40-513-00001', args=wargs))
     _progress(progress, 'Cycle done: {0}'.format(summary['message']))
     # return the summary (used by the gui/flask)
+    return summary
+
+
+def _queue_run_rolling(params: ParamDict, cores: int,
+                       limit: Optional[int] = None,
+                       progress: Optional[Callable[[str], None]] = None,
+                       cancel: Optional[threading.Event] = None,
+                       on_claim: Optional[Callable[[List[str]], None]] = None,
+                       stream_progress: Optional[bool] = None,
+                       stream_plots: Optional[bool] = None
+                       ) -> Dict[str, Any]:
+    """
+    Run queue tasks keeping up to cores tasks running at all times
+
+    Unlike the claim/execute cycles a free slot is refilled as soon as a
+    task finishes (a cycle waits for its slowest task before claiming
+    more). Group ordering is kept: tasks from the next group are only
+    claimed once every task of the current group has finished. Each task
+    runs in its own process (as in "process" mpmode).
+
+    :param params: ParamDict, the parameter dictionary of constants
+    :param cores: int, the maximum number of tasks running at once
+    :param limit: int or None, total number of tasks to run (None = all)
+    :param progress: callable or None, receives short progress messages
+    :param cancel: threading.Event or None, when set no further tasks are
+                   started (running tasks are allowed to finish)
+    :param on_claim: callable or None, receives the queue ids currently
+                     held by this runner (e.g. the process registry)
+    :param stream_progress: Override progress recording for these tasks.
+    :param stream_plots: Override plot streaming for these tasks.
+
+    :return: dictionary, combined summary of the queue run
+    """
+    # deferred imports (only needed for parallel modes)
+    from multiprocessing import Manager, Process
+    from multiprocessing import connection as mp_connection
+    # make sure the queue directories exist
+    setup_queue_directories(params)
+    # get the queue path
+    queue_path = get_queue_path(params)
+    # combined summary for the whole run
+    summary = dict(group=None, n_run=0, n_complete=0, n_failed=0,
+                   n_stopped=0, message='')
+    # shared storage for the process results (one manager per run)
+    manager = Manager()
+    shared = manager.list()
+
+    # small wrapper to push results into the shared list
+    def _process_target(_task: Dict[str, Any], _shared: Any) -> None:
+        """Run one task in a child process and store its result."""
+        _shared.append(_run_task(_task))
+
+    # running tasks: run file -> dict(proc, task, claim, start)
+    in_flight = dict()
+    # whether a claim attempt could start new work (first loop, or after
+    #   a task finished and freed a slot)
+    try_claim = True
+    # whether no more tasks may be started (cancel, stop or empty queue)
+    no_more = False
+    # time of the last stale running check (rate limited)
+    last_stale = 0.0
+    try:
+        while True:
+            # -----------------------------------------------------------------
+            # collect finished tasks: note which processes have exited
+            #   first - a result is appended before its process exits so
+            #   the drain below includes every exited process' result
+            exited = [run_file for run_file, item in in_flight.items()
+                      if not item['proc'].is_alive()]
+            # drain the shared results (children only ever append)
+            n_shared = len(shared)
+            outputs = list(shared[:n_shared])
+            del shared[:n_shared]
+            reported = set(output[0] for output in outputs)
+            # a process that exited without a result (e.g. killed) fails
+            for run_file in exited:
+                if run_file not in reported:
+                    outputs.append((run_file, False, ''))
+            for run_file, success, tail in outputs:
+                item = in_flight.pop(run_file, None)
+                if item is None:
+                    continue
+                item['proc'].join()
+                task = item['task']
+                label = _task_label(run_file, task['shortname'])
+                duration = time.time() - item['start']
+                moved = _finish_task(params, queue_path, task['group'],
+                                     run_file, success, item['claim'])
+                summary['n_run'] += 1
+                if not moved:
+                    status = 'STOPPED'
+                    summary['n_stopped'] += 1
+                    no_more = True
+                elif success:
+                    status = 'DONE  '
+                    summary['n_complete'] += 1
+                else:
+                    status = 'FAILED'
+                    summary['n_failed'] += 1
+                    wargs = [run_file, tail]
+                    # warning: Queue: Task {0} FAILED: \n {1}
+                    WLOG(params, 'warning',
+                         textentry('10-513-00007', args=wargs), sublevel=2)
+                msg = '{0} {1} ({2:.0f} s) [{3} finished, {4} running]'
+                _progress(progress, msg.format(status, label, duration,
+                                               summary['n_run'],
+                                               len(in_flight)))
+                try_claim = True
+            # -----------------------------------------------------------------
+            # stop starting tasks on cancel
+            if cancel is not None and cancel.is_set() and not no_more:
+                _progress(progress, 'Run cancelled - no new tasks started')
+                summary['n_stopped'] = max(summary['n_stopped'], 1)
+                no_more = True
+            # -----------------------------------------------------------------
+            # refill free slots
+            n_started = summary['n_run'] + len(in_flight)
+            n_free = cores - len(in_flight)
+            if limit is not None:
+                n_free = min(n_free, limit - n_started)
+            if try_claim and not no_more and n_free > 0:
+                try_claim = False
+                # the stale check is expensive (slurm, registry, yaml) so
+                #   only run it every QUEUE_STALE_CHECK_INTERVAL seconds
+                now = time.time()
+                check_stale = (now - last_stale) > QUEUE_STALE_CHECK_INTERVAL
+                if check_stale:
+                    last_stale = now
+                claim_kwargs = dict(progress=progress,
+                                    stream_progress=stream_progress,
+                                    stream_plots=stream_plots,
+                                    check_stale=check_stale,
+                                    log_wait=len(in_flight) == 0)
+                try:
+                    outs = _claim_tasks(params, queue_path, n_free,
+                                        **claim_kwargs)
+                except QueueLockError:
+                    # a busy queue lock must not end the run while our
+                    #   tasks are running - retry on the next poll
+                    if len(in_flight) == 0:
+                        raise
+                    try_claim = True
+                    outs = (dict(n_failed=0), None, [], dict())
+                cycle, group, tasks, _ = outs
+                if summary['group'] is None and group is not None:
+                    summary['group'] = group
+                # unreadable queue files count as failed runs
+                summary['n_run'] += cycle['n_failed']
+                summary['n_failed'] += cycle['n_failed']
+                if cycle['n_failed'] > 0:
+                    try_claim = True
+                # nothing to claim and nothing running: we are done
+                if len(tasks) == 0 and len(in_flight) == 0:
+                    if cycle['n_failed'] == 0:
+                        if summary['n_run'] == 0:
+                            cycle['n_stopped'] = 0
+                            return cycle
+                        no_more = True
+                # start a process for each claimed task
+                for task in tasks:
+                    proc = Process(target=_process_target,
+                                   args=(task, shared))
+                    proc.start()
+                    in_flight[task['run_file']] = dict(
+                        proc=proc, task=task, start=time.time(),
+                        claim=task['progress_claim'])
+                    _progress(progress, 'START {0}'.format(
+                        _task_label(task['run_file'], task['shortname'])))
+                # record every queue id this runner holds
+                if len(tasks) > 0 and on_claim is not None:
+                    on_claim(['{0}/{1}'.format(item['task']['group'], name)
+                              for name, item in in_flight.items()])
+            # -----------------------------------------------------------------
+            # finished when nothing is running and nothing more can start
+            if len(in_flight) == 0:
+                at_limit = limit is not None and summary['n_run'] >= limit
+                if no_more or at_limit or not try_claim:
+                    break
+                continue
+            # wait for any task process to exit (or poll the results)
+            sentinels = [item['proc'].sentinel
+                         for item in in_flight.values()]
+            mp_connection.wait(sentinels, timeout=QUEUE_ROLLING_POLL)
+    finally:
+        # make sure no child process is left behind (e.g. on Ctrl+C)
+        for item in in_flight.values():
+            item['proc'].join()
+        manager.shutdown()
+    # construct the combined summary message
+    msg = 'Finished {0} task(s): {1} complete, {2} failed'
+    margs = [summary['n_run'], summary['n_complete'], summary['n_failed']]
+    summary['message'] = msg.format(*margs)
+    if summary['n_stopped'] > 0:
+        summary['message'] += ', {0} stopped (queue run halted)'.format(
+            summary['n_stopped'])
+    wargs = [summary['message']]
+    # log: Queue: {0}
+    WLOG(params, 'info', textentry('40-513-00001', args=wargs))
+    # return the combined summary
     return summary
 
 
@@ -1807,6 +2111,13 @@ def _queue_run_cycles(params: ParamDict, cores: int, mpmode: str,
         limit = get_queue_task_limit(params, cores)
     else:
         limit = _parse_task_limit(ntasks, cores)
+    # process mode refills each free slot as soon as a task finishes
+    if mpmode == 'process' and qid is None and int(cores) > 1:
+        rolling_kwargs = dict(limit=limit, progress=progress, cancel=cancel,
+                              on_claim=on_claim,
+                              stream_progress=stream_progress,
+                              stream_plots=stream_plots)
+        return _queue_run_rolling(params, int(cores), **rolling_kwargs)
     # keep a combined summary across one or more cycles
     summary = dict(group=None, n_run=0, n_complete=0, n_failed=0,
                    n_stopped=0, message='')

@@ -52,6 +52,8 @@ __INSTRUMENT__ = 'None'
 # load the yaml file
 __YAML__ = yaml.load(open(__PATH__.joinpath('info.yaml')),
                      Loader=yaml.FullLoader)
+# the libyaml-backed safe loader (pure-Python fallback if not built)
+YAML_SAFE_LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 
 # =============================================================================
 # Get variables from info.yaml
@@ -303,6 +305,33 @@ def load_yaml(filename: str, default: Optional[Dict[str, Any]] = None) -> dict:
                 dictionary[key] = default[key]
     # return the dictionary
     return to_plain_data(dictionary)
+
+
+def load_yaml_fast(filename: str) -> Any:
+    """
+    Load a yaml file written by write_yaml using the libyaml C loader
+
+    The round-trip loader used by load_yaml is very slow when reading
+    many small machine-written files (e.g. the pending database entries).
+    write_yaml uses PyYAML so reading back with the PyYAML safe loader is
+    faithful. Files the safe loader cannot construct (e.g. python tags)
+    fall back to load_yaml.
+
+    :param filename: str, the filename (absolute path) of the yaml file
+
+    :raises FileNotFoundError: if the file does not exist
+
+    :return: the plain python data loaded from the yaml file
+    """
+    # read the raw text once (missing files raise FileNotFoundError)
+    with open(filename, 'r') as yfile:
+        text = yfile.read()
+    try:
+        # parse with the C safe loader (pure-Python if libyaml is absent)
+        return yaml.load(text, Loader=YAML_SAFE_LOADER)
+    except yaml.YAMLError:
+        # tags or syntax the safe loader rejects use the full reader
+        return load_yaml(filename)
 
 
 def enable_scientific_floats(yaml: YAML) -> None:

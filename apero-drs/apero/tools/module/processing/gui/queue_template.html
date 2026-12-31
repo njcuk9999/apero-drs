@@ -1436,6 +1436,7 @@ running.
 <th data-key="num">#</th>
 <th data-key="recipe">Group</th>
 <th data-key="created">Created</th>
+<th data-key="elapsed">XX_STATUS_TIME_TAKEN_XX</th>
 <th data-key="state">State</th>
 <th data-key="pending">Pending</th>
 <th data-key="running">Running</th>
@@ -1452,6 +1453,8 @@ running.
 <th data-key="state">State</th>
 <th data-key="group">Group</th>
 <th data-key="run">Run</th>
+<th data-key="started">XX_STATUS_STARTED_XX</th>
+<th data-key="elapsed">XX_STATUS_TIME_TAKEN_XX</th>
 <th data-key="priority">Priority</th>
 <th data-key="recipe">Recipe</th>
 <th data-key="runstring">Runstring</th>
@@ -1590,6 +1593,9 @@ recipe can use means it mostly waits on disk, the database or locks).</div>
 
 <script>
 var allData = [];
+var statusNow = 0;
+var statusReceived = 0;
+var groupFinished = {};
 // one aggregated row per queue group (built from allData)
 var groupData = [];
 var statusCounts = {};
@@ -1883,7 +1889,33 @@ function parseGroupName(group) {
     var created = date.getFullYear() + '-' + pad(date.getMonth() + 1) +
                   '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) +
                   ':' + pad(date.getMinutes());
-    return {num: parseInt(match[2], 10), name: match[3], created: created};
+    return {num: parseInt(match[2], 10), name: match[3], created: created,
+            createdUnix: parseInt(match[1], 10)};
+}
+
+function queueNow() {
+    return statusNow ? statusNow + (Date.now() - statusReceived) / 1000 :
+                       Date.now() / 1000;
+}
+
+function formatQueueElapsed(seconds) {
+    if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) {
+        return '--';
+    }
+    seconds = Math.max(0, Math.floor(seconds));
+    if (seconds < 60) { return seconds + 's'; }
+    var minutes = Math.floor(seconds / 60);
+    if (minutes < 60) {
+        return minutes + 'm ' + String(seconds % 60).padStart(2, '0') + 's';
+    }
+    return Math.floor(minutes / 60) + 'h ' +
+           String(minutes % 60).padStart(2, '0') + 'm';
+}
+
+function queueElapsed(created, finished) {
+    if (!Number.isFinite(created)) { return null; }
+    var end = Number.isFinite(finished) ? finished : queueNow();
+    return Math.max(0, end - created);
 }
 
 function buildGroups() {
@@ -1894,7 +1926,8 @@ function buildGroups() {
         if (!grp) {
             var info = parseGroupName(row.group);
             grp = {idx: groupData.length, group: row.group, num: info.num,
-                   recipe: info.name, created: info.created, pending: 0,
+                   recipe: info.name, created: info.created,
+                   createdUnix: info.createdUnix, pending: 0,
                    running: 0, complete: 0, failed: 0, total: 0};
             byName[row.group] = grp;
             groupData.push(grp);
@@ -1903,12 +1936,14 @@ function buildGroups() {
         grp.total += 1;
     });
     groupData.forEach(function (grp) {
-        // any failed task fails the whole group
-        if (grp.failed > 0) { grp.state = 'failed'; }
-        else if (grp.running > 0) { grp.state = 'running'; }
+        if (grp.running > 0) { grp.state = 'running'; }
         else if (grp.pending > 0) { grp.state = 'pending'; }
+        else if (grp.failed === grp.total) { grp.state = 'failed'; }
         else { grp.state = 'complete'; }
         grp.done = grp.complete + grp.failed;
+        var finished = grp.done === grp.total ? groupFinished[grp.group] : null;
+        grp.elapsed = grp.done === grp.total && !Number.isFinite(finished) ?
+            null : queueElapsed(grp.createdUnix, finished);
     });
 }
 
@@ -2102,6 +2137,7 @@ function renderGroups(start, end) {
             '<td class="num">' + grp.num + '</td>' +
             '<td>' + escapeHtml(grp.recipe) + '</td>' +
             '<td>' + escapeHtml(grp.created) + '</td>' +
+            '<td class="num">' + formatQueueElapsed(grp.elapsed) + '</td>' +
             '<td><span class="badge s-' + grp.state + '">' + grp.state +
             '</span></td>' +
             '<td class="num">' + grp.pending + '</td>' +
@@ -2121,6 +2157,10 @@ function renderEntries(start, end) {
     tbody.innerHTML = '';
     for (var i = start; i < end; i++) {
         var row = view[i];
+        var created = parseGroupName(row.group).createdUnix;
+        row.elapsed = (row.state === 'complete' || row.state === 'failed') &&
+            !Number.isFinite(row.finished) ? null :
+            queueElapsed(created, row.finished);
         var tr = document.createElement('tr');
         tr.className = row.state;
         var badge = '<span class="badge s-' + row.state + '">' +
@@ -2161,6 +2201,9 @@ function renderEntries(start, end) {
             '<td>' + badge + '</td>' +
             '<td>' + escapeHtml(row.group) + '</td>' +
             '<td>' + escapeHtml(row.run) + '</td>' +
+            '<td>' + (Number.isFinite(row.started) ?
+                new Date(row.started * 1000).toLocaleString() : '--') + '</td>' +
+            '<td class="num">' + formatQueueElapsed(row.elapsed) + '</td>' +
             '<td>' + escapeHtml(row.priority || '') + '</td>' +
             '<td>' + escapeHtml(row.recipe || '') + '</td>' +
             '<td class="runstring">' +
@@ -2170,6 +2213,32 @@ function renderEntries(start, end) {
         if (taskReport.qid === qid) { tr.classList.add('selected'); }
         tr.addEventListener('click', taskReportSelect.bind(null, row));
         tbody.appendChild(tr);
+    }
+    var visible = view.slice(start, end).filter(function (row) {
+        return row.timingState !== row.state && !row.timingLoading;
+    }).slice(0, 10000);
+    if (visible.length) {
+        visible.forEach(function (row) { row.timingLoading = true; });
+        apiPost('/api/status_timings', {qids: visible.map(function (row) {
+            return row.qid || row.group + '/' + row.run;
+        })}, function (timings) {
+            visible.forEach(function (row) {
+                row.timingLoading = false;
+                var timing = timings[row.qid || row.group + '/' + row.run];
+                if (timing && timing.state === row.state) {
+                    row.started = timing.started;
+                    row.finished = timing.finished;
+                }
+                row.timingState = row.state;
+            });
+            if (statusView === 'entries' && view[start] === visible[0]) {
+                renderEntries(start, end);
+            } else if (statusView === 'entries' && visible.some(function (row) {
+                return view.slice(start, end).indexOf(row) !== -1;
+            })) {
+                renderEntries(start, end);
+            }
+        });
     }
 }
 
@@ -3174,6 +3243,9 @@ function refreshStatus(keepPage, force) {
         }
         errorEl.textContent = '';
         allData = data.entries;
+        statusNow = data.now || Date.now() / 1000;
+        statusReceived = Date.now();
+        groupFinished = data.group_finished || {};
         statusCounts = data.counts;
         buildGroups();
         renderSummary();
