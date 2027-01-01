@@ -393,7 +393,35 @@ def get_status_data(params: ParamDict,
         if timestamps:
             finished[group] = max(timestamps)
     status['group_finished'] = finished
+    status['group_started'] = _group_starts(status['queue_path'], groups,
+                                            finished)
     return status
+
+
+def _group_starts(queue_path: str, groups: Dict[str, set],
+                  finished: Dict[str, float]) -> Dict[str, float]:
+    """Find when each started group claimed its first item.
+
+    Groups without a start marker (queued before markers existed) use the
+    finish time of the previous group, because groups run in order.
+
+    :param queue_path: Queue root directory.
+    :param groups: Item states keyed by group directory name.
+    :param finished: Finish times keyed by finished group name.
+    :return: Start times (unix seconds) keyed by started group name.
+    """
+    starts = dict()
+    previous = None
+    for group in sorted(groups):
+        if groups[group] - {'pending'}:
+            path = drs_queue.get_group_start_path(queue_path, group)
+            try:
+                starts[group] = os.path.getmtime(path)
+            except OSError:
+                if previous in finished:
+                    starts[group] = finished[previous]
+        previous = group
+    return starts
 
 
 def get_status_timings(params: ParamDict,

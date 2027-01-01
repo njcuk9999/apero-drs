@@ -94,6 +94,8 @@ QUEUE_SCRIPTS_DIR = os.path.join(QUEUE_OUTPUT_DIR, 'scripts')
 QUEUE_TASK_LOGS_DIR = os.path.join(QUEUE_OUTPUT_DIR, 'task_logs')
 # define the task statistics directory (timing, RAM and CPU samples)
 QUEUE_STATS_DIR = os.path.join(QUEUE_OUTPUT_DIR, 'stats')
+# define the group start marker directory (one file per started group)
+QUEUE_GROUP_START_DIR = os.path.join(QUEUE_OUTPUT_DIR, 'group_started')
 # define the chain output base directory (relative to PATH.OTHER)
 QUEUE_CHAIN_BASE_DIR = os.path.join('batch', 'chain')
 # define the chain name prefix
@@ -1295,6 +1297,56 @@ def get_next_group(params: ParamDict) -> NextGroupReturn:
     return group, pending_runs, running_runs
 
 
+def get_group_start_path(queue_path: str, group: str) -> str:
+    """
+    Get the marker file whose modification time is the group start time
+
+    :param queue_path: str, the absolute path to the queue directory
+    :param group: str, the group directory name
+
+    :return: str, the absolute path to the group start marker
+    """
+    return os.path.join(queue_path, QUEUE_GROUP_START_DIR, group)
+
+
+def mark_group_started(queue_path: str, group: str) -> None:
+    """
+    Record the first claim of a group (later claims keep the first time)
+
+    :param queue_path: str, the absolute path to the queue directory
+    :param group: str, the group directory name
+
+    :return: None
+    """
+    path = get_group_start_path(queue_path, group)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'x', encoding='utf-8') as stream:
+            stream.write('{0:.3f}\n'.format(time.time()))
+    except (OSError, UnicodeError):
+        pass
+
+
+def remove_group_starts(queue_path: str, groups: List[str]) -> None:
+    """
+    Remove the start markers of groups that no longer have queue entries
+
+    :param queue_path: str, the absolute path to the queue directory
+    :param groups: list of strings, the candidate group directory names
+
+    :return: None
+    """
+    for group in set(groups):
+        exists = any(os.path.isdir(os.path.join(queue_path, state, group))
+                     for state in QUEUE_SUB_DIRS)
+        if exists:
+            continue
+        try:
+            os.remove(get_group_start_path(queue_path, group))
+        except OSError:
+            pass
+
+
 def move_run_file(queue_path: str, group: str, run_file: str,
                   from_state: str, to_state: str) -> bool:
     """
@@ -1355,6 +1407,7 @@ def move_run_file(queue_path: str, group: str, run_file: str,
         with open(src_path, 'r') as rfile:
             _write_lines_atomic(dst_path, rfile.readlines())
     if new_claim:
+        mark_group_started(queue_path, group)
         qid = group + '/' + run_file
         task_hash = hashlib.sha256(qid.encode('utf-8')).hexdigest()
         pointer = os.path.join(queue_path, 'output', 'progress', task_hash,
@@ -2393,6 +2446,8 @@ def reset_queue(params: ParamDict, states: List[str],
             except OSError:
                 pass
         cleanup_task_artifacts(params, removed, held)
+        remove_group_starts(queue_path,
+                            [qid.split('/')[0] for qid in removed])
         uncertain = any(not record.get('qids')
                 or len(record['qids']) >= drs_queue_procs.MAX_QIDS
                 for record in active)

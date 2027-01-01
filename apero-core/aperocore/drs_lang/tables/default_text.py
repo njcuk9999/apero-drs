@@ -13789,6 +13789,20 @@ item.comment = 'Used in: science/calib/wave.py'
 langlist.add(item)
 
 # =============================================================================
+# 09-017-00011
+# =============================================================================
+item = langlist.create('09-017-00011', kind='error-code')
+item.value['ENG'] = ('Not enough HC files after date and quality filtering: '
+                     'found {0}, required {1}.')
+item.value['FR'] = ('Fichiers HC insuffisants après filtrage par date et '
+                    'qualité : {0} trouvés, {1} requis.')
+item.value['ES'] = ('Archivos HC insuficientes tras filtrar por fecha y '
+                    'calidad: {0} encontrados, {1} necesarios.')
+item.arguments = '{0}=count, {1}=minimum'
+item.comment = 'Used in: science/calib/wave.py'
+langlist.add(item)
+
+# =============================================================================
 # 09-018-00001
 # =============================================================================
 item = langlist.create('09-018-00001', kind='error-code')

@@ -122,7 +122,7 @@ def __main__(recipe: DrsRecipe, params: ParamDict) -> Dict[str, Any]:
     # get files
     hcfiles = params['INPUTS']['HCFILES'][1]
     # check qc
-    hcfiles = drs_file.check_input_qc(params, hcfiles, 'hc files')
+    hcfiles = wave.select_hc_files(params, recipe, hcfiles)
     # deal with (optional fp files)
     if len(params['INPUTS']['FPFILES']) == 0:
         fpfiles = None

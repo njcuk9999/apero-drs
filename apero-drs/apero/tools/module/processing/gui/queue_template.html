@@ -1596,6 +1596,7 @@ var allData = [];
 var statusNow = 0;
 var statusReceived = 0;
 var groupFinished = {};
+var groupStarted = {};
 // one aggregated row per queue group (built from allData)
 var groupData = [];
 var statusCounts = {};
@@ -1918,6 +1919,13 @@ function queueElapsed(created, finished) {
     return Math.max(0, end - created);
 }
 
+function groupStart(group, createdUnix) {
+    var started = groupStarted[group];
+    if (!Number.isFinite(started)) { return createdUnix; }
+    return Number.isFinite(createdUnix) ? Math.max(started, createdUnix) :
+           started;
+}
+
 function buildGroups() {
     var byName = {};
     groupData = [];
@@ -1942,8 +1950,9 @@ function buildGroups() {
         else { grp.state = 'complete'; }
         grp.done = grp.complete + grp.failed;
         var finished = grp.done === grp.total ? groupFinished[grp.group] : null;
-        grp.elapsed = grp.done === grp.total && !Number.isFinite(finished) ?
-            null : queueElapsed(grp.createdUnix, finished);
+        grp.elapsed = (grp.done === grp.total && !Number.isFinite(finished)) ||
+            grp.pending === grp.total ? null :
+            queueElapsed(groupStart(grp.group, grp.createdUnix), finished);
     });
 }
 
@@ -2157,10 +2166,12 @@ function renderEntries(start, end) {
     tbody.innerHTML = '';
     for (var i = start; i < end; i++) {
         var row = view[i];
-        var created = parseGroupName(row.group).createdUnix;
-        row.elapsed = (row.state === 'complete' || row.state === 'failed') &&
-            !Number.isFinite(row.finished) ? null :
-            queueElapsed(created, row.finished);
+        var start = Number.isFinite(row.started) ? row.started :
+            groupStart(row.group, parseGroupName(row.group).createdUnix);
+        row.elapsed = row.state === 'pending' ||
+            ((row.state === 'complete' || row.state === 'failed') &&
+             !Number.isFinite(row.finished)) ? null :
+            queueElapsed(start, row.finished);
         var tr = document.createElement('tr');
         tr.className = row.state;
         var badge = '<span class="badge s-' + row.state + '">' +
@@ -3246,6 +3257,7 @@ function refreshStatus(keepPage, force) {
         statusNow = data.now || Date.now() / 1000;
         statusReceived = Date.now();
         groupFinished = data.group_finished || {};
+        groupStarted = data.group_started || {};
         statusCounts = data.counts;
         buildGroups();
         renderSummary();

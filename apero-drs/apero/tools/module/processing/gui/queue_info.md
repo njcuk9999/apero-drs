@@ -120,17 +120,21 @@ The failed count and segmented progress bar retain mixed outcomes, such as a
 running group with failures or a completed group with both successes and
 failures.
 
-**Time taken** is wall time since queue-group creation, including time waiting
-in the queue. It displays seconds below one minute, minutes and seconds below
-one hour, then hours and minutes. Groups stop counting only when every item is
-complete or failed; a failed item does not stop a still-active group clock.
-Completed groups use the last change to their complete/failed directories.
+**Time taken** is the wall time of that group alone: from its first item
+claim to its completion. Time spent waiting behind earlier groups is not
+included. Groups with no started item show `--`. The time displays as seconds
+below one minute, minutes and seconds below one hour, then hours and minutes.
+Groups stop counting only when every item is complete or failed; a failed item
+does not stop a still-active group clock. Completed groups use the last change
+to their complete/failed directories. The first claim writes a marker to
+`output/group_started`. Groups queued before markers existed use the previous
+group's finish, or else group creation.
 
 The item table also shows **Time started**, recorded when the item enters
-running, and **Time taken** from group creation to its completion. Pending
-items show `--` for their start time. Retrying an item clears its previous
-start and finish. Older items without recorded timestamps use file modification
-time where possible; unavailable start times show `--`.
+running, and **Time taken** from that start to the item's completion. Pending
+items show `--` for both. Retrying an item clears its previous start and
+finish. Older items without recorded timestamps use their group's start and
+file modification time where possible; unavailable start times show `--`.
 
 Group timing reads directory metadata, not every task YAML. Item timestamps
 are fetched only for visible rows, up to 10,000 per request. Times refresh with

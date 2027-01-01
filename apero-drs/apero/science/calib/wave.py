@@ -87,6 +87,33 @@ HeaderType = Union[drs_fits.Header, drs_fits.fits.Header, None]
 # Define getting file functions
 # =============================================================================
 
+def select_hc_files(params: ParamDict, recipe: DrsRecipe,
+                    hcfiles: List[DrsFitsFile]) -> List[DrsFitsFile]:
+    """Select HC inputs by configured lamp dates and input quality.
+
+    :param params: APERO parameters containing FILES.DATES.HCFILES.
+    :param recipe: Wave recipe defining the minimum number of HC files.
+    :param hcfiles: Input files with loaded headers.
+    :return: Valid HC files in their original order.
+    :raises AperoCodedException: If too few valid HC files remain.
+    """
+    selected = []
+    if hcfiles:
+        map_key, date_map = hcfiles[0]._date_filelogic_setup(params, 'HCFILES')
+        for infile in hcfiles:
+            keep_args = [params, infile, map_key, date_map]
+            if hcfiles[0]._date_filelogic_keep(*keep_args):
+                selected.append(infile)
+    if selected:
+        selected = drs_file.check_input_qc(params, selected, 'hc files',
+                                            required=False)
+    minimum = recipe.minimum_files.get('hcfiles', 1)
+    if len(selected) < minimum:
+        eargs = [len(selected), minimum]
+        raise AperoCodedException(params, '09-017-00011', targs=eargs)
+    return selected
+
+
 def check_wavemap_e2ds_shape(params: ParamDict,
                              wavemap: np.ndarray,
                              e2ds_file: DrsFitsFile) -> None:

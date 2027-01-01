@@ -5,10 +5,61 @@
 from types import SimpleNamespace
 from unittest import mock
 
+import pandas as pd
 import pytest
 
 from apero.dev import get_base_params
 from apero.tools.module.processing import drs_processing
+
+
+def test_find_run_files_date_logic(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check processing passes candidate lamps to the wave recipe.
+
+    :param monkeypatch: Fixture replacing filesystem and logging boundaries.
+    :return: None.
+    """
+    params = get_base_params('SPIROU')
+    rows = [
+        ('hc2-before', 'HCTWO_HCTWO', 59999),
+        ('hc1-before', 'HCONE_HCONE', 59999),
+        ('hc1-boundary', 'HCONE_HCONE', 60000),
+        ('hc2-boundary', 'HCTWO_HCTWO', 60000),
+        ('hc1-after', 'HCONE_HCONE', 60001),
+        ('hc2-after', 'HCTWO_HCTWO', 60001),
+    ]
+    dataframe = pd.DataFrame(rows, columns=['FILENAME', 'KW_OUTPUT',
+                                            'KW_MID_OBS_TIME'])
+    dataframe['BLOCK_KIND'] = 'tmp'
+    dataframe['OBS_DIR'] = 'night'
+    files = []
+    for name in ['HCONE_HCONE', 'HCTWO_HCTWO']:
+        infile = mock.Mock()
+        infile.check_table_keys.side_effect = (
+            lambda row, rkeys=None, filetype=name:
+            rkeys is not None or row['KW_OUTPUT'] == filetype)
+        drsfile = mock.Mock()
+        drsfile.name = name
+        drsfile.get_infile_outfilename.side_effect = (
+            lambda recipe, filename, fibers, instance=infile:
+            (instance, True, filename))
+        files.append(drsfile)
+    argument = SimpleNamespace(dtype='files', files=files, required=True,
+                               reprocess=False, filelogic='date',
+                               filelogictag='HCFILES', name='--hcfiles')
+    recipe = SimpleNamespace(name='wave', extras=dict())
+    monkeypatch.setattr(drs_processing, 'WLOG', mock.Mock())
+    monkeypatch.setattr(drs_processing, '_log_run_file_progress', mock.Mock())
+    monkeypatch.setattr(drs_processing.drs_file.DrsPath, 'get_abs_paths',
+                        lambda params, **kwargs: kwargs['basenames'])
+    columns = SimpleNamespace(names=[])
+    pconfig = SimpleNamespace(FILEINDEX_DB_COLUMNS=lambda: columns)
+    monkeypatch.setattr(drs_processing.load_functions, 'load_pconfig',
+                        lambda instruments: pconfig)
+    result = drs_processing.find_run_files(params, recipe, dataframe,
+                                            {'--hcfiles': argument},
+                                            filters=dict())
+    selected = result['--hcfiles']['all']['FILENAME']
+    assert sorted(selected) == sorted(dataframe['FILENAME'])
 
 
 @pytest.mark.parametrize('continue_run', [True, False])
